@@ -127,9 +127,12 @@ final class Kontrola
             $stary = is_file(Nastavenie::w($p)) ? filesize(Nastavenie::w($p)) : 0;
             if ($stary > 0 && (strlen($t) < 0.6 * $stary || strlen($t) > 1.5 * $stary)) $chyby[] = 'Stránka ' . $nazov($p) . ' by sa zmenila príliš (veľkosť). Skontrolujte zmenu.';
         }
-        // jedinečnosť titulkov, popisov a nadpisov v celom webe
+        // jedinečnosť titulkov, popisov a nadpisov v celom webe – aj na stránkach, ktoré táto zmena ešte len vytvára
+        // (nová akcia alebo novinka na disku ešte nie je; bez nich by chyba vyšla až pri ďalšej zmene a zablokovala by ju)
         $tit = []; $pop = []; $h1s = [];
-        foreach (self::vsetkyStranky() as $p) {
+        $stranky = array_values(array_unique(array_merge(self::vsetkyStranky(), array_values(array_filter($nove, fn($p) => isset($vystup[$p]) && str_ends_with($p, '.html'))))));
+        sort($stranky);
+        foreach ($stranky as $p) {
             $t = $vystup[$p] ?? $citaj($p);
             if ($t === '' || $p === 'index.html' || preg_match('#<meta name="robots" content="noindex">#', $t)) continue;
             $tit[self::titulok($t)][] = $p; $pop[self::popis($t)][] = $p;
@@ -137,7 +140,7 @@ final class Kontrola
         }
         foreach ([['názov pre Google', $tit], ['popis pre Google', $pop], ['nadpis', $h1s]] as [$co, $mapa])
             foreach ($mapa as $k => $str) if (count($str) > 1 && array_intersect($str, array_keys($vystup)))
-                $chyby[] = 'Rovnaký ' . $co . ' „' . mb_substr($k, 0, 60) . '“ majú stránky ' . implode(', ', array_map($nazov, $str)) . '. Zmeňte názov.';
+                $chyby[] = 'Rovnaký ' . $co . ' „' . mb_substr($k, 0, 60) . '“ majú stránky ' . implode(', ', array_map($nazov, $str)) . '. ' . self::radaRovnake($co, $str);
         if (isset($vystup['assets/index.json']) && json_decode($vystup['assets/index.json']) === null) $chyby[] = 'Index hľadania nie je platný.';
         if (isset($vystup['sitemap.xml'])) {
             $d = new DOMDocument(); $s = libxml_use_internal_errors(true);
@@ -145,6 +148,19 @@ final class Kontrola
             libxml_clear_errors(); libxml_use_internal_errors($s);
         }
         return [array_values(array_unique($chyby)), $var];
+    }
+
+    /** Čo pri rovnakom názve, popise alebo nadpise dvoch stránok naozaj pomôže. Akcia si nadpis a texty pre Google
+     *  necháva, aj keď sa zmení jej názov (formulár ich predvyplní), preto rada „Zmeňte názov“ pri akcii nepomohla.
+     *  Skrytá stránka sa do jedinečnosti neráta (má noindex). */
+    private static function radaRovnake(string $co, array $str): string
+    {
+        $pole = ['názov pre Google' => 'Názov pre Google', 'popis pre Google' => 'Popis pre Google', 'nadpis' => 'Nadpis stránky'][$co] ?? 'Nadpis stránky';
+        $akcie = count(array_filter($str, fn($p) => str_starts_with($p, 'akcie/') && Zmena::spravovana($p)));
+        $novinky = count(array_filter($str, fn($p) => str_starts_with($p, 'novinky/') && Zmena::spravovana($p)));
+        if ($akcie) return ($akcie > 1 ? 'Otvorte jednu z týchto akcií' : 'Otvorte túto akciu') . ' a v časti „Ďalšie nastavenia“ prepíšte pole „' . $pole . '“' . ($akcie > 1 ? ', alebo jednu z nich skryte.' : '.');
+        if ($novinky) return 'Zmeňte ' . ($co === 'popis pre Google' ? 'názov alebo krátky popis' : 'názov') . ($novinky > 1 ? ' jednej z týchto noviniek, alebo jednu z nich skryte.' : ' tejto novinky.');
+        return 'Zavolajte programátora.';
     }
 
     public static function nazovStranky(string $p, array $DK): string

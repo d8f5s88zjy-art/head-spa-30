@@ -148,7 +148,11 @@
    "Ytong"
   ],
   [
-   "CITY STONE DESIGN|Citystonedesign",
+   "CITY STONE DESIGN",
+   "City Stone Design"
+  ],
+  [
+   "Citystonedesign",
    "City Stone Design"
   ],
   [
@@ -175,6 +179,11 @@
    "Najväčší výrobca pálených škridiel v strednej Európe",
    "Najväčší výrobca pálených škridiel v strednej Európe (podľa výrobcu)"
   ]
+ ],
+ "opravy_velke": [
+  "CITY STONE DESIGN",
+  "\\bPORFIX\\b",
+  "\\bYTONG\\b"
  ],
  "preklepy": [
   [

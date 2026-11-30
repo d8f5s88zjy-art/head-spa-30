@@ -66,7 +66,9 @@ final class Rozdiel
     {
         $v = [];
         // hodiny a oznamy
-        if ($A['firma']['hodiny'] !== $B['firma']['hodiny']) $v[] = 'Otváracie hodiny: ' . self::hodiny($A) . ' → ' . self::hodiny($B);
+        // (objekty sa porovnávajú bez ohľadu na poradie kľúčov – Pomocne::rovnake: údaje z balíka ich majú v abecednom poradí,
+        // formulár nie, a obyčajné !== by hlásilo zmenu, ktorá nie je)
+        if (!Pomocne::rovnake($A['firma']['hodiny'], $B['firma']['hodiny'])) $v[] = 'Otváracie hodiny: ' . self::hodiny($A) . ' → ' . self::hodiny($B);
         $va = array_map([Vykreslenie::class, 'vynimka_text'], $A['firma']['vynimky'] ?? []);
         $vb = array_map([Vykreslenie::class, 'vynimka_text'], $B['firma']['vynimky'] ?? []);
         foreach (array_diff($vb, $va) as $x) $v[] = 'Nový oznam pri hodinách: ' . $x;
@@ -87,10 +89,22 @@ final class Rozdiel
             $ca = self::ceny($a); $cb = self::ceny($b);
             foreach ($cb as $p => $c) if (!isset($ca[$p])) $v[] = "Akcia $n: nová cena $p – $c"; elseif ($ca[$p] !== $c) $v[] = "Akcia $n: $p {$ca[$p]} → $c";
             foreach ($ca as $p => $c) if (!isset($cb[$p])) $v[] = "Akcia $n: odstránená cena $p – $c";
+            // nadpis nad tabuľkou cien sa zmení aj bez zmeny cien (iný nadpis tabuľky alebo poznámka, potvrdenie cien po novom cenníku)
+            if ($ca === $cb && !empty($b['ceny']) && $A['cennik']['aktualny'] === $B['cennik']['aktualny']) {
+                $zb = $b['ceny_zadane'] ?? null;
+                if ($zb !== null && $zb !== ($a['ceny_zadane'] ?? null)) $v[] = "Akcia $n: nad cenami bude „Akciové ceny (zadané $zb)“ namiesto odkazu na cenník";
+                elseif ($zb === null && ($a['cennik'] ?? null) !== ($b['cennik'] ?? null) && ($b['cennik'] ?? null) === $B['cennik']['aktualny']) $v[] = "Akcia $n: ceny platia aj podľa cenníka z " . Vykreslenie::cennik_aktualny($B)['datum'];
+            }
             if (($a['letak']['src'] ?? null) !== ($b['letak']['src'] ?? null)) $v[] = "Akcia $n: " . ($b['letak'] ? 'nová fotka letáku' : 'bez fotky letáku');
             if (count($a['pdf']) !== count($b['pdf'])) $v[] = "Akcia $n: letákov PDF " . count($a['pdf']) . ' → ' . count($b['pdf']);
+            // obrázok na karte: fotka tovaru nahratá alebo odstránená (miniatúru letáku hlási veta o fotke letáku)
+            if (($a['nahlad']['src'] ?? null) !== ($b['nahlad']['src'] ?? null) && (!empty($a['nahlad']['foto']) || !empty($b['nahlad']['foto'])))
+                $v[] = "Akcia $n: " . (!empty($b['nahlad']['foto']) ? 'nový obrázok na karte' : (!empty($b['nahlad']) ? 'na karte bude znova leták' : 'bez obrázka na karte'));
             if (($a['hlavicka'] ?? null) !== ($b['hlavicka'] ?? null)) $v[] = "Akcia $n: iná fotka v hlavičke";
-            if (($a['seo'] ?? null) !== ($b['seo'] ?? null) && $a['nazov'] === $b['nazov']) $v[] = "Akcia $n: texty pre Google";
+            if (!Pomocne::rovnake($a['seo'] ?? null, $b['seo'] ?? null) && $a['nazov'] === $b['nazov']) $v[] = "Akcia $n: texty pre Google";
+            // dátum „Platí do“ na webe nie je (správa podľa neho pripomenie skrytie akcie), zmena sa týka len údajov
+            if (($a['plati_do'] ?? null) !== ($b['plati_do'] ?? null))
+                $v[] = "Akcia $n: " . (!empty($b['plati_do']) ? 'platí do ' . (Kontrola::datum((string)$b['plati_do']) ?? $b['plati_do']) : 'bez dátumu „Platí do“');
         }
         if (array_keys($aa) !== array_values(array_filter(array_keys($ab), fn($id) => isset($aa[$id])))) $v[] = 'Iné poradie akcií';
         // cenník a letáky
@@ -111,7 +125,7 @@ final class Rozdiel
             if (count($a['pdf']) !== count($b['pdf'])) $v[] = "Novinka $n: PDF " . count($a['pdf']) . ' → ' . count($b['pdf']);
             if (!empty($a['na_uvode']) !== !empty($b['na_uvode'])) $v[] = (!empty($b['na_uvode']) ? 'Na úvod: novinka ' : 'Z úvodu: novinka ') . $n;
         }
-        if ($A['novinky']['kategorie'] !== $B['novinky']['kategorie']) $v[] = 'Novinky v katalógu (kategórie)';
+        if (!Pomocne::rovnake($A['novinky']['kategorie'], $B['novinky']['kategorie'])) $v[] = 'Novinky v katalógu (kategórie)';
         // galéria
         foreach ($B['galeria']['albumy'] as $i => $b) {
             $a = self::podlaId($A['galeria']['albumy'][$i]['fotky'] ?? []); $fb = self::podlaId($b['fotky']);

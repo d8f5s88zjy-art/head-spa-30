@@ -2,6 +2,8 @@
 
 Ten istý obsah do bajtu vyrába sprava/jadro/Vykreslenie.php (brána nastroje/sprava_zhoda.py). Funkcie tu a v PHP majú
 rovnaké mená; nová funkcia sa smie pridať len spolu s PHP verziou a testom zhody.
+Text z dát si necháva veľké písmená tak, ako ich napísal majiteľ v správe: všade tu sa volá texty.opravy(…, velke=False)
+a texty._typografia(…, verzalky=False); pravidlá pre verzálky starého webu platia len mimo oblastí (build.py).
 D (dáta) = {'firma', 'cennik', 'akcie', 'caste', 'novinky', 'galeria', 'texty', 'k'}: obsah data/*.json a konštanty
 z sprava/kostry/konstanty.json.
 """
@@ -18,8 +20,9 @@ DNI_LD = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'
 
 # ---------- pomocné ----------
 def txt(s):
-    """Text z dát v konečnom tvare: opravy názvov a typografia (to isté, čo urobí write() v build.py)."""
-    return texty._typografia(texty.opravy(s or ''))
+    """Text z dát v konečnom tvare: opravy názvov a typografia (to isté, čo urobí write() v build.py v oblasti správy).
+    Veľké písmená ostávajú, ako sú v údajoch (verzalky=False): text napísal majiteľ v správe."""
+    return texty._typografia(texty.opravy(s or '', velke=False), verzalky=False)
 
 
 def json_py(o, kompakt=False):
@@ -196,9 +199,9 @@ def v_akcii_vm(D, cesta):
 
 def breadcrumb_ld(D, cesta, polozky):
     k = D['k']
-    it = [{"@type": "ListItem", "position": i + 1, "name": texty._typografia(html.unescape(re.sub(r'<[^>]+>', '', texty.opravy(t)))),
+    it = [{"@type": "ListItem", "position": i + 1, "name": texty._typografia(html.unescape(re.sub(r'<[^>]+>', '', texty.opravy(t, velke=False))), verzalky=False),
            "item": k['domena'] + ('' if p == 'index.html' else p)} for i, (p, t) in enumerate(polozky)]
-    return texty.opravy(json_py({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": it}))
+    return texty.opravy(json_py({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": it}), velke=False)
 
 
 # ---------- SEO (meta) ----------
@@ -223,7 +226,7 @@ def kontakt_popis(D):
 def meta_vm(D, cesta):
     t, d = seo(D, cesta)
     a = akcia(D, cesta) if cesta.startswith('akcie/') else (novinka(D, cesta) if cesta.startswith('novinky/') else None)
-    return {'titulok': texty.opravy(t + texty.PRIPONA), 'titulok_og': txt(t + texty.PRIPONA), 'popis': txt(d),
+    return {'titulok': texty.opravy(t + texty.PRIPONA, velke=False), 'titulok_og': txt(t + texty.PRIPONA), 'popis': txt(d),
             'farba': D['k']['farba'], 'noindex': bool(a and not a['viditelna'])}
 
 
@@ -265,7 +268,7 @@ def faq_vm(D):
 def faq_ld(D):
     ld = {"@context": "https://schema.org", "@type": "FAQPage",
           "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for i, t, q, a in caste_odpovede(D)]}
-    return texty.opravy(json_py(ld))
+    return texty.opravy(json_py(ld), velke=False)
 
 
 # ---------- novinky ----------

@@ -250,7 +250,7 @@ OPRAVY = [
     (r'Delap- ohybný kamenný obklad', 'Delap, ohybný kamenný obklad'), (r'Magic floor', 'Magic Floor'),
     (r'Lepidla, omietky', 'Lepidlá, omietky'), (r'splátky Qatro', 'splátky Quatro'), (r'skutočného otieňa', 'skutočného odtieňa'),
     (r'\bTermo[Bb]rik\b', 'TermoBRIK'), (r'\bPORFIX\b', 'Porfix'), (r'\bYTONG\b', 'Ytong'),
-    (r'CITY STONE DESIGN|Citystonedesign', 'City Stone Design'),
+    (r'CITY STONE DESIGN', 'City Stone Design'), (r'Citystonedesign', 'City Stone Design'),
     # superlatívy ako naše tvrdenie preč (FAKTY I-06, I-07, STYL §8; o návrate rozhodne majiteľ), tvrdenia výrobcov
     # len s pripísaním výrobcovi (FAKTY G)
     (r'Najla[a-zšíéj]+ certifikovaný komínový systém na Slovensku', 'Certifikovaný komínový systém'),
@@ -266,10 +266,30 @@ OPRAVY = [
 ODKAZY_OPRAVY = {'http://www.murexin.com/sk/main1': 'https://www.murexin.com/', 'http://www.raven.sk/lang_1/default.aspx': 'https://www.raven.sk/'}
 
 
-def opravy(t):
-    for a, b in OPRAVY: t = re.sub(a, b, t)
+# Opravy, ktoré značku napísanú veľkými písmenami prepíšu na jednotný tvar (starý web písal PORFIX, YTONG). Platia pre
+# staré texty webu; text z údajov správy webu ich vynecháva (opravy(t, velke=False)): čo majiteľ napíše veľkými
+# písmenami, ostane na webe veľkými – rovnako ako pri _verzalky.
+OPRAVY_VELKE = {r'\bPORFIX\b', r'\bYTONG\b', r'CITY STONE DESIGN'}
+
+
+def opravy(t, velke=True):
+    for a, b in OPRAVY:
+        if velke or a not in OPRAVY_VELKE: t = re.sub(a, b, t)
     for a, b in ODKAZY_OPRAVY.items(): t = t.replace(a, b)
     return t
+
+
+_OBLAST = re.compile(r'<!--s:([a-z0-9-]+)-->.*?<!--/s:\1-->', re.S)
+
+
+def opravy_stranky(t):
+    """opravy() na celej stránke (build.py pri zápise). V oblastiach správy webu (<!--s:ID-->…<!--/s:ID-->) je text
+    z údajov: značku, ktorú majiteľ napísal veľkými písmenami, opravy neprepíšu – rovnako ako vykreslenie.txt a PHP."""
+    von = []; poz = 0
+    for m in _OBLAST.finditer(t):
+        von.append(opravy(t[poz:m.start()])); von.append(opravy(m.group(0), velke=False)); poz = m.end()
+    von.append(opravy(t[poz:]))
+    return ''.join(von)
 
 
 # ---------- úprava písania v textoch (zdroj aj naše šablóny) ----------
@@ -362,11 +382,12 @@ SUPER = [(r'(?i)\bv super\s+cenách\b', 'za akciové ceny'), (r'(?i)\bv super\s+
          (r'(?i)\bsuper\s+cen(y|a)\b', 'akciové ceny')]
 
 
-def _typografia(t):
-    """Typografia v jednom textovom úseku (STYL §6)."""
+def _typografia(t, verzalky=True):
+    """Typografia v jednom textovom úseku (STYL §6). verzalky=False: slová napísané veľkými písmenami ostanú, ako sú –
+    text z údajov správy webu (vykreslenie.txt, oblasti <!--s:ID-->), ktorý napísal majiteľ („Omietky KNAUF a WEBER“)."""
     for a, b in PREKLEPY: t = re.sub(a, b, t)
     for a, b in SUPER: t = re.sub(a, lambda m: (b[:1].upper() + b[1:]) if m.group(0)[:1].isupper() and not m.group(0).startswith(('v ', 'V ')) else b, t)
-    t = _verzalky(t)
+    if verzalky: t = _verzalky(t)
     # jednotky: m2, m3 → m², m³; číslo a jednotka s nezlomiteľnou medzerou
     t = re.sub(r'(?<=[\s/\d(])m2(?![\w²])', 'm²', t); t = re.sub(r'(?<=[\s/\d(])m3(?![\w³])', 'm³', t)
     t = re.sub(r'\+\s?(\d+)\s?oC\b', '+\\1\u00a0°C', t)
@@ -405,17 +426,22 @@ _META = re.compile(r'(<meta (?:name="description"|property="og:(?:title|descript
 
 
 def uprav(h):
-    """Úprava písania vo vygenerovanej stránke: len viditeľný text a textové atribúty, nikdy adresy, skripty a štýly."""
+    """Úprava písania vo vygenerovanej stránke: len viditeľný text a textové atribúty, nikdy adresy, skripty a štýly.
+    V oblastiach správy webu (<!--s:ID-->…<!--/s:ID-->) je text z údajov: veľké písmená v ňom ostávajú, ako ich napísal
+    majiteľ (rovnako ako vo vykreslenie.txt a v PHP Typografia::txt), inak by sa stránka z build.py líšila od správy."""
     casti = re.split(r'(<script\b.*?</script>|<style\b.*?</style>|<[^>]+>)', h, flags=re.S)
+    v_oblasti = False
     for i, c in enumerate(casti):
         if not c: continue
         if c.startswith('<'):
+            if c.startswith('<!--s:'): v_oblasti = True
+            elif c.startswith('<!--/s:'): v_oblasti = False
             if c.startswith(('<script', '<style')): continue
-            c = _ATRIBUTY.sub(lambda m: m.group(1) + html.escape(_typografia(html.unescape(m.group(2))), quote=True) + m.group(3), c)
-            c = _META.sub(lambda m: m.group(1) + html.escape(_typografia(html.unescape(m.group(2))), quote=True) + m.group(3), c)
+            c = _ATRIBUTY.sub(lambda m: m.group(1) + html.escape(_typografia(html.unescape(m.group(2)), not v_oblasti), quote=True) + m.group(3), c)
+            c = _META.sub(lambda m: m.group(1) + html.escape(_typografia(html.unescape(m.group(2)), not v_oblasti), quote=True) + m.group(3), c)
             casti[i] = c
         else:
-            casti[i] = _typografia(c)
+            casti[i] = _typografia(c, not v_oblasti)
     h = ''.join(casti)
     # pomlčka aj tam, kde je spojovník medzi tučným názvom a textom za ním (Extracem</strong> - vrecovaný cement)
     h = re.sub(r'(</(?:strong|b|a|span|em)>) - (?=\S)', '\\1 – ', h)

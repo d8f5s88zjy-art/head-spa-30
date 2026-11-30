@@ -701,6 +701,8 @@ Platí pre všetky texty webu (úvod, podstránky, alt texty, titulky, popisy, t
 - **Typografia** (`texty._typografia`, beží automaticky na každej stránke): m², m³, €, „5 %“, pomlčka s medzerami,
   nezlomiteľná medzera medzi číslom a jednotkou, v dátume a za ø, verzálky zdroja na bežné písmo (výnimky `SKRATKY`
   a `MENA`), preklepy zdroja (`PREKLEPY`). Obchodný názov „Ing. Mário Richtárik - Stavebniny“ sa nemení.
+  Verzálky sa prepisujú len v starých textoch webu. Text z údajov správy (oblasti `<!--s:ID-->`) si veľké písmená
+  necháva, ako ich majiteľ napísal – časť Správa webu, „Veľké písmená v textoch zo správy“.
 - **Nadpis H1:** 2 – 7 slov, najviac 45 znakov, na stránke jeden a na webe jedinečný. Kategória = názov kategórie,
   značka = „Značka – čo to je“, akcia = „… v akcii“ (iný ako H1 v katalógu), novinka = výrobok a použitie.
 - **Titulok** najviac 60 znakov vo vzore „… | Stavebniny Richtárik Nitra“ (pred príponou najviac 31 znakov; dlhší build
@@ -1016,6 +1018,45 @@ práve číta IIS, antivírus alebo zálohovanie, nedá nahradiť ani zmazať):
   „Vrátiť na web moje zmeny“ aj každé ďalšie zverejnenie ho nahradí. `Kontakt::nahrad` sa dá opakovať (nový e-mail
   smie obsahovať starý).
 
+**Akcie, ceny, kontroly a zoznam zmien** (od 30. 11. 2026):
+- **Poradie kľúčov nie je zmena** (`Pomocne::zoradene`, `rovnake`): údaje z balíka zapísal Python s kľúčmi v abecednom
+  poradí, správa ich skladá v poradí formulára, takže `json_encode` ani `===` rovnaký obsah nespoznajú. Všade, kde sa
+  porovnávajú objekty údajov, sa porovnáva obsah: tabuľky cien v `Ulohy::akcia` (uloženie akcie bez zmeny cien už
+  tabuľke nezoberie dátum cenníka – predtým dostala „Akciové ceny (zadané dnes)“ a nový cenník s voľbou „Zatiaľ ich
+  skryť“ jej ceny neskryl; nezmenené ceny ostávajú v údajoch do bajtu), texty pre Google, otváracie hodiny a kategórie
+  noviniek v `Rozdiel::vety`, upozornenie po zmene názvu akcie. Ten istý výber tovaru v katalógu v inom poradí tiež nie
+  je zmena (poradie v údajoch ostane, odkazy „Tento tovar v katalógu“ sa nepreusporiadajú).
+- **Zmena len v údajoch** (dátum „Platí do“, úprava skrytej akcie): náhľad povie „Stránky webu sa nezmenia. Zmena sa
+  uloží len v správe.“ a má tlačidlo **Uložiť zmenu** (`Zmena::menaUdaje` – porovnanie konceptu so živými údajmi bez
+  poradia kľúčov a bez počítadiel `verzia`; `Zmena::nahladLenUdaje`). Uloženie ide tou istou cestou ako zverejnenie
+  (záloha, História, Vrátiť), len bez súborov webu. Formulár odoslaný bez zmeny tlačidlo nemá („Na webe by sa nič
+  nezmenilo.“).
+- **Čo sa zmení** (`Rozdiel::vety`): pribudli vety „platí do …“ / „bez dátumu Platí do“, „nový obrázok na karte“ /
+  „na karte bude znova leták“ / „bez obrázka na karte“ a veta, keď sa nad tabuľkou cien zmení nadpis bez zmeny cien
+  (iný nadpis tabuľky alebo poznámka → „zadané …“; potvrdenie cien po novom cenníku → „ceny platia aj podľa cenníka
+  z …“). „Texty pre Google“ sú v zozname len vtedy, keď sa naozaj zmenili. Veta na obrazovke Cenník ráta len viditeľné
+  akcie s cenami z aktuálneho cenníka (len ich sa voľba „Zatiaľ ich skryť“ / „Ceny ostávajú rovnaké“ týka).
+- **Jedinečnosť nadpisov, názvov a popisov pre Google** (`Kontrola::vystup`) ráta aj stránky, ktoré zmena ešte len
+  vytvára: nová akcia s názvom inej viditeľnej akcie sa zastaví hneď v prvom náhľade (predtým prešla a zablokovala až
+  ďalšiu zmenu). Rada hovorí, čo pomôže (`Kontrola::radaRovnake`): pri akcii prepísať pole v časti „Ďalšie nastavenia“
+  alebo jednu z akcií skryť, pri novinke zmeniť názov (krátky popis); „Upraviť ďalej“ otvorí formulár s rozbalenou
+  časťou Ďalšie nastavenia.
+- **Cena s medzerou medzi tisíckami** („1 250“, „1 250,50 €“, aj s pevnou medzerou skopírovanou z cenníka) sa prijme
+  a uloží bez medzery („1250,50 €“, `Ulohy::normalizujCenu`); veta pri odmietnutej cene povie, že slová „od“ a „s DPH“
+  patria do poznámky pod tabuľkou.
+- **Veľké písmená v textoch zo správy**: čo majiteľ napíše veľkými písmenami („Omietky KNAUF a WEBER“, „tvárnice
+  YTONG“), je na webe veľkými. Pravidlo pre verzálky starého webu (`texty._verzalky`, opravy značiek `OPRAVY_VELKE`:
+  PORFIX, YTONG, CITY STONE DESIGN) platí len mimo oblastí správy: `vykreslenie.txt` a všetko vo `vykreslenie.py` volá
+  `texty.opravy(…, velke=False)` a `texty._typografia(…, verzalky=False)`, `build.py` pri zápise stránky v oblastiach
+  `<!--s:ID-->` tiež (`texty.opravy_stranky`, `texty.uprav`), v PHP `Typografia::txt`, `opravy(…, false)`,
+  `typografia(…, false)` (zoznam `opravy_velke` v `sprava/kostry/typografia.json`). Na textoch balíka sa tým nič
+  nemení (v údajoch žiadne také slovo nie je, `build.py` dáva tie isté stránky do bajtu); brána
+  `nastroje/sprava_zhoda.py` to stráži riadkom „veľké písmená z údajov“. Index hľadania `assets/index.json` si jednotný
+  tvar značiek necháva (Ytong, Porfix) v Pythone aj v PHP.
+- Rozpracovaná zmena akcie s cenami, ktorú pred aktualizáciou uložila staršia verzia správy, má chybu „zadané dnes“
+  už v sebe; náhľad to teraz povie vetou „nad cenami bude „Akciové ceny (zadané …)“ namiesto odkazu na cenník“ –
+  takú zmenu treba zahodiť a urobiť znova.
+
 **Inštalácia na Forpsi – len Hosting Linux.** Hosting Windows Forpsi nemá PHP (časť Balík pre Forpsi, F-01), správa
 tam nepôjde. Postup pre laika krok za krokom je v balíku
 `FORPSI=linux` (`NAVOD-FORPSI.pdf`); tu je to isté pre programátora.
@@ -1078,18 +1119,21 @@ skončila, a `noindex`); úplne ju odstráni programátor. Úvod (`index.html`) 
 **Testy správy** (všetky na kópii v `/dev/shm`, nikdy na hostingu ani na repozitári – bez argumentov sa nespustia;
 jednotkové aj e2e testy musia prejsť na kópii balíka s koncami riadkov LF aj na kópii prevedenej na CRLF nástrojom
 `python3 -I sprava/testy/crlf.py <kópia balíka>`, ktorý urobí to isté čo FTP v textovom režime):
-`php sprava/testy/jednotky.php <kópia balíka> <vstupy>` (298 testov: vstupy, šablóny, konce riadkov CRLF, kontrola
+`php sprava/testy/jednotky.php <kópia balíka> <vstupy>` (335 testov: vstupy, šablóny, konce riadkov CRLF, kontrola
 servera na IIS, nahradenie stránky, ochrana priečinka údajov, fotky, PDF, zámky, zálohy,
 prerušený zápis, súbeh, overené vrátenie po zlyhanom zápise (súbor „drží iný proces“ – háčik `Ulozisko::$zamknute`), História
 len s dokončenými zmenami, Vrátiť pri rozpracovanej zmene, nahrávky pri Zahodiť, dve zariadenia naraz, pád po zverejnení,
 balík so starým kontaktom, kódy, heslá, práva súborov pri PHP pod iným používateľom než FTP, oznamy, novinky, galéria, texty, kontakt, grafiky s údajom v obrázku vrátane 3D vizitky
-v päte, ceny a úvod),
-`bash sprava/testy/e2e.sh <snímky>` (Playwright 390 × 844 aj 1440 × 900, 340 kontrol na šírku: celý postup majiteľa
+v päte, ceny a úvod, uloženie akcie bez zmeny cien a nový cenník po ňom, zmena len v údajoch („Platí do“), zoznam zmien,
+rovnaký názov novej akcie a novinky, cena s medzerou medzi tisíckami, veľké písmená v texte z údajov),
+`bash sprava/testy/e2e.sh <snímky>` (Playwright 390 × 844 aj 1440 × 900, 373 kontrol na šírku: celý postup majiteľa
 vrátane kontroly čerstvo nahratého webu, prvej malej zmeny s jednou stránkou v náhľade, náhľadu Úvodu bez zablokovaného
 skriptu, odkazu na web s číslom revízie, novinky, sviatku, fotky v galérii, textu, telefónu, e-mailu a pevnej linky a ich vrátenia, obrázka pridaného do
 albumu grafiky a skrytia všetkých letákov, Vrátiť pri rozpracovanej zmene, dvoch zariadení naraz (druhé okno prehliadača), troch stránok
 z balíka so starým telefónom nahratých cez zmenený web, oznamu po prerušenom zverejnení a webu, ktorý sa nepodarilo vrátiť
-celý, s overením verejných stránok a toho, že obrázky so starými hodinami,
+celý, dátumu „Platí do“ uloženého tlačidlom Uložiť zmenu, úpravy textu akcie s cenami z cenníka (nadpis nad cenami
+ostáva, veľké písmená ostávajú), ceny s medzerou medzi tisíckami, obrázka na karte v zozname zmien a novej akcie
+s rovnakým názvom, s overením verejných stránok a toho, že obrázky so starými hodinami,
 telefónom alebo e-mailom po zmene zmiznú a po vrátení sa vrátia – aj 3D vizitka v päte úvodu, Kontaktu, Dlažieb a 404),
 `bash sprava/testy/bezpecnost.sh`, `python3 sprava/testy/vstupy.py <priečinok>`
 (testovacie súbory). Lokálny server: `php -S 127.0.0.1:<port> -t <kópia> sprava/testy/router.php` (napodobní zákazy

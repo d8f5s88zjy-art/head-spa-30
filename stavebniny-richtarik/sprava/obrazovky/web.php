@@ -49,9 +49,13 @@ function obrazovka_nahlad(): void
     $r = Zmena::priprav();
     $var = $_SESSION['varovania'] ?? []; unset($_SESSION['varovania']);
     $DK = Zmena::sKonstantami($k['data']);
-    $h = '<p class="vela">Zmena: <b>' . Ui::e(implode(', ', $k['popis'])) . '</b>. Zatiaľ nie je na webe.</p>';
+    // zmena, ktorá sa na stránkach webu neprejaví (dátum „Platí do“, úprava skrytej akcie), ale mení údaje, sa dá uložiť:
+    // má vlastné tlačidlo a vždy aspoň jeden riadok v zozname „Čo sa zmení“
+    $lenUdaje = !$r['zmenene'] && Zmena::menaUdaje($k);
+    $h = '<p class="vela">Zmena: <b>' . Ui::e(implode(', ', $k['popis'])) . '</b>. ' . ($lenUdaje ? 'Zatiaľ je len rozpracovaná.' : 'Zatiaľ nie je na webe.') . '</p>';
     // S8: čo presne sa zmení (pred → po), bez otvárania stránok
     $vety = Rozdiel::vety(Zmena::zive(), $k['data']);
+    if ($lenUdaje && !$vety) $vety = ['Nastavenie v správe, ktoré sa na stránkach webu neukazuje'];
     if ($vety) $h .= '<h2>Čo sa zmení</h2><ul class="zmeny">' . implode('', array_map(fn($x) => '<li>' . Ui::e($x) . '</li>', $vety)) . '</ul>';
     foreach ($var as $x) $h .= '<div class="hlaska var">' . Ui::e($x) . '</div>';
     // S2: stará cena ostala v textoch akcie – jedným ťuknutím ju nahradiť všade
@@ -62,10 +66,12 @@ function obrazovka_nahlad(): void
         $h .= '</ul>' . Ui::tlacidlo('nahradit-cenu', 'Nahradiť starú cenu novou všade', 'druhe siroke', [], 'nahlad') . '</div>';
     }
     if ($r['chyby']) {
+        // rada pri rovnakom nadpise alebo textoch pre Google vedie do časti „Ďalšie nastavenia“: „Upraviť ďalej“ ju otvorí rozbalenú
+        if (array_filter($r['chyby'], fn($x) => str_contains($x, '„Ďalšie nastavenia“'))) $_SESSION['otvor_dalsie'] = 1;
         $h .= '<div class="hlaska chyba"><b>Takto sa to nedá zverejniť:</b><ul>' . implode('', array_map(fn($x) => '<li>' . Ui::e($x) . '</li>', $r['chyby'])) . '</ul></div>';
     }
     $html = array_values(array_filter($r['zmenene'], fn($p) => str_ends_with($p, '.html')));
-    if (!$r['zmenene']) $h .= '<div class="hlaska ok">Na webe by sa nič nezmenilo.</div>';
+    if (!$r['zmenene']) $h .= '<div class="hlaska ok">' . ($lenUdaje ? 'Stránky webu sa nezmenia. Zmena sa uloží len v správe.' : 'Na webe by sa nič nezmenilo.') . '</div>';
     else {
         $poradie = array_merge($r['nove'], ['index.html', 'akcie/index.html', 'kontakt.html', 'caste-otazky.html', 'letak.html', 'doprava.html']);
         $hlavne = array_values(array_filter($html, fn($p) => !preg_match('#^(katalog/|404\.html)#', $p)));
@@ -80,11 +86,12 @@ function obrazovka_nahlad(): void
     }
     $h .= '<div class="dole dva">';
     if (!$r['chyby'] && $r['zmenene']) $h .= Ui::tlacidlo('zverejnit', 'Zverejniť na webe', 'hlavne siroke', [], 'nahlad');
+    elseif (!$r['chyby'] && $lenUdaje) $h .= Ui::tlacidlo('zverejnit', 'Uložiť zmenu', 'hlavne siroke', [], 'nahlad');
     // S3: Späť a „Upraviť ďalej“ vedú do formulára, z ktorého zmena prišla
     [$ns, $nq] = Zmena::navrat($k);
     $h .= '<a class="tl druhe" href="' . Ui::e(Ui::url($ns, $nq)) . '">Upraviť ďalej</a>'
         . Ui::tlacidlo('zahodit', 'Zahodiť zmenu', 'nebezpecne', [], 'nahlad', 'Rozpracovaná zmena sa zahodí. Web ostane, ako je. Pokračovať?') . '</div>'
-        . '<p class="pomocka">Zmena ostane uložená, kým ju nezverejníte alebo nezahodíte. Môžete medzitým upraviť aj niečo iné (Domov) a zverejniť všetko naraz.</p>';
+        . '<p class="pomocka">' . ($lenUdaje ? 'Zmena ostane rozpracovaná, kým ju neuložíte alebo nezahodíte.' : 'Zmena ostane uložená, kým ju nezverejníte alebo nezahodíte.') . ' Môžete medzitým upraviť aj niečo iné (Domov) a zverejniť všetko naraz.</p>';
     Ui::stranka('Náhľad zmeny', $h, $ns === '' ? 'domov' : $ns, true, $nq);
 }
 
@@ -108,8 +115,10 @@ function obrazovka_stranka(): void
 
 function akcia_zverejnit(): void
 {
+    $lenUdaje = Zmena::nahladLenUdaje();   // zmena, ktorá nemení žiadnu stránku webu (dátum „Platí do“): uložia sa len údaje
     $e = Zmena::zverejni();
     if ($e) Ui::presmeruj('nahlad', [], $e, 'chyba');
+    if ($lenUdaje) Ui::presmeruj('', [], 'Hotovo. Zmena je uložená. Stránky webu sa nezmenili. Ak ste sa pomýlili, v Histórii ju vrátite jedným ťuknutím.');
     Ui::presmeruj('', [], 'Hotovo. Zmena je na webe. ' . Prostredie::vetaPoZverejneni() . ' Ak ste sa pomýlili, v Histórii ju vrátite jedným ťuknutím.');
 }
 

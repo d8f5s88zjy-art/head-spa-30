@@ -114,6 +114,28 @@ final class Zmena
         return Ulozisko::citajJson(Nastavenie::d('koncept/navrh.json'));
     }
 
+    /** Rozpracovaná zmena mení údaje (bez ohľadu na poradie kľúčov a počítadlá verzií akcií a noviniek, ktoré rastú pri
+     *  každom uložení formulára). Zmena, ktorá sa na stránkach webu neprejaví (dátum „Platí do“, úprava skrytej akcie),
+     *  sa dá uložiť práve vtedy, keď údaje naozaj mení. */
+    public static function menaUdaje(array $k): bool
+    {
+        $zive = self::zive();
+        $bez = function ($d, string $m) {
+            if (is_array($d) && ($m === 'akcie' || $m === 'novinky') && is_array($d[$m] ?? null))
+                foreach ($d[$m] as $i => $x) if (is_array($x)) unset($d[$m][$i]['verzia']);
+            return $d;
+        };
+        foreach (self::MENA as $m) if (!Pomocne::rovnake($bez($k['data'][$m] ?? null, $m), $bez($zive[$m] ?? null, $m))) return true;
+        return false;
+    }
+
+    /** Pripravený náhľad nemení žiadny súbor webu: zverejnenie uloží len údaje (akcia_zverejnit podľa toho volí vetu). */
+    public static function nahladLenUdaje(): bool
+    {
+        $man = Ulozisko::citajJson(Nastavenie::d('staging/navrh.json'));
+        return is_array($man) && empty($man['subory']);
+    }
+
     /** Pracovné údaje: koncept, ak je, inak živé údaje. Zapamätá si, z akého stavu úkon vychádza (zmeneneMedzitym). */
     public static function pracovne(): array
     {

@@ -36,7 +36,10 @@ def pripady():
     data = set(zber([D['akcie'], D['cennik'], D['caste'], D['firma']]))
     navyse = ['CEMENT PORTLAND 42,5 R, VÁPNO A PIESOK', 'Cena 5,- Eur s dph', 'Rozmer 50x25x20 cm, 12m2 a 3m3', 'Super cena!!! Volajte...',
               'Vy aj Vám ponúkame - Vaše', 'TONDACH FIGARO, BOBROVKA', 'dlažba 20 x 10 x 4  ,cena 10.45 €', 'Platí do 31.12.2026 !', '( zátvorka )',
-              'mm2 m3 +5 oC 3kg 4ks', 'Porfix alebo PORFIX a YTONG', 'V SUPER CENÁCH aj v super cene']
+              'mm2 m3 +5 oC 3kg 4ks', 'Porfix alebo PORFIX a YTONG', 'V SUPER CENÁCH aj v super cene',
+              # text, aký napíše majiteľ v správe: značky veľkými písmenami (v texte z údajov ostávajú, vo vykreslení starých textov nie)
+              'Omietky KNAUF a WEBER', 'Na sklade máme omietky WEBER a KNAUF, strešné okná VELUX a FAKRO aj tehly POROTHERM.',
+              'Tehly POROTHERM, tvárnice YTONG, lepidlá BAUMIT a MAPEI. Cement CEMEX a omietky HASIT máme skladom.', 'AKCIA na dlažbu CITY STONE DESIGN']
     for s in sorted(texty_webu) + navyse:
         P['typografia'].append([s, texty._typografia(s)])
     for s in sorted(data) + navyse:
@@ -58,6 +61,32 @@ def pripady():
     P['oblasti'] = oblasti_varianty(D)
     P['asistent'] = asistent_varianty(D)
     return P
+
+
+def velke_pismena(P):
+    """Text z údajov správy napísaný veľkými písmenami ostáva veľkými: vo vykreslení oblasti (vykreslenie.txt) aj po úprave
+    celej stránky pri zápise v build.py (opravy_stranky, texty.uprav) – inak by sa stránka z build.py líšila od správy.
+    Mimo oblastí platí pravidlo starých textov webu ďalej. Vráti (počet kontrol, zoznam chýb)."""
+    import texty
+    from nastroje import vykreslenie as V
+    zle = []; n = 0
+    def over(co, podm):
+        nonlocal n
+        n += 1
+        if not podm: zle.append(co)
+    veta = 'Omietky KNAUF a WEBER, tvárnice YTONG a PORFIX, dlažba CITY STONE DESIGN'
+    over('vykreslenie.txt mení veľké písmená', V.txt(veta) == veta)
+    over('pravidlo starých textov sa zmenilo', texty._typografia(texty.opravy(veta)) == 'Omietky knauf a weber, tvárnice Ytong a Porfix, dlažba City Stone Design')
+    stranka = f'<title>{veta}</title><p>{veta}</p><img alt="{veta}">'
+    v_oblasti = V.oblast('skuska', stranka)
+    po = texty.uprav(texty.opravy_stranky(stranka + v_oblasti + stranka))
+    over('zápis stránky mení veľké písmená v oblasti správy', v_oblasti in po)
+    over('zápis stránky mimo oblasti nepoužil pravidlo starých textov', po.count('<p>Omietky knauf a weber, tvárnice Ytong a Porfix, dlažba City Stone Design</p>') == 2)
+    for oid, c, von, *_ in P['oblasti'][0]:
+        if 'KNAUF' not in von: continue
+        over(f'oblasť {oid} ({c}): text s veľkými písmenami sa pri zápise stránky zmenil', texty.uprav(texty.opravy_stranky(V.oblast(oid, von))) == V.oblast(oid, von))
+        over(f'oblasť {oid} ({c}): veľké písmená sa stratili', not re.search(r'\b(knauf|weber|porotherm|mapei|cemex|Ytong|Porfix|Baumit|Velux)\b', re.sub(r'(?:href|src|srcset|content)="[^"]*(?:/|\.html|\.webp)[^"]*"', '', von)))
+    return n, zle
 
 
 def asistent_varianty(D):
@@ -90,11 +119,12 @@ def oblasti_varianty(D):
     f = {'id': 'f1', 'popis': 'Nová fotka „predajne“ & <skúška>', 'velka': 'img/s/2026/11/foto-1a2b3c4d-1200.webp', 'src': 'img/s/2026/11/foto-1a2b3c4d-1200.webp',
          'w': 1200, 'h': 900, 'pos': '', 'webp': [[600, 'img/s/2026/11/foto-1a2b3c4d-600.webp'], [1200, 'img/s/2026/11/foto-1a2b3c4d-1200.webp']], 'avif': [], 'viditelna': True, 'zdroj': 'sprava'}
     X['galeria']['albumy'][0]['fotky'].insert(0, dict(f)); X['galeria']['albumy'][0]['fotky'][3]['viditelna'] = False
-    nova = {'id': 'nova-novinka', 'stranka': 'novinky/nova-novinka.html', 'zdroj': 'sprava', 'viditelna': True, 'verzia': 1, 'nazov': 'Nová novinka 2026',
-            'popis': 'Krátky popis novej novinky s cenou 4,59 € za vrece.', 'na_uvode': True, 'popis_uvod': None,
+    # názov, popis a text novinky so značkami napísanými veľkými písmenami: na webe ostávajú, ako ich majiteľ napísal
+    nova = {'id': 'nova-novinka', 'stranka': 'novinky/nova-novinka.html', 'zdroj': 'sprava', 'viditelna': True, 'verzia': 1, 'nazov': 'Omietky KNAUF a WEBER',
+            'popis': 'Krátky popis novej novinky s cenou 4,59 € za vrece, tehly POROTHERM a tvárnice YTONG.', 'na_uvode': True, 'popis_uvod': None,
             'karta': {'druh': 'foto', 'src': f['src'], 'w': 1200, 'h': 900}, 'hlavicka': 'zahrada',
-            'seo': {'h1': 'Nová novinka 2026', 'titulok': 'Nová novinka 2026', 'popis': 'Popis pre Google'},
-            'odseky': ['Prvý odsek „s úvodzovkami“ a 25 kg.', 'Druhý odsek.'], 'fotky': [dict(f), dict(f, id='f2', avif=[[600, 'img/s/2026/11/foto-1a2b3c4d-600.avif']])],
+            'seo': {'h1': 'Omietky KNAUF a WEBER', 'titulok': 'Omietky KNAUF a PORFIX', 'popis': 'Popis pre Google: omietky WEBER a tvárnice YTONG'},
+            'odseky': ['Prvý odsek „s úvodzovkami“ a 25 kg.', 'Druhý odsek: lepidlá BAUMIT a MAPEI, cement CEMEX, strešné okná VELUX.'], 'fotky': [dict(f), dict(f, id='f2', avif=[[600, 'img/s/2026/11/foto-1a2b3c4d-600.avif']])],
             'pdf': [{'subor': 'pdf/s/2026/11/letak-1a2b3c4d.pdf', 'text': 'Leták novinky (PDF, 13. 11. 2026)'}]}
     X['novinky']['novinky'].insert(0, nova); X['novinky']['novinky'][2]['viditelna'] = False
     X['novinky']['kategorie']['katalog/dlazby.html'] = ['nova-novinka'] + X['novinky']['kategorie']['katalog/dlazby.html']
@@ -156,9 +186,11 @@ def zhoda():
         r = subprocess.run(['php', os.path.join(ROOT, 'sprava', 'testy', 'zhoda.php'), ROOT, meno], capture_output=True, text=True)
     finally:
         os.unlink(meno)
-    print('zhoda Python = PHP:', ' · '.join(r.stdout.strip().splitlines()))
+    n, zle = velke_pismena(P)
+    print('zhoda Python = PHP:', ' · '.join(r.stdout.strip().splitlines() + [f'veľké písmená z údajov: {n} kontrol, rozdielov {len(zle)}']))
     if r.returncode: print(r.stderr[-3000:])
-    return r.returncode
+    if zle: print('veľké písmená z údajov:\n  ' + '\n  '.join(zle[:10]))
+    return r.returncode or (1 if zle else 0)
 
 
 def referencia(ref):

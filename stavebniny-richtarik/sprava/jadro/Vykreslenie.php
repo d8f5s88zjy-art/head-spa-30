@@ -207,9 +207,9 @@ final class Vykreslenie
         $k = $D['k']; $it = [];
         foreach ($polozky as $i => [$p, $t])
             $it[] = ['@type' => 'ListItem', 'position' => $i + 1,
-                     'name' => Typografia::typografia(html_entity_decode(preg_replace('/<[^>]+>/u', '', Typografia::opravy($t)), ENT_QUOTES | ENT_HTML5, 'UTF-8')),
+                     'name' => Typografia::typografia(html_entity_decode(preg_replace('/<[^>]+>/u', '', Typografia::opravy($t, false)), ENT_QUOTES | ENT_HTML5, 'UTF-8'), false),
                      'item' => $k['domena'] . ($p === 'index.html' ? '' : $p)];
-        return Typografia::opravy(Pomocne::jsonPy(['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => $it]));
+        return Typografia::opravy(Pomocne::jsonPy(['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => $it]), false);
     }
 
     // ---------- SEO ----------
@@ -234,7 +234,7 @@ final class Vykreslenie
         [$t, $d] = self::seo($D, $cesta);
         $a = str_starts_with($cesta, 'akcie/') ? self::akcia($D, $cesta) : (str_starts_with($cesta, 'novinky/') ? self::novinka($D, $cesta) : null);
         $pr = $D['k']['pripona'];
-        return ['titulok' => Typografia::opravy($t . $pr), 'titulok_og' => self::txt($t . $pr), 'popis' => self::txt($d),
+        return ['titulok' => Typografia::opravy($t . $pr, false), 'titulok_og' => self::txt($t . $pr), 'popis' => self::txt($d),
                 'farba' => $D['k']['farba'], 'noindex' => (bool)($a && !$a['viditelna'])];
     }
 
@@ -287,7 +287,7 @@ final class Vykreslenie
     {
         $me = [];
         foreach (self::caste_odpovede($D) as [$i, $t, $q, $a]) $me[] = ['@type' => 'Question', 'name' => $q, 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $a]];
-        return Typografia::opravy(Pomocne::jsonPy(['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => $me]));
+        return Typografia::opravy(Pomocne::jsonPy(['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => $me]), false);
     }
 
     // ---------- novinky ----------

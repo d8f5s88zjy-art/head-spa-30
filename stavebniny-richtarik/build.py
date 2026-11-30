@@ -996,7 +996,8 @@ ZAPISANE = set()   # vygenerované stránky HTML (výpis na konci behu)
 
 def uprav_vystup(path, content):
     """Úpravy celej stránky pred zápisom (opravy názvov, typografia, nadpisy, drážky, rozmery obrázkov)."""
-    if path.endswith(('.html', '.json')): content = opravy(content)
+    if path.endswith('.html'): content = texty.opravy_stranky(content)   # v oblastiach správy bez prepisu značiek z veľkých písmen
+    elif path.endswith('.json'): content = opravy(content)
     if path.endswith('.html'): content = rozmery(drazky(nadpisy(texty.uprav(content))), path)
     return content
 
@@ -1987,6 +1988,7 @@ def zapis_kostry():
     obl = {p: [i for i, _ in V.oblasti_v(open(os.path.join(OUT, p), encoding='utf-8').read())] for p in subory_webu()}
     daj('oblasti.json', json.dumps({p: v for p, v in obl.items() if v}, ensure_ascii=False, indent=1, sort_keys=True) + '\n')
     daj('typografia.json', json.dumps({'opravy': [list(x) for x in texty.OPRAVY], 'odkazy': texty.ODKAZY_OPRAVY,
+        'opravy_velke': sorted(texty.OPRAVY_VELKE),
         'preklepy': [list(x) for x in texty.PREKLEPY], 'super': [list(x) for x in texty.SUPER], 'skratky': sorted(texty.SKRATKY),
         'mena': texty.MENA, 'velke': texty.VELKE, 'male': texty.MALE, 'pripona': texty.PRIPONA, 'doplnky': texty.DOPLNKY},
         ensure_ascii=False, indent=1, sort_keys=True) + '\n')

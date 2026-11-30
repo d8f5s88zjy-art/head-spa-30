@@ -51,6 +51,9 @@ final class Ulohy
     {
         $c = Kontrola::text($c, 40);
         if ($c === '') return null;
+        // tisícky oddelené medzerou alebo pevnou medzerou („1 250“, „1 250,50 €“, aj skopírované z cenníka): číslo sa uloží bez nej
+        $c = preg_replace_callback('/^\d{1,3}(?:[ \x{a0}\x{202f}]\d{3})+(?!\d)/u', fn($m) => preg_replace('/\D/u', '', $m[0]), $c);
+        $c = trim(str_replace(["\u{a0}", "\u{202f}"], ' ', $c));
         $c = preg_replace('/(\d)\.(\d)/', '$1,$2', $c);
         $c = preg_replace('/\s*(eur|EUR|Eur)\b/u', ' €', $c);
         if (preg_match('/^\d{1,6}(,\d{1,2})?$/', $c)) $c .= ' €';
@@ -128,7 +131,7 @@ final class Ulohy
                 if ($pol === '' && trim($cena) === '') continue;
                 if ($e = Kontrola::chybaTextu($pol, 'Výrobok', 2, 100)) return [$D, $e, [], $id];
                 $c = self::normalizujCenu($cena);
-                if ($c === null) return [$D, 'Cenu pri „' . $pol . '“ napíšte ako číslo a jednotku, napríklad 4,42 €/vrece.', [], $id];
+                if ($c === null) return [$D, 'Cenu pri „' . $pol . '“ napíšte len ako číslo a jednotku, napríklad 4,42 €/vrece alebo 1 250 €. Slová ako „od“ alebo „s DPH“ napíšte do poznámky pod tabuľkou.', [], $id];
                 $riadky[] = [$pol, $c];
             }
             $nadpis = Kontrola::text($t['nadpis'] ?? '', 120);
@@ -138,7 +141,12 @@ final class Ulohy
             if ($pozn !== '' && ($e = Kontrola::chybaTextu($pozn, 'Poznámka', 2, 300))) return [$D, $e, [], $id];
             $tab[] = ['nadpis' => $nadpis !== '' ? $nadpis : 'Ceny akcie', 'riadky' => $riadky, 'poznamka' => $pozn];
         }
-        $ceny_zmenene = json_encode($tab) !== json_encode($a['ceny']);
+        // Zmenili sa ceny? Porovnáva sa obsah tabuliek (nadpis, riadky, poznámka), nie poradie kľúčov: údaje z balíka ich majú
+        // v abecednom poradí, formulár nie, a json_encode by preto hlásil zmenu pri každom uložení akcie (tabuľka by dostala
+        // „zadané dnes“ namiesto dátumu cenníka a nový cenník by jej ceny už neskryl).
+        $tvar = fn(array $c) => array_map(fn($t) => [(string)($t['nadpis'] ?? ''), array_map(fn($r) => [(string)($r[0] ?? ''), (string)($r[1] ?? '')], array_values((array)($t['riadky'] ?? []))), (string)($t['poznamka'] ?? '')], array_values($c));
+        $ceny_zmenene = $tvar($tab) !== $tvar((array)$a['ceny']);
+        if (!$ceny_zmenene) $tab = $a['ceny'];   // nezmenené ceny ostanú v údajoch do bajtu, ako boli
         // stará cena v texte: náhľad ponúkne jedným ťuknutím nahradiť ju všade (S2); na fotke letáku ju správa nezmení
         $nahrady = [];
         if ($stara && $ceny_zmenene) {
@@ -159,6 +167,8 @@ final class Ulohy
         }
         // katalóg
         $kat = array_values(array_filter((array)($post['katalog'] ?? []), fn($k) => is_string($k) && isset($K['nazvy'][$k])));
+        // ten istý výber v inom poradí (formulár ho posiela v poradí katalógu, údaje ho môžu mať inak) nie je zmena
+        if ($stara && !array_diff($kat, (array)$a['katalog']) && !array_diff((array)$a['katalog'], $kat)) $kat = $a['katalog'];
         // na úvode
         $na_uvode = !empty($post['na_uvode']);
         // hlavička
@@ -186,8 +196,9 @@ final class Ulohy
             $seo = ['h1' => $h1, 'titulok' => $t, 'popis' => $p];
         } else $seo = ['h1' => $seo_h1, 'titulok' => $seo_t, 'popis' => $seo_p];
         foreach (['h1' => 'Nadpis', 'titulok' => 'Názov pre Google', 'popis' => 'Popis pre Google'] as $k => $n) if ($e = Kontrola::chybaTextu($seo[$k], $n, 2, 160)) return [$D, $e, [], $id];
-        if ($ch = Seo::chyby($seo['titulok'], Typografia::txt($seo['h1']), Typografia::txt($seo['popis']))) return [$D, implode(' ', $ch) . ' Upravte to v časti „Pre Google“.', [], $id];
-        if ($stara && $stara['nazov'] !== $nazov && $seo === $stara['seo']) $var[] = 'Zmenili ste názov akcie. Skontrolujte v časti „Pre Google“, či nadpis a popis sedia.';
+        if ($ch = Seo::chyby($seo['titulok'], Typografia::txt($seo['h1']), Typografia::txt($seo['popis']))) return [$D, implode(' ', $ch) . ' Upravte to v časti „Ďalšie nastavenia“.', [], $id];
+        // (porovnanie bez ohľadu na poradie kľúčov: pri akcii z balíka by inak upozornenie nikdy neprišlo)
+        if ($stara && $stara['nazov'] !== $nazov && Pomocne::rovnake($seo, $stara['seo'])) $var[] = 'Zmenili ste názov akcie. Nadpis stránky a texty pre Google ostali pôvodné. Skontrolujte ich v časti „Ďalšie nastavenia“.';
         // leták – fotka a PDF (až po kontrole textov, aby sa pri chybe v texte súbory nenahrávali zbytočne)
         // obrázok na karte: fotka tovaru (nahlad.foto) má prednosť pred miniatúrou letáku – nový ani zmazaný leták ju nemení
         $foto = !empty($a['nahlad']['foto']);

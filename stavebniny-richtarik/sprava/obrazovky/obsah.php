@@ -199,15 +199,17 @@ function obrazovka_cennik(): void
 {
     $D = Zmena::pracovne();
     $c = Vykreslenie::cennik_aktualny($D);
-    $sCenami = count(array_filter($D['akcie']['akcie'], fn($a) => $a['ceny'] && $a['viditelna']));
+    // len akcie, ktorých tabuľka cien je z aktuálneho cenníka: len ich sa voľba nižšie týka (Ulohy::cennik); ceny zo
+    // staršieho cenníka sa už neukazujú a ceny zadané v správe pri novom cenníku ostávajú
+    $sCenami = count(array_filter($D['akcie']['akcie'], fn($a) => $a['ceny'] && $a['viditelna'] && empty($a['ceny_zadane']) && ($a['cennik'] ?? null) === $D['cennik']['aktualny']));
     $h = '<p class="vela">Aktuálny cenník akcií: <a href="../' . Ui::e($c['pdf']) . '" target="_blank" rel="noopener">z ' . Ui::e($c['datum']) . ' (' . Ui::e(Vykreslenie::strany((int)$c['strany'])) . ')</a>.</p>'
        . '<form method="post" action="index.php?s=cennik" enctype="multipart/form-data">' . Ui::csrf() . '<input type="hidden" name="a" value="cennik"><h2>Nahrať nový cenník akcií</h2>'
        . '<label class="pole subor"><span>Cenník v PDF</span><input type="file" name="cennik_pdf" accept="application/pdf,.pdf" required></label>'
        . '<label class="pole"><span>Dátum cenníka</span><input type="date" name="datum" value="' . Ui::e(date('Y-m-d')) . '" required></label>'
        . '<label class="pole"><span>Počet strán (nepovinné)</span><input type="number" name="strany" min="1" max="200" inputmode="numeric" placeholder="zistí sa z PDF"></label>'
-       . '<fieldset class="pole"><legend>Ceny v tabuľkách pri ' . $sCenami . ' akciách sú z cenníka z ' . Ui::e($c['datum']) . '. Čo s nimi?</legend>'
+       . (!$sCenami ? '' : '<fieldset class="pole"><legend>' . Ui::pocet($sCenami, 'Ceny v tabuľke pri %d akcii', 'Ceny v tabuľkách pri %d akciách', 'Ceny v tabuľkách pri %d akciách') . ' sú z cenníka z ' . Ui::e($c['datum']) . '. Čo s nimi?</legend>'
        . '<label class="prepinac"><input type="radio" name="tabulky" value="skryt" checked> <span><b>Zatiaľ ich skryť</b> – na webe bude namiesto tabuľky odkaz na nový cenník. Ceny potom potvrdíte pri každej akcii.</span></label>'
-       . '<label class="prepinac"><input type="radio" name="tabulky" value="platia"> <span><b>Ceny ostávajú rovnaké</b> – tabuľky sa ukážu s dátumom nového cenníka.</span></label></fieldset>'
+       . '<label class="prepinac"><input type="radio" name="tabulky" value="platia"> <span><b>Ceny ostávajú rovnaké</b> – tabuľky sa ukážu s dátumom nového cenníka.</span></label></fieldset>')
        . '<div class="dole"><button class="tl hlavne siroke" type="submit">Pozrieť náhľad</button></div></form>';
     $h .= '<h2>Letáky na stránke Akcie</h2><ul class="zoznam">';
     foreach ($D['cennik']['stare_letaky'] as $i => $l)

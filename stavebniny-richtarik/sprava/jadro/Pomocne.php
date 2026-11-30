@@ -120,6 +120,25 @@ final class Pomocne
         return self::crlf($vzor) ? str_replace("\n", "\r\n", str_replace("\r\n", "\n", $t)) : $t;
     }
 
+    // ---------- porovnanie údajov ----------
+    // Údaje z balíka zapísal Python s kľúčmi v abecednom poradí, správa ich skladá v poradí formulára. Rovnaký obsah
+    // v inom poradí kľúčov nie je zmena (json_encode ani === to nerozlíšia); poradie položiek zoznamu zmena je.
+
+    /** Hodnota z JSON s kľúčmi objektov v abecednom poradí (zoznamy si poradie nechajú). */
+    public static function zoradene($v)
+    {
+        if (!is_array($v)) return $v;
+        foreach ($v as $k => $x) $v[$k] = self::zoradene($x);
+        if (!array_is_list($v)) ksort($v, SORT_STRING);
+        return $v;
+    }
+
+    /** Dve hodnoty z JSON majú rovnaký obsah bez ohľadu na poradie kľúčov. */
+    public static function rovnake($a, $b): bool
+    {
+        return self::zoradene($a) === self::zoradene($b);
+    }
+
     /** Pravdivosť ako v Pythone pre hodnoty z JSON. */
     public static function pravda($v): bool
     {

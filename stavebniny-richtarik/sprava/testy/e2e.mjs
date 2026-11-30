@@ -5,7 +5,8 @@
 // skrytie akcie, nový leták PDF, krok späť, novinka, sviatok, fotka v galérii, text, telefón, e-mail a pevná linka
 // s vrátením, obrázok do albumu grafiky, skrytie všetkých letákov, odhlásenie. K tomu: Vrátiť pri rozpracovanej zmene,
 // dve zariadenia naraz, balík so starým telefónom nahratý cez zmenený web, oznam po prerušenom zverejnení a web, ktorý
-// sa nepodarilo vrátiť celý. Po každom úkone overí verejnú stránku,
+// sa nepodarilo vrátiť celý, zmena len v údajoch (dátum „Platí do“ a tlačidlo Uložiť zmenu), úprava akcie s cenami
+// z cenníka, cena s medzerou medzi tisíckami, obrázok na karte, nová akcia s rovnakým názvom. Po každom úkone overí verejnú stránku,
 // hľadanie a sitemap a že verejné stránky nemajú žiadny kód správy. Na každej obrazovke: bez vodorovného posúvania, polia ≥ 16 px,
 // ťukacie plochy ≥ 48 px, bez chýb v konzole, bez anglických slov.
 import { createRequire } from 'module';
@@ -598,6 +599,70 @@ try {
   fs.rmSync(`${DATA}/zurnal.json`, { force: true });
   await s.goto(URL + 'sprava/');
   t('nevrátený web: keď prekážka zmizne, upozornenie odíde', (await s.locator('.hlaska.chyba').count()) === 0 && (await s.locator('.stav.ok').count()) === 1);
+
+  // ---------- 8k. akcie a ceny: zmena len v údajoch, tabuľka cien z cenníka, zoznam zmien, rovnaký názov, veľké písmená ----------
+  // dátum „Platí do“ sa na webe neukazuje: zmena sa dá uložiť vlastným tlačidlom a zoznam „Čo sa zmení“ ju pomenuje
+  await s.goto(URL + 'sprava/index.php?s=akcia&id=ytong');
+  await s.locator('input[name=plati_do]').fill('2031-12-31');
+  await tuk('button:has-text("Pozrieť náhľad")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+  { const zm = (await s.locator('.zmeny').count()) ? nb(await s.locator('.zmeny').innerText()) : '', hl = (await s.locator('.hlaska.ok').allInnerTexts()).join(' ');
+    t('len dátum Platí do: zoznam „Čo sa zmení“ ho pomenuje a nič iné (žiadne texty pre Google)', zm.trim() === 'Akcia „Ytong“: platí do 31. 12. 2031', zm);
+    t('len dátum Platí do: náhľad povie, že stránky webu sa nezmenia, a ponúkne Uložiť zmenu', hl.includes('Stránky webu sa nezmenia') && (await s.locator('button:has-text("Uložiť zmenu")').count()) === 1 && (await s.locator('button:has-text("Zverejniť na webe")').count()) === 0, hl); }
+  await obrazovka('nahlad-len-udaje');
+  if (await s.locator('button:has-text("Uložiť zmenu")').count()) { await tuk('button:has-text("Uložiť zmenu")'); await s.waitForLoadState('domcontentloaded'); }
+  t('len dátum Platí do: uložené, nič nezostalo rozpracované', (await s.locator('.hlaska.ok').allInnerTexts()).join(' ').includes('Zmena je uložená') && (await s.locator('.stav.ok').count()) === 1, (await s.locator('.hlaska').allInnerTexts()).join(' | ').slice(0, 200));
+  await s.goto(URL + 'sprava/index.php?s=akcia&id=ytong');
+  t('len dátum Platí do: formulár akcie ho po uložení ukazuje', (await s.locator('input[name=plati_do]').inputValue()) === '2031-12-31');
+  if (await s.locator('.stav.cak').count()) { await s.goto(URL + 'sprava/index.php?s=nahlad'); await tuk('button:has-text("Zahodiť zmenu")'); await s.waitForSelector('.dlazdice'); }
+  // úprava textu akcie s cenami z cenníka: nad tabuľkou ostáva odkaz na cenník (nie „zadané dnes“); text s veľkými písmenami ostáva
+  await s.goto(URL + 'sprava/index.php?s=akcia&id=komin-qatro');
+  await pis('textarea[name=karta]', 'Komínový systém STADREKO Qatro a tvárnice KNAUF za akciové ceny priamo zo skladu v Nitre.');
+  await tuk('button:has-text("Pozrieť náhľad")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+  { const zm = nb(await s.locator('.zmeny').innerText()), var_ = (await s.locator('.hlaska.var').allInnerTexts()).join(' ');
+    t('úprava textu akcie: v zozname zmien je len text (žiadne texty pre Google) a žiadne upozornenie na cenu na letáku', zm.includes('Text akcie „Komín Stadreko“') && !zm.includes('texty pre Google') && !var_.includes('fotke letáku'), zm + ' | ' + var_); }
+  await zverejni('akcia-len-text');
+  v = await verejna('akcie/komin-qatro.html');
+  { const x = nb(v.text.replace(/&nbsp;/g, ' '));
+    t('úprava textu akcie: nad cenami ostal odkaz na cenník z 28. 1. 2026, nie „zadané dnes“', />Cenník akcií z 28\. 1\. 2026 \(PDF\)<\/a>/.test(x) && !x.includes('Akciové ceny (zadané'), (x.match(/<h2 class="sh rv" id="ceny-[^]*?<\/h2>/) || [''])[0].slice(0, 200));
+    t('text napísaný veľkými písmenami je na webe veľkými (stránka akcie aj karta na Akciách)', x.includes('Komínový systém STADREKO Qatro a tvárnice KNAUF za akciové ceny')
+      && nb((await verejna('akcie/index.html')).text).includes('Komínový systém STADREKO Qatro a tvárnice KNAUF za akciové ceny'), (x.match(/<p class=lede>[^<]*/) || [''])[0]); }
+  // cena s medzerou medzi tisíckami a nový obrázok na karte akcie; veta na Cenníku ráta len akcie s cenami z aktuálneho cenníka
+  await s.goto(URL + 'sprava/index.php?s=akcia&id=skusobna-akcia-osb');
+  await pis('input[name="ceny[0][r][0][cena]"]', '1 250,50 €/paleta');
+  await s.locator('input[name=karta_foto]').setInputFiles(`${VST}/letak.jpg`);
+  await tuk('button:has-text("Pozrieť náhľad")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
+  { const chyba = (await s.locator('.hlaska.chyba').allInnerTexts()).join(' '), zm = (await s.locator('.zmeny').count()) ? nb(await s.locator('.zmeny').innerText()) : '';
+    t('cena „1 250,50 €/paleta“ s medzerou medzi tisíckami sa prijme', chyba === '' && zm.includes('→ 1250,50 €/paleta'), chyba + zm);
+    t('nový obrázok na karte akcie je v zozname „Čo sa zmení“', zm.includes('Akcia „Skúšobná akcia OSB“: nový obrázok na karte') && !zm.includes('texty pre Google'), zm); }
+  await zverejni('akcia-cena-obrazok');
+  t('cena s medzerou medzi tisíckami je na webe', nb((await verejna(nova)).text).includes('<td>OSB doska 12 mm</td><td>1250,50 €/paleta</td>') && /class="thumb foto" src="\.\.\/img\/s\//.test((await verejna('akcie/index.html')).text));
+  await s.goto(URL + 'sprava/index.php?s=cennik');
+  { const leg = nb(await s.locator('fieldset.pole legend').first().innerText());
+    t('Cenník: veta ráta len akcie s cenami z aktuálneho cenníka (10, bez cien zadaných v správe)', leg.includes('pri 10 akciách sú z cenníka z 28. 1. 2026'), leg); }
+  // nová akcia s názvom, aký už má iná viditeľná akcia: chyba hneď v prvom náhľade, rada vedie do časti Ďalšie nastavenia
+  await s.goto(URL + 'sprava/index.php?s=akcia&id=nova');
+  await pis('input[name=nazov]', 'Ytong');
+  await pis('textarea[name=karta]', 'Nový leták na pórobetónové tvárnice a preklady, ceny s DPH do vypredania zásob.');
+  await tuk('button:has-text("Pozrieť náhľad")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+  { const ch = (await s.locator('.hlaska.chyba').allInnerTexts()).join(' ');
+    t('rovnaký názov akcie: chyba už pri vytvorení, s radou, čo pomôže', ch.includes('Rovnaký nadpis „Ytong v akcii“') && ch.includes('„Ďalšie nastavenia“') && ch.includes('pole „Nadpis stránky“') && !ch.includes('Zmeňte názov.')
+      && (await s.locator('button:has-text("Zverejniť na webe")').count()) === 0, ch.slice(0, 300)); }
+  await obrazovka('nahlad-rovnaky-nazov');
+  await tuk('a:has-text("Upraviť ďalej")');
+  await s.waitForSelector('input[name=seo_h1]');
+  t('rovnaký názov akcie: Upraviť ďalej otvorí formulár s rozbalenou časťou Ďalšie nastavenia', await s.locator('details.dalsie-nast').evaluate((d) => d.open) && (await s.locator('input[name=seo_h1]').inputValue()) === 'Ytong v akcii');
+  await pis('input[name=seo_h1]', 'Ytong nový leták v akcii');
+  await pis('input[name=seo_titulok]', 'Ytong nový leták v akcii');
+  await tuk('button:has-text("Pozrieť náhľad")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+  t('rovnaký názov akcie: po prepísaní polí podľa rady sa dá zverejniť', (await s.locator('.hlaska.chyba').count()) === 0 && (await s.locator('button:has-text("Zverejniť na webe")').count()) === 1, (await s.locator('.hlaska.chyba').allInnerTexts()).join(' ').slice(0, 300));
+  await tuk('button:has-text("Zahodiť zmenu")');
+  await s.waitForSelector('.dlazdice');
+  t('po skúškach akcií nič nezostalo rozpracované', (await s.locator('.stav.ok').count()) === 1);
 
   // ---------- 9. ostatné obrazovky ----------
   for (const [odkaz, meno] of [['Nastavenia', 'nastavenia'], ['Pomoc', 'pomoc']]) {

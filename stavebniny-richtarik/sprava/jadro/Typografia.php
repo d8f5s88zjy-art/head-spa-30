@@ -24,22 +24,27 @@ final class Typografia
         return '/' . str_replace('/', '\/', $vzor) . '/u';
     }
 
-    /** texty.opravy */
-    public static function opravy(string $t): string
+    /** texty.opravy; $velke = false vynechá opravy, ktoré značku napísanú veľkými písmenami prepíšu na jednotný tvar
+     *  (PORFIX → Porfix, zoznam opravy_velke): text z údajov správy si veľké písmená necháva. */
+    public static function opravy(string $t, bool $velke = true): string
     {
-        foreach (self::p()['opravy'] as [$a, $b]) $t = preg_replace(self::re($a), $b, $t);
+        $bez = $velke ? [] : array_flip(self::p()['opravy_velke'] ?? []);
+        foreach (self::p()['opravy'] as [$a, $b]) if (!isset($bez[$a])) $t = preg_replace(self::re($a), $b, $t);
         foreach (self::p()['odkazy'] as $a => $b) $t = str_replace($a, $b, $t);
         return $t;
     }
 
-    /** Text z dát v konečnom tvare (vykreslenie.txt). */
+    /** Text z dát v konečnom tvare (vykreslenie.txt). Veľké písmená ostávajú, ako sú v údajoch: prepis slov napísaných
+     *  veľkými písmenami (verzalky, opravy značiek PORFIX a YTONG) je pravidlo pre staré texty webu, nie pre text, ktorý
+     *  napísal majiteľ v správe („Omietky KNAUF a WEBER“ nesmie byť na webe „Omietky knauf a weber“). To isté platí pre
+     *  všetko, čo skladá Vykreslenie.php: opravy(…, false) a typografia(…, false). */
     public static function txt(?string $s): string
     {
-        return self::typografia(self::opravy($s ?? ''));
+        return self::typografia(self::opravy($s ?? '', false), false);
     }
 
-    /** texty._typografia */
-    public static function typografia(string $t): string
+    /** texty._typografia; $verzalky = false nechá slová z veľkých písmen tak, ako sú (text z údajov správy). */
+    public static function typografia(string $t, bool $verzalky = true): string
     {
         $P = self::p();
         $NB = self::NB;
@@ -54,7 +59,7 @@ final class Typografia
                 return $b;
             }, $t);
         }
-        $t = self::verzalky($t);
+        if ($verzalky) $t = self::verzalky($t);
         $t = preg_replace('/(?<=[\s\/\d(])m2(?![\w²])/u', 'm²', $t);
         $t = preg_replace('/(?<=[\s\/\d(])m3(?![\w³])/u', 'm³', $t);
         $t = preg_replace('/\+\s?(\d+)\s?oC\b/u', '+${1}' . $NB . '°C', $t);
