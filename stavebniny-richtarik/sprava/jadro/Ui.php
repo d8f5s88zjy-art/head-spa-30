@@ -12,6 +12,13 @@ final class Ui
         return 'index.php' . ($q ? '?' . http_build_query($q) : '');
     }
 
+    /** Odkaz zo správy na verejnú stránku webu. Číslo revízie údajov v adrese (?v=…) obíde pamäť prehliadača: po zverejnení
+     *  majiteľ hneď vidí novú stránku, aj keď server neposiela hlavičky kešu (IIS). Server časť za otáznikom ignoruje. */
+    public static function web(string $cesta): string
+    {
+        return '../' . $cesta . '?v=' . (int)(Ulozisko::citajJson(Nastavenie::d('data/verzia.json'), [])['revizia'] ?? 0);
+    }
+
     public static function presmeruj(string $s = '', array $q = [], ?string $sprava = null, string $druh = 'ok'): void
     {
         if ($sprava !== null) $_SESSION['sprava'] = [$druh, $sprava];
@@ -48,6 +55,8 @@ final class Ui
 
     public static function stranka(string $titulok, string $obsah, string $spat = 'domov', bool $prihlaseny = true, array $spatQ = []): void
     {
+        // manifest správy je assets/manifest.json: súbory .json podáva každý server, pre príponu .webmanifest IIS nemá typ
+        // a vrátil by 404 (rovnaký obsah ostáva aj v assets/manifest.webmanifest pre skratky pridané na plochu skôr)
         Pristup::hlavicky();
         header('Content-Type: text/html; charset=utf-8');
         $v = self::verziaAssetov();
@@ -57,7 +66,7 @@ final class Ui
             : '<header class="hore"><span class="meno">Správa webu Stavebniny Richtárik</span></header>';
         echo '<!doctype html><html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
            . '<meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#1c1a1b"><title>' . self::e($titulok) . ' – správa webu</title>'
-           . '<link rel="manifest" href="assets/manifest.webmanifest"><link rel="icon" href="assets/ikona-192.png">'
+           . '<link rel="manifest" href="assets/manifest.json"><link rel="icon" href="assets/ikona-192.png">'
            . '<link rel="stylesheet" href="assets/sprava.css?v=' . $v . '"><script src="assets/sprava.js?v=' . $v . '" defer></script></head><body>'
            . $hore . '<main id="obsah"><h1>' . self::e($titulok) . '</h1>' . self::flash() . $obsah . '</main></body></html>';
         exit;
@@ -92,4 +101,15 @@ final class Ui
     }
 
     public static function datumCas(int $t): string { return date('j. n. Y H:i', $t); }
+
+    /** Odtlačky vložených skriptov stránky pre hlavičku CSP náhľadu. Prehliadač ráta odtlačok z textu skriptu po tom, čo
+     *  pri čítaní HTML zmení konce riadkov CRLF aj CR na LF, preto sa tu ráta z toho istého textu (stránka nahratá cez
+     *  FTP v textovom režime má CRLF). */
+    public static function odtlackySkriptov(string $html): array
+    {
+        $hashe = [];
+        preg_match_all('#<script(?![^>]*\bsrc=)(?![^>]*type="application/ld\+json")[^>]*>(.*?)</script>#s', $html, $m);
+        foreach ($m[1] as $s) $hashe[] = "'sha256-" . base64_encode(hash('sha256', str_replace(["\r\n", "\r"], "\n", $s), true)) . "'";
+        return array_values(array_unique($hashe));
+    }
 }

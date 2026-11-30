@@ -38,7 +38,7 @@ function obrazovka_domov(): void
        . $dlazdica('historia', 'História a Vrátiť späť', 'Čo sa kedy zmenilo')
        . $dlazdica('nastavenia', 'Nastavenia', 'Heslo, zapamätané zariadenia, záloha')
        . $dlazdica('pomoc', 'Pomoc', 'Návod krok za krokom') . '</nav>'
-       . '<p class="odkazy"><a href="../index.html" target="_blank" rel="noopener">Otvoriť web ↗</a></p>';
+       . '<p class="odkazy"><a href="' . Ui::e(Ui::web('index.html')) . '" target="_blank" rel="noopener">Otvoriť web ↗</a></p>';
     Ui::stranka('Správa webu', $h);
 }
 
@@ -100,10 +100,7 @@ function obrazovka_stranka(): void
     $t = preg_replace('#<head>#', '<head><base href="' . Ui::e($base) . '">', $t, 1);
     $t = preg_replace('#(<body[^>]*>)#', '$1' . $pas, $t, 1);
     $t = str_replace(' data-asistent="ukazka"', '', $t);
-    $hashe = [];
-    preg_match_all('#<script(?![^>]*\bsrc=)(?![^>]*type="application/ld\+json")[^>]*>(.*?)</script>#s', $t, $m);
-    foreach ($m[1] as $s) $hashe[] = "'sha256-" . base64_encode(hash('sha256', $s, true)) . "'";
-    Pristup::hlavicky("default-src 'self'; img-src 'self' data: blob:; script-src 'self' " . implode(' ', array_unique($hashe)) . "; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'");
+    Pristup::hlavicky("default-src 'self'; img-src 'self' data: blob:; script-src 'self' " . implode(' ', Ui::odtlackySkriptov($t)) . "; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'");
     header('Content-Type: text/html; charset=utf-8');
     echo $t;
     exit;
@@ -113,7 +110,7 @@ function akcia_zverejnit(): void
 {
     $e = Zmena::zverejni();
     if ($e) Ui::presmeruj('nahlad', [], $e, 'chyba');
-    Ui::presmeruj('', [], 'Hotovo. Zmena je na webe. Zákazníci ju uvidia najneskôr o 10 minút. Ak ste sa pomýlili, v Histórii ju vrátite jedným ťuknutím.');
+    Ui::presmeruj('', [], 'Hotovo. Zmena je na webe. ' . Prostredie::vetaPoZverejneni() . ' Ak ste sa pomýlili, v Histórii ju vrátite jedným ťuknutím.');
 }
 
 function obrazovka_historia(): void

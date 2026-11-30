@@ -202,7 +202,11 @@ final class Zmena
             $t = $vystup[$p] ?? (string)file_get_contents(Nastavenie::w($p));
             try { $n = str_ends_with($p, '.md') ? Vykreslenie::asistent_znalosti($DK, $t) : (str_ends_with($p, '.js') ? Vykreslenie::asistent_js($DK, $t) : Vykreslenie::asistent_otazky($DK, $t)); }
             catch (Throwable $e) { Dennik::chyba($e); continue; }
-            if ($n !== (is_file(Nastavenie::w($p)) ? file_get_contents(Nastavenie::w($p)) : null)) $vystup[$p] = $n; else unset($vystup[$p]);
+            // rozdiel len v znakoch CR (súbor nahratý cez FTP s koncami CRLF) nie je zmena; znova zložený JSON dostane konce riadkov súboru
+            $zivy = is_file(Nastavenie::w($p)) ? (string)file_get_contents(Nastavenie::w($p)) : null;
+            if ($zivy === null) $vystup[$p] = $n;
+            elseif (Pomocne::bezCr($n) !== Pomocne::bezCr($zivy)) $vystup[$p] = str_ends_with($p, '.json') ? Pomocne::konceAko($n, $zivy) : $n;
+            else unset($vystup[$p]);
         }
         // index hľadania a sitemap z celého webu (staging + živé súbory)
         $citaj = fn($p) => $vystup[$p] ?? (is_file(Nastavenie::w($p)) ? file_get_contents(Nastavenie::w($p)) : '');
@@ -214,10 +218,14 @@ final class Zmena
         foreach ($D['akcie']['akcie'] as $a) if ($a['stranka'] && $a['viditelna']) $stranky[$a['stranka']] = $sm[$a['stranka']] ?? $dnes;
         foreach ($D['novinky']['novinky'] as $n) if ($n['viditelna']) $stranky[$n['stranka']] = $sm[$n['stranka']] ?? $dnes;
         foreach (array_keys($vystup) as $p) if (isset($stranky[$p])) $stranky[$p] = $dnes;
+        // index a sitemap sa skladajú celé: súbor, ktorý sa líši len koncami riadkov (CRLF po nahratí cez FTP), sa neprepíše;
+        // zmenený si svoje konce riadkov nechá, takže sa v ňom zmení len to, čo sa naozaj zmenilo (napr. dátum jednej stránky)
         $index = self::index(array_keys($stranky), $citaj, $DK['k']);
-        if ($index !== (string)@file_get_contents(Nastavenie::w('assets/index.json'))) $vystup['assets/index.json'] = $index;
+        $zivy = (string)@file_get_contents(Nastavenie::w('assets/index.json'));
+        if (Pomocne::bezCr($index) !== Pomocne::bezCr($zivy)) $vystup['assets/index.json'] = Pomocne::konceAko($index, $zivy);
         $smx = Sitemap::zostav($stranky, $domena);
-        if ($smx !== (string)@file_get_contents(Nastavenie::w('sitemap.xml'))) $vystup['sitemap.xml'] = $smx;
+        $zivy = (string)@file_get_contents(Nastavenie::w('sitemap.xml'));
+        if (Pomocne::bezCr($smx) !== Pomocne::bezCr($zivy)) $vystup['sitemap.xml'] = Pomocne::konceAko($smx, $zivy);
         [$chyby, $varovania] = Kontrola::vystup($vystup, $nove, $citaj, $DK);
         // staging
         $st = Nastavenie::d('staging');

@@ -938,8 +938,50 @@ atribúte) a `zhoda Python = PHP` (`nastroje/sprava_zhoda.py`: všetky oblasti, 
 šablóny, popisy, 75 záznamov hľadania – 0 rozdielov; bez `php` v PATH len upozornenie). `python3
 nastroje/sprava_zhoda.py --referencia <starý výstup>` overí, že web bez značiek je bajtovo ako predtým.
 
+**Živý web beží na Windows IIS 10 s PHP a nahral sa cez FTP v textovom režime** (stav k 30. 11. 2026, overené na
+replike živého webu, `sprava/testy/crlf.py`): všetky súbory `.html`, `.php`, `.css`, `.js`, `.txt`, `.xml` a súbory
+s bodkou na začiatku majú na serveri konce riadkov CRLF (`.json` skôr LF). Správa je preto od konca riadkov nezávislá:
+- **Šablóny** (`Sablona.php`) sa čítajú s koncami CRLF aj LF rovnako, výstup je vždy s LF (ako Python v textovom režime).
+- **Web = údaje, náhľad, zverejnenie** (`Vykreslenie::prepis`, `Zmena::stavWebu`, `Zmena::priprav`): rozdiel, ktorý
+  tvoria len znaky CR, nie je zmena – taká stránka sa neprepíše a kontrola ju nehlási (platí aj pre osamelý CR pred
+  `<!--/s:ID-->`, aký na stránkach nechala staršia verzia správy). Zmenená oblasť dostane konce riadkov svojej stránky
+  (`Pomocne::crlf`, `konceAko`), ostatné bajty stránky ostanú; `sitemap.xml` a `assets/index.json` si svoje konce riadkov
+  nechajú tiež, takže sa v mape webu zmení len dátum naozaj zmenenej stránky. Prvá zmena na webe s CRLF teda prepíše
+  presne tie stránky ako na webe s LF (nová novinka: „Zmenia sa 4 stránky (1 nová)“), vrátenie zmeny vráti stránku do bajtu.
+- **Náhľad stránky**: odtlačok vloženého skriptu pre CSP sa ráta z textu po zmene CRLF na LF, ako ho ráta prehliadač
+  (`Ui::odtlackySkriptov`).
+- **Záloha pre programátora a import** (`Export.php`, `nastroje/sprava_import.py`): odtlačky sa rátajú z textu bez
+  znakov CR na oboch stranách; skutočný rozdiel v obsahu import hlási ako doteraz. Import prijme aj export staršej verzie
+  správy z webu s CRLF, kým sa z neho nič nezverejnilo; po zverejnení staršou verziou treba export stiahnuť znova novou.
+  `nasadenie/profil.py` necháva súborom ich konce riadkov.
+- **Kontrola servera na IIS** (`Nastavenie::iis()` podľa `SERVER_SOFTWARE`): riadok o koreňovom `.htaccess` povie, že ho
+  tento server nepoužíva a čo preto nefunguje (stránka „Stránka sa nenašla“, staré adresy, rýchle zobrazenie zmien
+  u návštevníkov, ktorí web nedávno videli) a že správy sa to netýka – len informácia, nič neblokuje. Koreňový
+  `web.config` zatiaľ v balíku nie je (známe nálezy IIS-01 až IIS-11 nižšie).
+- **Zápis** (`Ulozisko::skusNahradit`): kontrola okrem vytvorenia súboru v každom priečinku nahradí jednu stránku z balíka
+  (`404.html`) jej vlastnou kópiou tým istým postupom ako zverejnenie (dočasný súbor → premenovanie, pod zámkom
+  zverejnenia, čas zmeny súboru ostane). Na Windows totiž právo vytvárať súbory nezaručuje právo nahradiť súbor nahratý
+  cez FTP; keď to nejde, kontrola to povie a správu zastaví skôr, než majiteľ niečo zmení.
+- **Priečinok údajov vo webe** (`Nastavenie::webConfigDat`): jeho `web.config` okrem `<authorization>` (voliteľný modul
+  IIS) a skrytia mena priečinka (neplatí pre krátke meno Windows `SPRAVA~1`) nepovolí žiadnu príponu súboru ani metódu
+  (`requestFiltering`: `fileExtensions` a `verbs` s `allowUnlisted="false"`, ako `img/s` a `pdf/s`). Súbor zo staršej
+  verzie si správa pri prvej požiadavke nahradí sama (dočasný súbor → premenovanie; keď to nejde, beží ďalej so starým).
+  Sonda na IIS skúša aj adresu s krátkym menom.
+- **Pamäť prehliadača**: IIS neposiela stránkam `Cache-Control` ani `Expires` (len `Last-Modified` a `ETag`), prehliadač
+  preto nedávno videnú stránku berie ešte nejaký čas z pamäte. Odkazy zo správy na web (Otvoriť web, stránka akcie,
+  novinka, „pozrieť“ pri textoch) majú v adrese číslo revízie údajov (`Ui::web`, `?v=<revízia>`), takže majiteľ po
+  zverejnení vidí hneď novú stránku. Veta „Zákazníci ju uvidia najneskôr o 10 minút“ sa ukáže len na Apache s koreňovým
+  `.htaccess`; inde správa povie, že kto si web nedávno pozeral, môže ešte vidieť starú stránku, kým si ju nenačíta znova
+  (`Prostredie::vetaPoZverejneni`).
+- **Manifest správy** je aj ako `sprava/assets/manifest.json` (stránky správy odkazujú naň): typ `.json` IIS podáva, pre
+  príponu `.webmanifest` typ nemá a vracia 404. `mimeMap` sa do `sprava/web.config` zámerne nepridáva (zamknutá sekcia by
+  správu zastavila chybou 500.19).
+- **Aktualizácia správy na živom webe** = nahrať cez FTP len súbory `sprava/` cez existujúce (v textovom aj binárnom
+  režime); verejné stránky ani priečinok údajov sa nemenia a údaje zapísané staršou verziou (účet, rozpracovaná zmena,
+  zálohy, História) ostávajú čitateľné.
+
 **Inštalácia na Forpsi – len Hosting Linux.** Hosting Windows Forpsi nemá PHP (časť Balík pre Forpsi, F-01), správa
-tam nepôjde; na IIS nebola správa nikdy spustená a nepodporujeme ju. Postup pre laika krok za krokom je v balíku
+tam nepôjde. Postup pre laika krok za krokom je v balíku
 `FORPSI=linux` (`NAVOD-FORPSI.pdf`); tu je to isté pre programátora.
 1. Doména musí mať HTTPS (bez neho správa ukáže len stránku s postupom): v účte Forpsi Webhosting → web → SSL certifikát
    → Spravovať → Požiadať o certifikát (bezplatný DV SSL len pre doménu registrovanú vo Forpsi a na DNS Forpsi, F-12, F-13).
@@ -951,7 +993,7 @@ tam nepôjde; na IIS nebola správa nikdy spustená a nepodporujeme ju. Postup p
    správy ani zálohy. Bez `SPRAVA=1` je balík ako doteraz plus ochranné súbory `img/s/`, `pdf/s/`.
 3. Nahrať obsah balíka do `www` (FileZilla; na novom hostingu `/<doména>/www`, F-03). Správa si vytvorí priečinok
    údajov **mimo webu** vedľa `www` (`sprava-data/`); ak tam PHP nesmie zapisovať, vytvorí `www/sprava-data-<32 hex>/`
-   s `.htaccess` (a `web.config` pre prípad IIS) a sondou overí, že je z internetu nedostupný – inak sa zastaví.
+   s `.htaccess` (a `web.config` pre IIS) a sondou overí, že je z internetu nedostupný – inak sa zastaví.
    **Keď PHP beží pod iným používateľom než FTP** (staršie servery Forpsi, F-18; pre nový hosting neoverené): po nahratí
    cez FTP (priečinky 755) správa nevie vytvoriť ani priečinok údajov a ukáže „Správa webu sa nedá spustiť: priečinok
    údajov nie je dostupný“ s postupom – vo FileZille práva 757 na `www` a podpriečinky (len priečinky). Potom údaje
@@ -996,17 +1038,22 @@ skončila, a `noindex`); úplne ju odstráni programátor. Úvod (`index.html`) 
 (nezlomiteľné medzery pred € a jednotkami): pri 1024 px je rad kariet o riadok (24 px) vyšší, inak bez rozdielu;
 `sprava_zhoda.py --referencia` preto `index.html` porovnáva po zjednotení medzier.
 
-**Testy správy** (všetky na kópii v `/dev/shm`, nikdy na hostingu ani na repozitári – bez argumentov sa nespustia):
-`php sprava/testy/jednotky.php <kópia balíka> <vstupy>` (209 testov: vstupy, šablóny, fotky, PDF, zámky, zálohy,
+**Testy správy** (všetky na kópii v `/dev/shm`, nikdy na hostingu ani na repozitári – bez argumentov sa nespustia;
+jednotkové aj e2e testy musia prejsť na kópii balíka s koncami riadkov LF aj na kópii prevedenej na CRLF nástrojom
+`python3 -I sprava/testy/crlf.py <kópia balíka>`, ktorý urobí to isté čo FTP v textovom režime):
+`php sprava/testy/jednotky.php <kópia balíka> <vstupy>` (237 testov: vstupy, šablóny, konce riadkov CRLF, kontrola
+servera na IIS, nahradenie stránky, ochrana priečinka údajov, fotky, PDF, zámky, zálohy,
 prerušený zápis, súbeh, kódy, heslá, práva súborov pri PHP pod iným používateľom než FTP, oznamy, novinky, galéria, texty, kontakt, grafiky s údajom v obrázku vrátane 3D vizitky
 v päte, ceny a úvod),
-`bash sprava/testy/e2e.sh <snímky>` (Playwright 390 × 844 aj 1440 × 900, 283 kontrol na šírku: celý postup majiteľa
-vrátane novinky, sviatku, fotky v galérii, textu, telefónu, e-mailu a pevnej linky a ich vrátenia, obrázka pridaného do
+`bash sprava/testy/e2e.sh <snímky>` (Playwright 390 × 844 aj 1440 × 900, 294 kontrol na šírku: celý postup majiteľa
+vrátane kontroly čerstvo nahratého webu, prvej malej zmeny s jednou stránkou v náhľade, náhľadu Úvodu bez zablokovaného
+skriptu, odkazu na web s číslom revízie, novinky, sviatku, fotky v galérii, textu, telefónu, e-mailu a pevnej linky a ich vrátenia, obrázka pridaného do
 albumu grafiky a skrytia všetkých letákov, s overením verejných stránok a toho, že obrázky so starými hodinami,
 telefónom alebo e-mailom po zmene zmiznú a po vrátení sa vrátia – aj 3D vizitka v päte úvodu, Kontaktu, Dlažieb a 404),
 `bash sprava/testy/bezpecnost.sh`, `python3 sprava/testy/vstupy.py <priečinok>`
 (testovacie súbory). Lokálny server: `php -S 127.0.0.1:<port> -t <kópia> sprava/testy/router.php` (napodobní zákazy
-z `.htaccess`; bez HTTPS funguje len pod `php -S`). Na skutočnom Apache s obmedzením ako Forpsi správu skúša
+z `.htaccess`; bez HTTPS funguje len pod `php -S`; premenná `RS_SERVER="Microsoft-IIS/10.0"` napodobní meno servera
+IIS). Na skutočnom Apache s obmedzením ako Forpsi správu skúša
 `bash nasadenie/test-forpsi.sh` (časť Balík pre Forpsi).
 
 ## Nasadenie

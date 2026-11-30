@@ -97,6 +97,29 @@ final class Pomocne
         return str_repeat('../', substr_count($cesta, '/')) . $ciel;
     }
 
+    // ---------- konce riadkov ----------
+    // Web nahratý cez FTP v textovom režime má v textových súboroch konce riadkov CRLF, vykreslenie z údajov má LF.
+    // Rozdiel, ktorý tvoria len znaky CR, správa nepovažuje za zmenu; čo zapisuje do existujúceho súboru, má jeho konce riadkov.
+
+    /** Text bez znakov CR (na porovnanie obsahu bez ohľadu na konce riadkov). */
+    public static function bezCr(string $t): string
+    {
+        return strpos($t, "\r") === false ? $t : str_replace("\r", '', $t);
+    }
+
+    /** Súbor má konce riadkov CRLF (väčšina jeho riadkov sa končí CRLF). */
+    public static function crlf(string $t): bool
+    {
+        $n = substr_count($t, "\r\n");
+        return $n > 0 && 2 * $n > substr_count($t, "\n");
+    }
+
+    /** Text $t s koncami riadkov, aké má súbor $vzor, do ktorého patrí (CRLF alebo LF). */
+    public static function konceAko(string $t, string $vzor): string
+    {
+        return self::crlf($vzor) ? str_replace("\n", "\r\n", str_replace("\r\n", "\n", $t)) : $t;
+    }
+
     /** Pravdivosť ako v Pythone pre hodnoty z JSON. */
     public static function pravda($v): bool
     {

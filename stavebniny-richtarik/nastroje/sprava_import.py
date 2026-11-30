@@ -8,7 +8,8 @@
    súborov. Pri prvej chybe skončí a v repozitári nič nezmení.
 2. Skopíruje údaje a nahrávky do repozitára (existujúci súbor s iným obsahom = chyba, nahrávky sa nikdy neprepisujú).
 3. Spustí python3 build.py, výstup prenesie cez nasadenie/profil.py s profilom z exportu a porovná odtlačky sha256
-   s odtlacky.json (sitemap.xml bez lastmod). Rozdiel = chyba kódu (PHP a Python sa rozišli), nie dôvod meniť obsah.
+   s odtlacky.json (sitemap.xml bez lastmod; text bez znakov CR, takže web nahratý cez FTP s koncami riadkov CRLF sa
+   porovná správne). Rozdiel = chyba kódu (PHP a Python sa rozišli), nie dôvod meniť obsah.
 --len-over: len kroky 1 a kontrola, nič sa nekopíruje.
 """
 import hashlib, json, os, re, shutil, subprocess, sys, tarfile, tempfile, zipfile
@@ -102,10 +103,13 @@ def main():
         for p, h in sorted(odt.items()):
             cesta = os.path.join(ROOT, p)
             if not os.path.exists(cesta): rozdiel.append(p + ' (chýba)'); continue
-            t = open(cesta, encoding='utf-8').read()
+            # odtlačok sa ráta z textu bez znakov CR, rovnako ako v správe (sprava/jadro/Export.php): hosting, kam sa web
+            # nahral cez FTP v textovom režime, má konce riadkov CRLF, repozitár LF; rozdiel v obsahu sa ukáže ako doteraz
+            t = open(cesta, encoding='utf-8', newline='').read().replace('\r', '')
             if p.endswith('.html') and api != 'ukazka': t = P.uprav(t, api)
             if p == 'sitemap.xml': t = re.sub(r'<lastmod>[^<]*</lastmod>', '', t)
-            if hashlib.sha256(t.encode('utf-8')).hexdigest() != h: rozdiel.append(p)
+            # export zo staršej verzie správy má odtlačky surových bajtov: na webe s koncami CRLF sedí ten istý text s CRLF
+            if h not in (hashlib.sha256(t.encode('utf-8')).hexdigest(), hashlib.sha256(t.replace('\n', '\r\n').encode('utf-8')).hexdigest()): rozdiel.append(p)
         for x in r.stdout.splitlines():   # znalosti asistenta (R-1): build.py upozorní, čo treba pred zapnutím asistenta doplniť
             if x.startswith('POZOR') or x.startswith('  '): print(x)
         print(f'porovnanie s hostingom: {len(odt)} súborov, rozdielnych {len(rozdiel)}', rozdiel[:10])

@@ -94,7 +94,7 @@ def vyplnit(text_sablony, data):
 def nacitaj(meno):
     if meno not in _CACHE:
         with open(os.path.join(KOREN, meno + '.html'), encoding='utf-8') as f:
-            t = f.read()
+            t = f.read()   # textový režim: konce riadkov CRLF aj CR sa čítajú ako LF (PHP robí to isté v Sablona::sablona)
         _CACHE[meno] = t[:-1] if t.endswith('\n') else t
     return _CACHE[meno]
 

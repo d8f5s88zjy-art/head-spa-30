@@ -13,6 +13,9 @@ final class Sablona
         if (!isset(self::$cache[$meno])) {
             $t = file_get_contents((self::$koren ?: dirname(__DIR__) . '/sablony') . '/' . $meno . '.html');
             if ($t === false) throw new RuntimeException('chýba šablóna ' . $meno);
+            // šablóna nahratá cez FTP v textovom režime má konce riadkov CRLF: výstup je vždy s LF (ako v Pythone, ktorý
+            // číta šablónu ako text), inak by v oblasti ostal znak CR a stránka by sa líšila od vykreslenia z údajov
+            $t = str_replace(["\r\n", "\r"], "\n", $t);
             if (substr($t, -1) === "\n") $t = substr($t, 0, -1);
             self::$cache[$meno] = self::rozober($t);
         }

@@ -75,6 +75,18 @@ async function bezKoduSpravy(cesty) {
     t(`verejná ${c}: bez kódu správy`, v.kod === 200 && !/sprava\/|rs_sprava|sprava-data|index\.php/.test(v.text.replace(/<!--\/?s:[a-z0-9-]+-->/g, '')));
   }
 }
+// náhľad jednej stránky v novom okne (ako po ťuknutí na „náhľad ↗“): stav, chyby konzoly (aj skript zablokovaný pravidlami CSP), pás Náhľad
+async function nahladStranky(p) {
+  const n = await kontext.newPage(); const chyby = [];
+  n.on('console', (m) => { if (m.type() === 'error') chyby.push(m.text()); });
+  n.on('pageerror', (e) => chyby.push(String(e)));
+  const r = await n.goto(URL + 'sprava/index.php?s=stranka&p=' + p);
+  await n.waitForLoadState('load').catch(() => {});
+  const von = { kod: r.status(), chyby, pas: (await n.locator('body').innerText()).includes('Náhľad – zatiaľ nie je na webe') };
+  await n.close();
+  return von;
+}
+const otvoritWeb = async () => (await s.locator('a:has-text("Otvoriť web")').getAttribute('href')) || '';
 async function zverejni(popis) {
   await obrazovka(`nahlad-${popis}`);
   t(`${popis}: náhľad bez chýb`, (await s.locator('.hlaska.chyba').count()) === 0, (await s.locator('.hlaska.chyba').allInnerTexts()).join(' '));
@@ -132,6 +144,27 @@ try {
   t('prihlásenie heslom (bez zdvojeného pozdravu, pokusy po slovensky – D3)', (await s.locator('h1').innerText()) === 'Správa webu' && (await s.locator('main').innerText()).match(/Dobrý deň/g).length === 1
     && (await s.locator('.hlaska').first().innerText()).includes('bol 1 nesprávny pokus'));
 
+  // odkaz na web má číslo revízie údajov: po zverejnení je adresa iná a prehliadač neukáže starú stránku z pamäte
+  const web0 = await otvoritWeb();
+  t('Domov: odkaz Otvoriť web má číslo revízie', /^\.\.\/index\.html\?v=\d+$/.test(web0), web0);
+  // manifest správy pod menom, ktoré podá každý server (pre príponu .webmanifest IIS nemá typ)
+  { const mh = await s.locator('link[rel=manifest]').getAttribute('href'), m = await s.request.get(URL + 'sprava/' + mh); let mj = {}; try { mj = JSON.parse(await m.text()); } catch (e) {}
+    t('manifest správy: stránka odkazuje na assets/manifest.json a súbor sa načíta', mh === 'assets/manifest.json' && m.status() === 200 && mj.display === 'standalone' && (await s.request.get(URL + 'sprava/assets/manifest.webmanifest')).status() === 200, mh + ' ' + m.status()); }
+
+  // ---------- 2a. čerstvo nahratý web (aj s koncami riadkov CRLF po FTP v textovom režime) zodpovedá údajom ----------
+  await s.goto(URL + 'sprava/index.php?s=kontrola');
+  t('po nahratí: kontrola servera nehlási rozdiel medzi webom a údajmi', (await s.locator('.body li.ok:has-text("Web zodpovedá uloženým údajom")').count()) === 1, (await s.locator('.body li:has-text("Web zodpovedá")').allInnerTexts()).join(' | ').slice(0, 200));
+  // prvá malá zmena (jedna veta v Službách) ukáže v náhľade jednu stránku, nie všetky; zmena sa zahodí
+  await s.goto(URL + 'sprava/index.php?s=texty');
+  await pis('textarea[name=sluzby_uvod]', 'Prvá skúšobná veta pod nadpisom Služieb: poradíme a tovar dovezieme na stavbu.');
+  await tuk('button:has-text("Pozrieť náhľad")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+  { const m = await s.locator('main').innerText();
+    t('prvá zmena jednej vety: náhľad hlási 1 stránku (Služby)', m.includes('Zmení sa 1 stránka. Pozrite si ju:') && (await s.locator('ul.stranky li').allInnerTexts()).join(' ').includes('Služby'), (m.match(/Zmen[íi]a? sa \d+ strán\S*/) || [''])[0]); }
+  await tuk('button:has-text("Zahodiť zmenu")');
+  await s.waitForSelector('.dlazdice');
+  t('prvá zmena zahodená, web bez zmeny', (await s.locator('.stav.ok').count()) === 1 && !(await verejna('sluzby.html')).text.includes('Prvá skúšobná veta'));
+
   // Máriove grafiky s údajom v obrázku: pred zmenami sú všetky na webe
   const pocetFig = async c => ((await verejna(c)).text.match(/<figure class="fig"><a href="[^"]*img\/grafika\//g) || []).length;
   t('grafiky: pred zmenami obrázok hodín, 4 letáky a bannery, 7 obrázkov albumu bez piktogramov', (await verejna('kontakt.html')).text.includes('kontakt-hodiny-288') && (await pocetFig('letak.html')) === 4 && (await pocetFig('galeria/index.html')) === 7 && (await verejna('galeria/index.html')).text.includes('7 obrázkov') && !(await verejna('galeria/index.html')).text.includes('img/grafika/alt-'));
@@ -153,7 +186,13 @@ try {
   await obrazovka('hodiny');
   await tuk('button:has-text("Pozrieť náhľad")');
   await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+  // náhľad Úvodu: jeho vložený skript sa spustí aj na webe s koncami riadkov CRLF (odtlačok pre CSP ako ho ráta prehliadač)
+  { const n = await nahladStranky('index.html');
+    t('náhľad Úvodu: otvorí sa s pásom Náhľad a bez chýb v konzole (žiadny zablokovaný skript)', n.kod === 200 && n.pas && n.chyby.length === 0, n.chyby.slice(0, 2).join(' | ').slice(0, 300)); }
   await zverejni('hodiny');
+  { const hl = await s.locator('.hlaska.ok').innerText(), web1 = await otvoritWeb(), v = +(web1.split('?v=')[1] || 0);
+    t('po zverejnení: správa nesľubuje 10 minút na serveri, ktorý neposiela hlavičky kešu', !hl.includes('10 minút') && hl.includes('načíta znova'), hl);
+    t('po zverejnení: odkaz Otvoriť web má nové číslo revízie a ukáže novú stránku', v === +(web0.split('?v=')[1] || 0) + 1 && (await verejna('index.html?v=' + v)).text.includes('So 7:00 – 11:00'), web0 + ' → ' + web1); }
   for (const [c, vzor] of [['kontakt.html', '<td>Sobota</td><td>7:00 – 12:00</td>'.replace('12', '11')], ['index.html', 'So 7:00 – 11:00'], ['akcie/cement-325-r.html', 'So 7:00 – 11:00'], ['caste-otazky.html', 'sobota 7:00 – 11:00']]) {
     const v = await verejna(c); t(`hodiny na ${c}`, v.text.includes(vzor));
   }
@@ -360,7 +399,7 @@ try {
   t('grafiky: zmena mobilu skryje aj vizitku, kartu a leták so sortimentom', (await pocetFig('galeria/index.html')) === 4 && (await verejna('galeria/index.html')).text.includes('4 obrázky')
     && !(await verejna('galeria/index.html')).text.includes('vizitka') && !(await verejna('letak.html')).text.includes('letak-stavebniny-richtarik') && (await pocetFig('letak.html')) === 2);
   t('päta: zmena mobilu skryje 3D vizitku v päte (úvod, Kontakt, Dlažby, 404), päta ostane', (await vizitkyVPate()) === 0
-    && PATA_VIZ.length === (await Promise.all(PATA_VIZ.map(async c => (await verejna(c)).text))).filter(x => x.includes('<!--s:pata-grafika--><!--/s:pata-grafika-->\n  <div class="wrap bottom">')).length);
+    && PATA_VIZ.length === (await Promise.all(PATA_VIZ.map(async c => (await verejna(c)).text))).filter(x => /<!--s:pata-grafika--><!--\/s:pata-grafika-->\r?\n  <div class="wrap bottom">/.test(x)).length);
   { const u = (await verejna('index.html')).text, sl = (await verejna('sluzby.html')).text;
     t('grafiky: zmena mobilu – na úvode a na Službách plochá karta namiesto 3D (miniatúra v páse faktov zmizne), na Službách bez Zavolajte nám, Napíšte nám ostane', u.includes('karta-nova-671') && !u.includes('karta-3d')
       && sl.includes('karta-nova-671') && !sl.includes('karta-3d') && !sl.includes('kontakt-zavolajte') && sl.includes('kontakt-napiste-480')); }
@@ -459,6 +498,10 @@ try {
   }
   await s.goto(URL + 'sprava/index.php?s=kontrola'); await obrazovka('kontrola');
   t('kontrola servera: žiadna povinná chyba', (await s.locator('.body li.chyba').count()) === 0, (await s.locator('.body li.chyba').allInnerTexts()).join(' | '));
+  // web = údaje aj na webe nahratom s koncami riadkov CRLF; skúška nahradenia stránky nenechá na webe dočasný súbor
+  t('kontrola servera: web zodpovedá uloženým údajom', (await s.locator('.body li.ok:has-text("Web zodpovedá uloženým údajom")').count()) === 1, (await s.locator('.body li:has-text("Web zodpovedá")').allInnerTexts()).join(' | ').slice(0, 200));
+  { const www = DATA.replace(/\/+$/, '').replace(/[^/]+$/, 'www'), zv = fs.existsSync(www) ? fs.readdirSync(www).filter((f) => /\.tmp-|^\.sprava-test-/.test(f)) : ['?'];
+    t('kontrola servera: zápis do súborov webu v poriadku, stránka 404 ostala a nezostal dočasný súbor', (await s.locator('.body li.ok:has-text("Zápis do súborov webu")').count()) === 1 && (await verejna('404.html')).kod === 200 && zv.length === 0, zv.join(' ')); }
 
   // ---------- 10. odhlásenie ----------
   await tuk('header button:has-text("Odhlásiť")');

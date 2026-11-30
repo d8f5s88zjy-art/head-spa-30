@@ -542,8 +542,15 @@ def oblasti_v(text):
 
 
 def prepis(text, cesta, D):
-    """Text súboru s oblasťami vykreslenými z dát."""
-    return ZNACKA.sub(lambda m: oblast(m.group(1), vykresli(m.group(1), cesta, D)), text)
+    """Text súboru s oblasťami vykreslenými z dát. Oblasť, ktorá sa od vykreslenia líši len znakmi CR (súbor s koncami
+    riadkov CRLF, čítaný bez prevodu), ostáva, ako je; zmenená oblasť dostane konce riadkov súboru. To isté robí
+    Vykreslenie::prepis v PHP (správa na hostingu, kam sa web nahral cez FTP v textovom režime)."""
+    n = text.count('\r\n'); crlf = n > 0 and 2 * n > text.count('\n')
+    def nahrad(m):
+        nove = vykresli(m.group(1), cesta, D)
+        if m.group(2).replace('\r', '') == nove.replace('\r', ''): return m.group(0)
+        return oblast(m.group(1), nove.replace('\r\n', '\n').replace('\n', '\r\n') if crlf else nove)
+    return ZNACKA.sub(nahrad, text)
 
 
 def bez_znaciek(text):

@@ -2,7 +2,7 @@
 # Bez „Options“ (hosting s AllowOverride bez Options by vrátil chybu 500); výpis priečinkov zakazuje „Require all denied“.
 <IfModule mod_authz_core.c>
   Require all denied
-  <FilesMatch "^(index\.php|sprava\.(css|js)|manifest\.webmanifest|ikona-192\.png)?$">
+  <FilesMatch "^(index\.php|sprava\.(css|js)|manifest\.(webmanifest|json)|ikona-192\.png)?$">
     Require all granted
   </FilesMatch>
 </IfModule>

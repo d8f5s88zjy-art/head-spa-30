@@ -40,7 +40,7 @@ function obrazovka_novinka(): void
     $v = fn($k, $d) => is_string($f[$k] ?? null) ? $f[$k] : $d;
     $h = '';
     if (!$nova) {
-        $h .= '<p class="odkazy"><a href="../' . Ui::e($n['stranka']) . '" target="_blank" rel="noopener">Otvoriť novinku na webe ↗</a></p>';
+        $h .= '<p class="odkazy"><a href="' . Ui::e(Ui::web($n['stranka'])) . '" target="_blank" rel="noopener">Otvoriť novinku na webe ↗</a></p>';
         if (!$n['viditelna']) $h .= '<div class="hlaska var">Novinka je skrytá. Na webe je len stránka s vetou, že už nie je v ponuke.</div>';
     }
     $h .= '<form method="post" action="index.php?s=novinka&amp;id=' . Ui::e($id) . '" enctype="multipart/form-data">' . Ui::csrf()
@@ -174,7 +174,7 @@ function obrazovka_texty(): void
     $T = $D['texty'];
     $f = $_SESSION['formular'] ?? null; unset($_SESSION['formular']);
     $v = fn($k, $d) => is_string($f[$k] ?? null) ? $f[$k] : $d;
-    $pole = fn($k, $d, $riadky = 3) => '<label class="pole"><span>' . Ui::e(Obsah::TEXTY[$k][0]) . ' <a class="maly-odkaz" href="../' . Ui::e(Obsah::TEXTY[$k][1]) . '" target="_blank" rel="noopener">pozrieť ↗</a></span><textarea name="' . $k . '" rows="' . $riadky . '" data-pocitadlo data-max="' . (Obsah::TEXTY[$k][3] * ($riadky > 3 ? 4 : 1)) . '">' . Ui::e($v($k, $d)) . '</textarea></label>';
+    $pole = fn($k, $d, $riadky = 3) => '<label class="pole"><span>' . Ui::e(Obsah::TEXTY[$k][0]) . ' <a class="maly-odkaz" href="' . Ui::e(Ui::web(Obsah::TEXTY[$k][1])) . '" target="_blank" rel="noopener">pozrieť ↗</a></span><textarea name="' . $k . '" rows="' . $riadky . '" data-pocitadlo data-max="' . (Obsah::TEXTY[$k][3] * ($riadky > 3 ? 4 : 1)) . '">' . Ui::e($v($k, $d)) . '</textarea></label>';
     $h = '<p class="vela">Vybrané texty stránok. Mení sa len text, vzhľad ostáva. Odseky oddeľte prázdnym riadkom.</p>'
        . '<form method="post" action="index.php?s=texty">' . Ui::csrf() . '<input type="hidden" name="a" value="texty">'
        . '<h2>Úvodná stránka</h2>' . $pole('uvod_lede', $T['uvod_lede']) . $pole('uvod_onas', implode("\n\n", $T['uvod_onas']), 6)

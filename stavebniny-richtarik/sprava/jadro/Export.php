@@ -25,7 +25,9 @@ final class Export
             if (!is_file(Nastavenie::w($p))) continue;
             $t = file_get_contents(Nastavenie::w($p));
             if ($p === 'sitemap.xml') $t = preg_replace('#<lastmod>[^<]*</lastmod>#', '', $t);   // dátum zmeny sa pri porovnaní neráta
-            $odt[$p] = hash('sha256', $t);
+            // odtlačok textu bez znakov CR: web nahratý cez FTP v textovom režime má konce riadkov CRLF, build.py v repozitári
+            // LF; import (nastroje/sprava_import.py) ráta odtlačok rovnako, skutočný rozdiel v obsahu sa ukáže ďalej
+            $odt[$p] = hash('sha256', Pomocne::bezCr($t));
         }
         return [$f, $odt, $D['verzia']];
     }

@@ -50,6 +50,24 @@ final class Ulozisko
 
     public static function resetPocitadla(): void { self::$pocitadlo = 0; }
 
+    /** Skúška, že správa vie nahradiť existujúci súbor webu (stránku nahratú cez FTP): nahradí ho jeho vlastnou kópiou
+     *  s tým istým obsahom, rovnakým postupom ako zverejnenie (dočasný súbor vedľa cieľa → premenovanie). Čas zmeny súboru
+     *  ostane, dočasný súbor nezostane. Právo vytvárať súbory v priečinku nahradenie cudzieho súboru nezaručuje (na Windows
+     *  treba aj právo mazať a súbor nesmie byť len na čítanie). Volať pod zámkom zverejnenia. */
+    public static function skusNahradit(string $cesta): bool
+    {
+        clearstatcache(true, $cesta);
+        $obsah = is_file($cesta) ? @file_get_contents($cesta) : false;
+        if ($obsah === false) return false;
+        $cas = @filemtime($cesta);
+        $tmp = $cesta . '.tmp-' . bin2hex(random_bytes(6));
+        if (@file_put_contents($tmp, $obsah, LOCK_EX) !== strlen($obsah)) { @unlink($tmp); return false; }
+        if ($cas) @touch($tmp, $cas);
+        try { self::premenuj($tmp, $cesta); } catch (Throwable $e) { @unlink($tmp); return false; }
+        clearstatcache(true, $cesta);
+        return @file_get_contents($cesta) === $obsah;
+    }
+
     /** Zámok (flock na súbore); vráti handle alebo null, ak je zamknuté. */
     public static function zamok(string $cesta, bool $cakaj = false)
     {

@@ -64,6 +64,28 @@ $h = Vykreslenie::vykresli('akcia-telo', $X['akcie']['akcie'][1]['stranka'], Zme
 $h2 = Vykreslenie::vykresli('hlavicka', $X['akcie']['akcie'][1]['stranka'], Zmena::sKonstantami($X));
 t('XSS v texte akcie je v hlavičke escapovaný', !str_contains($h2, '<script>') && str_contains($h2, '&lt;script&gt;') && !str_contains($h2, '<!--/s:'));
 
+// šablóna nahratá cez FTP v textovom režime (konce riadkov CRLF) dá ten istý výstup ako s LF, bez znaku CR
+$sabl = sys_get_temp_dir() . '/rs-sablony-' . bin2hex(random_bytes(4)); mkdir($sabl);
+file_put_contents("$sabl/skuska-crlf.html", "<p>{{x}}</p>\r\n{{#y}}<b>{{.}}</b>\r\n{{/y}}<i>koniec</i>\r\n");
+file_put_contents("$sabl/skuska-lf.html", "<p>{{x}}</p>\n{{#y}}<b>{{.}}</b>\n{{/y}}<i>koniec</i>\n");
+$koren0 = Sablona::$koren; Sablona::$koren = $sabl;
+$vc = Sablona::sablona('skuska-crlf', ['x' => 'a', 'y' => ['1', '2']]); $vl = Sablona::sablona('skuska-lf', ['x' => 'a', 'y' => ['1', '2']]);
+Sablona::$koren = $koren0; unlink("$sabl/skuska-crlf.html"); unlink("$sabl/skuska-lf.html"); rmdir($sabl);
+t('šablóna s koncami riadkov CRLF dá to isté ako s LF (bez znaku CR)', $vc === $vl && $vl === "<p>a</p>\n<b>1</b>\n<b>2</b>\n<i>koniec</i>", json_encode($vc));
+// náhľad stránky: odtlačok vloženého skriptu pre CSP sa ráta z textu, aký vidí prehliadač (CRLF aj CR číta ako LF)
+$sk = "<script>\r\nvar a = 1;\r\nvar b = 2;\r\n</script>";
+$uv = file_get_contents("$WEB/index.html"); $uvLf = str_replace("\r", '', $uv); $uvCrlf = str_replace("\n", "\r\n", $uvLf);
+t('náhľad: odtlačok vloženého skriptu sa ráta z textu s LF, ako ho ráta prehliadač', method_exists('Ui', 'odtlackySkriptov')
+  && Ui::odtlackySkriptov("<html><head>$sk</head></html>") === ["'sha256-" . base64_encode(hash('sha256', "\nvar a = 1;\nvar b = 2;\n", true)) . "'"]
+  && count(Ui::odtlackySkriptov($uvLf)) >= 1 && Ui::odtlackySkriptov($uvCrlf) === Ui::odtlackySkriptov($uvLf));
+// manifest správy aj pod menom, ktoré podá každý server (IIS nemá typ pre príponu .webmanifest), a platné súbory web.config
+$mj = json_decode((string)@file_get_contents("$WEB/sprava/assets/manifest.json"), true);
+t('manifest správy je aj ako assets/manifest.json (rovnaký obsah ako .webmanifest) a stránky správy naň odkazujú', is_array($mj) && $mj === json_decode(file_get_contents("$WEB/sprava/assets/manifest.webmanifest"), true)
+  && ($mj['display'] ?? '') === 'standalone' && str_contains(file_get_contents("$WEB/sprava/jadro/Ui.php"), 'href="assets/manifest.json"'));
+$zleXml = [];
+foreach (['sprava/web.config', 'img/s/web.config', 'pdf/s/web.config'] as $c) { $dx = new DOMDocument(); if (!@$dx->loadXML((string)@file_get_contents("$WEB/$c"))) $zleXml[] = $c; }
+t('súbory web.config v balíku sú platné XML', !$zleXml, implode(', ', $zleXml));
+
 echo "Otváracie hodiny\n";
 $post = ['den' => []];
 foreach ([1, 2, 3, 4, 5] as $d) $post['den'][$d] = ['otvorene' => 1, 'od' => '07:00', 'do' => '16:00'];
@@ -120,6 +142,63 @@ Ulozisko::odomkni($z1);
 $z3 = Ulozisko::zamok(Nastavenie::d('test.zamok'));
 t('po odomknutí sa dá', $z3 !== null);
 Ulozisko::odomkni($z3);
+
+echo "Konce riadkov: web nahratý cez FTP v textovom režime má CRLF\n";
+$_SESSION = ['ucet' => 'Test'];
+if (Zmena::koncept()) Zmena::zahodKoncept();
+$naCrlf = fn(string $x) => str_replace("\n", "\r\n", str_replace("\r", '', $x));
+$zleKonce = fn(string $x) => (bool)preg_match('/(?<!\r)\n|\r(?!\n)/', $x);   // riadok s LF bez CR alebo osamelý CR
+$povodne = [];
+foreach (['akcie/index.html', 'akcie/cement-325-r.html', 'kontakt.html', 'sluzby.html', 'letak.html', 'sitemap.xml'] as $p) { $povodne[$p] = file_get_contents("$WEB/$p"); file_put_contents("$WEB/$p", $naCrlf($povodne[$p])); }
+$st = Zmena::stavWebu();
+t('CRLF: stránky s koncami riadkov CRLF zodpovedajú údajom (žiadna rozdielna stránka)', !$st['rozdielne'] && !$st['chybajuce'], implode(', ', array_slice($st['rozdielne'], 0, 5)));
+$DK = Zmena::sKonstantami(Zmena::zive());
+$sCr = preg_replace('#(<!--/s:[a-z0-9-]+-->)#', "\r$1", $naCrlf($povodne['kontakt.html']));   // osamelý CR pred koncom každej oblasti
+file_put_contents("$WEB/kontakt.html", $sCr);
+t('CRLF: osamelý CR pred koncom oblasti nie je rozdiel a stránka sa neprepíše', substr_count($sCr, "\r<!--/s:") > 5 && !Zmena::stavWebu()['rozdielne'] && Vykreslenie::prepis($sCr, 'kontakt.html', $DK) === $sCr);
+file_put_contents("$WEB/kontakt.html", $naCrlf($povodne['kontakt.html']));
+// zmiešané konce riadkov v jednej stránke: stránka s CRLF, v ktorej majú oblasti LF, aj stránka s LF, v ktorej majú oblasti CRLF
+$obl = fn(string $x, callable $f) => preg_replace_callback(Vykreslenie::ZNACKA, fn($m) => Vykreslenie::oblast($m[1], $f($m[2])), $x);
+$zm1 = $obl($naCrlf($povodne['akcie/index.html']), fn($o) => str_replace("\r", '', $o)); $zm2 = $obl(str_replace("\r", '', $povodne['akcie/index.html']), $naCrlf);
+t('CRLF: stránka so zmiešanými koncami riadkov (oblasti inak než zvyšok stránky) sa neprepíše', $zm1 !== $zm2 && substr_count($zm2, "\r\n") > 3 && Vykreslenie::prepis($zm1, 'akcie/index.html', $DK) === $zm1 && Vykreslenie::prepis($zm2, 'akcie/index.html', $DK) === $zm2);
+// zmenená viacriadková oblasť (meta) v stránke s CRLF: nový obsah, konce riadkov stránky, všetko ostatné do bajtu rovnaké
+$ia = Ulohy::index($DK, 'cement-325-r'); $XK = $DK;
+$XK['akcie']['akcie'][$ia]['seo']['popis'] = 'Skúšobný popis akcie na cement pre vyhľadávač, ktorý overuje konce riadkov v zmenenej oblasti stránky akcie.';
+$aLf = str_replace("\r", '', $povodne['akcie/cement-325-r.html']); $aCrlf = $naCrlf($aLf);
+$nLf = Vykreslenie::prepis($aLf, 'akcie/cement-325-r.html', $XK); $nCrlf = Vykreslenie::prepis($aCrlf, 'akcie/cement-325-r.html', $XK);
+$bezMeta = fn(string $x) => preg_replace('#<!--s:meta-->.*?<!--/s:meta-->#s', '', $x);
+t('CRLF: zmenená oblasť dostane konce riadkov stránky, ostatné bajty stránky ostanú', $nLf !== $aLf && !str_contains($nLf, "\r") && $nCrlf === $naCrlf($nLf) && !$zleKonce($nCrlf) && $bezMeta($nCrlf) === $bezMeta($aCrlf)
+  && Vykreslenie::prepis($aCrlf, 'akcie/cement-325-r.html', $DK) === $aCrlf && Vykreslenie::prepis($aLf, 'akcie/cement-325-r.html', $DK) === $aLf);
+// malá zmena (jedna veta v Službách) prepíše len svoju stránku; v mape webu sa zmení len jej dátum
+$X = Zmena::zive(); $X['texty']['sluzby_uvod'] = 'Skúšobná veta pod nadpisom Služieb: poradíme, spočítame spotrebu a tovar dovezieme.';
+Zmena::ulozKoncept($X, 'Test koncov riadkov');
+$r = Zmena::priprav();
+$html = array_values(array_filter($r['zmenene'], fn($p) => str_ends_with($p, '.html')));
+t('CRLF: zmena jednej vety prepíše jednu stránku, nie všetky stránky s CRLF', !$r['chyby'] && $html === ['sluzby.html'], implode(' | ', $r['chyby']) . ' stránok ' . count($html));
+$nova = (string)Zmena::stagingSubor('sluzby.html'); $stara = file_get_contents("$WEB/sluzby.html");
+$bezLede = fn(string $x) => preg_replace('#<!--s:sluzby-lede-->.*?<!--/s:sluzby-lede-->#s', '', $x);
+t('CRLF: v prepísanej stránke sa zmenila len jej oblasť, konce riadkov ostali', str_contains($nova, 'Skúšobná veta pod nadpisom Služieb') && $bezLede($nova) === $bezLede($stara) && !$zleKonce($nova));
+$sm = (string)Zmena::stagingSubor('sitemap.xml'); $sm0 = file_get_contents("$WEB/sitemap.xml");
+$ine = array_diff_assoc(explode("\n", $sm), explode("\n", $sm0));
+t('CRLF: v mape webu sa zmenil najviac dátum zmenenej stránky a konce riadkov ostali', ($sm === '' || (!$zleKonce($sm) && substr_count($sm, "\n") === substr_count($sm0, "\n") && count($ine) === 1 && str_contains(implode('', $ine), 'sluzby.html'))), count($ine) . ' riadkov');
+Zmena::zahodKoncept();
+// „Vrátiť na web moje zmeny“ (web znova z uložených údajov) na webe s CRLF nič neprepíše
+Zmena::ulozKoncept(Zmena::zive(), 'Obnovenie webu podľa uložených údajov');
+$r = Zmena::priprav();
+t('CRLF: obnovenie webu z uložených údajov nič neprepíše', $r['zmenene'] === [] && $r['nove'] === [], count($r['zmenene']) . ' súborov');
+Zmena::zahodKoncept();
+// záloha pre programátora: odtlačky nezávisia od koncov riadkov, skutočný rozdiel v obsahu áno
+[, $o1] = Export::subory();
+file_put_contents("$WEB/kontakt.html", str_replace("\r", '', $povodne['kontakt.html'])); file_put_contents("$WEB/sitemap.xml", str_replace("\r", '', $povodne['sitemap.xml']));
+[, $o2] = Export::subory();
+file_put_contents("$WEB/kontakt.html", $sCr);
+[, $o3] = Export::subory();
+file_put_contents("$WEB/kontakt.html", str_replace('</title>', ' x</title>', $naCrlf($povodne['kontakt.html'])));
+[, $o4] = Export::subory();
+t('export: odtlačky súborov nezávisia od koncov riadkov (CRLF, LF, osamelý CR)', $o1 === $o2 && $o1 === $o3 && $o1['kontakt.html'] === hash('sha256', str_replace("\r", '', $povodne['kontakt.html'])) && isset($o1['sitemap.xml'], $o1['assets/index.json']));
+t('export: skutočný rozdiel v obsahu odtlačok zmení', $o4['kontakt.html'] !== $o1['kontakt.html'] && array_diff_assoc($o4, $o1) === ['kontakt.html' => $o4['kontakt.html']]);
+foreach ($povodne as $p => $x) file_put_contents("$WEB/$p", $x);
+t('CRLF: po skúškach je web ako pred nimi a zodpovedá údajom', !Zmena::stavWebu()['rozdielne'] && hash_file('sha256', "$WEB/kontakt.html") === hash('sha256', $povodne['kontakt.html']));
 
 echo "Zverejnenie, zálohy, prerušený zápis\n";
 $_SESSION = ['ucet' => 'Test'];
@@ -562,6 +641,49 @@ t('akcie: karta bez stránky (Garáže) dostane nový obrázok na kartu a odkaz 
   && str_contains(Vykreslenie::vykresli('akcie-index', 'akcie/index.html', Zmena::sKonstantami($X5)), 'href="../novinky/garaze-zahradne-domceky.html"><img class="thumb foto" src="../' . ($X5['akcie']['akcie'][$g]['nahlad']['src'] ?? '-')), (string)$e);
 t('D4: zariadenie zrozumiteľne', Ui::zariadenie('Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1') === 'iPhone – Safari'
    && Ui::zariadenie('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36') === 'Počítač Windows – Chrome');
+
+echo "Kontrola servera: IIS, nahradenie stránky, ochrana priečinka údajov\n";
+$bod = fn(array $body, string $id) => array_values(array_filter($body, fn($x) => $x['id'] === $id))[0] ?? ['stav' => '', 'detail' => '', 'povinne' => null];
+$bezTmp = fn() => !glob(Nastavenie::w('*.tmp-*')) && !glob(Nastavenie::w('.sprava-test-*')) && !glob(Nastavenie::d('*.tmp-*'));
+$ss0 = $_SERVER['SERVER_SOFTWARE'] ?? null;
+$htNovy = !is_file("$WEB/.htaccess"); if ($htNovy) file_put_contents("$WEB/.htaccess", "# skúška\n");
+$_SERVER['SERVER_SOFTWARE'] = 'Apache';
+$ba = $bod(Prostredie::kontroly(false), 'htaccess');
+t('Apache: nahratý .htaccess je v poriadku a po zverejnení platí 10 minút', $ba['stav'] === 'ok' && $ba['detail'] === 'Súbor je nahratý.' && method_exists('Prostredie', 'vetaPoZverejneni') && str_contains(Prostredie::vetaPoZverejneni(), 'najneskôr o 10 minút'));
+$_SERVER['SERVER_SOFTWARE'] = 'Microsoft-IIS/10.0';
+$bi = $bod(Prostredie::kontroly(false), 'htaccess');
+t('IIS: .htaccess sa nehlási ako funkčný; povie, čo nefunguje a že správy sa to netýka', $bi['stav'] === 'upozornenie' && !str_contains($bi['detail'], 'Súbor je nahratý') && str_contains($bi['detail'], '.htaccess nepoužíva')
+  && str_contains($bi['detail'], 'Stránka sa nenašla') && str_contains($bi['detail'], 'staré adresy') && str_contains($bi['detail'], 'starú stránku') && str_contains($bi['detail'], 'Správy webu sa to netýka'), $bi['detail']);
+t('IIS: riadok o .htaccess je len informácia, nič neblokuje', $bi['povinne'] === false && Prostredie::suhrn([$bi])['pripravene']);
+t('IIS: po zverejnení sa nesľubuje 10 minút, radí sa načítať stránku znova', method_exists('Prostredie', 'vetaPoZverejneni') && !str_contains(Prostredie::vetaPoZverejneni(), '10 minút') && str_contains(Prostredie::vetaPoZverejneni(), 'nenačíta znova'));
+if ($ss0 === null) unset($_SERVER['SERVER_SOFTWARE']); else $_SERVER['SERVER_SOFTWARE'] = $ss0;
+if ($htNovy) unlink("$WEB/.htaccess");
+t('server bez hlavičiek kešu (ani Apache, ani .htaccess): 10 minút sa nesľubuje', method_exists('Prostredie', 'vetaPoZverejneni') && !str_contains(Prostredie::vetaPoZverejneni(), '10 minút'));
+t('odkaz zo správy na web má číslo revízie údajov (obíde pamäť prehliadača)', method_exists('Ui', 'web') && Ui::web('index.html') === '../index.html?v=' . Zmena::zive()['verzia']['revizia'] && Zmena::zive()['verzia']['revizia'] > 1);
+// nahradenie existujúcej stránky jej vlastnou kópiou: obsah aj čas zmeny ostanú, dočasný súbor nezostane
+$f404 = Nastavenie::w('404.html'); $h404 = hash_file('sha256', $f404); touch($f404, 1700000000); clearstatcache(); $ino = fileinode($f404);
+$nahr = method_exists('Ulozisko', 'skusNahradit') && Ulozisko::skusNahradit($f404); clearstatcache();
+t('nahradenie stránky: obsah aj čas zmeny ostali, súbor je naozaj nahradený, bez dočasných súborov', $nahr && hash_file('sha256', $f404) === $h404 && filemtime($f404) === 1700000000 && (DIRECTORY_SEPARATOR !== '/' || fileinode($f404) !== $ino) && $bezTmp());
+$ino = fileinode($f404);
+$body = Prostredie::kontroly(false); $bz = $bod($body, 'zapis'); clearstatcache();
+t('kontrola servera: zápis v poriadku, skúšobná stránka nahradená sama sebou (obsah aj čas ostali)', $bz['stav'] === 'ok' && hash_file('sha256', $f404) === $h404 && filemtime($f404) === 1700000000 && (DIRECTORY_SEPARATOR !== '/' || fileinode($f404) !== $ino) && $bezTmp());
+Ulozisko::resetPocitadla(); Ulozisko::$zlyhajPri = 1;   // nahradenie stránky zlyhá (ako na Windows bez práva mazať cudzí súbor)
+$body = Prostredie::kontroly(false); $bz = $bod($body, 'zapis');
+Ulozisko::$zlyhajPri = 0; clearstatcache();
+t('kontrola servera: keď sa stránka nedá nahradiť, povie to jasne a zastaví (web ostal, bez dočasných súborov)', $bz['stav'] === 'chyba' && $bz['povinne'] === true && str_contains($bz['detail'], 'nevie nahradiť') && str_contains($bz['detail'], '404.html')
+  && !Prostredie::suhrn($body)['pripravene'] && hash_file('sha256', $f404) === $h404 && $bezTmp(), $bz['detail']);
+// web.config priečinka údajov (IIS): zákaz nezávislý od mena priečinka v adrese; starý súbor sa nahradí sám
+$wc = Nastavenie::d('web.config'); $x = file_get_contents($wc); $dx = new DOMDocument(); $meno = basename(Nastavenie::d());
+t('údaje: web.config nepovolí žiadnu príponu ani metódu (nezávisle od mena priečinka) a zákazy podľa mena ostali', @$dx->loadXML($x) && str_contains($x, '<fileExtensions allowUnlisted="false">') && str_contains($x, '<add fileExtension="." allowed="false" />')
+  && str_contains($x, '<verbs allowUnlisted="false">') && !str_contains($x, 'allowed="true"') && str_contains($x, '<add accessType="Deny" users="*" />') && str_contains($x, '<add segment="' . $meno . '" />'));
+$stary = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<configuration>\n  <system.webServer>\n    <security>\n      <authorization>\n        <remove users=\"*\" roles=\"\" verbs=\"\" />\n        <add accessType=\"Deny\" users=\"*\" />\n      </authorization>\n      <requestFiltering>\n        <hiddenSegments>\n          <remove segment=\"$meno\" />\n          <add segment=\"$meno\" />\n        </hiddenSegments>\n      </requestFiltering>\n    </security>\n  </system.webServer>\n</configuration>\n";
+file_put_contents($wc, $stary); Nastavenie::ochranData();
+t('údaje: web.config zo staršej verzie správy sa pri ďalšej požiadavke sám nahradí novým', file_get_contents($wc) === $x && $x !== $stary && $bezTmp());
+unlink($wc); mkdir($wc); file_put_contents("$wc/x", 'x');   // súbor sa nedá nahradiť (na jeho mieste je priečinok)
+$vynimka = null; try { Nastavenie::ochranData(); } catch (Throwable $ex) { $vynimka = $ex; }
+t('údaje: keď sa web.config nedá zapísať, správa beží ďalej a nenechá dočasný súbor', $vynimka === null && is_dir($wc) && $bezTmp());
+unlink("$wc/x"); rmdir($wc); Nastavenie::ochranData();
+t('údaje: chýbajúci web.config sa doplní', is_file($wc) && file_get_contents($wc) === $x);
 
 echo "\nSpolu: $ok v poriadku, $zle zlých\n";
 exit($zle ? 1 : 0);

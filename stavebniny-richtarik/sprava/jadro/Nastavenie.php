@@ -1,9 +1,9 @@
 <?php
 // Cesty správy. Priečinok dát sa vyberá v pevnom poradí, nikdy podľa vstupu:
 //  1. <nad koreňom webu>/sprava-data (Hosting Linux Forpsi: /<doména>/sprava-data, mimo www – z webu nedostupné),
-//  2. existujúci <koreň webu>/sprava-data-<32 hex> (hosting, kde PHP nesmie zapisovať nad www: chráni ho .htaccess
-//     a kontrola prostredia overí sondou, že je z webu nedostupný; web.config je tam len pre prípad IIS – na Windows
-//     hostingu Forpsi PHP nie je a na IIS správa nikdy nebežala),
+//  2. existujúci <koreň webu>/sprava-data-<32 hex> (hosting, kde PHP nesmie zapisovať nad www: na Apache ho chráni
+//     .htaccess, na IIS web.config – živý web beží na Windows IIS s PHP – a kontrola prostredia overí sondou, že je
+//     z webu nedostupný),
 //  3. nový <koreň webu>/sprava-data-<32 hex>.
 defined('SPRAVA') || exit;
 
@@ -58,8 +58,26 @@ final class Nastavenie
     {
         $h = self::$data . '/.htaccess';
         if (!is_file($h)) @file_put_contents($h, "# Správa webu: údaje – z webu nedostupné\nRequire all denied\n<IfModule !mod_authz_core.c>\nOrder allow,deny\nDeny from all\n</IfModule>\n");
+        // web.config zo staršej verzie správy (bez filtra prípon) sa nahradí novým: dočasný súbor → premenovanie. Keď to
+        // nejde, ostáva starý a správa beží ďalej; skúsi to znova pri ďalšej požiadavke.
         $w = self::$data . '/web.config';
-        if (!is_file($w)) @file_put_contents($w, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<configuration>\n  <system.webServer>\n    <security>\n      <authorization>\n        <remove users=\"*\" roles=\"\" verbs=\"\" />\n        <add accessType=\"Deny\" users=\"*\" />\n      </authorization>\n      <requestFiltering>\n        <hiddenSegments>\n          <remove segment=\"" . basename(self::$data) . "\" />\n          <add segment=\"" . basename(self::$data) . "\" />\n        </hiddenSegments>\n      </requestFiltering>\n    </security>\n  </system.webServer>\n</configuration>\n");
+        if (is_file($w) && str_contains((string)@file_get_contents($w), '<fileExtensions allowUnlisted="false">')) return;
+        $x = self::webConfigDat();
+        $tmp = $w . '.tmp-' . bin2hex(random_bytes(4));
+        if (@file_put_contents($tmp, $x, LOCK_EX) !== strlen($x) || !@rename($tmp, $w)) @unlink($tmp);
+    }
+
+    /** web.config priečinka údajov (IIS). Štyri nezávislé zákazy: <authorization> (platí len s voliteľným modulom IIS),
+     *  skrytie mena priečinka (neplatí pre krátke meno Windows, napr. SPRAVA~1) a filter požiadaviek, ktorý nepovolí
+     *  žiadnu príponu súboru (ani súbor bez prípony) a žiadnu metódu – ten nezávisí od mena priečinka v adrese ani od
+     *  voliteľných modulov (rovnaký filter majú img/s a pdf/s). Správa číta priečinok cez súborový systém, nie cez web. */
+    public static function webConfigDat(): string
+    {
+        $meno = basename(self::$data);
+        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<configuration>\n  <system.webServer>\n    <security>\n      <authorization>\n        <remove users=\"*\" roles=\"\" verbs=\"\" />\n        <add accessType=\"Deny\" users=\"*\" />\n      </authorization>\n"
+             . "      <requestFiltering>\n        <hiddenSegments>\n          <remove segment=\"$meno\" />\n          <add segment=\"$meno\" />\n        </hiddenSegments>\n"
+             . "        <fileExtensions allowUnlisted=\"false\">\n          <clear />\n          <remove fileExtension=\".\" />\n          <add fileExtension=\".\" allowed=\"false\" />\n        </fileExtensions>\n"
+             . "        <verbs allowUnlisted=\"false\">\n          <clear />\n        </verbs>\n      </requestFiltering>\n    </security>\n  </system.webServer>\n</configuration>\n";
     }
 
     public static function d(string $rel = ''): string { return self::$data . ($rel === '' ? '' : '/' . $rel); }
@@ -100,6 +118,10 @@ final class Nastavenie
 
     /** Lokálny test (php -S): HTTPS sa nevyžaduje. Nikdy podľa IP adresy. */
     public static function lokalne(): bool { return PHP_SAPI === 'cli-server'; }
+
+    /** Server Windows IIS. Koreňový .htaccess tam nič nerobí (stránka „Stránka sa nenašla“, staré adresy, hlavičky kešu);
+     *  správa sama beží rovnako, jej priečinky chránia súbory web.config. */
+    public static function iis(): bool { return stripos((string)($_SERVER['SERVER_SOFTWARE'] ?? ''), 'Microsoft-IIS') !== false; }
 
     public static function https(): bool
     {

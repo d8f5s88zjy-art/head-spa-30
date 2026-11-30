@@ -599,10 +599,17 @@ final class Vykreslenie
         return array_map(fn($x) => [$x[1], $x[2]], $m);
     }
 
-    /** Text súboru s oblasťami vykreslenými z dát. */
+    /** Text súboru s oblasťami vykreslenými z dát. Oblasť, ktorá sa od vykreslenia líši len znakmi CR (stránka nahratá
+     *  cez FTP v textovom režime má konce riadkov CRLF, môže mať aj osamelý CR pred koncom oblasti), ostáva do bajtu, ako
+     *  je. Zmenená oblasť dostane konce riadkov stránky; všetko mimo oblastí sa nemení. To isté robí prepis v Pythone. */
     public static function prepis(string $text, string $cesta, array $D): string
     {
-        $von = preg_replace_callback(self::ZNACKA, fn($m) => self::oblast($m[1], self::vykresli($m[1], $cesta, $D)), $text);
+        $crlf = Pomocne::crlf($text);
+        $von = preg_replace_callback(self::ZNACKA, function ($m) use ($cesta, $D, $crlf) {
+            $nove = self::vykresli($m[1], $cesta, $D);
+            if (Pomocne::bezCr($m[2]) === Pomocne::bezCr($nove)) return $m[0];
+            return self::oblast($m[1], $crlf ? str_replace("\n", "\r\n", str_replace("\r\n", "\n", $nove)) : $nove);
+        }, $text);
         if ($von === null) throw new RuntimeException('prepis: chyba regulárneho výrazu (' . preg_last_error_msg() . ')');
         return $von;
     }

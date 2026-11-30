@@ -23,10 +23,11 @@ def uprav_priecinok(koren, api=None):
         for f in subory:
             if not f.endswith('.html'): continue
             p = os.path.join(kor, f)
-            t = open(p, encoding='utf-8').read()
+            # newline='': konce riadkov súboru ostanú, ako sú (kópia webu z hostingu ich môže mať CRLF)
+            t = open(p, encoding='utf-8', newline='').read()
             u = uprav(t, api)
             if u != t:
-                open(p, 'w', encoding='utf-8').write(u); n += 1
+                open(p, 'w', encoding='utf-8', newline='').write(u); n += 1
     return n
 
 

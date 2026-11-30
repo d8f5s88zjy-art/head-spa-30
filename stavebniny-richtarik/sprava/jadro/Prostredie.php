@@ -1,5 +1,5 @@
 <?php
-// Kontrola prostredia hostingu (Hosting Linux Forpsi; na Windows hostingu Forpsi PHP nie je a na IIS správa nikdy nebežala): pred prvým nastavením a v Nastaveniach. Povinné body zastavia
+// Kontrola prostredia hostingu (Apache na Linuxe aj Windows IIS s PHP, na ktorom beží živý web): pred prvým nastavením a v Nastaveniach. Povinné body zastavia
 // správu s vetou, čo nastaviť. Pred prihlásením sa ukáže len súhrn, podrobnosti až po overení kódu alebo prihlásení.
 // Sondy (súbory v priečinku dát, PHP v img/s a pdf/s) sa po overení hneď zmažú.
 defined('SPRAVA') || exit;
@@ -109,7 +109,14 @@ final class Prostredie
         $cudzi = Nastavenie::cudziVlastnik();
         $b[] = self::bod('vlastnik', 'Súbory vytvorené správou', 'ok', $cudzi ? 'Server (PHP) beží pod iným používateľom než FTP. Súbor s kódom sa cez FTP dá prečítať, ale nie zmazať; nový kód vznikne najskôr o 15 minút.' : 'Server (PHP) beží pod tým istým používateľom ako FTP.', false);
         $ht = is_file(Nastavenie::w('.htaccess'));
-        $b[] = self::bod('htaccess', 'Nastavenie servera (.htaccess v koreni webu)', $ht || Nastavenie::lokalne() ? 'ok' : 'upozornenie', $ht ? 'Súbor je nahratý.' : (Nastavenie::lokalne() ? 'Lokálny test bez súboru.' : 'Súbor .htaccess v koreni webu chýba: nefunguje stránka „Stránka sa nenašla“ ani staré adresy. Nahrajte ho z časti 1 balíka.'), false);
+        if (Nastavenie::iis()) {
+            // IIS súbor .htaccess nečíta: riadok nesmie svietiť ako „v poriadku“, hoci je súbor nahratý. Len informácia, správu nezastaví.
+            $wc = is_file(Nastavenie::w('web.config'));
+            $b[] = self::bod('htaccess', 'Nastavenie servera (.htaccess v koreni webu)', $wc ? 'ok' : 'upozornenie', $wc ? 'Tento server (Windows) súbor .htaccess nepoužíva; nastavenie má v súbore web.config v koreni webu.'
+                : 'Tento server (Windows) súbor .htaccess nepoužíva. Na webe preto nefunguje stránka „Stránka sa nenašla“ ani staré adresy. Kto si web nedávno pozeral, môže po zmene ešte vidieť starú stránku, kým si ju nenačíta znova. Správy webu sa to netýka. Nastavenie pre tento server doplní programátor.', false);
+        } else {
+            $b[] = self::bod('htaccess', 'Nastavenie servera (.htaccess v koreni webu)', $ht || Nastavenie::lokalne() ? 'ok' : 'upozornenie', $ht ? 'Súbor je nahratý.' : (Nastavenie::lokalne() ? 'Lokálny test bez súboru.' : 'Súbor .htaccess v koreni webu chýba: nefunguje stránka „Stránka sa nenašla“ ani staré adresy. Nahrajte ho z časti 1 balíka.'), false);
+        }
         if ($sondy) {
             $b[] = self::sondaDat();
             $b[] = self::sondaSpustania();
@@ -125,7 +132,17 @@ final class Prostredie
             @unlink($t);
             if (!$ok) $nezap[] = $p === '' ? 'koreň webu' : $p;
         }
-        $b[] = self::bod('zapis', 'Zápis do súborov webu', $nezap ? 'chyba' : 'ok', $nezap ? 'Nedá sa zapisovať do: ' . implode(', ', $nezap) . '. Kto má údaje k FTP, nastaví v programe FileZilla priečinku www a jeho podpriečinkom práva 757 (pravé tlačidlo na www → Oprávnenia súborov → číslo 757 → zaškrtnúť „Rekurzívne použiť aj na vnorené adresáre“ a „Použiť iba na adresáre“). Potom túto stránku načítajte znova.' : 'Správa vie bezpečne prepisovať stránky.');
+        // nahradenie existujúcej stránky: vytvoriť nový súbor nestačí, zverejnenie stránky nahraté cez FTP nahrádza. Skúša sa
+        // na jednej stránke z balíka (rovnaký obsah, rovnaký čas zmeny), pod zámkom zverejnenia – keď práve beží, neskúša sa.
+        $skus = null; $nahr = null;
+        foreach (['404.html', 'index.html'] as $p) if ($skus === null && is_file(Nastavenie::w($p))) $skus = $p;
+        if (!$nezap && $skus !== null && Zmena::zamkni(false)) {
+            try { $nahr = Ulozisko::skusNahradit(Nastavenie::w($skus)); } finally { Zmena::odomkni(); }
+        }
+        if ($nezap) $zapis = ['chyba', 'Nedá sa zapisovať do: ' . implode(', ', $nezap) . '. Kto má údaje k FTP, nastaví v programe FileZilla priečinku www a jeho podpriečinkom práva 757 (pravé tlačidlo na www → Oprávnenia súborov → číslo 757 → zaškrtnúť „Rekurzívne použiť aj na vnorené adresáre“ a „Použiť iba na adresáre“). Potom túto stránku načítajte znova.'];
+        elseif ($nahr === false) $zapis = ['chyba', 'Správa nevie nahradiť stránku, ktorá sa na web nahrala cez FTP (skúška na súbore ' . $skus . '). Zmeny by sa preto nedali zverejniť; web ostáva, ako je. Odfoťte túto stránku a pošlite ju tomu, kto vám web nahrával: server musí smieť súbory webu meniť aj mazať (na Windows právo „Upraviť“ pre priečinok webu a všetko v ňom; súbory nesmú byť len na čítanie).'];
+        else $zapis = ['ok', 'Správa vie bezpečne prepisovať stránky.'];
+        $b[] = self::bod('zapis', 'Zápis do súborov webu', $zapis[0], $zapis[1]);
         $rel = is_writable(Nastavenie::d('relacie'));
         $b[] = self::bod('relacia', 'Prihlásenie (relácie)', $rel ? 'ok' : 'chyba', $rel ? 'V poriadku.' : 'Priečinok relácií nie je zapisovateľný.');
         $volne = @disk_free_space(Nastavenie::d());
@@ -154,10 +171,16 @@ final class Prostredie
         if (!self::kontrolaAdresy()) return self::bod('sonda-data', 'Údaje správy nie sú dostupné z webu', 'chyba', 'Server nevie overiť ochranu priečinka údajov: adresa ' . self::zakladUrl() . ' nevedie na tento hosting. Doména ešte nevedie na Forpsi alebo certifikát ešte nie je hotový; skúste to o hodinu. Ak web so zámkom už ide a toto vidíte stále: odfoťte túto stránku a pošlite ju tomu, kto vám web nahrával.');
         file_put_contents(Nastavenie::d($meno), $tajne);
         $r = self::sonda(self::zakladUrl() . basename(Nastavenie::d()) . '/' . $meno);
+        // Windows: priečinok s dlhým menom má aj krátke meno (SPRAVA~1), ktoré zákaz podľa mena priečinka nepokrýva – skúsi sa aj ono
+        $kratke = false;
+        if ($r !== null && (Nastavenie::iis() || DIRECTORY_SEPARATOR === '\\')) foreach (['~1', '~2'] as $k) {
+            $rk = self::sonda(self::zakladUrl() . strtoupper(substr(basename(Nastavenie::d()), 0, 6)) . $k . '/' . $meno);
+            if ($rk !== null && str_contains($rk[1], $tajne)) $kratke = true;
+        }
         @unlink(Nastavenie::d($meno));
         if ($r === null) return self::bod('sonda-data', 'Údaje správy nie sú dostupné z webu', 'chyba', 'Server nevie overiť ochranu priečinka údajov. Odfoťte túto stránku a pošlite ju tomu, kto vám web nahrával.');
-        $ok = !str_contains($r[1], $tajne);
-        return self::bod('sonda-data', 'Údaje správy nie sú dostupné z webu', $ok ? 'ok' : 'chyba', $ok ? 'Overené (odpoveď ' . $r[0] . ').' : 'Priečinok údajov sa dá otvoriť z internetu! Správa potrebuje Hosting Linux (Apache), kde priečinok chráni súbor .htaccess. Odfoťte túto stránku a pošlite ju tomu, kto vám web nahrával.');
+        $ok = !str_contains($r[1], $tajne) && !$kratke;
+        return self::bod('sonda-data', 'Údaje správy nie sú dostupné z webu', $ok ? 'ok' : 'chyba', $ok ? 'Overené (odpoveď ' . $r[0] . ').' : (Nastavenie::iis() ? 'Priečinok údajov sa dá otvoriť z internetu! Na tomto serveri (Windows) ho má chrániť súbor web.config, ktorý si doň správa zapisuje.' : 'Priečinok údajov sa dá otvoriť z internetu! Správa potrebuje Hosting Linux (Apache), kde priečinok chráni súbor .htaccess.') . ' Odfoťte túto stránku a pošlite ju tomu, kto vám web nahrával.');
     }
 
     /** Malé skutočné súbory (WebP a PDF), aké nahráva správa: musia prísť s 200 a správnym typom. Ochranné súbory img/s
@@ -209,6 +232,15 @@ final class Prostredie
         if ($r === null) return self::bod('sonda-jadro', 'Súbory správy sú z webu zakázané', 'upozornenie', 'Server to nevie overiť sám.', false);
         $ok = $r[0] >= 400;
         return self::bod('sonda-jadro', 'Súbory správy sú z webu zakázané', $ok ? 'ok' : 'chyba', $ok ? 'Overené.' : 'Súbory sprava/ sa dajú otvoriť z internetu. Nahrajte sprava/.htaccess a sprava/web.config z balíka.');
+    }
+
+    /** Veta po zverejnení: kedy zmenu uvidia zákazníci. „Najneskôr o 10 minút“ platí len tam, kde koreňový .htaccess posiela
+     *  stránkam hlavičku Cache-Control (Apache). Inde (IIS posiela len Last-Modified) berie prehliadač nedávno videnú
+     *  stránku ešte nejaký čas z pamäte, preto sa nič nesľubuje a povie sa, čo pomôže. */
+    public static function vetaPoZverejneni(): string
+    {
+        $desat = !Nastavenie::iis() && preg_match('/Apache|LiteSpeed/i', (string)($_SERVER['SERVER_SOFTWARE'] ?? '')) && is_file(Nastavenie::w('.htaccess'));
+        return $desat ? 'Zákazníci ju uvidia najneskôr o 10 minút.' : 'Kto si web nedávno pozeral, môže ešte vidieť starú stránku, kým si ju nenačíta znova.';
     }
 
     /** Súhrn pre neprihláseného: počet povinných chýb. */

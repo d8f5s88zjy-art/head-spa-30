@@ -96,7 +96,7 @@ function obrazovka_akcia(): void
     $akt = Vykreslenie::cennik_aktualny($D);
     $h = '';
     if (!$nova && $a['stranka']) {
-        $h .= '<p class="odkazy"><a href="../' . Ui::e($a['stranka']) . '" target="_blank" rel="noopener">Otvoriť stránku akcie na webe ↗</a></p>';
+        $h .= '<p class="odkazy"><a href="' . Ui::e(Ui::web($a['stranka'])) . '" target="_blank" rel="noopener">Otvoriť stránku akcie na webe ↗</a></p>';
         if (!$a['viditelna']) $h .= '<div class="hlaska var">Akcia je skrytá. Na webe je len stránka s vetou, že akcia skončila.</div>';
     }
     $h .= '<form method="post" action="index.php?s=akcia&amp;id=' . Ui::e($id) . '" enctype="multipart/form-data" class="akcia">' . Ui::csrf()
