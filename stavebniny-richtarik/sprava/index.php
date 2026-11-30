@@ -42,6 +42,12 @@ Zmena::obnovPrerusene();   // prerušený zápis dokončí len vtedy, keď práv
 $s = preg_replace('/[^a-z-]/', '', (string)($_GET['s'] ?? ''));
 $a = preg_replace('/[^a-z-]/', '', (string)($_POST['a'] ?? ''));
 $post = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
+// požiadavka väčšia, než server prijme: PHP ju zahodí celú, chýba teda aj kontrolné pole formulára. Nič sa nevykonalo;
+// majiteľ dostane vetu o veľkosti súborov na obrazovke, z ktorej odosielal – nie „Formulár vypršal“, ktorý by skúšal dookola
+if ($post && Prostredie::privelkaPoziadavka()) {
+    $id = $_GET['id'] ?? null;
+    Ui::presmeruj($s, is_string($id) && preg_match('/^[a-z0-9-]{1,80}$/', $id) ? ['id' => $id] : [], Prostredie::vetaPrivelke(), 'chyba');
+}
 if ($post && !Pristup::overPost()) { http_response_code(403); Ui::chyba('Formulár vypršal. Otvorte stránku znova a skúste to ešte raz.', 403); }
 
 // ---------- bez účtu: len prvé nastavenie ----------

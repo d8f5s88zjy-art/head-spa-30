@@ -6,7 +6,9 @@
 // s vrátením, obrázok do albumu grafiky, skrytie všetkých letákov, odhlásenie. K tomu: Vrátiť pri rozpracovanej zmene,
 // dve zariadenia naraz, balík so starým telefónom nahratý cez zmenený web, oznam po prerušenom zverejnení a web, ktorý
 // sa nepodarilo vrátiť celý, zmena len v údajoch (dátum „Platí do“ a tlačidlo Uložiť zmenu), úprava akcie s cenami
-// z cenníka, cena s medzerou medzi tisíckami, obrázok na karte, nová akcia s rovnakým názvom. Po každom úkone overí verejnú stránku,
+// z cenníka, cena s medzerou medzi tisíckami, obrázok na karte, nová akcia s rovnakým názvom, nahrávanie (priveľké PDF a priveľa
+// súborov naraz bez odoslania, požiadavka nad limit servera, odoslanie až po príprave fotky, priehľadné pozadie, fotka HEIC),
+// záloha pre programátora. Po každom úkone overí verejnú stránku,
 // hľadanie a sitemap a že verejné stránky nemajú žiadny kód správy. Na každej obrazovke: bez vodorovného posúvania, polia ≥ 16 px,
 // ťukacie plochy ≥ 48 px, bez chýb v konzole, bez anglických slov.
 import { createRequire } from 'module';
@@ -664,10 +666,95 @@ try {
   await s.waitForSelector('.dlazdice');
   t('po skúškach akcií nič nezostalo rozpracované', (await s.locator('.stav.ok').count()) === 1);
 
+  // ---------- 8l. nahrávanie: veľkosť súborov, odoslanie až po príprave fotky, priehľadné pozadie, fotka HEIC ----------
+  {
+    const MB = 1048576, posty = [];
+    const pocuvaj = (r) => { if (r.method() === 'POST') posty.push(r.url()); };
+    s.on('request', pocuvaj);
+    const vety = async (form) => (await form.locator('small.zle').allInnerTexts()).join(' ');
+    // priveľké PDF: veta hneď v prehliadači, nič sa neodošle a vyplnený formulár ostane
+    await s.goto(URL + 'sprava/index.php?s=cennik');
+    const fl = s.locator('form:has(input[name=a][value=letak-pridat])');
+    t('pole na PDF hovorí, aký veľký súbor smie byť', (await fl.locator('label.subor small').first().innerText()).includes('Najviac 25 MB'));
+    await fl.locator('input[name=text]').fill('Skúšobný priveľký leták');
+    await fl.locator('input[name=letak_pdf]').setInputFiles({ name: 'velky-letak.pdf', mimeType: 'application/pdf', buffer: Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(26 * MB, 32), Buffer.from('\n%%EOF\n')]) });
+    await fl.locator('button[type=submit]').click();
+    await cakaj(500);
+    t('PDF nad 25 MB: veta o veľkosti hneď, bez odoslania, formulár ostal vyplnený', posty.length === 0 && (await vety(fl)).includes('PDF je väčšie ako 25 MB') && (await fl.locator('input[name=text]').inputValue()) === 'Skúšobný priveľký leták'
+      && (await s.locator('h1').innerText()) === 'Cenník a letáky' && !(await fl.locator('button[type=submit]').isDisabled()), `${await vety(fl)} | odoslaní ${posty.length}`);
+    await obrazovka('cennik-privelke-pdf');
+    await fl.locator('input[name=letak_pdf]').setInputFiles(`${VST}/letak.pdf`);
+    t('po výbere menšieho PDF veta o veľkosti zmizne', (await fl.locator('small.zle').count()) === 0);
+    // požiadavka nad limit servera (testovací server prijme 34 MB; takto dopadne odoslanie bez skriptu): veta o veľkosti
+    // na obrazovke, z ktorej sa odosielalo – nie „Formulár vypršal“
+    { const r = await s.request.post(URL + 'sprava/index.php?s=cennik', { multipart: { a: 'letak-pridat', text: 'Skúšobný leták', letak_pdf: { name: 'obrovsky.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(35 * MB, 32) } }, timeout: 120000 });
+      const x = await r.text();
+      t('požiadavka nad limit servera: veta o veľkosti súborov na obrazovke Cenník, nie „Formulár vypršal“', r.status() === 200 && x.includes('<h1>Cenník a letáky</h1>') && x.includes('Odoslané súbory sú príliš veľké') && x.includes('PDF môže mať najviac 25 MB') && !x.includes('Formulár vypršal'),
+        `${r.status()} ${(x.match(/<div class="hlaska[^>]*>[^<]*/) || x.match(/<p class="vela">[^<]*/) || [''])[0].slice(0, 200)}`); }
+    // viac súborov v jednom formulári: každý sa zmestí, spolu by ich server (Windows najviac 28 MB) neprijal
+    posty.length = 0;
+    await s.goto(URL + 'sprava/index.php?s=akcia&id=nova');
+    const fa = s.locator('form.akcia');
+    await pis('input[name=nazov]', 'Skúšobná akcia so súbormi');
+    await pis('textarea[name=karta]', 'Skúšobná akcia na overenie, že priveľa súborov naraz správa neodošle a povie to vetou.');
+    await fa.locator('input[name=pdf_novy]').setInputFiles({ name: 'letak.pdf', mimeType: 'application/pdf', buffer: Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(24 * MB, 32), Buffer.from('\n%%EOF\n')]) });
+    await fa.locator('input[name=letak_foto]').setInputFiles({ name: 'fotka.jpg', mimeType: 'image/jpeg', buffer: Buffer.alloc(5 * MB, 7) });   // prehliadač ju neotvorí, ostane pôvodná
+    await s.waitForFunction(() => !document.querySelector('form.akcia .dole button[type=submit]').disabled, null, { timeout: 40000 });
+    await fa.locator('.dole button[type=submit]').click();
+    await cakaj(500);
+    t('súbory spolu nad 28 MB: veta hneď, bez odoslania, formulár ostal vyplnený', posty.length === 0 && (await vety(fa)).includes('Súbory sú spolu príliš veľké (najviac 28 MB naraz)') && (await s.locator('input[name=nazov]').inputValue()) === 'Skúšobná akcia so súbormi',
+      `${await vety(fa)} | odoslaní ${posty.length}`);
+    // kým sa fotka pripravuje, formulár sa nedá odoslať (odišla by pôvodná, nezmenšená fotka); príprava je tu spomalená o 1,5 s
+    posty.length = 0;
+    await s.goto(URL + 'sprava/index.php?s=galeria');
+    await s.evaluate(() => { const p = window.createImageBitmap; window.createImageBitmap = (...a) => new Promise((r) => setTimeout(r, 1500)).then(() => p(...a)); });
+    const fg = s.locator('form.nova-fotka').first();
+    await fg.locator('input[name=popis]').fill('Skúšobná fotka odoslaná priskoro');
+    await fg.locator('input[name=foto]').setInputFiles(`${VST}/velky.jpg`);
+    const pocas = await fg.evaluate((f) => { const b = f.querySelector('button[type=submit]'), von = { vypnute: b.disabled, stav: f.innerText.includes('Pripravujem fotku'), subor: f.querySelector('input[name=foto]').files[0].size }; f.requestSubmit(); return von; });
+    await cakaj(300);
+    t('počas prípravy fotky je tlačidlo vypnuté a formulár sa neodošle', pocas.vypnute && pocas.stav && posty.length === 0 && (await s.locator('h1').innerText()) === 'Fotky v galérii', JSON.stringify(pocas) + ` | odoslaní ${posty.length}`);
+    await s.waitForSelector('text=Fotka je pripravená', { timeout: 20000 }).catch(() => {});
+    const po = await fg.evaluate((f) => ({ vypnute: f.querySelector('button[type=submit]').disabled, subor: f.querySelector('input[name=foto]').files[0].size, meno: f.querySelector('input[name=foto]').files[0].name }));
+    t('po príprave fotky sa tlačidlo zapne a v poli je zmenšená fotka', !po.vypnute && po.meno === 'velky.jpg' && po.subor < pocas.subor, JSON.stringify(po));
+    // obrázok tovaru s priehľadným pozadím (PNG nad 400 kB): prehliadač ho mení na JPEG, pozadie musí byť biele, nie čierne
+    await s.goto(URL + 'sprava/index.php?s=galeria');
+    const png = await s.evaluate(() => { const c = document.createElement('canvas'); c.width = 1400; c.height = 1000; const x = c.getContext('2d'), o = x.createImageData(700, 500);
+      for (let i = 0; i < o.data.length; i += 4) { o.data[i] = Math.random() * 256; o.data[i + 1] = Math.random() * 256; o.data[i + 2] = Math.random() * 256; o.data[i + 3] = 255; }
+      x.putImageData(o, 350, 250); return c.toDataURL('image/png').split(',')[1]; });
+    const fg2 = s.locator('form.nova-fotka').first();
+    await fg2.locator('input[name=foto]').setInputFiles({ name: 'tovar-priehladny.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+    await s.waitForSelector('text=Fotka je pripravená', { timeout: 20000 }).catch(() => {});
+    const roh = await fg2.evaluate(async (f) => { const s = f.querySelector('input[name=foto]').files[0], b = await createImageBitmap(s), c = document.createElement('canvas'); c.width = b.width; c.height = b.height;
+      const x = c.getContext('2d'); x.drawImage(b, 0, 0); return { typ: s.type, roh: [...x.getImageData(5, 5, 1, 1).data], stred: [...x.getImageData(700, 500, 1, 1).data].slice(3) }; });
+    t(`priehľadný obrázok PNG (${Math.round(Buffer.from(png, 'base64').length / 1024)} kB) pripravený v prehliadači má biele pozadie`, png.length * 0.75 > 400000 && roh.typ === 'image/jpeg' && Math.min(...roh.roh.slice(0, 3)) >= 250, JSON.stringify(roh));
+    // fotka z iPhonu vo formáte HEIC, ktorú prehliadač nevie otvoriť: veta, čo urobiť, hneď pri poli a nič sa neodošle
+    posty.length = 0;
+    await s.goto(URL + 'sprava/index.php?s=galeria');
+    const fg3 = s.locator('form.nova-fotka').first();
+    await fg3.locator('input[name=popis]').fill('Skúšobná fotka z iPhonu');
+    await fg3.locator('input[name=foto]').setInputFiles({ name: 'IMG_0001.HEIC', mimeType: 'image/heic', buffer: Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypheic'), Buffer.alloc(4), Buffer.from('mif1heic'), Buffer.alloc(2000)]) });
+    await fg3.locator('small.zle').waitFor({ timeout: 20000 }).catch(() => {});
+    { const veta = await vety(fg3);
+      t('fotka HEIC: veta povie, čo urobiť, pole sa vyprázdni a nič sa neodošle', veta.includes('HEIC') && veta.includes('iPhonu') && veta.includes('JPEG') && posty.length === 0
+        && await fg3.evaluate((f) => f.querySelector('input[name=foto]').files.length === 0 && !f.querySelector('button[type=submit]').disabled), veta); }
+    await obrazovka('galeria-heic');
+    s.off('request', pocuvaj);
+    await s.goto(URL + 'sprava/');
+    t('po skúškach nahrávania nič nezostalo rozpracované', (await s.locator('.stav.ok').count()) === 1);
+  }
+
   // ---------- 9. ostatné obrazovky ----------
   for (const [odkaz, meno] of [['Nastavenia', 'nastavenia'], ['Pomoc', 'pomoc']]) {
     await s.goto(URL + 'sprava/'); await tuk(`a.dlazdica:has-text("${odkaz}")`); await obrazovka(meno);
   }
+  // záloha pre programátora: obrazovka sľubuje ten druh súboru, aký sa naozaj stiahne (ZIP, bez rozšírenia zip na serveri TAR)
+  await s.goto(URL + 'sprava/index.php?s=nastavenia');
+  { const fz = s.locator('form:has(input[name=a][value=export])');
+    await fz.locator('input[name=heslo]').fill(HESLO);
+    const [dl] = await Promise.all([s.waitForEvent('download', { timeout: 60000 }), fz.locator('button[type=submit]').click()]);
+    const meno = dl.suggestedFilename(), druh = (meno.match(/\.(zip|tar)$/) || ['', ''])[1].toUpperCase();
+    t('záloha: stiahne sa súbor a obrazovka hovorí jeho druh', /^richtarik-obsah-\d{4}-\d{2}-\d{2}-r\d+\.(zip|tar)$/.test(meno) && (await s.locator('main').innerText()).includes(`Súbor ${druh} s údajmi webu`), meno); }
   await s.goto(URL + 'sprava/index.php?s=kontrola'); await obrazovka('kontrola');
   t('kontrola servera: žiadna povinná chyba', (await s.locator('.body li.chyba').count()) === 0, (await s.locator('.body li.chyba').allInnerTexts()).join(' | '));
   // web = údaje aj na webe nahratom s koncami riadkov CRLF; skúška nahradenia stránky nenechá na webe dočasný súbor

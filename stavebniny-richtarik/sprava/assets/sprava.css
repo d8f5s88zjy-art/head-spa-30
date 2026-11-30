@@ -93,6 +93,8 @@ summary{padding:14px 0;font-weight:600;cursor:pointer;min-height:48px}
 .odkazy a,.maly-odkaz,.odkaz-dotyk{display:inline-flex;align-items:center;min-height:44px;padding:0 4px}
 .pocet{display:block;margin-top:4px}
 .pocet.prilis{color:#7a1b13;font-weight:600}
+small.zle{display:block;margin-top:6px;color:#7a1b13;font-weight:600;font-size:16px}
+.tl:disabled{opacity:.55;cursor:default}
 .dva-stlpce{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px}
 .hl.bez{display:flex;align-items:center;gap:8px;padding:8px;min-height:96px;background:#fff;border:3px solid var(--ciara)}
 .hl.bez input{position:static}

@@ -81,7 +81,9 @@ final class Ui
         echo '<!doctype html><html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
            . '<meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#1c1a1b"><title>' . self::e($titulok) . ' – správa webu</title>'
            . '<link rel="manifest" href="assets/manifest.json"><link rel="icon" href="assets/ikona-192.png">'
-           . '<link rel="stylesheet" href="assets/sprava.css?v=' . $v . '"><script src="assets/sprava.js?v=' . $v . '" defer></script></head><body>'
+           . '<link rel="stylesheet" href="assets/sprava.css?v=' . $v . '"><script src="assets/sprava.js?v=' . $v . '" defer></script></head>'
+           // limity nahrávania pre sprava.js: priveľký súbor sa neodošle a majiteľ dostane vetu hneď, s vyplneným formulárom
+           . '<body data-max-pdf="' . Subory::maxPdf() . '" data-max-fotka="' . Subory::maxFotka() . '" data-max-spolu="' . Prostredie::limitPoziadavky() . '">'
            . $hore . '<main id="obsah"><h1>' . self::e($titulok) . '</h1>' . ($prihlaseny && Pristup::ucet() ? self::oznam() : '') . self::flash() . $obsah . '</main></body></html>';
         exit;
     }
@@ -115,6 +117,9 @@ final class Ui
     }
 
     public static function datumCas(int $t): string { return date('j. n. Y H:i', $t); }
+
+    /** Nápoveď pri poli na PDF: aký veľký súbor správa prijme. */
+    public static function maxPdf(): string { return 'Najviac ' . (int)floor(Subory::maxPdf() / 1048576) . ' MB.'; }
 
     /** Odtlačky vložených skriptov stránky pre hlavičku CSP náhľadu. Prehliadač ráta odtlačok z textu skriptu po tom, čo
      *  pri čítaní HTML zmení konce riadkov CRLF aj CR na LF, preto sa tu ráta z toho istého textu (stránka nahratá cez

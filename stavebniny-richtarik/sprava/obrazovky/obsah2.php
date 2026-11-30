@@ -54,7 +54,7 @@ function obrazovka_novinka(): void
         . '<label class="pole"><span>Popis novej fotky (nepovinné)</span><input name="foto_popis_novy" value=""></label>';
     $h .= '<h2>PDF (nepovinné)</h2><div class="pdf-zoznam">';
     foreach ($n['pdf'] as $j => $p) $h .= '<label class="prepinac"><input type="checkbox" name="pdf_zmazat[' . $j . ']" value="1"> <span>Odstrániť: ' . Ui::e($p['text']) . '</span></label>';
-    $h .= '</div><label class="pole subor"><span>Pridať PDF (leták, technický list)</span><input type="file" name="pdf" accept="application/pdf,.pdf"></label>';
+    $h .= '</div><label class="pole subor"><span>Pridať PDF (leták, technický list)</span><input type="file" name="pdf" accept="application/pdf,.pdf"><small>' . Ui::maxPdf() . '</small></label>';
     $h .= '<h2>Kde sa zobrazí</h2><label class="prepinac"><input type="checkbox" name="na_uvode" value="1"' . (($f ? !empty($f['na_uvode']) : !empty($n['na_uvode'])) ? ' checked' : '') . '> <span>Ukázať na úvodnej stránke (najviac 4 novinky)</span></label>'
         . '<details class="kat"><summary>Súvisí s kategóriou katalógu</summary><div class="stlpce">';
     $akt = [];

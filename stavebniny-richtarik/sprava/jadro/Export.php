@@ -2,6 +2,7 @@
 // Export zmien pre programátora: richtarik-obsah-<dátum>-r<revízia>.zip s data/*.json, img/s/**, pdf/s/**,
 // odtlacky.json (sha256 spravovaných verejných súborov), profil.json a verzia.json. Bez účtov, relácií, kódov, pokusov,
 // denníka a záloh. Do repozitára ho prenesie nastroje/sprava_import.py (README, Správa webu). Správa nič neposiela.
+// Server bez rozšírenia zip (v PHP pre Windows je predvolene vypnuté) dá ten istý obsah ako súbor .tar; import berie oba.
 defined('SPRAVA') || exit;
 
 final class Export
@@ -32,6 +33,43 @@ final class Export
         return [$f, $odt, $D['verzia']];
     }
 
+    /** Len pre testy: false vynúti cestu servera bez rozšírenia zip (súbor .tar). */
+    public static ?bool $zip = null;
+
+    public static function zip(): bool { return self::$zip ?? class_exists('ZipArchive'); }
+
+    /** Druh súboru zálohy, ako ho správa naozaj vyrobí (text v Nastaveniach nesmie sľubovať ZIP, keď vznikne TAR). */
+    public static function format(): string { return self::zip() ? 'ZIP' : 'TAR'; }
+
+    /** Zabalí súbory ($f: cesta v archíve → súbor na disku) a texty ($doplnky: cesta → obsah) do $tmp.zip alebo $tmp.tar.
+     *  Vráti [súbor, typ obsahu, prípona] alebo null, keď archív nevznikol. */
+    public static function archiv(array $f, array $doplnky, string $tmp): ?array
+    {
+        if (self::zip()) {
+            $zip = new ZipArchive();
+            if ($zip->open($tmp . '.zip', ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) return null;
+            foreach ($f as $rel => $abs) $zip->addFile($abs, $rel);
+            foreach ($doplnky as $rel => $t) $zip->addFromString($rel, $t);
+            return $zip->close() ? [$tmp . '.zip', 'application/zip', '.zip'] : null;
+        }
+        // TAR cez PharData: pridávanie po jednom súbore (addFile) prepisuje pri každom súbore celý archív, takže čas rastie
+        // s druhou mocninou počtu súborov (namerané: 150 nahrávok 1 s, 300 nahrávok 4 s, 600 nahrávok 17 s; so
+        // startBuffering 7 s). Všetky súbory preto pridá jeden zápis: buildFromIterator medzi startBuffering
+        // a stopBuffering (600 nahrávok 0,1 s).
+        try {
+            $tar = new PharData($tmp . '.tar');
+            $tar->startBuffering();
+            if ($f) $tar->buildFromIterator(new ArrayIterator($f));
+            foreach ($doplnky as $rel => $t) $tar->addFromString($rel, $t);
+            $tar->stopBuffering();
+            unset($tar);
+        } catch (Throwable $e) {
+            Dennik::chyba($e);
+            return null;
+        }
+        return is_file($tmp . '.tar') ? [$tmp . '.tar', 'application/x-tar', '.tar'] : null;
+    }
+
     public static function stiahnut(): void
     {
         [$f, $odt, $verzia] = self::subory();
@@ -42,19 +80,11 @@ final class Export
         $doplnky = ['odtlacky.json' => json_encode($odt, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), 'profil.json' => json_encode($profil),
                     'verzia.json' => json_encode($verzia + ['export' => date('c')], JSON_UNESCAPED_SLASHES)];
         foreach (glob(Nastavenie::d('export/*')) ?: [] as $stary) if (filemtime($stary) < time() - 3600) @unlink($stary);
-        if (class_exists('ZipArchive')) {
-            $zip = new ZipArchive();
-            if ($zip->open($tmp . '.zip', ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) Ui::chyba('Zálohu sa nepodarilo vytvoriť.');
-            foreach ($f as $rel => $abs) $zip->addFile($abs, $rel);
-            foreach ($doplnky as $rel => $t) $zip->addFromString($rel, $t);
-            $zip->close();
-            $subor = $tmp . '.zip'; $typ = 'application/zip'; $pripona = '.zip';
-        } else {
-            $tar = new PharData($tmp . '.tar');
-            foreach ($f as $rel => $abs) $tar->addFile($abs, $rel);
-            foreach ($doplnky as $rel => $t) $tar->addFromString($rel, $t);
-            $subor = $tmp . '.tar'; $typ = 'application/x-tar'; $pripona = '.tar';
-        }
+        // veľká záloha cez pomalé pripojenie: na Windows sa do časového limitu PHP ráta aj čakanie na sieť
+        if (function_exists('set_time_limit')) @set_time_limit(600);
+        $a = self::archiv($f, $doplnky, $tmp);
+        if (!$a) Ui::chyba('Zálohu sa nepodarilo vytvoriť.');
+        [$subor, $typ, $pripona] = $a;
         Dennik::zapis('export', ['suborov' => count($f)]);
         Pristup::hlavicky();
         header('Content-Type: ' . $typ);

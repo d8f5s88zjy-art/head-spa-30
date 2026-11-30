@@ -114,7 +114,7 @@ function obrazovka_akcia(): void
         $h .= '<label class="pole subor"><span>' . ($a['letak'] ? 'Nová fotka letáku' : 'Fotka letáku') . '</span><input type="file" name="letak_foto" accept="image/jpeg,image/png,image/webp,image/heic,image/*" data-fotka><small>Odfoťte leták alebo vyberte fotku. Telefón ju pred odoslaním zmenší.</small></label>'
             . '<div class="pdf-zoznam">';
         foreach ($a['pdf'] as $j => $p) $h .= '<label class="prepinac"><input type="checkbox" name="pdf_zmazat[' . $j . ']" value="1"> <span>Odstrániť: ' . Ui::e(Vykreslenie::pdf_text($a, $p)) . '</span></label>';
-        $h .= '</div><label class="pole subor"><span>Pridať leták v PDF</span><input type="file" name="pdf_novy" accept="application/pdf,.pdf"></label>'
+        $h .= '</div><label class="pole subor"><span>Pridať leták v PDF</span><input type="file" name="pdf_novy" accept="application/pdf,.pdf"><small>' . Ui::maxPdf() . '</small></label>'
             . '<label class="pole"><span>Dátum letáku v PDF</span><input type="date" name="pdf_datum" value="' . Ui::e(date('Y-m-d')) . '"></label>'
             . pole_karta_foto($a);
         // ceny
@@ -204,7 +204,7 @@ function obrazovka_cennik(): void
     $sCenami = count(array_filter($D['akcie']['akcie'], fn($a) => $a['ceny'] && $a['viditelna'] && empty($a['ceny_zadane']) && ($a['cennik'] ?? null) === $D['cennik']['aktualny']));
     $h = '<p class="vela">Aktuálny cenník akcií: <a href="../' . Ui::e($c['pdf']) . '" target="_blank" rel="noopener">z ' . Ui::e($c['datum']) . ' (' . Ui::e(Vykreslenie::strany((int)$c['strany'])) . ')</a>.</p>'
        . '<form method="post" action="index.php?s=cennik" enctype="multipart/form-data">' . Ui::csrf() . '<input type="hidden" name="a" value="cennik"><h2>Nahrať nový cenník akcií</h2>'
-       . '<label class="pole subor"><span>Cenník v PDF</span><input type="file" name="cennik_pdf" accept="application/pdf,.pdf" required></label>'
+       . '<label class="pole subor"><span>Cenník v PDF</span><input type="file" name="cennik_pdf" accept="application/pdf,.pdf" required><small>' . Ui::maxPdf() . '</small></label>'
        . '<label class="pole"><span>Dátum cenníka</span><input type="date" name="datum" value="' . Ui::e(date('Y-m-d')) . '" required></label>'
        . '<label class="pole"><span>Počet strán (nepovinné)</span><input type="number" name="strany" min="1" max="200" inputmode="numeric" placeholder="zistí sa z PDF"></label>'
        . (!$sCenami ? '' : '<fieldset class="pole"><legend>' . Ui::pocet($sCenami, 'Ceny v tabuľke pri %d akcii', 'Ceny v tabuľkách pri %d akciách', 'Ceny v tabuľkách pri %d akciách') . ' sú z cenníka z ' . Ui::e($c['datum']) . '. Čo s nimi?</legend>'
@@ -215,7 +215,7 @@ function obrazovka_cennik(): void
     foreach ($D['cennik']['stare_letaky'] as $i => $l)
         $h .= '<li><a class="riadok" href="../' . Ui::e($l['pdf']) . '" target="_blank" rel="noopener">' . Ui::e($l['text']) . '</a><div class="posun">' . Ui::tlacidlo('letak-zmazat', 'Odstrániť', 'maly', ['i' => $i], 'cennik', 'Leták zmizne zo stránky Akcie (súbor ostane na hostingu). Pokračovať?') . '</div></li>';
     $h .= '</ul><form method="post" action="index.php?s=cennik" enctype="multipart/form-data">' . Ui::csrf() . '<input type="hidden" name="a" value="letak-pridat">'
-        . '<label class="pole subor"><span>Nový leták v PDF</span><input type="file" name="letak_pdf" accept="application/pdf,.pdf" required></label>'
+        . '<label class="pole subor"><span>Nový leták v PDF</span><input type="file" name="letak_pdf" accept="application/pdf,.pdf" required><small>' . Ui::maxPdf() . '</small></label>'
         . '<label class="pole"><span>Názov letáku</span><input name="text" required maxlength="90" placeholder="napr. Leták akcie: cement 325 a 425"></label>'
         . '<label class="pole"><span>Dátum letáku</span><input type="date" name="datum" value="' . Ui::e(date('Y-m-d')) . '"></label>'
         . '<button class="tl druhe siroke" type="submit">Pridať leták a pozrieť náhľad</button></form>';

@@ -4,6 +4,7 @@
 //   php sprava/testy/jednotky.php <koreň kópie webu> <priečinok so vstupnými súbormi>
 // Priečinok údajov si správa vytvorí vedľa kópie (<rodič>/sprava-data). Vstupy: letak.jpg (4000 × 3000, EXIF orientácia 6
 // a GPS), letak.pdf, zly.pdf (JavaScript), shell.jpg (PHP), polyglot.jpg, obr.svg, mala.png, bomba.png (12001 px).
+// Skúšobné PDF (binárne prúdy, objektové prúdy, dodatky), priehľadné obrázky a súbor HEIC si testy vyrábajú samy.
 const SPRAVA = 1;
 const SPRAVA_TEST = 1;
 // realpath('') vracia aktuálny priečinok – bez argumentov by testy bežali na repozitári, preto prázdne nepustiť
@@ -297,7 +298,10 @@ $z = gzcompress('<< /S /JavaScript /JS (app.alert(1)) >>');
 t('PDF s JavaScriptom v komprimovanom prúde odmietnuté', is_string(Subory::pdf($tmpf($vlozit("9 0 obj << /Type /ObjStm /Filter /FlateDecode /Length " . strlen($z) . " >>\nstream\n$z\nendstream endobj")), 'x')));
 t('obyčajné PDF ďalej prejde', is_array(Subory::pdf($tmpf($pdf0), 'Leták test 2')));
 $vsetky = glob(Nastavenie::w('pdf/*.pdf')) ?: [];
-t('PDF z webu (' . count($vsetky) . '): rovnaké výsledky ako predtým (žiadne nové odmietnutie)', count(array_filter($vsetky, fn($f) => Subory::pdfSProgramom(file_get_contents($f)))) <= 19);
+// všetky PDF, ktoré firma na webe už má: ani jedno nemá JavaScript ani spúšťanie (overené aj programom pdfinfo), správa
+// preto nesmie odmietnuť žiadne (predtým 19 zo 143: náhodné bajty „/JS“ v obrázkoch a príloha s nastavením tlače)
+$odm = array_values(array_filter($vsetky, fn($f) => Subory::pdfSProgramom(file_get_contents($f))));
+t('PDF z webu (' . count($vsetky) . '): správa neodmietne ani jedno', count($vsetky) >= 100 && !$odm, implode(' ', array_map('basename', $odm)));
 
 echo "Prístup bez zamknutia majiteľa (B-3, S6)\n";
 Ulozisko::zapisJson(Nastavenie::d('pokusy.json'), []);
@@ -1077,6 +1081,129 @@ t('kontakt: nahradenie sa dá opakovať, aj keď nový e-mail obsahuje starý', 
 $K['texty']['sluzby_uvod'] = $uvod0;
 t('príprava: pôvodný kontakt späť, web zodpovedá údajom', $e === null && $zverejniVsetko($K, 'Kontakt späť') === null && !Zmena::stavWebu()['rozdielne'] && Zmena::zive()['firma']['mobil'] === $F0['mobil']);
 if (property_exists('Ulozisko', 'cakanie')) Ulozisko::$cakanie = 200000;
+
+echo "Nahrávanie: PDF bez falošných poplachov, fotky, veľkosti súborov, záloha bez ZIP\n";
+// ----- PDF: mená sa hľadajú len v slovníkoch objektov a v rozbalených objektových prúdoch, nikdy v binárnych telách prúdov
+$bajty = function (int $n): string { $b = ''; for ($i = 0; strlen($b) < $n; $i++) $b .= hash('sha512', "obrazok $i", true); return str_replace('/', '.', substr($b, 0, $n)); };   // „obrázok“ bez jediného znaku /
+$prud = fn(string $slovnik, string $telo) => "<< $slovnik /Length " . strlen($telo) . " >>\nstream\n$telo\nendstream";
+$obr = $bajty(3000) . "/JS\x10+b" . $bajty(3000) . "/XFA\x00" . $bajty(500) . "/AA " . $bajty(700);   // trojice bajtov, aké v obrázku vzniknú náhodne
+$jeZle = fn(string $pdf) => Subory::pdfSProgramom($pdf);
+t('PDF: „/JS“, „/XFA“ a „/AA“ vnútri binárneho prúdu obrázka nie sú program (dĺžka priamo v slovníku)', !$jeZle($vlozit('9 0 obj ' . $prud('/Type /XObject /Subtype /Image /Width 60 /Height 40 /Filter /DCTDecode', $obr) . ' endobj'))
+  && is_array(Subory::pdf($tmpf($vlozit('9 0 obj ' . $prud('/Type /XObject /Subtype /Image /Filter /DCTDecode', $obr) . ' endobj')), 'Leták s obrázkom')));
+t('PDF: to isté s dĺžkou v inom objekte (/Length 10 0 R) a so zlou dĺžkou', !$jeZle($vlozit("9 0 obj << /Subtype /Image /Filter /FlateDecode /Length 10 0 R >>\nstream\r\n$obr\r\nendstream endobj\n10 0 obj " . strlen($obr) . ' endobj'))
+  && !$jeZle($vlozit("9 0 obj << /Subtype /Image /Filter /DCTDecode /Length 17 >>\nstream\n$obr\nendstream endobj")));
+$js = '<< /S /JavaScript /JS (app.alert\(1\)) >>';
+$objstm = fn(string $obsah, string $typ = '/Type /ObjStm') => '9 0 obj ' . $prud("$typ /N 1 /First 5 /Filter /FlateDecode", gzcompress("11 0 $obsah")) . ' endobj';
+// veľký obrázok pred objektovým prúdom: lenivý regulárny výraz na ňom zlyhal a rozbalené prúdy sa potom nekontrolovali vôbec
+t('PDF: JavaScript v komprimovanom objektovom prúde sa nájde aj za obrázkom s 2 MB', $jeZle($vlozit('8 0 obj ' . $prud('/Subtype /Image /Filter /DCTDecode', $bajty(2 << 20)) . " endobj\n" . $objstm($js))));
+t('PDF: meno zapísané cez #xx (/J#53, /Obj#53tm) v slovníku aj v objektovom prúde', $jeZle($vlozit('9 0 obj << /S /J#61vaScript /J#53 (app.alert\(1\)) >> endobj'))
+  && $jeZle($vlozit($objstm('<< /S /J#61v#61Script /J#53 (app.alert\(1\)) >>', '/Type /Obj#53tm'))));
+t('PDF: objektový prúd bez označenia typu (len /First) a s bajtmi za koncom stlačených dát', $jeZle($vlozit($objstm($js, '')))
+  && $jeZle($vlozit('9 0 obj ' . $prud('/Type /ObjStm /N 1 /First 5 /Filter /FlateDecode', gzcompress("11 0 $js") . str_repeat('X', 9000)) . ' endobj')));
+t('PDF: objektový prúd, ktorý sa rozbalí na desiatky MB („bomba“), sa odmietne', $jeZle($vlozit('9 0 obj ' . $prud('/Type /ObjStm /N 1 /First 5 /Filter /FlateDecode', gzcompress(str_repeat("\n", 33 << 20))) . ' endobj')));
+t('PDF: objekt schovaný v tele nestlačeného prúdu sa číta ako text', $jeZle($vlozit('9 0 obj ' . $prud('/Type /Metadata', "x\n12 0 obj\n$js\nendobj\n") . ' endobj')));
+// to, čo sa len tvári ako prúd (slová „>>stream“ v poznámke): prehliadač PDF slovník za poznámkou číta, správa ho nesmie preskočiť
+$vnutri = $prud('/Type /ObjStm /N 1 /First 5 /Filter /FlateDecode', gzcompress("11 0 $js"));
+t('PDF: JavaScript za poznámkou, ktorá sa tvári ako začiatok prúdu, sa nájde (aj v objektovom prúde a s vymyslenou dĺžkou)', $jeZle($vlozit("9 0 obj\n%>>stream\n$js\n%endstream\nendobj"))
+  && $jeZle($vlozit("9 0 obj\n%>>stream\n$vnutri\nendobj")) && $jeZle($vlozit("9 0 obj\n%<< /Length " . (strlen($vnutri) + 1) . " >>stream\n$vnutri\n%endstream\nendobj")));
+t('PDF: formulár XFA schovaný rovnako sa nájde; hlavička objektu v tele prúdu oddelená znakom NUL alebo poznámkou tiež', $jeZle($vlozit("9 0 obj << /Type /Catalog /AcroForm 10 0 R >> endobj\n10 0 obj\n%>>stream\n<< /Fields [] /XFA 11 0 R >>\n%endstream\nendobj"))
+  && $jeZle($vlozit('9 0 obj ' . $prud('/Type /Metadata', "x\n12\x000\x00obj\n<< /XFA 5 0 R >>\nendobj\n") . ' endobj')) && $jeZle($vlozit('9 0 obj ' . $prud('/Type /Metadata', "x\n12 0 %x\nobj\n<< /XFA 5 0 R >>\nendobj\n") . ' endobj')));
+// stlačené dáta s pokazeným koncom (kontrolný súčet) prehliadače PDF prečítajú; neoznačený objektový prúd sa môže začínať poznámkou
+$pokazeny = gzcompress("11 0 $js"); $pokazeny = substr($pokazeny, 0, -4) . "\xDE\xAD\xBE\xEF";
+t('PDF: JavaScript v objektovom prúde s pokazeným koncom stlačených dát; neoznačený objektový prúd s poznámkou na začiatku', $jeZle($vlozit('9 0 obj ' . $prud('/Type /ObjStm /N 1 /First 5 /Filter /FlateDecode', $pokazeny) . ' endobj'))
+  && $jeZle($vlozit('9 0 obj ' . $prud('/N 1 /First 8 /Filter /FlateDecode', gzcompress("%x\n11 0 $js")) . ' endobj')));
+$t0 = microtime(true); $r = $jeZle($vlozit("9 0 obj\n" . str_repeat(">>stream\nx ", 300000) . "\nendstream\nendobj\n10 0 obj " . $prud('/Subtype /Image', str_repeat('1%', 1500000)) . ' endobj'));
+t(sprintf('PDF so státisícmi falošných začiatkov prúdu a poznámok sa skontroluje rýchlo (%.2f s)', microtime(true) - $t0), !$r && microtime(true) - $t0 < 10.0);
+t('PDF: spustenie súboru (/Launch) odmietnuté', $jeZle($vlozit('9 0 obj << /Type /Action /S /Launch /F (cmd.exe) >> endobj')));
+// dodatok pripísaný za koniec súboru (ďalšia verzia dokumentu): akcia pri otvorení
+$dodatok = fn(string $akcia) => $pdf0 . "12 0 obj\n<< /Type /Catalog /Pages 2 0 R /OpenAction $akcia >>\nendobj\n13 0 obj\n$js\nendobj\nxref\n12 2\n0000009800 00000 n \n0000009900 00000 n \ntrailer\n<< /Size 14 /Root 12 0 R /Prev 9000 >>\nstartxref\n9950\n%%EOF\n";
+t('PDF: dodatok, ktorý pridá /OpenAction s JavaScriptom alebo spustením, odmietnutý', $jeZle($dodatok('13 0 R')) && $jeZle($dodatok('<< /S /Launch /F (cmd.exe) >>')) && is_string(Subory::pdf($tmpf($dodatok('13 0 R')), 'x')));
+t('PDF: samotné /OpenAction (na ktorej strane sa PDF otvorí) nie je program', !$jeZle(str_replace("13 0 obj\n$js\nendobj\n", '', $dodatok('[3 0 R /Fit]'))) && !$jeZle(str_replace("13 0 obj\n$js\nendobj\n", '', $dodatok('<< /S /GoTo /D [3 0 R /Fit] >>'))));
+// príloha s nastavením tlače (Acrobat Distiller): sama neprekáža, s akciou, ktorá sa spúšťa sama, áno
+$priloha = "9 0 obj << /Names << /EmbeddedFiles 10 0 R >> >> endobj\n10 0 obj << /Names [(nastavenie.joboptions) 11 0 R] >> endobj\n11 0 obj << /Type /Filespec /F (nastavenie.joboptions) /EF << /F 14 0 R >> >> endobj\n14 0 obj " . $prud('/Type /EmbeddedFile /Filter /FlateDecode', gzcompress('<< /ASCII85EncodePages false /CompatibilityLevel 1.4 >> setdistillerparams')) . ' endobj';
+t('PDF z tlačového programu s prílohou nastavení sa prijme', !$jeZle($vlozit($priloha)) && is_array(Subory::pdf($tmpf($vlozit($priloha)), 'Leták z tlačiarne')));
+t('PDF s prílohou a akciou, ktorá sa spúšťa sama (/AA, /OpenAction s akciou), odmietnuté; s miestom otvorenia prijaté', $jeZle($vlozit("$priloha\n15 0 obj << /Type /Page /AA << /O 16 0 R >> >> endobj"))
+  && $jeZle($vlozit("$priloha\n15 0 obj << /Type /Catalog /OpenAction 16 0 R >> endobj")) && !$jeZle($vlozit("$priloha\n15 0 obj << /Type /Catalog /OpenAction [3 0 R /Fit] >> endobj")));
+t('PDF: obrázok hneď za slovníkom záložiek (/First) sa nepokladá za objektový prúd', !$jeZle($vlozit("9 0 obj << /Type /Outlines /First 10 0 R /Last 10 0 R /Count 1 >> endobj\n11 0 obj " . $prud('/Subtype /Image /Filter /FlateDecode', gzcompress($obr)) . ' endobj')));
+$nahodne = array_values(array_filter(array_map(fn($c) => Nastavenie::w("pdf/$c.pdf"), ['159', '201', '273', '274', '284', '288', '293']), 'is_file'));
+t('PDF firmy s náhodnými bajtmi „/JS“ alebo „/XFA“ v obrázku (' . count($nahodne) . ') sa prijmú', count($nahodne) >= 5 && !array_filter($nahodne, fn($f) => $jeZle(file_get_contents($f))));
+$distiller = array_values(array_filter(array_map(fn($c) => Nastavenie::w("pdf/$c.pdf"), ['129', '130', '131', '132', '133', '134', '136', '207', '216', '218', '224', '291']), 'is_file'));
+t('PDF firmy z Acrobat Distilleru s prílohou nastavení (' . count($distiller) . ') sa prijmú', count($distiller) >= 10 && !array_filter($distiller, fn($f) => $jeZle(file_get_contents($f)))
+  && is_array(Subory::pdf(nahraj(Nastavenie::w('pdf/136.pdf'), 'application/pdf'), 'Leták z Distilleru')));
+$veta = Subory::pdf(nahraj("$VST/zly.pdf", 'application/pdf'), 'x');
+t('PDF s JavaScriptom: veta povie, čo urobiť, a nespomína vložené súbory', is_string($veta) && str_contains($veta, 'Tlačiť') && str_contains($veta, 'Uložiť ako PDF') && str_contains($veta, 'nahrajte') && !str_contains($veta, 'vložené'), (string)json_encode($veta, JSON_UNESCAPED_UNICODE));
+
+// ----- fotky: otočenie bez rozšírenia exif, priehľadné pozadie, HEIC
+$exifJpg = function (string $tiff, string $pred = ''): string { $t = tempnam(sys_get_temp_dir(), 'exif'); file_put_contents($t, "\xFF\xD8$pred\xFF\xE1" . pack('n', strlen($tiff) + 8) . "Exif\0\0$tiff\xFF\xD9"); return $t; };
+t('otočenie fotky sa prečíta aj bez rozšírenia exif (letak.jpg má 6)', method_exists('Subory', 'orientacia') && Subory::orientacia("$VST/letak.jpg") === 6 && Subory::orientacia("$VST/mala.png") === 0 && Subory::orientacia("$VST/shell.jpg") === 0);
+t('otočenie: poradie bajtov Intel aj Motorola, úsek JFIF pred EXIF, typ LONG, nezmysel = 0', method_exists('Subory', 'orientacia')
+  && Subory::orientacia($exifJpg("II\x2A\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0\x08\0\0\0\0\0\0\0")) === 8
+  && Subory::orientacia($exifJpg("MM\0\x2A\0\0\0\x08\0\x02\x01\x0F\0\x02\0\0\0\x02A\0\0\0\x01\x12\0\x03\0\0\0\x01\0\x03\0\0\0\0\0\0", "\xFF\xE0\0\x10JFIF\0\x01\x01\0\0\x01\0\x01\0\0")) === 3
+  && Subory::orientacia($exifJpg("II\x2A\0\x08\0\0\0\x01\0\x12\x01\x04\0\x01\0\0\0\x06\0\0\0\0\0\0\0")) === 6
+  && Subory::orientacia($exifJpg("II\x2A\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0\x63\0\0\0\0\0\0\0")) === 0
+  && Subory::orientacia($exifJpg("II\x2A\0\xFF\xFF\xFF\x7F")) === 0 && Subory::orientacia($exifJpg('')) === 0);
+if (property_exists('Subory', 'exif')) Subory::$exif = false;   // server bez rozšírenia exif (PHP pre Windows ho má predvolene vypnuté)
+$f = Subory::fotka(nahraj("$VST/letak.jpg"), 'Fotka bez exif');
+$info = is_array($f) ? getimagesize(Nastavenie::w($f['src'])) : [0, 0];
+t('server bez rozšírenia exif: fotka odfotená na výšku nie je na boku', property_exists('Subory', 'exif') && $info[1] > $info[0], "{$info[0]}×{$info[1]}");
+if (property_exists('Subory', 'exif')) Subory::$exif = true;
+$priehladna = function (string $typ): array {
+    $im = imagecreatetruecolor(400, 300); imagealphablending($im, false); imagesavealpha($im, true);
+    imagefill($im, 0, 0, imagecolorallocatealpha($im, 0, 0, 0, 127));
+    imagefilledrectangle($im, 120, 90, 280, 210, imagecolorallocatealpha($im, 200, 30, 30, 0));
+    $t = tempnam(sys_get_temp_dir(), 'pri'); $typ === 'png' ? imagepng($im, $t) : imagewebp($im, $t, 90); imagedestroy($im);
+    return ['name' => "tovar.$typ", 'type' => "image/$typ", 'tmp_name' => $t, 'error' => UPLOAD_ERR_OK, 'size' => filesize($t)];
+};
+$roh = function ($f): array { if (!is_array($f)) return ['red' => -1, 'green' => -1, 'blue' => -1, 'alpha' => -1]; $im = imagecreatefromwebp(Nastavenie::w($f['src'])); $c = imagecolorsforindex($im, imagecolorat($im, 4, 4)); imagedestroy($im); return $c; };
+foreach (['png' => 'PNG', 'webp' => 'WebP'] as $typ => $meno) {
+    $c = $roh(Subory::fotka($priehladna($typ), "Tovar s priehľadným pozadím $typ"));
+    t("priehľadné pozadie obrázka $meno je na webe biele (nie čierne ani priehľadné)", $c['alpha'] === 0 && min($c['red'], $c['green'], $c['blue']) >= 245, json_encode($c));
+}
+$heic = tempnam(sys_get_temp_dir(), 'heic'); file_put_contents($heic, "\0\0\0\x18ftypheic\0\0\0\0mif1heic" . str_repeat("\0", 600));
+$r = Subory::fotka(['name' => 'IMG_0001.HEIC', 'type' => 'image/heic', 'tmp_name' => $heic, 'error' => UPLOAD_ERR_OK, 'size' => filesize($heic)], 'Fotka z iPhonu');
+t('fotka HEIC z iPhonu: veta povie, čo urobiť', is_string($r) && str_contains($r, 'HEIC') && str_contains($r, 'iPhon') && str_contains($r, 'JPEG') && !str_contains($r, 'leták'), is_string($r) ? $r : 'prijaté');
+t('fotka HEIC: prehliadač (sprava.js) hovorí tú istú vetu ako server', defined('Subory::VETA_HEIC') && str_contains((string)file_get_contents("$WEB/sprava/assets/sprava.js"), "'" . Subory::VETA_HEIC . "'"));
+$r = Subory::fotka(nahraj("$VST/obr.svg"), 'test');
+t('iný nepodporovaný obrázok: veta nehovorí o letáku (platí aj pre fotku do galérie)', is_string($r) && str_contains($r, 'JPEG') && !str_contains($r, 'leták'), is_string($r) ? $r : 'prijaté');
+
+// ----- veľkosť požiadavky: nad post_max_size PHP zahodí polia aj súbory; nie je to vypršaný formulár
+$server0 = $_SERVER; $post0 = $_POST; $files0 = $_FILES;
+$limitPost = (function (string $v): int { $n = (int)$v; switch (strtolower(substr(trim($v), -1))) { case 'g': $n *= 1024; case 'm': $n *= 1024; case 'k': $n *= 1024; } return $n; })((string)ini_get('post_max_size') ?: '8M');
+$_SERVER['REQUEST_METHOD'] = 'POST'; $_POST = []; $_FILES = []; $_SERVER['CONTENT_LENGTH'] = (string)($limitPost + 1);
+$velka = method_exists('Prostredie', 'privelkaPoziadavka') && Prostredie::privelkaPoziadavka();
+$_SERVER['CONTENT_LENGTH'] = '2048'; $mala = method_exists('Prostredie', 'privelkaPoziadavka') && Prostredie::privelkaPoziadavka();
+$_SERVER['CONTENT_LENGTH'] = (string)($limitPost + 1); $_POST = ['a' => 'hodiny']; $sPolami = method_exists('Prostredie', 'privelkaPoziadavka') && Prostredie::privelkaPoziadavka();
+$_SERVER = $server0; $_POST = $post0; $_FILES = $files0;
+t('požiadavka nad limit servera (prázdne polia aj súbory, dĺžka nad post_max_size) sa spozná', $limitPost > 0 && $velka && !$mala && !$sPolami);
+t('veta o priveľkých súboroch hovorí o veľkosti, nie o vypršanom formulári', method_exists('Prostredie', 'vetaPrivelke') && preg_match('/príliš veľké.*PDF môže mať najviac \d+ MB, fotka \d+ MB, spolu naraz najviac \d+ MB/u', Prostredie::vetaPrivelke()) && !str_contains(Prostredie::vetaPrivelke(), 'vypršal'));
+t('celá požiadavka najviac 28 MB (server Windows väčšiu odmietne skôr, než sa dostane k správe); limity PDF a fotky pre prehliadač', method_exists('Prostredie', 'limitPoziadavky') && Prostredie::limitPoziadavky() > 0 && Prostredie::limitPoziadavky() <= 28 << 20
+  && Subory::maxPdf() <= Subory::PDF_MAX && Subory::maxFotka() <= Subory::FOTKA_MAX && Ui::maxPdf() === 'Najviac ' . (int)floor(Subory::maxPdf() / 1048576) . ' MB.');
+t('čas na prijatie nahrávaného súboru: .user.ini žiada 300 s (pomalé pripojenie, na Windows sa do limitu ráta aj čakanie na sieť)', (bool)preg_match('/^max_input_time\s*=\s*300\s*$/m', (string)@file_get_contents("$WEB/sprava/.user.ini")));
+
+// ----- záloha na serveri bez rozšírenia zip: súbor TAR, čas rastie s počtom súborov rovnomerne, text nesľubuje ZIP
+if (method_exists('Export', 'archiv')) {
+    $obrazky = [];
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$WEB/img", FilesystemIterator::SKIP_DOTS)) as $x) if ($x->isFile() && preg_match('/\.(webp|avif)$/', $x->getFilename()) && $x->getSize() > 30000) $obrazky[] = $x->getPathname();
+    sort($obrazky);
+    $fx = []; for ($i = 0; $i < 600; $i++) $fx[sprintf('img/s/2026/11/skuska-%03d-1200.webp', $i)] = $obrazky[$i % count($obrazky)];
+    $dop = ['odtlacky.json' => '{"index.html": "abc"}', 'profil.json' => '{"asistent_api":null}', 'verzia.json' => '{"revizia":7}'];
+    Export::$zip = false;
+    $t0 = microtime(true); $a = Export::archiv($fx, $dop, Nastavenie::d('export/skuska-' . bin2hex(random_bytes(4)))); $cas = microtime(true) - $t0;
+    $pocet = 0; $verzia = '';
+    if ($a) { $tar = new PharData($a[0]); $pocet = iterator_count(new RecursiveIteratorIterator($tar)); $verzia = $tar['verzia.json']->getContent(); $prvy = $tar['img/s/2026/11/skuska-000-1200.webp']->getContent() === file_get_contents($obrazky[0]); unset($tar); }
+    t('záloha bez ZIP: súbor .tar so 600 nahrávkami a tromi doplnkami, obsah sedí', $a && $a[2] === '.tar' && $a[1] === 'application/x-tar' && $pocet === 603 && $verzia === '{"revizia":7}' && !empty($prvy), "položiek $pocet");
+    t(sprintf('záloha bez ZIP: 600 nahrávok za %.2f s (pridávanie po jednom súbore trvalo vyše 10 s)', $cas), $cas < 4.0);
+    t('záloha bez ZIP: obrazovka hovorí TAR, nie ZIP', Export::format() === 'TAR');
+    if ($a) @unlink($a[0]);
+    Export::$zip = null;
+    if (class_exists('ZipArchive')) {
+        $a = Export::archiv(array_slice($fx, 0, 5, true), $dop, Nastavenie::d('export/skuska-' . bin2hex(random_bytes(4))));
+        $z = new ZipArchive(); $n = $a && $z->open($a[0]) === true ? $z->numFiles : 0;
+        t('záloha so ZIP: súbor .zip, obrazovka hovorí ZIP', $a && $a[2] === '.zip' && $n === 8 && Export::format() === 'ZIP', "položiek $n");
+        if ($n) $z->close();
+        if ($a) @unlink($a[0]);
+    }
+} else t('záloha bez ZIP: balenie do TAR jedným zápisom (Export::archiv)', false);
 
 echo "\nSpolu: $ok v poriadku, $zle zlých\n";
 exit($zle ? 1 : 0);

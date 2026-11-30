@@ -160,7 +160,7 @@ function obrazovka_nastavenia(): void
     $h .= '</ul>' . Ui::tlacidlo('zariadenia-vsetky', 'Odhlásiť všetky zariadenia', 'nebezpecne', [], 'nastavenia', 'Všetky zapamätané zariadenia sa odhlásia. Pokračovať?');
     $h .= '<h2>Server a web</h2><p><a class="tl druhe siroke" href="' . Ui::e(Ui::url('kontrola')) . '">Skontrolovať server</a></p>'
         . '<p class="pomocka">Ak niekto nahral na hosting starší web a zmizli vaše zmeny:</p>' . Ui::tlacidlo('obnovit-web', 'Vrátiť na web moje zmeny', 'druhe siroke', [], 'nastavenia');
-    $h .= '<h2>Stiahnuť zálohu pre programátora</h2><p class="pomocka">Súbor ZIP s údajmi webu, nahratými fotkami a PDF. Heslá ani záznamy prihlásení v ňom nie sú.</p>'
+    $h .= '<h2>Stiahnuť zálohu pre programátora</h2><p class="pomocka">Súbor ' . Export::format() . ' s údajmi webu, nahratými fotkami a PDF. Heslá ani záznamy prihlásení v ňom nie sú.</p>'
         . '<form method="post" action="index.php?s=nastavenia">' . Ui::csrf() . '<input type="hidden" name="a" value="export"><label class="pole"><span>Vaše heslo</span><input type="password" name="heslo" required autocomplete="current-password"></label>'
         . '<button class="tl druhe siroke" type="submit">Stiahnuť zálohu</button></form>'
         . '<p class="pomocka">Hosting Forpsi navyše robí vlastné zálohy každý deň (zákaznícky účet Forpsi).</p>';

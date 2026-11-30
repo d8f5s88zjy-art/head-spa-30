@@ -1057,6 +1057,60 @@ práve číta IIS, antivírus alebo zálohovanie, nedá nahradiť ani zmazať):
   už v sebe; náhľad to teraz povie vetou „nad cenami bude „Akciové ceny (zadané …)“ namiesto odkazu na cenník“ –
   takú zmenu treba zahodiť a urobiť znova.
 
+**Nahrávanie fotiek a PDF** (`sprava/jadro/Subory.php`, `sprava/assets/sprava.js`, od 30. 11. 2026):
+- **Kontrola PDF nesmie odmietať obyčajné letáky** (`Subory::pdfSProgramom`, `pdfCasti`). Predtým sa všetky mená
+  hľadali v celom surovom súbore a trojica bajtov „/JS“ vznikla v obrázku náhodne (asi raz na 20 MB): zo 143 PDF, ktoré
+  firma na webe má, správa odmietla 19. Teraz:
+  - dlhé mená `/JavaScript`, `/Launch`, `/RichMedia`, `/SubmitForm`, `/ImportData`, `/GoToR`, `/GoToE` sa hľadajú ďalej
+    v celom súbore (v binárnych dátach náhodne nevzniknú);
+  - krátke mená `/JS`, `/XFA` a `/AA` len tam, kde v PDF môžu byť menami: v texte mimo tiel prúdov (slovníky objektov,
+    teda aj dodatky pripísané na koniec súboru) a v rozbalených objektových prúdoch (`/ObjStm`, aj neoznačený prúd
+    s `/First`, ktorý sa začína dvojicami čísel). Binárne telá prúdov (obrázky, písma) sa na ne nečítajú. V celom súbore
+    sa `/JS` hľadá len v PDF s menom `/Rendition` a `/XFA` len v PDF s menom `/AcroForm` (inde nemajú účinok);
+  - prúdy sa prechádzajú cez `strpos` a `/Length` (lenivý regulárny výraz pri prúde nad 1 MB zlyhal na limite krokov
+    a rozbalené prúdy sa potom nekontrolovali vôbec);
+  - opatrnosť: telo sa preskočí, len keď je `stream` hneď za slovníkom a prúd má svoj `endstream`; „telo“ s hlavičkou
+    objektu („5 0 obj“) alebo s ďalším slovom `stream` (objekt či prúd schovaný v niečom, čo sa ako prúd len tvári) sa
+    číta ako text; objektový prúd nad 8 MB alebo taký, čo sa rozbalí na viac než 32 MB, znamená odmietnutie; stlačené
+    dáta s pokazeným koncom sa rozbalia, pokiaľ sa dá (tak ich čítajú aj prehliadače PDF); mená zapísané cez `#xx` sa
+    pred kontrolou rozvinú.
+  Čo sa nekontroluje (ako doteraz): objektový prúd zamknutého PDF alebo s iným stlačením než Flate sa nedá rozbaliť.
+  Skúška na všetkých PDF firmy je v jednotkových testoch („PDF z webu (143): správa neodmietne ani jedno“).
+- **Príloha v PDF neprekáža** (`/EmbeddedFile`, `/EmbeddedFiles`): PDF z tlačových programov (Acrobat Distiller) nesú
+  súbor s nastavením tlače – 12 PDF firmy. Odmietne sa len príloha spolu s akciou, ktorá sa spúšťa sama (`/AA`,
+  `/OpenAction` s akciou). Samotné `/OpenAction [strana …]` hovorí len, kde sa PDF otvorí (17 PDF firmy), a neprekáža.
+  Veta pri odmietnutí hovorí, čo urobiť (Tlačiť → „Uložiť ako PDF“ → nahrať nový súbor).
+- **Veľkosť súborov**: `sprava.js` pred odoslaním porovná PDF (25 MB), fotku po zmenšení (15 MB) a celú požiadavku
+  s limitmi, ktoré server napíše na `<body>` (`data-max-pdf`, `data-max-fotka`, `data-max-spolu` = `post_max_size`,
+  najviac 28 MB – `Prostredie::limitPoziadavky`). IIS totiž požiadavku nad 30 000 000 bajtov odmietne vlastnou chybovou
+  stránkou skôr, než sa spustí PHP; `sprava/web.config` sa preto nemení (zamknutý `requestLimits` by správu zastavil).
+  Pri prekročení sa nič neodošle, veta je pri poli a formulár ostáva vyplnený. Pri poliach na PDF je „Najviac … MB“.
+  Server: keď požiadavka prekročí `post_max_size`, PHP zahodí polia aj súbory (chýba aj kontrolné pole formulára);
+  `index.php` to spozná (`Prostredie::privelkaPoziadavka`: prázdne `$_POST` aj `$_FILES`, `CONTENT_LENGTH` nad limitom)
+  a vráti majiteľa na tú istú obrazovku s vetou o veľkosti namiesto „Formulár vypršal“.
+  Neriešené, lebo to určuje hosting: bez skriptov v prehliadači požiadavku nad 30 000 000 bajtov odmietne IIS vlastnou
+  stránkou; ak IIS posiela hlásenia PHP zo štandardného chybového výstupu ako chybu 500 (FastCGI `stderrMode`), dostane
+  ju aj požiadavka nad `post_max_size` (PHP k nej píše varovanie ešte pred spustením správy).
+- **Fotka sa odošle až pripravená**: kým prehliadač fotku zmenšuje („Pripravujem fotku…“), tlačidlo formulára je vypnuté
+  a odoslanie sa nevykoná; po 30 s bez odpovede prehliadača sa formulár odomkne a ide pôvodná fotka. Výsledok staršieho
+  výberu súboru sa nepoužije.
+- **Priehľadné pozadie** (PNG, WebP) je vždy biele: prehliadač pred prevodom na JPEG vyplní plátno bielou, server
+  podkladá bielu aj pod WebP (predtým len PNG; veľký PNG mal po prevode v prehliadači čierne pozadie).
+- **HEIC a HEIF z iPhonu**: keď prehliadač fotku nevie otvoriť (Chrome a Edge v počítači), veta hneď pri poli povie, čo
+  urobiť (poslať si ju z iPhonu e-mailom alebo nahrať priamo z iPhonu), a nič sa neodošle; tú istú vetu dá aj server
+  (`Subory::VETA_HEIC`, typ podľa `finfo` alebo hlavičky `ftyp`). Na skutočnom iPhone neoverené – atribút `accept`
+  polí ostal, ako bol.
+- **Otočenie fotky bez rozšírenia `exif`** (v PHP pre Windows je predvolene vypnuté): `Subory::orientacia` prečíta
+  značku Orientation z úseku APP1 súboru JPEG sama; kde rozšírenie je, používa sa ďalej ono.
+- **Záloha pre programátora bez rozšírenia `zip`** (`Export::archiv`): súbor TAR cez `PharData` sa zapisuje jedným
+  zápisom (`buildFromIterator` medzi `startBuffering` a `stopBuffering`; pridávanie po jednom súbore malo čas úmerný
+  druhej mocnine počtu súborov – namerané 150 nahrávok 1 s, 300 nahrávok 4 s, 600 nahrávok 17 s, teraz 600 nahrávok
+  0,1 s) a obrazovka Nastavenia píše druh súboru, aký naozaj vznikne (ZIP alebo TAR). `nastroje/sprava_import.py` berie
+  oba a z oboch prečíta ten istý obsah.
+- **Časové limity** (pomalé pripojenie na Windows, kde sa do limitu PHP ráta aj čakanie na sieť): `sprava/.user.ini` má
+  `max_input_time = 300` a sťahovanie zálohy si predĺži čas (`set_time_limit`). Limity FastCGI v IIS (`requestTimeout`,
+  `activityTimeout`) sa z balíka nastaviť nedajú – nastavuje ich hosting.
+
 **Inštalácia na Forpsi – len Hosting Linux.** Hosting Windows Forpsi nemá PHP (časť Balík pre Forpsi, F-01), správa
 tam nepôjde. Postup pre laika krok za krokom je v balíku
 `FORPSI=linux` (`NAVOD-FORPSI.pdf`); tu je to isté pre programátora.
@@ -1095,11 +1149,13 @@ adresy = 15 min, 10 = 1 h (celkový zákaz pre všetkých nie je, aby cudzí nez
 mod_headers; dvojitá hlavička je neškodná).
 Fotky: v telefóne zmenšené na 2 400 px, na serveri len JPEG/PNG/WebP do 15 MB a 40 Mpx, prekódované cez GD do WebP
 (a AVIF, ak server vie) v šírkach 600 a 1 200 px nikdy väčších ako originál, bez EXIF a GPS, meno vždy od servera
-(`img/s/<rok>/<mesiac>/…`), nič sa neprepisuje. PDF: do 25 MB, bez JavaScriptu a vložených súborov (`pdf/s/…`).
+(`img/s/<rok>/<mesiac>/…`), nič sa neprepisuje. PDF: do 25 MB, bez programov – JavaScript, spúšťanie súborov, formuláre
+XFA, odosielanie údajov (`pdf/s/…`; čo presne sa kontroluje, je v odseku Nahrávanie fotiek a PDF vyššie).
 `img/s/` a `pdf/s/` zakazujú spúšťanie (`.htaccess`, `web.config`). Testy: `sprava/testy/bezpecnost.sh`.
 
 **Zmeny z hostingu späť do repozitára.** V správe Nastavenia → Stiahnuť zálohu (heslo) → ZIP s `data/`, `img/s/`,
-`pdf/s/` a odtlačkami súborov. Potom `python3 -I nastroje/sprava_import.py <zip>`: overí cesty a typy súborov,
+`pdf/s/` a odtlačkami súborov (na serveri bez rozšírenia PHP `zip` súbor TAR s tým istým obsahom). Potom
+`python3 -I nastroje/sprava_import.py <zip alebo tar>`: overí cesty a typy súborov,
 skopíruje, spustí `build.py` a porovná výsledok s hostingom (cez `nasadenie/profil.py`, bez `lastmod`); 0 rozdielov
 je podmienka, rozdiel znamená chybu kódu, nie obsahu. Commit „Stavebniny Richtárik: obsah zo správy k <dátum> (r<n>)“.
 **Pravidlo: pred každým novým balíkom najprv import.** Ak by sa na hosting predsa nahral starší web, správa to po
@@ -1119,21 +1175,27 @@ skončila, a `noindex`); úplne ju odstráni programátor. Úvod (`index.html`) 
 **Testy správy** (všetky na kópii v `/dev/shm`, nikdy na hostingu ani na repozitári – bez argumentov sa nespustia;
 jednotkové aj e2e testy musia prejsť na kópii balíka s koncami riadkov LF aj na kópii prevedenej na CRLF nástrojom
 `python3 -I sprava/testy/crlf.py <kópia balíka>`, ktorý urobí to isté čo FTP v textovom režime):
-`php sprava/testy/jednotky.php <kópia balíka> <vstupy>` (335 testov: vstupy, šablóny, konce riadkov CRLF, kontrola
+`php sprava/testy/jednotky.php <kópia balíka> <vstupy>` (371 testov: vstupy, šablóny, konce riadkov CRLF, kontrola
 servera na IIS, nahradenie stránky, ochrana priečinka údajov, fotky, PDF, zámky, zálohy,
 prerušený zápis, súbeh, overené vrátenie po zlyhanom zápise (súbor „drží iný proces“ – háčik `Ulozisko::$zamknute`), História
 len s dokončenými zmenami, Vrátiť pri rozpracovanej zmene, nahrávky pri Zahodiť, dve zariadenia naraz, pád po zverejnení,
 balík so starým kontaktom, kódy, heslá, práva súborov pri PHP pod iným používateľom než FTP, oznamy, novinky, galéria, texty, kontakt, grafiky s údajom v obrázku vrátane 3D vizitky
 v päte, ceny a úvod, uloženie akcie bez zmeny cien a nový cenník po ňom, zmena len v údajoch („Platí do“), zoznam zmien,
-rovnaký názov novej akcie a novinky, cena s medzerou medzi tisíckami, veľké písmená v texte z údajov),
-`bash sprava/testy/e2e.sh <snímky>` (Playwright 390 × 844 aj 1440 × 900, 373 kontrol na šírku: celý postup majiteľa
+rovnaký názov novej akcie a novinky, cena s medzerou medzi tisíckami, veľké písmená v texte z údajov, kontrola PDF na
+všetkých PDF firmy a na vyrobených prípadoch – náhodné „/JS“ v obrázku, JavaScript v objektovom prúde (aj s pokazeným
+koncom stlačených dát), mená cez `#xx`, dodatok s `/OpenAction`, príloha z Distilleru, slovník schovaný v niečom, čo sa
+ako prúd len tvári, súbor so státisícmi falošných začiatkov prúdu –, otočenie fotky bez rozšírenia exif, priehľadné
+pozadie, veta pre HEIC, požiadavka nad limit servera, záloha TAR bez rozšírenia zip),
+`bash sprava/testy/e2e.sh <snímky>` (Playwright 390 × 844 aj 1440 × 900, 390 kontrol na šírku: celý postup majiteľa
 vrátane kontroly čerstvo nahratého webu, prvej malej zmeny s jednou stránkou v náhľade, náhľadu Úvodu bez zablokovaného
 skriptu, odkazu na web s číslom revízie, novinky, sviatku, fotky v galérii, textu, telefónu, e-mailu a pevnej linky a ich vrátenia, obrázka pridaného do
 albumu grafiky a skrytia všetkých letákov, Vrátiť pri rozpracovanej zmene, dvoch zariadení naraz (druhé okno prehliadača), troch stránok
 z balíka so starým telefónom nahratých cez zmenený web, oznamu po prerušenom zverejnení a webu, ktorý sa nepodarilo vrátiť
 celý, dátumu „Platí do“ uloženého tlačidlom Uložiť zmenu, úpravy textu akcie s cenami z cenníka (nadpis nad cenami
 ostáva, veľké písmená ostávajú), ceny s medzerou medzi tisíckami, obrázka na karte v zozname zmien a novej akcie
-s rovnakým názvom, s overením verejných stránok a toho, že obrázky so starými hodinami,
+s rovnakým názvom, nahrávania – priveľké PDF a priveľa súborov naraz sa neodošlú a veta je pri poli, požiadavka nad
+limit servera dá vetu o veľkosti, formulár sa neodošle skôr, než je fotka pripravená, priehľadný PNG má biele pozadie,
+veta pre fotku HEIC – a zálohy pre programátora, s overením verejných stránok a toho, že obrázky so starými hodinami,
 telefónom alebo e-mailom po zmene zmiznú a po vrátení sa vrátia – aj 3D vizitka v päte úvodu, Kontaktu, Dlažieb a 404),
 `bash sprava/testy/bezpecnost.sh`, `python3 sprava/testy/vstupy.py <priečinok>`
 (testovacie súbory). Lokálny server: `php -S 127.0.0.1:<port> -t <kópia> sprava/testy/router.php` (napodobní zákazy
@@ -1339,8 +1401,9 @@ pre IIS, treba najprv vyriešiť:
 - **IIS-08 (drobná)** `defaultDocument` nie je nastavený; starý `Default.htm/.asp` by mal prednosť pred `index.html`.
 - **IIS-09 (drobná)** vnorené `web.config` (`sprava/`, `img/s/`, `pdf/s/`, `asistent/`, priečinok údajov) majú od
   19. 11. 2026 pred každým `add` aj `remove` (zdvojená položka by dala 500.19); neriešené ostáva: hlavička CORS
-  v `web.config.txt` bez `remove` a limit IIS 28,6 MB na nahrávanie proti 34 MB v `sprava/.user.ini`. Správa na IIS
-  nebola nikdy spustená a nepodporujeme ju.
+  v `web.config.txt` bez `remove`. Limit IIS 28,6 MB na nahrávanie proti 34 MB v `sprava/.user.ini` rieši od
+  30. 11. 2026 správa v prehliadači (väčšiu požiadavku než 28 MB neodošle, časť Správa webu – Nahrávanie fotiek a PDF).
+  Správa na IIS nebola nikdy spustená a nepodporujeme ju.
 - **IIS-10 (drobná)** vety „Windows funguje“ sú od 19. 11. 2026 preč zo `sprava/`, z návodov aj z tohto súboru.
 - **IIS-11 (drobná)** režim bez `FORPSI` ďalej vyrába `ku-korenu/web.config` s mapou `rewriteMaps` (rozlišuje veľkosť
   písmen, Forpsi ju nedokumentuje) – ponechané zámerne (správanie bez parametra sa nemení), na Forpsi sa nedodáva.

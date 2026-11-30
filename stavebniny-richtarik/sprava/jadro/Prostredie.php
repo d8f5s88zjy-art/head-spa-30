@@ -68,9 +68,44 @@ final class Prostredie
         return $n;
     }
 
+    /** post_max_size v bajtoch; 0 = server veľkosť požiadavky neobmedzuje. */
+    private static function limitPost(): int
+    {
+        $v = (string)ini_get('post_max_size');
+        return self::bajty($v === '' ? '8M' : $v);
+    }
+
     public static function limitNahravania(): int
     {
-        return min(self::bajty(ini_get('upload_max_filesize') ?: '2M'), self::bajty(ini_get('post_max_size') ?: '8M'));
+        $subor = self::bajty(ini_get('upload_max_filesize') ?: '2M'); $post = self::limitPost();
+        return $post > 0 ? min($subor, $post) : $subor;
+    }
+
+    /** Najväčšia celá požiadavka (všetky súbory formulára spolu), akú má zmysel odoslať: post_max_size, najviac však
+     *  28 MB. Windows server (IIS) požiadavku nad 30 000 000 bajtov (predvolené maxAllowedContentLength, asi 28,6 MB)
+     *  odmietne vlastnou chybovou stránkou skôr, než sa spustí PHP; sprava.js preto väčšiu neodošle a povie to vetou. */
+    const MAX_POZIADAVKA = 28 << 20;
+
+    public static function limitPoziadavky(): int
+    {
+        $post = self::limitPost();
+        return $post > 0 ? min($post, self::MAX_POZIADAVKA) : self::MAX_POZIADAVKA;
+    }
+
+    /** Požiadavka bola väčšia, než PHP prijme (post_max_size): PHP ju vtedy zahodí celú – polia formulára ($_POST) aj
+     *  súbory ($_FILES) sú prázdne a ostane len jej dĺžka. Nie je to vypršaný formulár. */
+    public static function privelkaPoziadavka(): bool
+    {
+        $limit = self::limitPost();
+        $dlzka = (int)($_SERVER['CONTENT_LENGTH'] ?? $_SERVER['HTTP_CONTENT_LENGTH'] ?? 0);
+        return ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$_POST && !$_FILES && $limit > 0 && $dlzka > $limit;
+    }
+
+    public static function vetaPrivelke(): string
+    {
+        $mb = fn(int $b): int => (int)floor($b / 1048576);
+        return 'Odoslané súbory sú príliš veľké, server ich neprijal a nič sa neuložilo. PDF môže mať najviac ' . $mb(Subory::maxPdf()) . ' MB, fotka '
+            . $mb(Subory::maxFotka()) . ' MB, spolu naraz najviac ' . $mb(self::limitPoziadavky()) . ' MB. Vyplňte formulár znova s menším súborom.';
     }
 
     public static function avif(): bool

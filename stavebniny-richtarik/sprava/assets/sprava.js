@@ -1,11 +1,54 @@
-/* Správa webu: zmenšenie fotky v telefóne pred odoslaním (zmizne EXIF aj GPS, HEIC sa zmení na JPEG), potvrdenia,
-   ďalší riadok ceny, počítadlá znakov. Bez knižníc; bez JS funguje všetko okrem zmenšenia fotky v telefóne. */
+/* Správa webu: zmenšenie fotky v telefóne pred odoslaním (zmizne EXIF aj GPS, HEIC sa zmení na JPEG), kontrola veľkosti
+   súborov pred odoslaním, potvrdenia, ďalší riadok ceny, počítadlá znakov. Bez knižníc; bez JS funguje všetko okrem
+   zmenšenia fotky v telefóne (veľkosti a typy súborov vždy kontroluje aj server). */
 (function () {
   'use strict';
-  var d = document;
-  // potvrdenie pred nebezpečným úkonom
+  var d = document, MB = 1048576;
+  // limity nahrávania povie server (atribúty na <body>, Ui::stranka): najväčšie PDF, najväčšia fotka a najväčšia celá
+  // požiadavka. Tá je vždy pod 28 MB: server Windows (IIS) väčšiu odmietne vlastnou chybovou stránkou skôr, než sa
+  // dostane k správe, a majiteľ by namiesto vety videl cudziu stránku.
+  function limit(meno, inak) { var v = +(d.body.getAttribute('data-max-' + meno) || 0); return v > 0 ? v : inak; }
+  var MAX = { pdf: limit('pdf', 25 * MB), fotka: limit('fotka', 15 * MB), spolu: limit('spolu', 28 * MB) };
+  var VETA_HEIC = 'Toto je fotka z iPhonu vo formáte HEIC a tento prehliadač ju nevie pripraviť. Pošlite si ju z iPhonu e-mailom – príde ako JPEG – a nahrajte tú. Alebo ju nahrajte v správe priamo z iPhonu.';
+
+  // veta pri poli so súborom (namiesto odoslania, ktoré by server odmietol); prázdny text ju zmaže
+  function hlas(inp, text) {
+    var p = inp.parentNode, s = p.querySelector('small.zle');
+    if (!text) { if (s) p.removeChild(s); return; }
+    if (!s) { s = d.createElement('small'); s.className = 'zle'; s.setAttribute('role', 'alert'); p.appendChild(s); }
+    s.textContent = text;
+    if (p.scrollIntoView) p.scrollIntoView({ block: 'center' });
+  }
+  // veľkosti vybraných súborov: vráti [pole, veta], keď by ich server neprijal
+  function privelke(f) {
+    var spolu = 0, pocet = 0, zle = null, prve = null;
+    Array.prototype.forEach.call(f.querySelectorAll('input[type=file]'), function (i) {
+      var s = i.files && i.files[0], fotka = i.hasAttribute('data-fotka'), max = fotka ? MAX.fotka : MAX.pdf;
+      hlas(i, '');
+      if (!s) return;
+      prve = prve || i; spolu += s.size; pocet++;
+      if (!zle && s.size > max) zle = [i, (fotka ? 'Fotka je väčšia ako ' : 'PDF je väčšie ako ') + Math.floor(max / MB) + ' MB. '
+        + (fotka ? 'Vyberte menšiu fotku.' : 'Vyberte menší súbor – na web stačí PDF uložené v nižšej kvalite.')];
+    });
+    // rezerva 100 kB na texty formulára
+    if (!zle && prve && spolu + 100000 > MAX.spolu) zle = [prve, pocet > 1
+      ? 'Súbory sú spolu príliš veľké (najviac ' + Math.floor(MAX.spolu / MB) + ' MB naraz). Nechajte vybraný len jeden, zmenu uložte a ďalší pridajte potom.'
+      : 'Súbor je príliš veľký, server prijme najviac ' + Math.floor((MAX.spolu - 100000) / MB) + ' MB. Vyberte menší súbor.'];
+    return zle;
+  }
+  // kým sa fotka pripravuje, formulár sa nedá odoslať (inak by odišla pôvodná, nezmenšená fotka)
+  function pripravuje(f, o) {
+    if (!f) return;
+    f._pripravuje = Math.max(0, (f._pripravuje || 0) + o);
+    if (f.hasAttribute('data-odoslane')) return;
+    Array.prototype.forEach.call(f.querySelectorAll('button[type=submit]'), function (b) { b.disabled = f._pripravuje > 0; });
+  }
+
+  // potvrdenie pred nebezpečným úkonom, kontrola súborov, ochrana pred dvojitým odoslaním
   d.addEventListener('submit', function (e) {
-    var f = e.target, t = f.getAttribute('data-potvrdit');
+    var f = e.target, t = f.getAttribute('data-potvrdit'), z;
+    if (f._pripravuje) { e.preventDefault(); return; }
+    if ((z = privelke(f))) { e.preventDefault(); hlas(z[0], z[1]); return; }
     if (t && !window.confirm(t)) { e.preventDefault(); return; }
     var b = f.querySelector('button[type=submit]');
     if (b && !f.hasAttribute('data-odoslane')) { f.setAttribute('data-odoslane', '1'); setTimeout(function () { b.disabled = true; b.textContent = 'Čakajte…'; }, 0); }
@@ -35,24 +78,47 @@
     }
     p.addEventListener('input', obnov); obnov();
   });
+  // vybraný súbor: stará veta o veľkosti zmizne
+  Array.prototype.forEach.call(d.querySelectorAll('input[type=file]'), function (inp) {
+    inp.addEventListener('change', function () { hlas(inp, ''); });
+  });
   // fotka: zmenšenie v telefóne na najviac 2400 px a JPEG 0,9
   Array.prototype.forEach.call(d.querySelectorAll('input[data-fotka]'), function (inp) {
+    var stav = null, poradie = 0;
     inp.addEventListener('change', function () {
-      var f = inp.files && inp.files[0];
+      var f = inp.files && inp.files[0], form = inp.form, moje = ++poradie, hotovo = false, cas, slub;
+      if (stav) stav.textContent = '';
       if (!f || !window.createImageBitmap || !window.DataTransfer || f.size < 400000 && /jpe?g|png|webp/.test(f.type)) return;
-      var stav = d.createElement('small'); stav.textContent = 'Pripravujem fotku…'; inp.parentNode.appendChild(stav);
-      createImageBitmap(f, { imageOrientation: 'from-image' }).then(function (bmp) {
-        var k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height)), c = d.createElement('canvas');
+      if (!stav) { stav = d.createElement('small'); inp.parentNode.appendChild(stav); }
+      stav.textContent = 'Pripravujem fotku…';
+      pripravuje(form, 1);
+      // koniec prípravy (aj neúspešnej): formulár sa odomkne; výsledok staršieho výberu sa už nepoužije
+      function koniec(text) {
+        if (hotovo) return;
+        hotovo = true; clearTimeout(cas); pripravuje(form, -1);
+        if (moje === poradie) stav.textContent = text;
+      }
+      cas = setTimeout(function () { koniec(''); }, 30000);   // prehliadač neodpovedá: odošle sa pôvodná fotka
+      try { slub = createImageBitmap(f, { imageOrientation: 'from-image' }); } catch (e) { koniec(''); return; }   // starý prehliadač
+      slub.then(function (bmp) {
+        var k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height)), c = d.createElement('canvas'), x;
         c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-        c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+        x = c.getContext('2d');
+        // JPEG nemá priehľadnosť: priehľadné miesta (PNG, WebP) by boli čierne, preto je pod fotkou biela (ako na serveri)
+        x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+        x.drawImage(bmp, 0, 0, c.width, c.height);
         c.toBlob(function (blob) {
-          if (!blob) { stav.textContent = ''; return; }
+          if (!blob || hotovo || moje !== poradie) { koniec(''); return; }
           var dt = new DataTransfer();
           dt.items.add(new File([blob], (f.name || 'foto').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }));
           inp.files = dt.files;
-          stav.textContent = 'Fotka je pripravená (' + Math.round(blob.size / 1024) + ' kB).';
+          koniec('Fotka je pripravená (' + Math.round(blob.size / 1024) + ' kB).');
         }, 'image/jpeg', 0.9);
-      }).catch(function () { stav.textContent = ''; });
+      }).catch(function () {
+        // fotku z iPhonu (HEIC), ktorú prehliadač nevie otvoriť, by server odmietol: povie sa to hneď a pole sa vyprázdni
+        if (moje === poradie && !hotovo && (/hei[cf]/i.test(f.type) || /\.hei[cf]$/i.test(f.name || ''))) { inp.value = ''; hlas(inp, VETA_HEIC); }
+        koniec('');
+      });
     });
   });
 })();
