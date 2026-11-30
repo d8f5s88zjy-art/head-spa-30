@@ -115,7 +115,8 @@ function akcia_zverejnit(): void
 
 function obrazovka_historia(): void
 {
-    $h = '<p class="vela">Každé zverejnenie sa dá vrátiť. Vrátenie ukáže náhľad a zverejní sa až po potvrdení.</p><ul class="zoznam">';
+    $h = '<p class="vela">Každé zverejnenie sa dá vrátiť. Vrátenie ukáže náhľad a zverejní sa až po potvrdení.</p>'
+       . (Zmena::koncept() ? '<p class="pomocka">Práve čaká nezverejnená zmena. Vrátiť sa dá až potom, keď ju zverejníte alebo zahodíte.</p>' : '') . '<ul class="zoznam">';
     $z = Zmena::zalohy();
     if (!$z) $h .= '<li class="pomocka">Zatiaľ ste nič nezverejnili.</li>';
     // S8: pri každom zverejnení aj to, čo sa zmenilo (pred → po), nielen druh zmeny
@@ -128,8 +129,10 @@ function obrazovka_historia(): void
 
 function akcia_vratit(): void
 {
+    // rozpracovaná zmena sa vrátením nikdy nezahodí: majiteľ ju najprv zverejní alebo zahodí sám (náhľad má obe tlačidlá)
+    if (Zmena::koncept()) Ui::presmeruj('nahlad', [], Zmena::VETA_NAJPRV, 'var');
     $e = Zmena::vratit((string)($_POST['id'] ?? ''));
-    if ($e) Ui::presmeruj('historia', [], $e, 'chyba');
+    if ($e) Ui::presmeruj(Zmena::koncept() ? 'nahlad' : 'historia', [], $e, 'chyba');
     Ui::presmeruj('nahlad');
 }
 
@@ -167,7 +170,7 @@ function akcia_nastavenia(string $a): void
     if ($a === 'zariadenie-odhlasit') { Pristup::zmazZariadenie((string)($_POST['id'] ?? '')); Ui::presmeruj('nastavenia', [], 'Zariadenie je odhlásené.'); }
     if ($a === 'zariadenia-vsetky') { Pristup::odhlasVsetko($u); Ui::presmeruj('nastavenia', [], 'Všetky zariadenia sú odhlásené.'); }
     if ($a === 'obnovit-web') {
-        if (Zmena::koncept()) Ui::presmeruj('nahlad', [], 'Najprv zverejnite alebo zahoďte rozpracovanú zmenu.', 'var');
+        if (Zmena::koncept()) Ui::presmeruj('nahlad', [], Zmena::VETA_NAJPRV, 'var');
         $e = Zmena::ulozKoncept(Zmena::zive(), 'Obnovenie webu podľa uložených údajov');
         if ($e) Ui::presmeruj('nastavenia', [], $e, 'chyba');
         Ui::presmeruj('nahlad');
@@ -215,7 +218,11 @@ function obrazovka_pomoc(): void
 <h2>Telefón a e-mail</h2>
 <p>Telefón a e-mail → prepíšte číslo alebo e-mail → Pozrieť náhľad → Zverejniť. Zmení sa na všetkých stránkach naraz, aj na tlačidlách Zavolať a v údajoch pre Google. Obrázky s číslom alebo e-mailom v obrázku sa po zmene z webu skryjú a náhľad ich vymenuje: „Zavolajte nám“ a „Napíšte nám“ na Kontakte (nové pripraví programátor), vizitka, zákaznícka karta a tabuľa s adresou v Galérii a leták so sortimentom (nahradíte ich sami vo Fotkách v galérii).</p>
 <h2>Pomýlil som sa</h2>
-<p>História a Vrátiť späť → pri zmene je napísané, čo sa zmenilo → ťuknite Vrátiť → Zverejniť. Vrátiť sa dá aj vrátenie. Nová akcia alebo novinka sa pri vrátení skryje (stránka ostane s vetou, že skončila); úplne ju zmaže programátor.</p>
+<p>História a Vrátiť späť → pri zmene je napísané, čo sa zmenilo → ťuknite Vrátiť → Zverejniť. Vrátiť sa dá aj vrátenie. Nová akcia alebo novinka sa pri vrátení skryje (stránka ostane s vetou, že skončila); úplne ju zmaže programátor. Ak práve čaká nezverejnená zmena, najprv ju zverejnite alebo zahoďte.</p>
+<h2>Zverejnenie sa nepodarilo alebo sa prerušilo</h2>
+<p>Ak po ťuknutí na Zverejniť príde chyba alebo biela stránka, otvorte správu znova. Správa web sama vráti do pôvodného stavu a napíše, čo sa stalo; zmena ostane rozpracovaná a zverejníte ju znova. V Histórii sú len zmeny, ktoré sa na web naozaj dostali.</p>
+<h2>Na správe pracujú dvaja naraz</h2>
+<p>Keď niekto na inom telefóne alebo počítači medzitým niečo upravil alebo zverejnil, správa vašu úpravu neuloží a napíše to. Nič sa nestratí ani neprepíše: úpravu urobte znova, formulár už ukáže nový stav.</p>
 <h2>Odhlásenie</h2>
 <p>Odhlásiť zruší aj zapamätanie tohto zariadenia. Nabudúce sa prihlásite menom a heslom.</p>
 <h2>Zabudol som heslo</h2>

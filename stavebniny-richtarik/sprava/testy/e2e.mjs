@@ -3,7 +3,9 @@
 // Postup ako Mário: prvé nastavenie s kódom zo súboru, prihlásenie, otváracie hodiny, nová akcia s fotkou a cenou
 // (pomalé písanie 3 znaky/s, 2 s rozmýšľania na obrazovke, nahrávanie 1,5 Mbit/s – len na telefóne), úprava ceny,
 // skrytie akcie, nový leták PDF, krok späť, novinka, sviatok, fotka v galérii, text, telefón, e-mail a pevná linka
-// s vrátením, obrázok do albumu grafiky, skrytie všetkých letákov, odhlásenie. Po každom úkone overí verejnú stránku,
+// s vrátením, obrázok do albumu grafiky, skrytie všetkých letákov, odhlásenie. K tomu: Vrátiť pri rozpracovanej zmene,
+// dve zariadenia naraz, balík so starým telefónom nahratý cez zmenený web, oznam po prerušenom zverejnení a web, ktorý
+// sa nepodarilo vrátiť celý. Po každom úkone overí verejnú stránku,
 // hľadanie a sitemap a že verejné stránky nemajú žiadny kód správy. Na každej obrazovke: bez vodorovného posúvania, polia ≥ 16 px,
 // ťukacie plochy ≥ 48 px, bez chýb v konzole, bez anglických slov.
 import { createRequire } from 'module';
@@ -20,6 +22,9 @@ const vysledky = [];
 const t = (nazov, podm, detail = '') => { if (podm) ok++; else zle++; vysledky.push(`${podm ? 'ok  ' : 'ZLE '} ${nazov}${detail ? ' – ' + detail : ''}`); console.log(`${podm ? '  ok ' : '  ZLE'} ${nazov} ${detail}`); };
 const cakaj = (ms) => new Promise((r) => setTimeout(r, ms));
 const ZAKAZANE = /\b(Save|Submit|Cancel|Upload|Error|Login|Password|Settings|Delete|Preview|Publish)\b/;
+// kópia webu vedľa priečinka údajov (ako ju pripraví e2e.sh): tri stránky tak, ako sú v balíku, na skúšku „niekto nahral balík znova“
+const WWW = DATA.replace(/\/+$/, '').replace(/[^/]+$/, 'www');
+const BALIK = fs.existsSync(`${WWW}/kontakt.html`) ? Object.fromEntries(['index.html', 'kontakt.html', 'katalog/dlazby.html'].map((c) => [c, fs.readFileSync(`${WWW}/${c}`)])) : null;
 
 const prehliadac = await chromium.launch();
 const kontext = await prehliadac.newContext({ viewport: { width: +W, height: +H }, deviceScaleFactor: TELEFON ? 3 : 1, isMobile: TELEFON, hasTouch: TELEFON, locale: 'sk-SK' });
@@ -302,8 +307,60 @@ try {
   await zverejni('vratenie');
   t('po vrátení je akcia znova na webe', (await verejna('akcie/index.html')).text.includes('Skúšobná akcia OSB') && !(await verejna(nova)).text.includes('noindex'));
 
-  // ---------- 8a. novinka (V1) ----------
+  // ---------- 8-1. Vrátiť v Histórii nezahodí rozpracovanú zmenu; dve zariadenia naraz ----------
   const nb = (x) => x.replace(/ /g, ' ');
+  await s.goto(URL + 'sprava/index.php?s=texty');
+  await pis('textarea[name=sluzby_uvod]', 'Rozpracovaná veta Služieb, ktorá čaká na zverejnenie a nesmie sa stratiť.');
+  await tuk('button:has-text("Pozrieť náhľad")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+  await s.goto(URL + 'sprava/index.php?s=historia');
+  t('História pri rozpracovanej zmene: povie, že vrátiť sa dá až po zverejnení alebo zahodení', (await s.locator('main').innerText()).includes('čaká nezverejnená zmena'));
+  await obrazovka('historia-s-rozpracovanou');
+  await tuk('button:has-text("Vrátiť")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+  t('Vrátiť pri rozpracovanej zmene: zmenu nezahodí a povie, čo urobiť', (await s.locator('.hlaska').allInnerTexts()).join(' ').includes('Najprv zverejnite alebo zahoďte rozpracovanú zmenu')
+    && (await s.locator('p.vela').first().innerText()).includes('Texty stránok') && nb(await s.locator('.zmeny').innerText()).includes('Rozpracovaná veta Služieb'), (await s.locator('p.vela').first().innerText()).slice(0, 80));
+  // druhé zariadenie (počítač) s tým istým účtom
+  const k2 = await prehliadac.newContext({ viewport: { width: 1280, height: 800 }, locale: 'sk-SK' });
+  const p2 = await k2.newPage();
+  p2.on('dialog', (d) => d.accept());
+  await p2.goto(URL + 'sprava/');
+  await p2.locator('input[name=meno]').fill('Mário'); await p2.locator('input[name=heslo]').fill(HESLO);
+  await p2.locator('button:has-text("Prihlásiť sa")').click();
+  await p2.waitForSelector('.dlazdice');
+  // prvé zariadenie má otvorený formulár hodín; druhé medzitým rozpracovanú zmenu upraví
+  await s.goto(URL + 'sprava/index.php?s=hodiny');
+  await s.locator('input[name="den[6][do]"]').fill('10:00');
+  await p2.goto(URL + 'sprava/index.php?s=texty');
+  await p2.locator('textarea[name=sluzby_uvod]').fill('Veta Služieb upravená z druhého zariadenia, kým prvé malo otvorený formulár.');
+  await p2.locator('button:has-text("Pozrieť náhľad")').first().click();
+  await p2.waitForSelector('h1:has-text("Náhľad zmeny")');
+  await tuk('button:has-text("Pozrieť náhľad")');
+  await s.waitForLoadState('domcontentloaded');
+  t('dve zariadenia: formulár zo starej obrazovky sa neuloží a správa povie prečo', (await s.locator('.hlaska.chyba').allInnerTexts()).join(' ').includes('Medzitým') && (await s.locator('h1').innerText()).startsWith('Otváracie hodiny'),
+    (await s.locator('h1').innerText()) + ' ' + (await s.locator('.hlaska').allInnerTexts()).join(' ').slice(0, 120));
+  await obrazovka('hodiny-medzitym');
+  await s.goto(URL + 'sprava/index.php?s=nahlad');
+  { const zm = nb(await s.locator('.zmeny').innerText());
+    t('dve zariadenia: zmena z druhého zariadenia ostala celá, úprava zo starej obrazovky v nej nie je', zm.includes('upravená z druhého zariadenia') && !zm.includes('10:00'), zm.slice(0, 200)); }
+  await s.goto(URL + 'sprava/index.php?s=hodiny');
+  await s.locator('input[name="den[6][do]"]').fill('10:00');
+  await tuk('button:has-text("Pozrieť náhľad")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+  { const zm = nb(await s.locator('.zmeny').innerText());
+    t('dve zariadenia: tá istá úprava z novej obrazovky sa k zmene pridá', zm.includes('upravená z druhého zariadenia') && zm.includes('10:00'), zm.slice(0, 200)); }
+  // druhé zariadenie má ešte starý náhľad (bez hodín): jeho Zverejniť nesmie zverejniť zmenu, ktorú neukazoval
+  await p2.locator('button:has-text("Zverejniť na webe")').click();
+  await p2.waitForLoadState('domcontentloaded');
+  t('dve zariadenia: Zverejniť zo starého náhľadu nič nezverejní', (await p2.locator('.hlaska.chyba').allInnerTexts()).join(' ').includes('Pozrite si náhľad znova') && !(await verejna('sluzby.html')).text.includes('upravená z druhého zariadenia')
+    && (await verejna('kontakt.html')).text.includes('<td>Sobota</td><td>7:00 – 11:00</td>'), (await p2.locator('.hlaska').allInnerTexts()).join(' ').slice(0, 120));
+  await k2.close();
+  await s.goto(URL + 'sprava/index.php?s=nahlad');
+  await tuk('button:has-text("Zahodiť zmenu")');
+  await s.waitForSelector('.dlazdice');
+  t('po skúške dvoch zariadení: zmena zahodená, web bez zmeny', (await s.locator('.stav.ok').count()) === 1 && (await verejna('kontakt.html')).text.includes('<td>Sobota</td><td>7:00 – 11:00</td>'));
+
+  // ---------- 8a. novinka (V1) ----------
   await s.goto(URL + 'sprava/');
   await tuk('a.dlazdica:has-text("Novinky")');
   await obrazovka('novinky');
@@ -491,6 +548,56 @@ try {
   await zverejni('letaky-zobrazeny');
   v = await verejna('letak.html');
   t('letáky: po zobrazení jedného je časť s nadpisom späť', v.text.includes('Letáky a bannery') && (await pocetFig('letak.html')) === 1 && v.text.includes('banner-super-ceny'));
+
+  // ---------- 8i. balík so starým telefónom nahratý cez web, na ktorom majiteľ telefón zmenil ----------
+  if (BALIK) {
+    await s.goto(URL + 'sprava/');
+    await tuk('a.dlazdica:has-text("Telefón a e-mail")');
+    await pis('input[name=mobil]', '0905 111 222');
+    await tuk('button:has-text("Pozrieť náhľad")');
+    await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+    await zverejni('balik-kontakt');
+    for (const [c, x] of Object.entries(BALIK)) fs.writeFileSync(`${WWW}/${c}`, x);   // niekto nahral tri stránky z balíka znova
+    await s.goto(URL + 'sprava/');
+    t('balík so starým telefónom: Domov upozorní a ponúkne Vrátiť na web moje zmeny', (await s.locator('.hlaska.var:has-text("Web bol nahratý zo staršej verzie")').count()) === 1);
+    await tuk('button:has-text("Vrátiť na web moje zmeny")');
+    await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+    await zverejni('balik-obnovenie');
+    let st = 0, nv = 0;
+    for (const c of Object.keys(BALIK)) { const x = nb((await verejna(c)).text); if (x.includes('0905 622 223') || x.includes('421905622223')) st++; if (x.includes('tel:+421905111222')) nv++; }
+    t('balík so starým telefónom: po obnovení nie je staré číslo ani v lište, päte a na tlačidlách', st === 0 && nv === Object.keys(BALIK).length, `staré na ${st}, nové na ${nv} stránkach`);
+    await s.goto(URL + 'sprava/');
+    t('balík so starým telefónom: upozornenie na Domove zmizlo, až keď je web v poriadku', (await s.locator('.hlaska.var:has-text("Web bol nahratý")').count()) === 0);
+    await tuk('a.dlazdica:has-text("Telefón a e-mail")');
+    await pis('input[name=mobil]', '0905 622 223');
+    await tuk('button:has-text("Pozrieť náhľad")');
+    await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+    await zverejni('balik-kontakt-spat');
+    t('balík so starým telefónom: pôvodný mobil späť', nb((await verejna('kontakt.html')).text).includes('0905 622 223') && !nb((await verejna('index.html')).text).includes('0905 111 222'));
+  }
+
+  // ---------- 8j. oznam po prerušenom zverejnení; web, ktorý sa nepodarilo vrátiť celý ----------
+  fs.writeFileSync(`${DATA}/oznam.json`, JSON.stringify({ druh: 'vratene', cas: 0 }));   // prerušený zápis vrátila iná požiadavka
+  await s.goto(URL + 'sprava/');
+  t('prerušené zverejnenie: správa po prihlásení povie, že web je celý v pôvodnom stave', (await s.locator('.hlaska.var').allInnerTexts()).join(' ').includes('Web je celý v pôvodnom stave'));
+  await obrazovka('domov-oznam');
+  await s.goto(URL + 'sprava/');
+  t('prerušené zverejnenie: oznam sa ukáže raz', !(await s.locator('main').innerText()).includes('Posledné zverejnenie sa nedokončilo'));
+  await s.goto(URL + 'sprava/index.php?s=texty');
+  await pis('textarea[name=sluzby_uvod]', 'Veta Služieb na skúšku webu, ktorý sa nepodarilo vrátiť celý.');
+  await tuk('button:has-text("Pozrieť náhľad")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+  fs.writeFileSync(`${DATA}/zurnal.json`, JSON.stringify({ zaloha: '20000101-000000-000000', ciele: {} }));   // zápis, ktorý sa nedá vrátiť (záloha chýba)
+  await s.goto(URL + 'sprava/index.php?s=nahlad');
+  await obrazovka('nahlad-nevrateny');
+  t('nevrátený web: náhľad to povie a nedá sa zverejniť', (await s.locator('.hlaska.chyba').allInnerTexts()).join(' ').includes('nepodarilo vrátiť celý') && (await s.locator('button:has-text("Zverejniť na webe")').count()) === 0);
+  await tuk('button:has-text("Zahodiť zmenu")');
+  await s.waitForSelector('.dlazdice');
+  { const hz = (await s.locator('.hlaska').allInnerTexts()).join(' | ');
+    t('nevrátený web: po zahodení správa netvrdí „Web ostal bez zmeny“ a upozornenie trvá', hz.includes('Rozpracovaná zmena je zahodená.') && !hz.includes('Web ostal bez zmeny') && hz.includes('nepodarilo vrátiť celý'), hz.slice(0, 200)); }
+  fs.rmSync(`${DATA}/zurnal.json`, { force: true });
+  await s.goto(URL + 'sprava/');
+  t('nevrátený web: keď prekážka zmizne, upozornenie odíde', (await s.locator('.hlaska.chyba').count()) === 0 && (await s.locator('.stav.ok').count()) === 1);
 
   // ---------- 9. ostatné obrazovky ----------
   for (const [odkaz, meno] of [['Nastavenia', 'nastavenia'], ['Pomoc', 'pomoc']]) {

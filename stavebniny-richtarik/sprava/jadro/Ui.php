@@ -34,7 +34,21 @@ final class Ui
         return '<div class="hlaska ' . ($d === 'ok' ? 'ok' : ($d === 'var' ? 'var' : 'chyba')) . '" role="' . ($d === 'chyba' ? 'alert' : 'status') . '">' . nl2br(self::e($t)) . '</div>';
     }
 
-    public static function csrf(): string { return '<input type="hidden" name="_t" value="' . self::e(Pristup::csrf()) . '">'; }
+    /** Skryté polia každého formulára: ochrana proti cudziemu odoslaniu (_t) a pre prihláseného aj stav údajov, ktorý
+     *  obrazovka ukazuje (_z) – podľa neho správa spozná, že údaje medzitým zmenilo iné zariadenie (Zmena::zObrazovky). */
+    public static function csrf(): string
+    {
+        static $z = null;
+        if ($z === null) $z = Pristup::ucet() ? '<input type="hidden" name="_z" value="' . self::e(Zmena::stavUdajov()) . '">' : '';
+        return '<input type="hidden" name="_t" value="' . self::e(Pristup::csrf()) . '">' . $z;
+    }
+
+    /** Oznam po automatickej oprave prerušeného zverejnenia (Zmena::oznam); len pre prihláseného. */
+    private static function oznam(): string
+    {
+        $o = Zmena::oznam();
+        return $o ? '<div class="hlaska ' . $o[0] . '" role="' . ($o[0] === 'chyba' ? 'alert' : 'status') . '">' . self::e($o[1]) . '</div>' : '';
+    }
 
     public static function tlacidlo(string $akcia, string $text, string $trieda = 'hlavne', array $polia = [], string $s = '', string $potvrdit = ''): string
     {
@@ -68,7 +82,7 @@ final class Ui
            . '<meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#1c1a1b"><title>' . self::e($titulok) . ' – správa webu</title>'
            . '<link rel="manifest" href="assets/manifest.json"><link rel="icon" href="assets/ikona-192.png">'
            . '<link rel="stylesheet" href="assets/sprava.css?v=' . $v . '"><script src="assets/sprava.js?v=' . $v . '" defer></script></head><body>'
-           . $hore . '<main id="obsah"><h1>' . self::e($titulok) . '</h1>' . self::flash() . $obsah . '</main></body></html>';
+           . $hore . '<main id="obsah"><h1>' . self::e($titulok) . '</h1>' . ($prihlaseny && Pristup::ucet() ? self::oznam() : '') . self::flash() . $obsah . '</main></body></html>';
         exit;
     }
 

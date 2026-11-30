@@ -980,6 +980,42 @@ s bodkou na začiatku majú na serveri konce riadkov CRLF (`.json` skôr LF). Sp
   režime); verejné stránky ani priečinok údajov sa nemenia a údaje zapísané staršou verziou (účet, rozpracovaná zmena,
   zálohy, História) ostávajú čitateľné.
 
+**Zverejnenie, ktoré sa nepodarí alebo preruší** (`sprava/jadro/Zmena.php`, od 30. 11. 2026; na Windows sa súbor, ktorý
+práve číta IIS, antivírus alebo zálohovanie, nedá nahradiť ani zmazať):
+- **Vrátenie sa overuje** (`dokonciPrerusene`, `vratSubor`): každý súbor sa vracia zo zálohy s opakovaním ako pri
+  zverejnení (`Ulozisko::premenuj`) a overí sa proti odtlačku „pred“; nová stránka sa zmaže a overí sa, že nie je.
+  Denník zápisu `zurnal.json` sa zmaže, až keď sedí všetko. Inak ostáva, každá ďalšia požiadavka na správu to skúsi
+  znova, nič nové sa dovtedy nezverejní a majiteľ na každej obrazovke vidí, že web môže byť napoly zmenený a čo robiť.
+  Veta „Web ostal bez zmeny“ sa ukáže len vtedy, keď je to overené.
+- **Potvrdenie jedným krokom** (`potvrd`): po overení zápisu sa denník presunie do priečinka zálohy
+  (`zalohy/<id>/zurnal.json`). Tým zmizne (nič sa už nevracia) a záloha sa zároveň stane záznamom Histórie – manifest
+  má pole `potvrdenie` a `zalohaPlati()` ukáže len potvrdené zálohy (záloha zo staršej verzie správy pole nemá a platí
+  vždy). Nepodarený ani pádom prerušený pokus v Histórii nikdy nie je; jeho záloha sa zmaže po vrátení alebo pri
+  upratovaní (`uprac`, pri prihlásení).
+- **Pád procesu**: uprostred zápisu → prvá ďalšia požiadavka na `/sprava/` (stačí prihlasovacia obrazovka) vráti celý
+  web a majiteľ po prihlásení uvidí oznam, že zverejnenie sa nedokončilo a zmena čaká (`oznam.json` v priečinku
+  údajov, `Zmena::oznam`, ukáže sa raz). Až po potvrdení → zmena je na webe celá; rozpracovanú zmenu, ktorá po páde
+  ostala a zhoduje sa so živými údajmi, správa sama uprace a povie to (`obnovPrerusene`). Verejný web ostáva po páde
+  uprostred zápisu napoly zmenený, kým niekto neotvorí správu – verejné stránky sú statické, nemá ho kto opraviť skôr.
+- **História**: „Vrátiť“ rozpracovanú zmenu nikdy nezahodí – kým nejaká čaká, odmietne („Najprv zverejnite alebo
+  zahoďte rozpracovanú zmenu“), rovnako ako „Vrátiť na web moje zmeny“.
+- **Zahodiť zmenu** maže z hostingu len nahrávky z času zahodenej zmeny, na ktoré neodkazujú živé údaje ani údaje
+  žiadnej zálohy (`Subory::upratNepouzite`): fotku, ktorá už bola zverejnená a potom odstránená, potrebuje vrátenie
+  v Histórii.
+- **Dve zariadenia naraz**: každý formulár nesie stav údajov, ktorý obrazovka ukazovala (pole `_z` = revízia a odtlačok
+  rozpracovanej zmeny, `Ui::csrf`, `Zmena::stavUdajov`), a úkon si pamätá stav, z ktorého čítal pracovné údaje
+  (`Zmena::pracovne`). Pod zámkom sa oba porovnajú s aktuálnym (`zmeneneMedzitym`): keď medzitým iné zariadenie alebo
+  okno niečo uložilo, zverejnilo alebo zahodilo, úkon sa odmietne („Medzitým niekto zverejnil inú zmenu…“ / „Medzitým
+  sa rozpracovaná zmena upravila…“) a po novom otvorení formulára prejde. Platí pre uloženie, Zverejniť aj Zahodiť;
+  žiadna zmena sa nestratí ani potichu nevráti.
+- **Balík so starým telefónom alebo e-mailom** nahratý cez web, kde ich majiteľ zmenil: stránky majú starý kontakt aj
+  mimo označených oblastí (lišta, päta, tlačidlá, texty pre Google). Každý náhľad preto mimo oblastí nahradí aj kontakt,
+  s akým vznikol balík (`sprava/semeno/firma.json` → údaje, `Zmena::paryBalika`, `Kontakt::nahradMimoOblasti`; oblasti
+  sú z údajov a tie sú pravda, index hľadania a mapa webu sa skladajú z opravených stránok), a `Zmena::stavWebu` hlási
+  stránku so starým kontaktom mimo oblastí ako rozdielnu – upozornenie na Domove nezmizne, kým staré číslo na webe je.
+  „Vrátiť na web moje zmeny“ aj každé ďalšie zverejnenie ho nahradí. `Kontakt::nahrad` sa dá opakovať (nový e-mail
+  smie obsahovať starý).
+
 **Inštalácia na Forpsi – len Hosting Linux.** Hosting Windows Forpsi nemá PHP (časť Balík pre Forpsi, F-01), správa
 tam nepôjde. Postup pre laika krok za krokom je v balíku
 `FORPSI=linux` (`NAVOD-FORPSI.pdf`); tu je to isté pre programátora.
@@ -1026,7 +1062,8 @@ Fotky: v telefóne zmenšené na 2 400 px, na serveri len JPEG/PNG/WebP do 15 MB
 skopíruje, spustí `build.py` a porovná výsledok s hostingom (cez `nasadenie/profil.py`, bez `lastmod`); 0 rozdielov
 je podmienka, rozdiel znamená chybu kódu, nie obsahu. Commit „Stavebniny Richtárik: obsah zo správy k <dátum> (r<n>)“.
 **Pravidlo: pred každým novým balíkom najprv import.** Ak by sa na hosting predsa nahral starší web, správa to po
-prihlásení ukáže a tlačidlo „Vrátiť na web moje zmeny“ vykreslí web znova z uložených údajov.
+prihlásení ukáže a tlačidlo „Vrátiť na web moje zmeny“ vykreslí web znova z uložených údajov (aj telefón a e-mail mimo
+označených oblastí).
 
 **Čo správa nemení:** vzhľad, menu, katalóg a značky, ostatné albumy galérie (výstavy), pôvodný obsah starých noviniek
 (dá sa doplniť text, fotky a PDF pod neho), adresu a IČO, uvítanie, prechádzku, tému, presmerovania a štruktúru JSON-LD
@@ -1041,14 +1078,18 @@ skončila, a `noindex`); úplne ju odstráni programátor. Úvod (`index.html`) 
 **Testy správy** (všetky na kópii v `/dev/shm`, nikdy na hostingu ani na repozitári – bez argumentov sa nespustia;
 jednotkové aj e2e testy musia prejsť na kópii balíka s koncami riadkov LF aj na kópii prevedenej na CRLF nástrojom
 `python3 -I sprava/testy/crlf.py <kópia balíka>`, ktorý urobí to isté čo FTP v textovom režime):
-`php sprava/testy/jednotky.php <kópia balíka> <vstupy>` (237 testov: vstupy, šablóny, konce riadkov CRLF, kontrola
+`php sprava/testy/jednotky.php <kópia balíka> <vstupy>` (298 testov: vstupy, šablóny, konce riadkov CRLF, kontrola
 servera na IIS, nahradenie stránky, ochrana priečinka údajov, fotky, PDF, zámky, zálohy,
-prerušený zápis, súbeh, kódy, heslá, práva súborov pri PHP pod iným používateľom než FTP, oznamy, novinky, galéria, texty, kontakt, grafiky s údajom v obrázku vrátane 3D vizitky
+prerušený zápis, súbeh, overené vrátenie po zlyhanom zápise (súbor „drží iný proces“ – háčik `Ulozisko::$zamknute`), História
+len s dokončenými zmenami, Vrátiť pri rozpracovanej zmene, nahrávky pri Zahodiť, dve zariadenia naraz, pád po zverejnení,
+balík so starým kontaktom, kódy, heslá, práva súborov pri PHP pod iným používateľom než FTP, oznamy, novinky, galéria, texty, kontakt, grafiky s údajom v obrázku vrátane 3D vizitky
 v päte, ceny a úvod),
-`bash sprava/testy/e2e.sh <snímky>` (Playwright 390 × 844 aj 1440 × 900, 294 kontrol na šírku: celý postup majiteľa
+`bash sprava/testy/e2e.sh <snímky>` (Playwright 390 × 844 aj 1440 × 900, 340 kontrol na šírku: celý postup majiteľa
 vrátane kontroly čerstvo nahratého webu, prvej malej zmeny s jednou stránkou v náhľade, náhľadu Úvodu bez zablokovaného
 skriptu, odkazu na web s číslom revízie, novinky, sviatku, fotky v galérii, textu, telefónu, e-mailu a pevnej linky a ich vrátenia, obrázka pridaného do
-albumu grafiky a skrytia všetkých letákov, s overením verejných stránok a toho, že obrázky so starými hodinami,
+albumu grafiky a skrytia všetkých letákov, Vrátiť pri rozpracovanej zmene, dvoch zariadení naraz (druhé okno prehliadača), troch stránok
+z balíka so starým telefónom nahratých cez zmenený web, oznamu po prerušenom zverejnení a webu, ktorý sa nepodarilo vrátiť
+celý, s overením verejných stránok a toho, že obrázky so starými hodinami,
 telefónom alebo e-mailom po zmene zmiznú a po vrátení sa vrátia – aj 3D vizitka v päte úvodu, Kontaktu, Dlažieb a 404),
 `bash sprava/testy/bezpecnost.sh`, `python3 sprava/testy/vstupy.py <priečinok>`
 (testovacie súbory). Lokálny server: `php -S 127.0.0.1:<port> -t <kópia> sprava/testy/router.php` (napodobní zákazy

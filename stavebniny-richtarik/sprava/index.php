@@ -59,6 +59,7 @@ if (!Pristup::ucet()) {
 
 // ---------- prihlásený ----------
 if ($post) {
+    Zmena::zObrazovky($_POST['_z'] ?? null);   // stav údajov, ktorý ukazovala obrazovka (dve zariadenia naraz)
     switch ($a) {
         case 'odhlasit': Pristup::odhlas(); Ui::presmeruj('', [], 'Boli ste odhlásený.');
         case 'hodiny': akcia_hodiny();
@@ -74,7 +75,7 @@ if ($post) {
         case 'cennik': case 'letak-pridat': case 'letak-zmazat': akcia_cennik($a);
         case 'nahlad': Ui::presmeruj('nahlad');
         case 'zverejnit': akcia_zverejnit();
-        case 'zahodit': if ($e = Zmena::zahodKoncept()) Ui::presmeruj('nahlad', [], $e, 'chyba'); Ui::presmeruj('', [], 'Rozpracovaná zmena je zahodená. Web ostal bez zmeny.');
+        case 'zahodit': if ($e = Zmena::zahodKoncept()) Ui::presmeruj('nahlad', [], $e, 'chyba'); Ui::presmeruj('', [], 'Rozpracovaná zmena je zahodená.' . (Zmena::nevratene() ? '' : ' Web ostal bez zmeny.'));
         case 'vratit': akcia_vratit();
         case 'heslo': case 'zariadenie-odhlasit': case 'zariadenia-vsetky': case 'obnovit-web': case 'export': akcia_nastavenia($a);
     }

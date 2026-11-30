@@ -27,22 +27,34 @@ final class Subory
         return [$rel, $abs];
     }
 
-    /** Nahrávky od času $od, na ktoré neodkazujú živé údaje ani koncept (zahodená zmena), sa zmažú z webu. */
+    /** Nahrávky od času $od, na ktoré neodkazujú živé údaje, koncept ani údaje žiadnej zálohy, sa zmažú z webu (po zahodení
+     *  rozpracovanej zmeny). Fotku alebo PDF, ktoré už boli zverejnené a potom odstránené, drží História: vrátenie staršej
+     *  zmeny ich potrebuje, preto ostávajú. */
     public static function upratNepouzite(int $od): int
     {
         $zive = json_encode(Zmena::zive(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         $k = Zmena::koncept();
         $kon = $k ? json_encode($k['data'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : '';
-        $n = 0;
+        $kandidati = [];   // základ mena (fotka: všetky šírky a AVIF spolu) → súbory
         foreach (Ulozisko::citajJson(Nastavenie::d('subory.json'), []) as $z) {
             if (($z['cas'] ?? 0) < $od) continue;
             foreach ($z['subory'] ?? [] as $f) {
                 if (!preg_match('#^(img|pdf)/s/\d{4}/\d{2}/[a-z0-9-]+\.(webp|avif|pdf)$#', $f)) continue;
-                $zaklad = preg_replace('/-\d+\.(webp|avif)$/', '', $f);   // fotka: všetky šírky a AVIF spolu
+                $zaklad = preg_replace('/-\d+\.(webp|avif)$/', '', $f);
                 if (str_contains($zive, $zaklad) || str_contains($kon, $zaklad)) continue;
-                foreach (glob(Nastavenie::w($zaklad) . '*') ?: [] as $x) if (preg_match('#\.(webp|avif|pdf)$#', $x) && @unlink($x)) $n++;
-                if (is_file(Nastavenie::w($f)) && @unlink(Nastavenie::w($f))) $n++;
+                $kandidati[$zaklad][] = $f;
             }
+        }
+        // údaje uložené v zálohách (stav webu pred každou zverejnenou zmenou)
+        if ($kandidati) foreach (glob(Nastavenie::d('zalohy/*/subory/d_data__*.json')) ?: [] as $zf) {
+            $t = (string)@file_get_contents($zf);
+            foreach (array_keys($kandidati) as $zaklad) if (str_contains($t, $zaklad) || str_contains($t, str_replace('/', '\\/', $zaklad))) unset($kandidati[$zaklad]);
+            if (!$kandidati) break;
+        }
+        $n = 0;
+        foreach ($kandidati as $zaklad => $subory) {
+            foreach (glob(Nastavenie::w($zaklad) . '*') ?: [] as $x) if (preg_match('#\.(webp|avif|pdf)$#', $x) && @unlink($x)) $n++;
+            foreach ($subory as $f) if (is_file(Nastavenie::w($f)) && @unlink(Nastavenie::w($f))) $n++;
         }
         return $n;
     }

@@ -8,6 +8,11 @@ final class Ulozisko
     /** Testovacia injekcia: zlyhanie premenovania pri N-tom cieli (sprava/testy). */
     public static int $zlyhajPri = 0;
     private static int $pocitadlo = 0;
+    /** Testovacia injekcia: funkcia (cesta) → true, kým má byť súbor „otvorený iným procesom“ ako na Windows: nedá sa
+     *  nahradiť ani zmazať (sprava/testy). */
+    public static $zamknute = null;
+    /** Čakanie medzi pokusmi o nahradenie súboru v mikrosekundách (testy si ho skracujú). */
+    public static int $cakanie = 200000;
 
     public static function citajJson(string $cesta, $predvolene = null)
     {
@@ -41,11 +46,16 @@ final class Ulozisko
         self::$pocitadlo++;
         if (self::$zlyhajPri > 0 && self::$pocitadlo === self::$zlyhajPri) { @unlink($z); throw new RuntimeException('Testovacie zlyhanie premenovania.'); }
         for ($i = 0; $i < 5; $i++) {
-            if (@rename($z, $na)) return;
-            usleep(200000);
+            if (!self::zamknuty($na) && @rename($z, $na)) return;
+            usleep(self::$cakanie);
         }
         @unlink($z);
         throw new RuntimeException('Súbor sa nedal nahradiť.');
+    }
+
+    public static function zamknuty(string $cesta): bool
+    {
+        return self::$zamknute !== null && (self::$zamknute)($cesta);
     }
 
     public static function resetPocitadla(): void { self::$pocitadlo = 0; }

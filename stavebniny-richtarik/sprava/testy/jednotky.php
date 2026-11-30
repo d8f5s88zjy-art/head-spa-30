@@ -685,5 +685,262 @@ t('údaje: keď sa web.config nedá zapísať, správa beží ďalej a nenechá 
 unlink("$wc/x"); rmdir($wc); Nastavenie::ochranData();
 t('údaje: chýbajúci web.config sa doplní', is_file($wc) && file_get_contents($wc) === $x);
 
+echo "Zverejnenie: pravdivé vrátenie, História len s hotovými zmenami, dve zariadenia, kontakt z balíka\n";
+$_SESSION = ['ucet' => 'Mário'];
+if (Zmena::koncept()) Zmena::zahodKoncept();
+$maHacik = property_exists('Ulozisko', 'zamknute');   // skúšobný háčik „súbor drží iný proces“ (Windows)
+if (property_exists('Ulozisko', 'cakanie')) Ulozisko::$cakanie = 1000;   // medzi pokusmi 1 ms namiesto 200 ms
+$zurnalF = Nastavenie::d('zurnal.json'); $konceptF = Nastavenie::d('koncept/navrh.json');
+$oznam = fn() => method_exists('Zmena', 'oznam') ? Zmena::oznam() : null;
+$sobota = fn(array $D) => array_values(array_filter($D['firma']['hodiny'], fn($s) => in_array(6, $s['dni'], true)))[0]['do'] ?? null;
+$hodiny = function (string $soDo, ?array $D = null): array {   // údaje so zmenenou sobotou
+    $den = []; foreach ([1, 2, 3, 4, 5] as $d) $den[$d] = ['otvorene' => 1, 'od' => '07:00', 'do' => '16:00']; $den[6] = ['otvorene' => 1, 'od' => '07:00', 'do' => $soDo];
+    [$H, $e] = Ulohy::hodiny($D ?? Zmena::zive(), ['den' => $den]); if ($e) throw new RuntimeException($e);
+    return $H;
+};
+$odtlacky = function (array $cesty): array { $o = []; foreach ($cesty as $p) { clearstatcache(true, Nastavenie::w($p)); $o[$p] = is_file(Nastavenie::w($p)) ? hash_file('sha256', Nastavenie::w($p)) : null; } return $o; };
+$priecinkyZaloh = fn() => count(glob(Nastavenie::d('zalohy/*'), GLOB_ONLYDIR) ?: []);
+$zverejniVsetko = function (array $D, string $popis): ?string { if ($e = Zmena::ulozKoncept($D, $popis)) return $e; $r = Zmena::priprav(); if ($r['chyby']) return implode(' | ', $r['chyby']); return Zmena::zverejni(); };
+$so0 = $sobota(Zmena::zive());
+
+// --- vrátenie zo zálohy sa overuje; denník zápisu ostáva, kým nie je vrátené všetko (cieľ sa nedá nahradiť: je na ňom priečinok) ---
+t('príprava: zverejnená zmena hodín', $zverejniVsetko($hodiny('11:15'), 'Skúška vrátenia') === null);
+$zal = Zmena::zalohy()[0];
+$kopie = []; foreach (['kontakt.html', 'sluzby.html'] as $p) $kopie[$p] = file_get_contents(Nastavenie::w($p));
+$predK = $zal['subory']['w:kontakt.html']['pred']; $predS = $zal['subory']['w:sluzby.html']['pred'] ?? hash('sha256', $kopie['sluzby.html']);
+file_put_contents(Nastavenie::w('sluzby.html'), 'POLOVICA ZÁPISU');
+unlink(Nastavenie::w('kontakt.html')); mkdir(Nastavenie::w('kontakt.html')); file_put_contents(Nastavenie::w('kontakt.html/x'), 'x');
+$ciele = ['w:kontakt.html' => ['ciel' => Nastavenie::w('kontakt.html'), 'tmp' => Nastavenie::w('kontakt.html') . '.tmp-x']];
+if (isset($zal['subory']['w:sluzby.html'])) $ciele['w:sluzby.html'] = ['ciel' => Nastavenie::w('sluzby.html'), 'tmp' => Nastavenie::w('sluzby.html') . '.tmp-x'];
+Ulozisko::zapisJson($zurnalF, ['zaloha' => $zal['id'], 'ciele' => $ciele]);
+$v = Zmena::dokonciPrerusene();
+t('vrátenie: súbor, ktorý sa nedá nahradiť, sa nehlási ako vrátený a denník zápisu ostáva', $v === false && is_file($zurnalF) && is_dir(Nastavenie::w('kontakt.html')), var_export($v, true));
+t('vrátenie: ostatné súbory sa vrátili a nezostal dočasný súbor', (!isset($ciele['w:sluzby.html']) || hash_file('sha256', Nastavenie::w('sluzby.html')) === $predS) && !glob(Nastavenie::w('*.obnova-*')) && !glob(Nastavenie::w('*.tmp-*')));
+$o1 = $oznam(); $o2 = $oznam();
+t('vrátenie: kým web nie je vrátený celý, majiteľ vidí oznam na každej obrazovke (nezmizne po prečítaní)', is_array($o1) && $o1[0] === 'chyba' && str_contains($o1[1], 'nepodarilo vrátiť celý') && $o2 === $o1, json_encode($o1, JSON_UNESCAPED_UNICODE));
+if (is_dir(Nastavenie::w('kontakt.html'))) { unlink(Nastavenie::w('kontakt.html/x')); rmdir(Nastavenie::w('kontakt.html')); }   // prekážka zmizla
+Zmena::obnovPrerusene();
+t('vrátenie: ďalšia požiadavka vrátenie dokončí (súbor overený proti stavu pred zmenou, denník zápisu zmazaný)', !is_file($zurnalF) && is_file(Nastavenie::w('kontakt.html')) && hash_file('sha256', Nastavenie::w('kontakt.html')) === $predK);
+$o1 = $oznam(); $o2 = $oznam();
+t('oznam po automatickej oprave: povie, že web je celý v pôvodnom stave, a ukáže sa raz', is_array($o1) && $o1[0] === 'var' && str_contains($o1[1], 'Web je celý v pôvodnom stave') && $o2 === null, json_encode($o1, JSON_UNESCAPED_UNICODE));
+t('vrátenie: záloha dokončeného zverejnenia v Histórii ostala', Zmena::zalohy()[0]['id'] === $zal['id']);
+foreach ($kopie as $p => $x) { if (is_dir(Nastavenie::w($p))) { @unlink(Nastavenie::w("$p/x")); @rmdir(Nastavenie::w($p)); } file_put_contents(Nastavenie::w($p), $x); }
+@unlink($zurnalF);
+t('príprava: web po skúške zodpovedá údajom', !Zmena::stavWebu()['rozdielne']);
+
+// --- nepodarené zverejnenie, pri ktorom zlyhá aj vrátenie (dva „zamknuté“ súbory): pravdivá veta, denník ostáva, oprava neskôr ---
+Zmena::ulozKoncept($hodiny('11:30'), 'Skúška zámkov');
+$r = Zmena::priprav();
+$pred = $odtlacky($r['zmenene']); $hist0 = count(Zmena::zalohy()); $prie0 = $priecinkyZaloh(); $rev0 = Zmena::zive()['verzia']['revizia'];
+$fa = Nastavenie::w('sluzby.html'); $fb = Nastavenie::w('kontakt.html'); $hb = hash_file('sha256', $fb);
+// sluzby.html drží iný proces stále, kontakt.html od chvíle, keď ho zverejnenie nahradilo (antivírus otvoril čerstvý súbor)
+if ($maHacik) Ulozisko::$zamknute = fn(string $c) => $c === $fa || ($c === $fb && hash_file('sha256', $fb) !== $hb);
+$e = $maHacik ? Zmena::zverejni() : null;
+$ine = array_keys(array_diff_assoc($odtlacky($r['zmenene']), $pred));
+$o1 = $oznam();
+t('zlyhané vrátenie: veta netvrdí „Web ostal bez zmeny“; oznam povie, že web môže byť napoly zmenený a čo robiť', is_string($e) && !str_contains($e, 'Web ostal bez zmeny') && str_contains($e, 'nepodarilo vrátiť celý')
+  && is_array($o1) && $o1[0] === 'chyba' && str_contains($o1[1], 'nový údaj') && str_contains($o1[1], 'zavolajte programátora'), (string)$e . ' | ' . json_encode($o1, JSON_UNESCAPED_UNICODE));
+t('zlyhané vrátenie: zmenená ostala len stránka, ktorú sa nepodarilo vrátiť, a denník zápisu ostal', $ine === ['kontakt.html'] && is_file($zurnalF) && Zmena::zive()['verzia']['revizia'] === $rev0, implode(', ', $ine));
+t('zlyhané vrátenie: nepodarený pokus nie je v Histórii', $maHacik && count(Zmena::zalohy()) === $hist0);
+Zmena::obnovPrerusene();
+t('zlyhané vrátenie: kým súbor drží iný proces, ďalšia požiadavka nič nepokazí a oznam trvá', $maHacik && is_file($zurnalF) && array_keys(array_diff_assoc($odtlacky($r['zmenene']), $pred)) === ['kontakt.html'] && ($oznam()[0] ?? '') === 'chyba');
+$r2 = Zmena::priprav(); $e = Zmena::zverejni();
+t('zlyhané vrátenie: kým web nie je vrátený celý, nič nové sa nezverejní (náhľad aj zverejnenie to povedia)', $maHacik && is_string($e) && str_contains($e, 'Najprv sa musí web vrátiť celý') && (bool)array_filter($r2['chyby'], fn($x) => str_contains($x, 'Najprv sa musí web vrátiť celý'))
+  && is_file($zurnalF) && Zmena::zive()['verzia']['revizia'] === $rev0, (string)$e);
+if ($maHacik) Ulozisko::$zamknute = null;
+Zmena::obnovPrerusene();
+t('zlyhané vrátenie: po uvoľnení súboru ďalšia požiadavka vráti celý web a denník zápisu zmaže', $maHacik && !is_file($zurnalF) && $odtlacky($r['zmenene']) === $pred && !glob(Nastavenie::w('*.obnova-*')) && !glob(Nastavenie::w('*.tmp-*')));
+t('zlyhané vrátenie: záloha nepodareného pokusu sa po vrátení zmaže a majiteľ dostane oznam', $maHacik && $priecinkyZaloh() === $prie0 && count(Zmena::zalohy()) === $hist0 && str_contains((string)($oznam()[1] ?? ''), 'zmena čaká ako nezverejnená'));
+$r2 = Zmena::koncept() ? Zmena::priprav() : ['chyby' => ['?']];
+t('zlyhané vrátenie: rozpracovaná zmena ostala a dá sa zverejniť znova', Zmena::koncept() !== null && !$r2['chyby'] && Zmena::zverejni() === null && count(Zmena::zalohy()) === $hist0 + 1 && $sobota(Zmena::zive()) === '11:30', implode(' | ', $r2['chyby']));
+
+// --- potvrdenie zverejnenia zlyhá (denník zápisu sa nedá presunúť): zmena sa vráti celá a veta „Web ostal bez zmeny“ je overená ---
+Zmena::ulozKoncept($hodiny('11:00'), 'Skúška potvrdenia');
+$r = Zmena::priprav(); $pred = $odtlacky($r['zmenene']); $hist0 = count(Zmena::zalohy()); $prie0 = $priecinkyZaloh();
+if ($maHacik) Ulozisko::$zamknute = function (string $c) use ($zurnalF) { clearstatcache(true, $zurnalF); return $c === $zurnalF && is_file($zurnalF); };   // denník sa dá zapísať, ale už nie presunúť
+$e = $maHacik ? Zmena::zverejni() : null;
+if ($maHacik) Ulozisko::$zamknute = null;
+t('potvrdenie zlyhá: „Web ostal bez zmeny“ platí (všetky súbory ako pred zmenou), pokus nie je v Histórii', is_string($e) && str_contains($e, 'Web ostal bez zmeny') && $odtlacky($r['zmenene']) === $pred && !is_file($zurnalF)
+  && count(Zmena::zalohy()) === $hist0 && $priecinkyZaloh() === $prie0 && $oznam() === null, (string)$e);
+Zmena::zahodKoncept();
+
+// --- nová stránka: pri vrátení sa zmaže; keď sa zmazať nedá, web nie je „bez zmeny“ ---
+[$N, $e, , $nid] = Obsah::novinka(Zmena::zive(), null, ['nazov' => 'Skúšobná novinka zámky', 'popis' => 'Skúšobná novinka na overenie, že sa nová stránka pri vrátení zmaže.', 'text' => 'Jediný odsek skúšobnej novinky.'], []);
+$np = 'novinky/' . $nid . '.html'; $fn = Nastavenie::w($np);
+Zmena::ulozKoncept($N, 'Skúšobná novinka'); $r = Zmena::priprav(); $pred = $odtlacky($r['zmenene']);
+$fs = Nastavenie::w('sitemap.xml');
+if ($maHacik) Ulozisko::$zamknute = fn(string $c) => $c === $fs;   // posledný súbor webu sa nedá nahradiť
+$e = $maHacik ? Zmena::zverejni() : null;
+t('nová stránka: po nepodarenom zverejnení je zmazaná a „Web ostal bez zmeny“ platí', !$r['chyby'] && in_array($np, $r['nove'], true) && is_string($e) && str_contains($e, 'Web ostal bez zmeny') && !file_exists($fn) && $odtlacky($r['zmenene']) === $pred, (string)$e);
+$r = Zmena::priprav();
+if ($maHacik) Ulozisko::$zamknute = function (string $c) use ($fs, $fn) { clearstatcache(true, $fn); return $c === $fs || ($c === $fn && file_exists($fn)); };   // novú stránku hneď po vzniku drží iný proces
+$e = $maHacik ? Zmena::zverejni() : null;
+clearstatcache();
+t('nová stránka, ktorá sa nedá zmazať: veta netvrdí „Web ostal bez zmeny“ a denník zápisu ostáva', is_string($e) && !str_contains($e, 'Web ostal bez zmeny') && file_exists($fn) && is_file($zurnalF), (string)$e);
+if ($maHacik) Ulozisko::$zamknute = null;
+Zmena::obnovPrerusene(); clearstatcache();
+t('nová stránka: po uvoľnení ju ďalšia požiadavka zmaže a web je ako pred zmenou', $maHacik && !file_exists($fn) && !is_file($zurnalF) && $odtlacky($r['zmenene']) === $pred);
+$oznam(); Zmena::zahodKoncept();
+
+// --- História: len dokončené zverejnenia (WS-2, OD-7) ---
+Zmena::ulozKoncept($hodiny('10:45'), 'Skúška Histórie'); Zmena::priprav();
+$hist0 = count(Zmena::zalohy()); $prie0 = $priecinkyZaloh();
+for ($i = 0; $i < 3; $i++) { Ulozisko::$zlyhajPri = 40; $e = Zmena::zverejni(); Ulozisko::$zlyhajPri = 0; }
+t('História: tri nepodarené pokusy nepridajú žiadny záznam ani zálohu', is_string($e) && str_contains($e, 'Web ostal bez zmeny') && count(Zmena::zalohy()) === $hist0 && $priecinkyZaloh() === $prie0, count(Zmena::zalohy()) - $hist0 . ' záznamov navyše');
+t('História: po nepodarených pokusoch sa zmena zverejní a pribudne práve jeden záznam', Zmena::zverejni() === null && count(Zmena::zalohy()) === $hist0 + 1);
+$hot = Zmena::zalohy()[0]; $hd = Nastavenie::d('zalohy/' . $hot['id']);
+// pokus, ktorý prerušil pád pred zápisom na web (záloha s manifestom, zverejnenie sa nedokončilo)
+$idP = date('Ymd-His', time() + 5) . '-aaaaaa'; $pd = Nastavenie::d('zalohy/' . $idP); mkdir("$pd/subory", 0700, true);
+foreach (glob("$hd/subory/d_data__*.json") as $x) copy($x, "$pd/subory/" . basename($x));
+Ulozisko::zapisJson("$pd/manifest.json", ['id' => $idP, 'cas' => time() + 5, 'poradie' => microtime(true) + 5, 'potvrdenie' => true] + $hot);
+t('História: pokus prerušený pred zápisom na web v nej nie je a nedá sa „vrátiť“', !in_array($idP, array_column(Zmena::zalohy(), 'id'), true) && Zmena::vratit($idP) === 'Záznam neexistuje.' && Zmena::koncept() === null);
+if (Zmena::koncept()) Zmena::zahodKoncept();
+Zmena::uprac();
+t('História: záloha prerušeného pokusu sa pri upratovaní zmaže, hotové ostanú', !is_dir($pd) && is_dir($hd) && Zmena::zalohy()[0]['id'] === $hot['id']);
+// záloha zapísaná staršou verziou správy (manifest bez poľa „potvrdenie“, bez presunutého denníka) platí ďalej
+$idS = date('Ymd-His', time() + 6) . '-bbbbbb'; $sd = Nastavenie::d('zalohy/' . $idS); mkdir("$sd/subory", 0700, true);
+foreach (glob("$hd/subory/d_data__*.json") as $x) copy($x, "$sd/subory/" . basename($x));
+$stary = ['id' => $idS, 'cas' => time() + 6, 'poradie' => microtime(true) + 6] + $hot; unset($stary['potvrdenie']);
+Ulozisko::zapisJson("$sd/manifest.json", $stary);
+Zmena::uprac();
+t('História: záloha zo staršej verzie správy ostáva v Histórii a dá sa vrátiť', Zmena::zalohy()[0]['id'] === $idS && is_dir($sd) && Zmena::vratit($idS) === null && Zmena::koncept() !== null);
+Zmena::zahodKoncept(); Ulozisko::zmazStrom($sd);
+// pokus, ktorý pád prerušil ešte v staršej verzii správy (jej denník zápisu a záloha bez poľa „potvrdenie“): nová verzia
+// web vráti a pokus v Histórii nenechá
+$idO = date('Ymd-His', time() + 7) . '-cccccc'; $od = Nastavenie::d('zalohy/' . $idO); mkdir("$od/subory", 0700, true);
+$kk = file_get_contents(Nastavenie::w('kontakt.html')); copy(Nastavenie::w('kontakt.html'), "$od/subory/w_kontakt.html");
+Ulozisko::zapisJson("$od/manifest.json", ['id' => $idO, 'cas' => time() + 7, 'poradie' => microtime(true) + 7, 'ucet' => 'Mário', 'popis' => ['Pokus zo staršej verzie'], 'zmeny' => [],
+    'subory' => ['w:kontakt.html' => ['novy' => false, 'pred' => hash('sha256', $kk), 'po' => hash('sha256', 'x')]]]);
+file_put_contents(Nastavenie::w('kontakt.html'), 'POLOVICA ZÁPISU STARŠEJ VERZIE');
+Ulozisko::zapisJson($zurnalF, ['zaloha' => $idO, 'ciele' => ['w:kontakt.html' => ['ciel' => Nastavenie::w('kontakt.html'), 'tmp' => Nastavenie::w('kontakt.html') . '.tmp-x']]]);
+$maPokus = in_array($idO, array_column(Zmena::zalohy(), 'id'), true);   // staršia verzia ho v Histórii ukazovala
+Zmena::obnovPrerusene();
+t('pokus prerušený v staršej verzii správy: web sa vráti a pokus v Histórii neostane', $maPokus && file_get_contents(Nastavenie::w('kontakt.html')) === $kk && !is_file($zurnalF) && !is_dir($od) && !in_array($idO, array_column(Zmena::zalohy(), 'id'), true));
+file_put_contents(Nastavenie::w('kontakt.html'), $kk); @unlink($zurnalF); Ulozisko::zmazStrom($od); $oznam();
+
+// --- Vrátiť v Histórii nezahodí rozpracovanú zmenu (DV-N1) ---
+Zmena::ulozKoncept($hodiny('10:30'), 'Moja rozpracovaná zmena');
+$e = Zmena::vratit($hot['id']); $k = Zmena::koncept();
+t('Vrátiť pri rozpracovanej zmene: odmietne jasnou vetou a zmenu nechá', $e === 'Najprv zverejnite alebo zahoďte rozpracovanú zmenu.' && $k !== null && $k['popis'] === ['Moja rozpracovaná zmena'] && $sobota($k['data']) === '10:30', var_export($e, true));
+Zmena::zahodKoncept();
+t('Vrátiť bez rozpracovanej zmeny: funguje ako doteraz', Zmena::vratit($hot['id']) === null && str_starts_with(Zmena::koncept()['popis'][0], 'Vrátenie zmeny z '));
+Zmena::priprav(); t('príprava: vrátenie zverejnené', Zmena::zverejni() === null);
+
+// --- Zahodiť zmenu maže len nahrávky zahodenej zmeny (ZA-3) ---
+[$G1, $e] = Obsah::galeria(Zmena::zive(), 'pridat', ['album' => 'predajna', 'popis' => 'Skúšobná fotka pred nahradením'], ['foto' => nahraj("$VST/letak.jpg")]);
+$f1 = $G1['galeria']['albumy'][0]['fotky'][0]; $s1 = array_column($f1['webp'], 1);
+t('príprava: fotka zverejnená', $e === null && $zverejniVsetko($G1, 'Nová fotka') === null && is_file(Nastavenie::w($s1[0])));
+[$G2, $e] = Obsah::galeria(Zmena::zive(), 'nahradit', ['album' => 'predajna', 'foto' => $f1['id']], ['foto' => nahraj("$VST/letak.jpg")]);
+t('príprava: fotka nahradená inou a zverejnené', $e === null && $zverejniVsetko($G2, 'Nahradená fotka') === null && !str_contains(json_encode(Zmena::zive(), JSON_UNESCAPED_SLASHES), $s1[0]));
+$idN = Zmena::zalohy()[0]['id'];
+[$G3, $e] = Obsah::galeria(Zmena::zive(), 'pridat', ['album' => 'predajna', 'popis' => 'Skúšobná fotka zahodenej zmeny'], ['foto' => nahraj("$VST/letak.jpg")]);
+$s3 = array_column($G3['galeria']['albumy'][0]['fotky'][0]['webp'], 1);
+Zmena::ulozKoncept($G3, 'Fotka, ktorá sa zahodí');
+t('príprava: fotka zahadzovanej zmeny je na hostingu', is_file(Nastavenie::w($s3[0])));
+Zmena::zahodKoncept();
+t('Zahodiť: nahrávky zahodenej zmeny zmiznú', !array_filter($s3, fn($x) => is_file(Nastavenie::w($x))));
+t('Zahodiť: fotka zverejnená skôr (dnes už odstránená, drží ju História) ostáva', count(array_filter($s1, fn($x) => is_file(Nastavenie::w($x)))) === count($s1), implode(' ', $s1));
+$e = Zmena::vratit($idN); $r = Zmena::priprav();
+t('Zahodiť: vrátenie odstránenia fotky v Histórii potom prejde bez chyby', $e === null && !$r['chyby'] && Zmena::zverejni() === null && str_contains(file_get_contents(Nastavenie::w('galeria/index.html')), basename($s1[0])), implode(' | ', $r['chyby']));
+
+// --- dve zariadenia naraz (OD-5) ---
+$tel = Zmena::pracovne();   // telefón prečítal pracovné údaje (nič rozpracované) a spracúva fotku
+// počítač medzitým uložil zmenu hodín
+Ulozisko::zapisJson($konceptF, ['data' => array_intersect_key($hodiny('14:30'), array_flip(Zmena::MENA)), 'popis' => ['Otváracie hodiny'], 'zaklad' => Zmena::zive()['verzia']['revizia'], 'ucet' => 'Mário', 'cas' => time(), 'aktivita' => time(), 'navrat' => null]);
+$fid = $tel['galeria']['albumy'][0]['fotky'][0]['id'];
+[$T1, $e] = Obsah::galeria($tel, 'popis', ['album' => 'predajna', 'foto' => $fid, 'popis' => 'Popis fotky upravený z telefónu'], []);
+$e = Zmena::ulozKoncept($T1, 'Popis fotky v galérii'); $k = Zmena::koncept();
+t('dve zariadenia: úprava zo starého stavu sa neuloží, zmena z druhého zariadenia ostane celá', is_string($e) && str_contains($e, 'Medzitým') && str_contains($e, 'Urobte úpravu znova') && $sobota($k['data']) === '14:30' && $k['popis'] === ['Otváracie hodiny'], var_export($e, true));
+[$T1, $e] = Obsah::galeria(Zmena::pracovne(), 'popis', ['album' => 'predajna', 'foto' => $fid, 'popis' => 'Popis fotky upravený z telefónu'], []);
+$e = Zmena::ulozKoncept($T1, 'Popis fotky v galérii'); $k = Zmena::koncept();
+t('dve zariadenia: tá istá úprava urobená znova (z nového stavu) sa uloží k zmene z druhého zariadenia', $e === null && $sobota($k['data']) === '14:30' && $k['popis'] === ['Otváracie hodiny', 'Popis fotky v galérii'], var_export($e, true));
+Zmena::zahodKoncept();
+// počítač medzitým zmenu aj zverejnil: úprava telefónu zo starých údajov by ju potichu vrátila
+$tel = Zmena::pracovne();
+$pp = property_exists('Zmena', 'precitane') ? new ReflectionProperty('Zmena', 'precitane') : null;
+$telStav = $pp ? $pp->getValue() : null;
+t('príprava: počítač zverejnil hodiny', $zverejniVsetko($hodiny('14:30'), 'Otváracie hodiny') === null);
+if ($pp) $pp->setValue(null, $telStav);   // telefón je iná požiadavka: jej stav zverejnenie počítača nezmenilo
+[$T2, $e] = Obsah::galeria($tel, 'popis', ['album' => 'predajna', 'foto' => $fid, 'popis' => 'Popis fotky upravený z telefónu'], []);
+$e = Zmena::ulozKoncept($T2, 'Popis fotky v galérii');
+t('dve zariadenia: po cudzom zverejnení sa úprava zo starých údajov neuloží (existujúca veta), zverejnené hodiny ostanú', is_string($e) && str_starts_with($e, 'Medzitým niekto zverejnil inú zmenu.') && Zmena::koncept() === null && $sobota(Zmena::zive()) === '14:30', var_export($e, true));
+// to isté podľa stavu, ktorý ukazovala obrazovka (pole _z formulára)
+if (Zmena::koncept()) Zmena::zahodKoncept();
+$z0 = method_exists('Zmena', 'stavUdajov') ? Zmena::stavUdajov() : null;   // obrazovka telefónu ukazuje tento stav
+if ($pp) $pp->setValue(null, null);
+Zmena::ulozKoncept($hodiny('13:00'), 'Otváracie hodiny');   // iné zariadenie (iná požiadavka) medzitým uložilo zmenu
+$z1 = method_exists('Zmena', 'stavUdajov') ? Zmena::stavUdajov() : null;
+if ($z0) Zmena::zObrazovky($z0);
+[$X, ] = Obsah::galeria(Zmena::pracovne(), 'popis', ['album' => 'predajna', 'foto' => $fid, 'popis' => 'Popis fotky zo starej obrazovky'], []);
+$e = Zmena::ulozKoncept($X, 'Popis fotky v galérii');
+t('dve zariadenia: formulár zo starej obrazovky sa neuloží', $z0 !== null && $z0 !== $z1 && is_string($e) && str_contains($e, 'Medzitým') && Zmena::koncept()['popis'] === ['Otváracie hodiny'], var_export($e, true));
+$e = Zmena::zahodKoncept();
+t('dve zariadenia: Zahodiť zo starej obrazovky nezahodí zmenu, ktorú obrazovka neukazovala', is_string($e) && str_contains($e, 'Medzitým') && Zmena::koncept() !== null, var_export($e, true));
+Zmena::priprav(); $e = Zmena::zverejni();
+t('dve zariadenia: Zverejniť zo starej obrazovky nezverejní zmenu, ktorú náhľad neukazoval', is_string($e) && str_contains($e, 'Pozrite si náhľad znova') && Zmena::koncept() !== null && $sobota(Zmena::zive()) === '14:30', var_export($e, true));
+if ($z1) Zmena::zObrazovky($z1);
+t('dve zariadenia: z aktuálnej obrazovky zverejnenie prejde', $z1 !== null && Zmena::zverejni() === null && $sobota(Zmena::zive()) === '13:00');
+if ($z0) Zmena::zObrazovky('nezmysel');
+t('dve zariadenia: formulár bez poľa stavu (staršia obrazovka) sa neporovnáva', $zverejniVsetko($hodiny($so0), 'Otváracie hodiny späť') === null && $sobota(Zmena::zive()) === $so0);
+
+// --- pád tesne po zverejnení: rozpracovaná zmena, ktorá už je na webe, sa uprace sama (OD-11) ---
+Zmena::ulozKoncept($hodiny('10:15'), 'Skúška pádu po zverejnení'); Zmena::priprav();
+$kon = file_get_contents($konceptF); $hist0 = count(Zmena::zalohy());
+t('príprava: zverejnené', Zmena::zverejni() === null);
+file_put_contents($konceptF, $kon);   // pád medzi potvrdením zverejnenia a zmazaním rozpracovanej zmeny
+Zmena::obnovPrerusene();
+$o1 = $oznam();
+t('pád po zverejnení: zmena, ktorá už je na webe, neostane ako „Nezverejnené“ a je v Histórii', Zmena::koncept() === null && count(Zmena::zalohy()) === $hist0 + 1 && $sobota(Zmena::zive()) === '10:15');
+t('pád po zverejnení: oznam povie, že zmena je na webe celá, a ukáže sa raz', is_array($o1) && $o1[0] === 'ok' && str_contains($o1[1], 'Zmena je na webe celá') && $oznam() === null, json_encode($o1, JSON_UNESCAPED_UNICODE));
+$k = json_decode($kon, true); $k['data'] = array_intersect_key($hodiny('10:00'), array_flip(Zmena::MENA)); Ulozisko::zapisJson($konceptF, $k);   // stará zmena s inými údajmi než web
+Zmena::obnovPrerusene();
+t('pád po zverejnení: rozpracovaná zmena s inými údajmi než web sa sama nezmaže', Zmena::koncept() !== null && $oznam() === null);
+@unlink($konceptF);
+t('príprava: hodiny späť', $zverejniVsetko($hodiny($so0), 'Otváracie hodiny späť') === null && !Zmena::stavWebu()['rozdielne']);
+
+// --- balík so starým telefónom a e-mailom nahratý cez web, kde ich majiteľ zmenil (ZO-2) ---
+$F0 = Zmena::zive()['firma'];
+$balik = []; foreach (Kontakt::subory() as $p) $balik[$p] = file_get_contents(Nastavenie::w($p));   // stránky tak, ako sú v balíku (starý kontakt)
+[$K, $e] = Obsah::kontakt(Zmena::zive(), ['mobil' => '0905 111 222', 'pevna' => '037 111 22 33', 'email' => 'predajna@stavebniny-test.sk']);
+t('príprava: zmena telefónu a e-mailu zverejnená', $e === null && $zverejniVsetko($K, 'Kontakt (telefón, e-mail)') === null);
+$starePodoby = array_values(array_unique(array_column(Kontakt::pary($F0, Zmena::zive()['firma']), 0)));
+$vyskyty = function () use ($starePodoby): array { $n = 0; $s = []; foreach (Kontakt::subory() as $p) { $t = file_get_contents(Nastavenie::w($p)); $c = 0; foreach ($starePodoby as $x) $c += substr_count($t, $x); if ($c) { $n += $c; $s[] = $p; } } return [$n, $s]; };
+t('príprava: po zmene nie je starý kontakt nikde na webe', $vyskyty()[0] === 0 && !Zmena::stavWebu()['rozdielne'], $vyskyty()[0] . ' výskytov');
+foreach ($balik as $p => $x) file_put_contents(Nastavenie::w($p), $x);   // niekto nahral balík znova
+[$n0, $s0] = $vyskyty();
+t('balík so starým kontaktom: správa rozdiel vidí', $n0 > 500 && count(Zmena::stavWebu()['rozdielne']) > 50, "$n0 výskytov");
+$e = Zmena::ulozKoncept(Zmena::zive(), 'Obnovenie webu podľa uložených údajov'); $r = Zmena::priprav();
+t('balík so starým kontaktom: „Vrátiť na web moje zmeny“ zverejnené bez chýb', $e === null && !$r['chyby'] && count($r['zmenene']) >= count($s0) && Zmena::zverejni() === null, implode(' | ', $r['chyby']));
+[$n1, $s1] = $vyskyty();
+t('balík so starým kontaktom: po obnovení nie je starý telefón ani e-mail nikde, ani mimo označených oblastí', $n1 === 0, "$n1 výskytov v " . count($s1) . ' súboroch (napr. ' . implode(', ', array_slice($s1, 0, 3)) . ')');
+t('balík so starým kontaktom: web zodpovedá údajom a ďalšie obnovenie už nič nemení', !Zmena::stavWebu()['rozdielne'] && Zmena::ulozKoncept(Zmena::zive(), 'Obnovenie webu podľa uložených údajov') === null && Zmena::priprav()['zmenene'] === []);
+Zmena::zahodKoncept();
+// starý kontakt len mimo oblastí (oblasti stránky sedia s údajmi): kontrola webu to musí vidieť, upozornenie nesmie zmiznúť
+$DKn = Zmena::sKonstantami(Zmena::zive());
+$cista = file_get_contents(Nastavenie::w('kontakt.html'));
+$mimo = Vykreslenie::prepis($balik['kontakt.html'], 'kontakt.html', $DKn);
+file_put_contents(Nastavenie::w('kontakt.html'), $mimo);
+$maStare = (bool)array_filter($starePodoby, fn($x) => str_contains($mimo, $x));
+t('starý kontakt mimo oblastí: kontrola webu ho hlási (upozornenie na Domove nezmizne)', $maStare && Vykreslenie::prepis($mimo, 'kontakt.html', $DKn) === $mimo && in_array('kontakt.html', Zmena::stavWebu()['rozdielne'], true));
+// každé ďalšie zverejnenie (aj inej zmeny) starý kontakt mimo oblastí nahradí
+$X = Zmena::zive(); $uvod0 = $X['texty']['sluzby_uvod']; $X['texty']['sluzby_uvod'] = 'Skúšobná veta Služieb pri starom kontakte: poradíme, spočítame spotrebu a tovar dovezieme.';
+Zmena::ulozKoncept($X, 'Texty stránok'); $r = Zmena::priprav();
+$nk = (string)Zmena::stagingSubor('kontakt.html');
+t('starý kontakt mimo oblastí: ďalšie zverejnenie ho nahradí novým', !$r['chyby'] && in_array('kontakt.html', $r['zmenene'], true) && $nk !== '' && !array_filter($starePodoby, fn($x) => str_contains($nk, $x)) && Pomocne::bezCr($nk) === Pomocne::bezCr($cista) && Zmena::zverejni() === null && !Zmena::stavWebu()['rozdielne']);
+// starý telefón napísaný v texte (údaje sú pravda): v označenej oblasti ostane, správa ho neprepíše ani nehlási ako rozdiel
+$X = Zmena::zive(); $X['texty']['sluzby_uvod'] = 'Naše staré číslo ' . $F0['mobil'] . ' už neplatí, volajte prosím na nové číslo predajne.';
+$e = $zverejniVsetko($X, 'Texty stránok'); $sl = str_replace("\u{a0}", ' ', file_get_contents(Nastavenie::w('sluzby.html')));
+t('starý telefón v texte od majiteľa: na stránke ostane tak, ako ho napísal, a web zodpovedá údajom', $e === null && str_contains($sl, 'staré číslo ' . $F0['mobil'] . ' už neplatí') && !Zmena::stavWebu()['rozdielne']
+  && Zmena::ulozKoncept(Zmena::zive(), 'Obnovenie webu podľa uložených údajov') === null && Zmena::priprav()['zmenene'] === [], (string)$e);
+Zmena::zahodKoncept();
+t('kontakt: nahradenie mimo oblastí nechá oblasť tak a zvyšok nahradí', method_exists('Kontakt', 'nahradMimoOblasti')
+  && Kontakt::nahradMimoOblasti('<a href="tel:1">1</a><!--s:x-->staré 1<!--/s:x--> 1 <!--s:y-->1<!--/s:y-->', [['1', '2']]) === '<a href="tel:2">2</a><!--s:x-->staré 1<!--/s:x--> 2 <!--s:y-->1<!--/s:y-->');
+t('kontakt: nahradenie sa dá opakovať, aj keď nový e-mail obsahuje starý', Kontakt::nahrad(Kontakt::nahrad('Píšte na info@firma.sk alebo obchod.info@firma.sk.', [['info@firma.sk', 'obchod.info@firma.sk']]), [['info@firma.sk', 'obchod.info@firma.sk']]) === 'Píšte na obchod.info@firma.sk alebo obchod.info@firma.sk.');
+// späť: pôvodný kontakt a text
+[$K, $e] = Obsah::kontakt(Zmena::zive(), ['mobil' => $F0['mobil'], 'pevna' => $F0['pevna'], 'email' => $F0['email']]);
+$K['texty']['sluzby_uvod'] = $uvod0;
+t('príprava: pôvodný kontakt späť, web zodpovedá údajom', $e === null && $zverejniVsetko($K, 'Kontakt späť') === null && !Zmena::stavWebu()['rozdielne'] && Zmena::zive()['firma']['mobil'] === $F0['mobil']);
+if (property_exists('Ulozisko', 'cakanie')) Ulozisko::$cakanie = 200000;
+
 echo "\nSpolu: $ok v poriadku, $zle zlých\n";
 exit($zle ? 1 : 0);

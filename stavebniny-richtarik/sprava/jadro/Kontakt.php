@@ -36,10 +36,30 @@ final class Kontakt
         return $pary;
     }
 
+    /** Nahradí staré podoby novými. Dá sa použiť opakovane s tým istým výsledkom: ak nová podoba obsahuje starú
+     *  (info@… → obchod.info@…), už nahradené miesto sa nenahradí druhýkrát – správa nahrádza kontakt z balíka pri
+     *  každom zverejnení (Zmena::paryKontaktu). */
     public static function nahrad(string $t, array $pary): string
     {
-        foreach ($pary as [$a, $b]) $t = str_replace($a, $b, $t);
+        foreach ($pary as [$a, $b]) {
+            if ($a === '' || $a === $b) continue;
+            $t = str_contains($b, $a) ? implode($b, array_map(fn($x) => str_replace($a, $b, $x), explode($b, $t))) : str_replace($a, $b, $t);
+        }
         return $t;
+    }
+
+    /** To isté len mimo označených oblastí stránky. Oblasti sa skladajú z údajov a tie sú pravda: starú podobu v nich
+     *  (napríklad vetu „staré číslo … už neplatí“ v novinke) nechá tak. */
+    public static function nahradMimoOblasti(string $t, array $pary): string
+    {
+        $n = preg_match_all(Vykreslenie::ZNACKA, $t, $m, PREG_OFFSET_CAPTURE);
+        if ($n === false) return $t;
+        $von = ''; $i = 0;
+        foreach ($m[0] as [$oblast, $od]) {
+            $von .= self::nahrad(substr($t, $i, $od - $i), $pary) . $oblast;
+            $i = $od + strlen($oblast);
+        }
+        return $von . self::nahrad(substr($t, $i), $pary);
     }
 
     /** Údaje: všetky texty (okrem samotných polí kontaktu, tie už sú nové) s nahradenými starými podobami. */
