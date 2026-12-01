@@ -4,7 +4,7 @@
 Návod pre toho, kto nahrá opravu na server programom FileZilla. Trvá to
 asi pol hodiny.
 
-V súbore richtarik-sprava-oprava-1.zip je nová verzia správy webu. Je to
+V súbore richtarik-sprava-oprava-2.zip je nová verzia správy webu. Je to
 78 súborov v priečinku sprava. Verzia správy je e70c6d21.
 
 ČO SA MENÍ A ČO NIE
@@ -29,7 +29,7 @@ PRED NAHRATÍM
   !! POZOR: Kým nedokončíte krok 15, správu nepoužívajte a nič v nej
      nezverejňujte.
 
-  2. Rozbaľte súbor richtarik-sprava-oprava-1.zip. Na Windows naň
+  2. Rozbaľte súbor richtarik-sprava-oprava-2.zip. Na Windows naň
      kliknite pravým tlačidlom a vyberte Extrahovať všetko. Na Macu naň
      dvakrát kliknite. Vznikne priečinok sprava. Na Windows je vo vnútri
      priečinka s menom súboru.
@@ -131,6 +131,6 @@ nič iné.
 Balík celého webu v piatich častiach na tento server nenahrávajte. Je
 len na prvé nahratie webu na nový hosting.
 
-Kontrolný súčet SHA256 súboru richtarik-sprava-oprava-1.zip:
+Kontrolný súčet SHA256 súboru richtarik-sprava-oprava-2.zip:
 
 460beda4678ec028e086e854a3ee1fe2a44e5de7b46342eb6bc058ae122b151e
