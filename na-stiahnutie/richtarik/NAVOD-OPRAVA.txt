@@ -1,0 +1,51 @@
+﻿OPRAVA SPRÁVY WEBU STAVEBNINY RICHTÁRIK
+
+Súbor: richtarik-sprava-oprava-1.zip
+Mení len priečinok sprava na hostingu. Stránky webu, fotky, PDF, údaje
+v správe ani meno a heslo sa nemenia.
+
+1. Rozbaľte richtarik-sprava-oprava-1.zip. Vznikne priečinok sprava.
+
+2. Otvorte FileZillu a pripojte sa na hosting tak ako pri nahrávaní webu.
+
+3. Hore v menu kliknite Prenos, potom Typ prenosu, potom Binárny.
+   V anglickej FileZille je to Transfer, Transfer type, Binary.
+   Je to dôležité. Inak server pri nahrávaní zmení súbory.
+
+4. Vpravo, na strane servera, otvorte priečinok, v ktorom je súbor
+   index.html a priečinok sprava.
+
+5. Vľavo nájdite rozbalený priečinok sprava a pretiahnite ho myšou
+   na pravú stranu, do toho istého priečinka ako v bode 4.
+
+6. FileZilla sa spýta, čo so súbormi, ktoré už existujú.
+   Vyberte Prepísať, v anglickej FileZille Overwrite.
+   Zaškrtnite Vždy použiť túto akciu a potom Použiť iba pre aktuálny rad.
+   Kliknite OK.
+
+7. Počkajte, kým je rad dole prázdny.
+   Záložka Zlyhané prenosy musí byť prázdna.
+   Ak v nej niečo je, kliknite do nej pravým tlačidlom
+   a vyberte Resetovať a znovu zaradiť do frontu.
+
+8. V prehliadači otvorte stavebninyrichtarik.sk/sprava
+   a prihláste sa menom a heslom ako doteraz.
+
+9. Otvorte Nastavenia a kliknite Skontrolovať server.
+   Pri riadku Web zodpovedá uloženým údajom má byť V poriadku.
+
+10. Skúška: v časti Otváracie hodiny a sviatky pridajte oznam,
+    pozrite náhľad a kliknite Zverejniť na webe.
+    Pri ozname je normálne, že sa mení veľa stránok,
+    lebo oznam je v päte každej stránky.
+    Potom otvorte História a Vrátiť späť, pri ozname kliknite Vrátiť
+    a znova Zverejniť na webe.
+
+Ak sa v bode 9 alebo 10 ukáže chyba, nič ďalšie nemeňte.
+Odfoťte obrazovku a pošlite ju.
+
+Nenahrávajte znova celý veľký balík webu v piatich častiach.
+V ňom je ešte stará správa.
+
+Kontrolný súčet SHA-256 súboru ZIP:
+df3117ed839501afed05ab7524f29dde9abb3aace279ae29357694534be65099
