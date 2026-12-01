@@ -978,9 +978,23 @@ s bodkou na začiatku majú na serveri konce riadkov CRLF (`.json` skôr LF). Sp
 - **Manifest správy** je aj ako `sprava/assets/manifest.json` (stránky správy odkazujú naň): typ `.json` IIS podáva, pre
   príponu `.webmanifest` typ nemá a vracia 404. `mimeMap` sa do `sprava/web.config` zámerne nepridáva (zamknutá sekcia by
   správu zastavila chybou 500.19).
-- **Aktualizácia správy na živom webe** = nahrať cez FTP len súbory `sprava/` cez existujúce (v textovom aj binárnom
+- **Aktualizácia správy na živom webe** = nahrať cez FTP súbory `sprava/` cez existujúce (v textovom aj binárnom
   režime); verejné stránky ani priečinok údajov sa nemenia a údaje zapísané staršou verziou (účet, rozpracovaná zmena,
-  zálohy, História) ostávajú čitateľné.
+  zálohy, História) ostávajú čitateľné. Nahrávajú sa **všetky súbory `sprava/` okrem `sprava/semeno/`,
+  `sprava/verzia.json` a `sprava/testy/`**: semeno a verzia opisujú verejné stránky, ktoré sú na hostingu (podľa nich
+  `Zmena::paryBalika` hľadá starý kontakt a Domov rozhoduje o upozornení „Web bol nahratý zo staršej verzie“), preto sa
+  pri aktualizácii len správy neprepisujú. Opravný balík presne s týmto obsahom a s návodom pre pomocníka vyrobí
+  `OPRAVA=<číslo> SPRAVA=1 SPRAVA_REVIZIA=<revízia> bash nasadenie/balik.sh . <výstup>` → `richtarik-sprava-oprava-<číslo>.zip`
+  (priečinky s právami 755, súbory 644; skript ho rozbalí na skúšku a porovná) a `NAVOD-OPRAVA.txt`
+  (z `nasadenie/navod-oprava.txt`: pred nahratím zahodiť rozpracovanú zmenu, binárny prenos, celý priečinok, kontrola
+  bez zverejnenia – náhľad jednej vety musí hlásiť 1 stránku, nie 72).
+- **Neúplne nahratá správa** (prerušený prenos, staré a nové súbory naraz): `balik.sh` zapíše do balíka
+  `sprava/jadro/kod.json` so SHA-256 každého súboru kódu (`index.php`, `jadro/`, `obrazovky/`, `kostry/`, `sablony/`;
+  rátané bez znakov CR) a číslom commitu. `sprava/index.php` ich porovná ešte pred načítaním tried; keď súbor chýba,
+  nesedí alebo je v `obrazovky/` navyše, vráti 503 s vetou „Správa sa práve aktualizuje alebo sa nenahrala celá…“
+  a nič nespustí ani nezapíše (v repozitári, kde je vedľa `build.py`, sa nekontroluje). Kontrola servera ukáže
+  „Verzia správy: <commit>“. Pád počas zverejnenia (denník zápisu existuje) hlási „Zverejnenie sa nedokončilo…“, nie „Web
+  sa nezmenil“ (`Zmena::vetaPriChybe`); dočasné súbory `<cieľ>.obnova-*` a `<cieľ>.tmp-*` po páde zmaže vrátenie.
 
 **Zverejnenie, ktoré sa nepodarí alebo preruší** (`sprava/jadro/Zmena.php`, od 30. 11. 2026; na Windows sa súbor, ktorý
 práve číta IIS, antivírus alebo zálohovanie, nedá nahradiť ani zmazať):
@@ -1009,7 +1023,16 @@ práve číta IIS, antivírus alebo zálohovanie, nedá nahradiť ani zmazať):
   (`Zmena::pracovne`). Pod zámkom sa oba porovnajú s aktuálnym (`zmeneneMedzitym`): keď medzitým iné zariadenie alebo
   okno niečo uložilo, zverejnilo alebo zahodilo, úkon sa odmietne („Medzitým niekto zverejnil inú zmenu…“ / „Medzitým
   sa rozpracovaná zmena upravila…“) a po novom otvorení formulára prejde. Platí pre uloženie, Zverejniť aj Zahodiť;
-  žiadna zmena sa nestratí ani potichu nevráti.
+  žiadna zmena sa nestratí ani potichu nevráti. Napísaný text sa pri odmietnutí nestratí (R1-3): `sprava.js` pri
+  odoslaní pošle mená polí, ktoré majiteľ zmenil (pole `_zmenene`, porovnanie s hodnotami, s ktorými sa formulár
+  otvoril), `uloz_a_nahlad` ich hodnoty vráti cez `data-obnovit` a skript ich doplní do formulára, ktorý už ukazuje
+  aktuálny stav. Ostatné polia ostanú aktuálne, takže druhé odoslanie neprepíše ani pole, ktoré medzitým zmenilo druhé
+  zariadenie v tom istom formulári; vybraný súbor treba vybrať znova (veta to povie).
+- **Vety pre majiteľa podľa servera** (`Ui::hosting`): na Hostingu Linux Forpsi kroky v zákazníckom účte Forpsi,
+  webftp.forpsi.com a práva 757; na Windows IIS (živý web, iný hosting) vety bez mena hostingu – súbor s kódom otvorí
+  ten, kto má údaje k FTP od hostingu, zápis do súborov nastaví správca hostingu, o zálohách sa treba opýtať jeho.
+- **Obnova hesla bez prihlásenia** pri priečinku údajov vo webe overí len jeho ochranu (`Prostredie::sondaDat`), nie celú
+  kontrolu servera: tá skúša nahradiť stránku webu a drží zámok zverejnenia (R2-4).
 - **Balík so starým telefónom alebo e-mailom** nahratý cez web, kde ich majiteľ zmenil: stránky majú starý kontakt aj
   mimo označených oblastí (lišta, päta, tlačidlá, texty pre Google). Každý náhľad preto mimo oblastí nahradí aj kontakt,
   s akým vznikol balík (`sprava/semeno/firma.json` → údaje, `Zmena::paryBalika`, `Kontakt::nahradMimoOblasti`; oblasti
@@ -1074,7 +1097,19 @@ práve číta IIS, antivírus alebo zálohovanie, nedá nahradiť ani zmazať):
     číta ako text; objektový prúd nad 8 MB alebo taký, čo sa rozbalí na viac než 32 MB, znamená odmietnutie; stlačené
     dáta s pokazeným koncom sa rozbalia, pokiaľ sa dá (tak ich čítajú aj prehliadače PDF); mená zapísané cez `#xx` sa
     pred kontrolou rozvinú.
-  Čo sa nekontroluje (ako doteraz): objektový prúd zamknutého PDF alebo s iným stlačením než Flate sa nedá rozbaliť.
+  - objektový prúd, ktorého telo alebo hranica „čisto“ nevyzerá (slovo `stream`, hlavička objektu či `endstream` za
+    stlačenými dátami, poznámka alebo form feed medzi `>>` a `stream`, medzera za `stream`, nepriama `/Length`), prehliadač
+    PDF prečíta, preto sa jeho telo (od konca riadka za `stream` po priamu `/Length`, inak po najbližší `endstream`)
+    rozbalí navyše (spolu najviac 64 MB, inak odmietnutie). Mená slovníka sa pri „čistom“ prúde berú od konca tela
+    predošlého „čistého“ prúdu, teda aj spred slova `stream` schovaného v reťazci slovníka (revízia 1. 12., R1-1, R2-1);
+  - dlhé mená sa navyše hľadajú v každom prúde, ktorý sa dá rozbaliť (dáta zlib, aj zapísané ako ASCIIHex), pri každom
+    slove `stream`, nezávisle od slovníka (`pdfDlheVPrudoch`; rozbaľuje sa po kúskoch bez hromadenia v pamäti, všetky
+    prúdy spolu najviac 512 MB – PDF firmy majú najviac 32 MB);
+  - objektový prúd s prediktorom (`/DecodeParms`) alebo s filtrom, ktorý správa nerozbalí (ASCIIHex, ASCII85 …), sa
+    odmietne (R2-2; PDF firmy také nemajú); neoznačený prúd s `/First` a prediktorom sa posúdi po odstránení prediktora
+    zo začiatku dát; skúšobné rozbalenie začiatku neoznačeného prúdu sa ráta do limitu 64 MB (R2-3).
+  Čo sa nekontroluje: objektový prúd zamknutého PDF (`/Encrypt`) sa bez hesla nedá rozbaliť; dlhé mená v prúde
+  s prediktorom, ktorého slovník kontrola nespozná, alebo v kódovaní ASCII85.
   Skúška na všetkých PDF firmy je v jednotkových testoch („PDF z webu (143): správa neodmietne ani jedno“).
 - **Príloha v PDF neprekáža** (`/EmbeddedFile`, `/EmbeddedFiles`): PDF z tlačových programov (Acrobat Distiller) nesú
   súbor s nastavením tlače – 12 PDF firmy. Odmietne sa len príloha spolu s akciou, ktorá sa spúšťa sama (`/AA`,
@@ -1084,7 +1119,10 @@ práve číta IIS, antivírus alebo zálohovanie, nedá nahradiť ani zmazať):
   s limitmi, ktoré server napíše na `<body>` (`data-max-pdf`, `data-max-fotka`, `data-max-spolu` = `post_max_size`,
   najviac 28 MB – `Prostredie::limitPoziadavky`). IIS totiž požiadavku nad 30 000 000 bajtov odmietne vlastnou chybovou
   stránkou skôr, než sa spustí PHP; `sprava/web.config` sa preto nemení (zamknutý `requestLimits` by správu zastavil).
-  Pri prekročení sa nič neodošle, veta je pri poli a formulár ostáva vyplnený. Pri poliach na PDF je „Najviac … MB“.
+  Pri prekročení sa nič neodošle, veta je pri poli a formulár ostáva vyplnený. Pri poliach na PDF je „Najviac … MB“
+  z toho istého čísla, s ktorým porovnáva prehliadač: `Subory::maxPdf` = najmenej z 25 MB, `upload_max_filesize`
+  a `limitPoziadavky` − 100 000 B (rezerva na polia formulára ako v `sprava.js`), takže nápoveď a veta pri poli si
+  neprotirečia ani na hostingu s 8 MB (R2-5).
   Server: keď požiadavka prekročí `post_max_size`, PHP zahodí polia aj súbory (chýba aj kontrolné pole formulára);
   `index.php` to spozná (`Prostredie::privelkaPoziadavka`: prázdne `$_POST` aj `$_FILES`, `CONTENT_LENGTH` nad limitom)
   a vráti majiteľa na tú istú obrazovku s vetou o veľkosti namiesto „Formulár vypršal“.

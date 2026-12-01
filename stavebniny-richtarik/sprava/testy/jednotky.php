@@ -922,6 +922,29 @@ Zmena::obnovPrerusene(); clearstatcache();
 t('nová stránka: po uvoľnení ju ďalšia požiadavka zmaže a web je ako pred zmenou', $maHacik && !file_exists($fn) && !is_file($zurnalF) && $odtlacky($r['zmenene']) === $pred);
 $oznam(); Zmena::zahodKoncept();
 
+// --- neúplne nahratá oprava (R3-1): zverejnenie spadne chybou v kóde až po zápise (pri potvrdení), pri vrátení tiež;
+//     po dokončení nahratia sa web vráti a pri cieľoch nezostane žiadny dočasný súbor ---
+Zmena::ulozKoncept($hodiny('10:30'), 'Skúška pádu'); $r = Zmena::priprav(); $pred = $odtlacky($r['zmenene']);
+$pad = fn() => throw new Error('Call to undefined method Ulozisko::zamknuty()');
+$e = null;
+if ($maHacik) {
+    Ulozisko::$zamknute = function (string $c) use ($zurnalF, $pad) { clearstatcache(true, $zurnalF); if ($c === $zurnalF && is_file($zurnalF)) $pad(); return false; };
+    try { Zmena::zverejni(); } catch (Throwable $x) { $e = $x; }
+}
+$zmenene = array_keys(array_diff_assoc($odtlacky($r['zmenene']), $pred));
+$vetaPad = method_exists('Zmena', 'vetaPriChybe') ? Zmena::vetaPriChybe() : '';
+t('pád pri potvrdení zverejnenia: veta nehovorí „Web sa nezmenil“, ale že sa zverejnenie nedokončilo (R3-1)', $e instanceof Error && $zmenene && is_file($zurnalF) && str_contains($vetaPad, 'nedokončilo') && !str_contains($vetaPad, 'nezmenil'), $vetaPad);
+if ($maHacik) { Ulozisko::$zamknute = function (string $c) use ($pad) { $pad(); }; try { Zmena::obnovPrerusene(); } catch (Throwable $x) {} }
+clearstatcache();
+t('pád aj pri vrátení: dočasný súbor *.obnova-* vo webe nezostane (R3-1)', $maHacik && is_file($zurnalF) && !glob(Nastavenie::w('*.obnova-*')), implode(' ', array_map('basename', glob(Nastavenie::w('*.obnova-*')) ?: [])));
+file_put_contents(Nastavenie::w('sluzby.html.obnova-0badc0de'), 'zvyšok staršej verzie'); file_put_contents(Nastavenie::w('kontakt.html.tmp-0123456789ab'), 'zvyšok');
+if ($maHacik) Ulozisko::$zamknute = null;
+Zmena::obnovPrerusene(); clearstatcache();
+t('po dokončení nahratia: web vrátený, denník zápisu zmazaný, zvyšky *.obnova-* a *.tmp-* pri cieľoch zmazané (R3-1)', !is_file($zurnalF) && $odtlacky($r['zmenene']) === $pred && !glob(Nastavenie::w('*.obnova-*')) && !glob(Nastavenie::w('*.tmp-*')));
+t('bez rozpísaného zverejnenia ostáva veta „Web sa nezmenil“', method_exists('Zmena', 'vetaPriChybe') && str_contains(Zmena::vetaPriChybe(), 'Web sa nezmenil'));
+foreach (['sluzby.html.obnova-0badc0de', 'kontakt.html.tmp-0123456789ab'] as $x) @unlink(Nastavenie::w($x));
+$oznam(); if (Zmena::koncept()) Zmena::zahodKoncept();
+
 // --- História: len dokončené zverejnenia (WS-2, OD-7) ---
 Zmena::ulozKoncept($hodiny('10:45'), 'Skúška Histórie'); Zmena::priprav();
 $hist0 = count(Zmena::zalohy()); $prie0 = $priecinkyZaloh();
@@ -1112,6 +1135,33 @@ t('PDF: formulár XFA schovaný rovnako sa nájde; hlavička objektu v tele prú
 $pokazeny = gzcompress("11 0 $js"); $pokazeny = substr($pokazeny, 0, -4) . "\xDE\xAD\xBE\xEF";
 t('PDF: JavaScript v objektovom prúde s pokazeným koncom stlačených dát; neoznačený objektový prúd s poznámkou na začiatku', $jeZle($vlozit('9 0 obj ' . $prud('/Type /ObjStm /N 1 /First 5 /Filter /FlateDecode', $pokazeny) . ' endobj'))
   && $jeZle($vlozit('9 0 obj ' . $prud('/N 1 /First 8 /Filter /FlateDecode', gzcompress("%x\n11 0 $js")) . ' endobj')));
+// objektový prúd s „nečistým“ telom alebo hranicou: prehliadače PDF (poppler, pdf.js) ho prečítajú a akciu spustia.
+// Dva obsahy: celá akcia JavaScript (dlhé meno, nájde sa v každom rozbaliteľnom prúde) a len kľúč /JS (krátke meno,
+// nájde sa len v rozpoznanom objektovom prúde) – každá z dvoch ochrán musí stačiť sama.
+$jsKratke = '<< /JS (app.alert\(1\)) >>';
+$zlyPrud = fn(string $obsah, string $slovnik = '/Type /ObjStm /N 1 /First 5 /Filter /FlateDecode', string $pred = ">>\nstream\n", string $nakoniec = '', ?string $data = null, ?string $dlzka = null)
+  => "9 0 obj\n<< $slovnik /Length " . ($dlzka ?? strlen($data ?? gzcompress("11 0 $obsah") . $nakoniec)) . ' ' . $pred . ($data ?? gzcompress("11 0 $obsah") . $nakoniec) . "\nendstream\nendobj\n12 0 obj 40 endobj";
+$obe = fn(callable $f) => $jeZle($vlozit($f($js))) && $jeZle($vlozit($f($jsKratke)));
+t('PDF: za stlačenými dátami objektového prúdu slovo stream, hlavička „9 0 obj“ alebo endstream (R2-1, R1-1)', $obe(fn($o) => $zlyPrud($o, nakoniec: ' stream'))
+  && $obe(fn($o) => $zlyPrud($o, nakoniec: ' 9 0 obj')) && $obe(fn($o) => $zlyPrud($o, nakoniec: "\nendstream\n")) && $obe(fn($o) => $zlyPrud($o, nakoniec: ' 7 0 obj ')));
+t('PDF: medzi >> a stream form feed alebo poznámka, za stream medzera; nepriama dĺžka (R2-1, R1-1)', $obe(fn($o) => $zlyPrud($o, pred: ">>\x0cstream\n"))
+  && $obe(fn($o) => $zlyPrud($o, pred: ">>\n%poznamka\nstream\n")) && $obe(fn($o) => $zlyPrud($o, pred: ">>\nstream \n")) && $obe(fn($o) => $zlyPrud($o, nakoniec: ' stream', dlzka: '12 0 R')));
+t('PDF: spustenie súboru (/Launch) v objektovom prúde so slovom stream za dátami (R2-1)', $jeZle($vlozit($zlyPrud('<< /S /Launch /F (calc.exe) >>', nakoniec: ' stream'))));
+$hex = fn(string $b) => bin2hex($b) . '>';
+$prediktor = function (string $b, int $typ): string { $b .= str_repeat(' ', (4 - strlen($b) % 4) % 4); $v = ''; $hore = "\0\0\0\0"; foreach (str_split($b, 4) as $r) { $v .= chr($typ) . ($typ ? implode('', array_map(fn($x, $y) => chr((ord($x) - ord($y)) & 255), str_split($r), str_split($hore))) : $r); $hore = $r; } return gzcompress($v); };
+t('PDF: objektový prúd ASCIIHex, ASCIIHex + Flate a Flate s prediktorom PNG (None, Up) sa odmietne (R2-2)', $obe(fn($o) => $zlyPrud($o, '/Type /ObjStm /N 1 /First 5 /Filter /ASCIIHexDecode', data: $hex("11 0 $o")))
+  && $obe(fn($o) => $zlyPrud($o, '/Type /ObjStm /N 1 /First 5 /Filter [/ASCIIHexDecode /FlateDecode]', data: $hex(gzcompress("11 0 $o"))))
+  && $obe(fn($o) => $zlyPrud($o, '/Type /ObjStm /N 1 /First 5 /Filter /FlateDecode /DecodeParms << /Predictor 12 /Columns 4 >>', data: $prediktor("11 0 $o", 0)))
+  && $obe(fn($o) => $zlyPrud($o, '/Type /ObjStm /N 1 /First 5 /Filter /FlateDecode /DecodeParms << /Predictor 12 /Columns 4 >>', data: $prediktor("11 0 $o", 2))));
+t('PDF: objektový prúd bez označenia typu s prediktorom Up a so slovom stream v reťazci slovníka', $obe(fn($o) => $zlyPrud($o, '/N 1 /First 5 /Filter /FlateDecode /DecodeParms << /Predictor 12 /Columns 4 >>', data: $prediktor("11 0 $o", 2)))
+  && $obe(fn($o) => $zlyPrud($o, '/N 1 /First 5 /X (stream) /Filter /FlateDecode'))
+  && $jeZle($vlozit($zlyPrud($js, '/Type /ObjStm /N 1 /First 5 /X (stream) /Filter /FlateDecode /DecodeParms << /Predictor 12 /Columns 4 >>', data: $prediktor("11 0 $js", 2)))));
+// tisíce prúdov s /First (bez /ObjStm), každý so 4 kB stlačených núl: skúšobné rozbalenie začiatku sa ráta do limitu (R2-3)
+$nuly = gzcompress(str_repeat("\0", 4 << 20), 9); $bomby = '';
+for ($i = 0; $i < 300; $i++) $bomby .= (20 + $i) . " 0 obj\n<< /N 1 /First 5 /Filter /FlateDecode /Length " . strlen($nuly) . " >>\nstream\n$nuly\nendstream\nendobj\n";
+$t0 = microtime(true); $r = $jeZle($vlozit($bomby));
+t(sprintf('PDF so stovkami „bômb“ s /First sa odmietne rýchlo (%.2f s)', microtime(true) - $t0), $r && microtime(true) - $t0 < 3.0);
+unset($bomby, $nuly);
 $t0 = microtime(true); $r = $jeZle($vlozit("9 0 obj\n" . str_repeat(">>stream\nx ", 300000) . "\nendstream\nendobj\n10 0 obj " . $prud('/Subtype /Image', str_repeat('1%', 1500000)) . ' endobj'));
 t(sprintf('PDF so státisícmi falošných začiatkov prúdu a poznámok sa skontroluje rýchlo (%.2f s)', microtime(true) - $t0), !$r && microtime(true) - $t0 < 10.0);
 t('PDF: spustenie súboru (/Launch) odmietnuté', $jeZle($vlozit('9 0 obj << /Type /Action /S /Launch /F (cmd.exe) >> endobj')));
@@ -1204,6 +1254,57 @@ if (method_exists('Export', 'archiv')) {
         if ($a) @unlink($a[0]);
     }
 } else t('záloha bez ZIP: balenie do TAR jedným zápisom (Export::archiv)', false);
+
+echo "Revízia 1. 12.: server Windows, obnova hesla, limit PDF, neúplne nahratá správa\n";
+// R1-2: na Windows IIS (živý web, iný hosting než Forpsi) vety bez Forpsi, webftp a práv 757
+$ss0 = $_SERVER['SERVER_SOFTWARE'] ?? null; $_SERVER['SERVER_SOFTWARE'] = 'Microsoft-IIS/10.0';
+$forpsi = '/Forpsi|757|webftp/i';
+$kluceH = ['ftp', 'ftp-kratko', 'zmazat', 'spravca', 'zalohy', 'zapis', 'zapis-data', 'https', 'php', 'domena'];
+$vety = method_exists('Ui', 'hosting') ? array_map(fn($k) => Ui::hosting($k), $kluceH) : [];
+$bodyIis = implode(' ', array_column(Prostredie::kontroly(false), 'detail'));
+require_once "$WEB/sprava/obrazovky/pristup.php";
+$navod = navod_kod('OBNOVA-KOD.txt');
+$zdroj = ''; foreach (array_merge(["$WEB/sprava/index.php", "$WEB/sprava/jadro/Prostredie.php", "$WEB/sprava/jadro/Pristup.php"], glob("$WEB/sprava/obrazovky/*.php") ?: []) as $f) $zdroj .= file_get_contents($f);
+t('Windows IIS: obnova hesla, Pomoc, Nastavenia a kontrola servera nespomínajú Forpsi, webftp ani práva 757 (R1-2)', count(array_filter($vety)) === count($kluceH) && !preg_match($forpsi, implode(' ', $vety) . $bodyIis . $navod)
+  && !preg_match($forpsi, $zdroj) && str_contains($navod, 'údaje k FTP od vášho hostingu') && str_contains((string)file_get_contents("$WEB/sprava/obrazovky/web.php"), "Ui::hosting('ftp-kratko')"), implode(' | ', $vety));
+$_SERVER['SERVER_SOFTWARE'] = 'Apache/2.4';
+t('Hosting Linux Forpsi: postup v zákazníckom účte Forpsi a práva 757 ostávajú', method_exists('Ui', 'hosting') && str_contains(Ui::hosting('ftp'), 'webftp.forpsi.com') && str_contains(Ui::hosting('zapis'), '757') && str_contains(Ui::hosting('zalohy'), 'Forpsi'));
+if ($ss0 === null) unset($_SERVER['SERVER_SOFTWARE']); else $_SERVER['SERVER_SOFTWARE'] = $ss0;
+
+// R2-4: obnova hesla bez prihlásenia (priečinok údajov vo webe) overí len jeho ochranu; stránku webu nenahrádza
+$zdrojP = (string)file_get_contents("$WEB/sprava/obrazovky/pristup.php");
+$vetva = preg_match("~\\\$a === 'obnova-kod'\\) \\{(.*?)\n    \\}~s", $zdrojP, $m) ? $m[1] : '';
+$adr = Nastavenie::d('adresa.txt'); file_put_contents($adr, 'http://127.0.0.1:9');   // sondy len na tento počítač (zatvorený port), nikdy na skutočný web
+clearstatcache(); $i404 = fileinode(Nastavenie::w('404.html'));
+$vn = Nastavenie::$vnutriWebu; Nastavenie::$vnutriWebu = true;
+$b = method_exists('Prostredie', 'sondaDat') && (new ReflectionMethod('Prostredie', 'sondaDat'))->isPublic() ? Prostredie::sondaDat() : null;
+Nastavenie::$vnutriWebu = $vn; @unlink($adr); clearstatcache();
+t('obnova hesla bez prihlásenia: len sonda priečinka údajov, stránka webu sa nenahradí (R2-4)', $vetva !== '' && str_contains($vetva, 'sondaDat') && !str_contains($vetva, 'kontroly(')
+  && is_array($b) && $b['id'] === 'sonda-data' && fileinode(Nastavenie::w('404.html')) === $i404, $vetva === '' ? 'vetva nenájdená' : json_encode($b, JSON_UNESCAPED_UNICODE));
+
+// R2-5: hosting s 8 MB (bez sprava/.user.ini): nápoveď pri poli PDF aj veta prehliadača hovoria to isté číslo
+$lim = (string)shell_exec(escapeshellarg(PHP_BINARY) . ' -d upload_max_filesize=8M -d post_max_size=8M -r ' . escapeshellarg('const SPRAVA = 1; require ' . var_export("$WEB/sprava/jadro/autoload.php", true) . '; echo json_encode([Subory::maxPdf(), Prostredie::limitPoziadavky(), Ui::maxPdf()], JSON_UNESCAPED_UNICODE);'));
+[$mp, $lp, $nap] = (json_decode($lim, true) ?: [0, 0, '']) + [0, 0, ''];
+t('limit 8 MB: „Najviac … MB“ pri poli PDF = číslo vo vete prehliadača, PDF s najväčšou povolenou veľkosťou sa zmestí do požiadavky (R2-5)', $lp === 8 << 20 && $mp + 100000 <= $lp
+  && $nap === 'Najviac ' . (int)floor($mp / 1048576) . ' MB.' && (int)floor($mp / 1048576) === (int)floor(($lp - 100000) / 1048576), $lim);
+
+// R3-1: neúplne nahratá správa – index.php porovná súbory kódu so zoznamom z balíka skôr, než čokoľvek spustí
+$kodj = Ulozisko::citajJson("$WEB/sprava/jadro/kod.json");
+$tmpw = sys_get_temp_dir() . '/rs-kod-' . bin2hex(random_bytes(4));
+$kopiruj = function (string $z, string $na) use (&$kopiruj): void { @mkdir($na, 0777, true); foreach (scandir($z) as $f) if ($f !== '.' && $f !== '..') { if (is_dir("$z/$f")) $kopiruj("$z/$f", "$na/$f"); else copy("$z/$f", "$na/$f"); } };
+$kopiruj("$WEB/sprava", "$tmpw/www/sprava");
+$spusti = fn() => (string)shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tmpw/www/sprava/index.php") . ' 2>&1');
+$vetaKod = 'Správa sa práve aktualizuje alebo sa nenahrala celá';
+file_put_contents("$tmpw/www/sprava/jadro/Ulozisko.php", "\n// staršia verzia\n", FILE_APPEND);
+$o1 = $spusti(); $nic = !is_dir("$tmpw/sprava-data") && !glob("$tmpw/www/sprava-data-*");
+copy("$WEB/sprava/jadro/Ulozisko.php", "$tmpw/www/sprava/jadro/Ulozisko.php");
+file_put_contents("$tmpw/www/sprava/obrazovky/stara.php", "<?php\n"); $o2 = $spusti(); unlink("$tmpw/www/sprava/obrazovky/stara.php");
+file_put_contents("$tmpw/www/sprava/jadro/Zmena.php", str_replace("\n", "\r\n", (string)file_get_contents("$WEB/sprava/jadro/Zmena.php")));   // FTP v textovom režime
+$o3 = $spusti();
+t('neúplne nahratá správa: s jedným iným súborom jadra alebo navyše v obrazovkách index.php nič nespustí ani nezapíše a povie, čo urobiť (R3-1)', is_array($kodj) && isset($kodj['subory']['jadro/Ulozisko.php'], $kodj['subory']['index.php'], $kodj['commit'])
+  && str_contains($o1, $vetaKod) && str_contains($o1, 'Binárny') && str_contains($o1, 'Web aj vaše údaje sú v poriadku') && $nic && str_contains($o2, $vetaKod), substr(strip_tags($o1), 0, 160));
+t('celá správa prejde kontrolou kódu aj s koncami riadkov CRLF', !str_contains($o3, $vetaKod) && str_contains($o3, 'Správa webu'), substr(strip_tags($o3), 0, 160));
+Ulozisko::zmazStrom($tmpw);
 
 echo "\nSpolu: $ok v poriadku, $zle zlých\n";
 exit($zle ? 1 : 0);

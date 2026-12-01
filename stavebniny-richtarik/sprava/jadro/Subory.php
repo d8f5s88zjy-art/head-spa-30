@@ -14,9 +14,11 @@ final class Subory
     /** Len pre testy: false vypne rozšírenie exif, aby sa dala vyskúšať cesta servera, ktorý ho nemá. */
     public static bool $exif = true;
 
-    /** Najväčšia fotka a PDF, aké správa prijme (vlastný limit, najviac však toľko, koľko dovolí hosting). */
+    /** Najväčšia fotka a PDF, aké správa prijme (vlastný limit, najviac však toľko, koľko dovolí hosting). PDF sa posiela
+     *  tak, ako je: s rezervou 100 kB na ostatné polia formulára, ako ju ráta sprava.js, inak by nápoveď pri poli sľubovala
+     *  viac, než prehliadač odošle. */
     public static function maxFotka(): int { return min(self::FOTKA_MAX, Prostredie::limitNahravania()); }
-    public static function maxPdf(): int { return min(self::PDF_MAX, Prostredie::limitNahravania()); }
+    public static function maxPdf(): int { return min(self::PDF_MAX, Prostredie::limitNahravania(), Prostredie::limitPoziadavky() - 100000); }
 
     private static function chybaNahratia(array $f): ?string
     {
@@ -199,16 +201,25 @@ final class Subory
      *  Opatrne: telo sa preskočí, len keď je slovo stream hneď za slovníkom (>>), za ním koniec riadka a prúd má svoj
      *  endstream; „telo“, v ktorom je hlavička objektu („5 0 obj“) alebo ďalšie slovo stream (objekt či prúd schovaný
      *  v prúde), telom prúdu nie je a číta sa ako text.
-     *  Vráti [text s rozvinutými menami, [[telo, je označené ako /ObjStm, nemá /Filter], …]]. */
+     *  Objektový prúd, ktorého telo alebo hranica „čisto“ nevyzerá (slovo stream, hlavička objektu či endstream za
+     *  stlačenými dátami, poznámka alebo form feed pred stream, znaky za stream), prehliadač PDF aj tak prečíta: jeho telo
+     *  (od konca riadka za stream po priamu /Length, inak po najbližší endstream) sa preto pridá navyše, spolu najviac
+     *  64 MB (inak null = podozrivé). Mená slovníka sa pri „čistom“ prúde berú od konca tela predošlého „čistého“ prúdu,
+     *  teda aj spred slova stream schovaného v reťazci slovníka.
+     *  Vráti [text s rozvinutými menami, [[telo, je označené ako /ObjStm, nemá /Filter, má /DecodeParms, mená slovníka], …]]. */
     private static function pdfCasti(string $s): array
     {
         $text = ''; $objektove = []; $pos = 0; $n = strlen($s);
         $koniec = -1;   // miesto najbližšieho slova endstream (hľadá sa znova, až keď ho čítanie prejde; false = ďalej už žiadne nie je)
+        $koniec2 = -1; $navyse = 0;   // to isté pre telá „nečistých“ objektových prúdov a ich dĺžka spolu
+        $okolie = '';   // mená zo slovníkov od konca tela posledného „čistého“ prúdu
+        $kluce = '~/(?:ObjStm|First|Filter|DecodeParms|DP|Predictor|Columns|Colors|BitsPerComponent)(?![A-Za-z0-9])(?:\s+\d+)?~';
         $medzera = '(?:[\s\0]|%[^\r\n]{0,80}+[\r\n])';   // biely znak alebo poznámka do konca riadka
         while (($p = strpos($s, 'stream', $pos)) !== false) {
             $z = $p + 6;
             $z += substr($s, $z, 2) === "\r\n" ? 2 : ((($s[$z] ?? '') === "\n" || ($s[$z] ?? '') === "\r") ? 1 : 0);
             $hl = self::pdfMena(substr($s, $pos, $p - $pos));   // od konca predošlého prúdu: slovník tohto prúdu a všetko pred ním
+            if (preg_match_all($kluce, $hl, $m)) $okolie .= ' ' . implode(' ', $m[0]);
             $k = false;
             if ($z > $p + 6 && substr($s, $p - 3, 3) !== 'end' && substr(rtrim($hl), -2) === '>>') {
                 // koniec tela: podľa priamej dĺžky /Length, ak na tom mieste naozaj je endstream, inak najbližší endstream
@@ -219,13 +230,116 @@ final class Subory
             if ($k !== false && ($q = strpos($s, 'stream', $z)) !== false && $q < $k) $k = false;
             $telo = $k === false ? '' : substr($s, $z, $k - $z);
             if ($k !== false && preg_match("~\\d$medzera++\\d++$medzera++obj(?![A-Za-z0-9])~", $telo) !== 0) $k = false;
-            if ($k === false) { $text .= $hl . 'stream'; $pos = $p + 6; continue; }   // nie je to začiatok prúdu: číta sa ďalej ako text
+            if ($k === false) {
+                // „nečistý“ objektový prúd: telo navyše od konca riadka za slovom stream (tak ho číta prehliadač PDF)
+                if (substr($s, $p - 3, 3) !== 'end' && preg_match('~/(ObjStm|First)(?![A-Za-z0-9])~', $hl)) {
+                    $z2 = $p + 6 + strcspn($s, "\r\n", $p + 6, 256);
+                    $z2 += substr($s, $z2, 2) === "\r\n" ? 2 : 1;
+                    if ($koniec2 !== false && $koniec2 < $z2) $koniec2 = strpos($s, 'endstream', $z2);
+                    $d2 = preg_match_all('~/Length\s+(\d+)(?!\s+\d+\s+R)(?![0-9])~', $hl, $m2) ? (int)end($m2[1]) : -1;
+                    $dl2 = max(0, $d2 >= 0 && $z2 + $d2 <= $n ? $d2 : ($koniec2 === false ? $n - $z2 : $koniec2 - $z2));
+                    if (($navyse += $dl2) > (64 << 20)) return [$text, null];
+                    $objektove[] = self::pdfKandidat(substr($s, $z2, $dl2), $hl);
+                }
+                $text .= $hl . 'stream'; $pos = $p + 6; continue;   // nie je to začiatok prúdu: číta sa ďalej ako text
+            }
             $text .= $hl . "stream\n";
             // objektový prúd: /Type /ObjStm; prehliadače PDF sa uspokoja aj s /First bez typu, preto sa skúsi aj ten
-            if (preg_match('~/(ObjStm|First)(?![A-Za-z0-9])~', $hl)) $objektove[] = [$telo, (bool)preg_match('~/ObjStm(?![A-Za-z0-9])~', $hl), !preg_match('~/Filter(?![A-Za-z0-9])~', $hl)];
+            if (preg_match('~/(ObjStm|First)(?![A-Za-z0-9])~', $okolie)) $objektove[] = self::pdfKandidat($telo, $okolie);
+            $okolie = '';
             $pos = $k;
         }
         return [$text . self::pdfMena(substr($s, $pos)), $objektove];
+    }
+
+    private static function pdfKandidat(string $telo, string $sl): array
+    {
+        $k = '(?![A-Za-z0-9])';
+        return [$telo, (bool)preg_match("~/ObjStm$k~", $sl), !preg_match("~/Filter$k~", $sl), (bool)preg_match("~/(DecodeParms|DP)$k~", $sl), $sl];
+    }
+
+    /** Začiatok rozbalených dát bez prediktora (/DecodeParms /Predictor 2 alebo 10 až 15, /Columns, /Colors,
+     *  /BitsPerComponent zo slovníka): stačí na rozpoznanie objektového prúdu (dvojice čísel na začiatku). */
+    private static function pdfBezPrediktora(string $d, string $sl): string
+    {
+        $c = fn(string $k, int $pred): int => preg_match_all("~/$k\\s+(\\d+)~", $sl, $m) ? (int)end($m[1]) : $pred;
+        $pr = $c('Predictor', 1); $bity = $c('Colors', 1) * $c('BitsPerComponent', 8);
+        if ($pr !== 2 && $pr < 10) return $d;
+        $w = intdiv($c('Columns', 1) * $bity + 7, 8); $bpp = max(1, intdiv($bity, 8));
+        if ($w < 1 || $w > 65536) return '';
+        $von = ''; $hore = str_repeat("\0", $w);
+        for ($i = 0, $n = strlen($d); $i < $n && strlen($von) < 1024; ) {
+            $typ = $pr === 2 ? 1 : ord($d[$i++]);   // TIFF 2 = rozdiel od bodu vľavo; PNG: bajt typu na začiatku riadka
+            $r = str_pad(substr($d, $i, $w), $w, "\0"); $i += $w; $x = '';
+            for ($j = 0; $j < $w; $j++) {
+                $a = $j >= $bpp ? ord($x[$j - $bpp]) : 0; $b = ord($hore[$j]); $ab = $j >= $bpp ? ord($hore[$j - $bpp]) : 0;
+                $p = $a + $b - $ab;
+                $x .= chr((ord($r[$j]) + ([0, $a, $b, ($a + $b) >> 1, abs($p - $a) <= abs($p - $b) && abs($p - $a) <= abs($p - $ab) ? $a : (abs($p - $b) <= abs($p - $ab) ? $b : $ab)][$typ] ?? 0)) & 255);
+            }
+            $von .= $x; $hore = $x;
+        }
+        return $von;
+    }
+
+    /** Dlhé mená programov; každé písmeno môže byť zapísané aj ako #xx (vzor pre surové bajty, bez pdfMena). */
+    private static function vzorDlhych(): string
+    {
+        static $v = null;
+        if ($v === null) {
+            $mena = array_map(fn($m) => implode('', array_map(fn($c) => '(?:' . $c . '|#(?i:' . bin2hex($c) . '))', str_split($m))), ['JavaScript', 'Launch', 'RichMedia', 'SubmitForm', 'ImportData', 'GoToR', 'GoToE']);
+            $v = '~/(?:' . implode('|', $mena) . ')(?![A-Za-z0-9])~';
+        }
+        return $v;
+    }
+
+    /** Rozbalí od miesta $od dáta zlib po kúskoch (bez hromadenia v pamäti) a hľadá v nich dlhé mená programov; čo je za
+     *  koncom stlačených dát, sa neráta. Kúsok s chybou (poškodený koniec) sa prejde ešte raz po bajtoch, aby sa
+     *  skontrolovalo všetko, čo prehliadač PDF prečíta. True: nájdené, alebo všetky rozbalené prúdy spolu nad 512 MB. */
+    private static function pdfHladaj(string $s, int $od, int &$spolu): bool
+    {
+        $h = substr($s, $od, 2);
+        if (strlen($h) < 2) return false;
+        $c = ord($h[0]); $f = ord($h[1]);
+        if (($c & 15) !== 8 || ($c >> 4) > 7 || (($c << 8) | $f) % 31 || ($f & 32)) return false;   // nie je hlavička zlib: prehliadač PDF prúd nerozbalí
+        $vzor = self::vzorDlhych(); $n = strlen($s);
+        $ctx = inflate_init(ZLIB_ENCODING_DEFLATE); $chvost = ''; $krok = 8192;
+        for ($i = $od; $i < $n; $i += $krok) {
+            $o = @inflate_add($ctx, substr($s, $i, $krok));
+            if ($o === false) {
+                if ($krok === 1 || !($ctx = inflate_init(ZLIB_ENCODING_DEFLATE))) break;
+                for ($j = $od; $j < $i; $j += 16384) if (@inflate_add($ctx, substr($s, $j, min(16384, $i - $j))) === false) break 2;   // po miesto chyby znova (už skontrolované)
+                $krok = 1; $i--; continue;
+            }
+            if ($o !== '') {
+                if (($spolu += strlen($o)) > (512 << 20)) return true;
+                if (preg_match($vzor, $chvost . $o)) return true;
+                $chvost = substr($chvost . $o, -64);
+            }
+            if (inflate_get_status($ctx) === ZLIB_STREAM_END) break;
+        }
+        return false;
+    }
+
+    /** Dlhé mená programov v každom prúde, ktorý sa dá rozbaliť (zlib, aj zapísaný ako ASCIIHex), pri každom slove stream –
+     *  nezávisle od slovníka prúdu, teda aj keď objektový prúd nie je rozpoznaný (slovo stream v reťazci slovníka a pod.).
+     *  Tieto mená v binárnych dátach náhodne nevzniknú. */
+    private static function pdfDlheVPrudoch(string $s): bool
+    {
+        $spolu = 0; $pos = 0;
+        while (($p = strpos($s, 'stream', $pos)) !== false) {
+            $pos = $p + 6;
+            if (substr($s, $p - 3, 3) === 'end') continue;
+            $z = $p + 6 + strcspn($s, "\r\n", $p + 6, 256);
+            $z += substr($s, $z, 2) === "\r\n" ? 2 : 1;   // telo sa začína za koncom riadka (ako v prehliadačoch PDF)
+            if (self::pdfHladaj($s, $z, $spolu)) return true;
+            $d = strspn($s, "0123456789abcdefABCDEF \t\r\n\f\0", $z);
+            if ($d >= 16 && ($s[$z + $d] ?? '') === '>') {   // /ASCIIHexDecode, samotné alebo pred /FlateDecode
+                $x = preg_replace('~[^0-9A-Fa-f]~', '', substr($s, $z, $d));
+                $x = (string)hex2bin(strlen($x) % 2 ? $x . '0' : $x);
+                if (($spolu += strlen($x)) > (512 << 20) || preg_match(self::vzorDlhych(), $x) || self::pdfHladaj($x, 0, $spolu)) return true;
+            }
+        }
+        return false;
     }
 
     /** Rozbalí prúd (zlib alebo čistý deflate) po kúskoch; čo je v tele za koncom stlačených dát, sa neráta. Keď sa
@@ -260,7 +374,9 @@ final class Subory
      *  Kde sa hľadá: dlhé mená (/JavaScript, /Launch …) v celom súbore ako doteraz – v binárnych dátach náhodne
      *  nevzniknú; krátke mená (/JS, /XFA, /AA) len tam, kde v PDF môžu byť menami (pdfCasti): v slovníkoch objektov –
      *  teda aj v dodatkoch pripísaných na koniec súboru – a v rozbalených objektových prúdoch, nikdy v binárnych telách
-     *  prúdov. Objektový prúd, ktorý sa nedá rozbaliť (zamknuté PDF), sa nekontroluje. */
+     *  prúdov; dlhé mená navyše v každom prúde, ktorý sa dá rozbaliť (pdfDlheVPrudoch). Objektový prúd s prediktorom
+     *  (/DecodeParms) alebo s filtrom, ktorý správa nerozbalí, sa neprijme. Zamknuté PDF (/Encrypt) sa bez hesla
+     *  rozbaliť nedá: jeho objektové prúdy sa nekontrolujú. */
     public static function pdfSProgramom(string $s): bool
     {
         $k = '(?![A-Za-z0-9])';
@@ -275,19 +391,31 @@ final class Subory
         if (preg_match("~/AcroForm$k~", $cele) && preg_match("~/XFA$k~", $cele)) return true;
         $p = (bool)preg_match($priloha, $cele); $a = (bool)preg_match("~/OpenAction(?!\\s*\\[)$k~", $cele);
         unset($cele);
+        if (self::pdfDlheVPrudoch($s)) return true;
         [$text, $objektove] = self::pdfCasti($s);
+        if ($objektove === null) return true;                     // priveľa „nečistých“ objektových prúdov
+        $zamknute = (bool)preg_match("~/Encrypt$k~", $text);
+        $hlavicka = '~^(?:[\s\0]|%[^\r\n]{0,80}+[\r\n])*+\d++[\s\0]++\d++[\s\0]~';   // dvojice čísel: číslo objektu a jeho miesto
         $casti = [$text]; $spolu = 0;
-        foreach ($objektove as [$telo, $oznaceny, $bezFiltra]) {
+        foreach ($objektove as [$telo, $oznaceny, $bezFiltra, $parametre, $sl]) {
+            // prediktor by po rozbalení mená rozdelil (PDF firmy ho v objektových prúdoch nemajú)
+            if ($oznaceny && $parametre && !$zamknute) return true;
             if (!$oznaceny) {
                 // prúd s /First bez označenia /ObjStm (napr. obrázok hneď za slovníkom záložiek) je objektový, len ak sa
                 // jeho obsah začína dvojicami čísel (číslo objektu a jeho miesto) – na to stačí rozbaliť začiatok
                 $zac = self::pdfRozbal(substr($telo, 0, 4096), 8 << 20);
-                if (!preg_match('~^(?:[\s\0]|%[^\r\n]{0,80}+[\r\n])*+\d++[\s\0]++\d++[\s\0]~', is_string($zac) ? $zac : ($bezFiltra ? substr($telo, 0, 4096) : ''))) continue;
+                if (($spolu += is_string($zac) ? strlen($zac) : 0) > (64 << 20)) return true;   // aj skúšobné rozbalenie sa ráta do limitu
+                if ($parametre && is_string($zac)) {
+                    if (!preg_match($hlavicka, self::pdfBezPrediktora($zac, $sl))) continue;
+                    if (!$zamknute) return true;                   // objektový prúd s prediktorom
+                }
+                if (!preg_match($hlavicka, is_string($zac) ? $zac : ($bezFiltra ? substr($telo, 0, 4096) : ''))) continue;
             }
             if (strlen($telo) > (8 << 20)) return true;          // objektový prúd má desiatky kB; takýto veľký je podozrivý
             $r = self::pdfRozbal($telo, 32 << 20);
             if ($r === false) return true;                        // „bomba“: príliš veľa rozbaleného obsahu
-            if ($r === null) { if ($bezFiltra) $casti[] = self::pdfMena($telo); continue; }
+            // nestlačený objektový prúd sa číta ako text; s filtrom, ktorý správa nerozbalí (ASCIIHex, ASCII85 …), sa neprijme
+            if ($r === null) { if ($bezFiltra) $casti[] = self::pdfMena($telo); elseif ($oznaceny && !$zamknute) return true; continue; }
             $spolu += strlen($r);
             if ($spolu > (64 << 20)) return true;
             $casti[] = self::pdfMena($r);
@@ -305,7 +433,7 @@ final class Subory
     {
         if ($e = self::chybaNahratia($f)) return $e;
         $max = self::maxPdf();
-        if (filesize($f['tmp_name']) > $max) return 'PDF je väčšie ako ' . round($max / 1048576) . ' MB. Vyberte menší súbor – na web stačí PDF uložené v nižšej kvalite.';
+        if (filesize($f['tmp_name']) > $max) return 'PDF je väčšie ako ' . (int)floor($max / 1048576) . ' MB. Vyberte menší súbor – na web stačí PDF uložené v nižšej kvalite.';
         $mime = (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']);
         $s = file_get_contents($f['tmp_name']);
         if ($mime !== 'application/pdf' || !preg_match('/^%PDF-[12]\.\d/', $s)) return 'Toto nie je súbor PDF.';

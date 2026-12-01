@@ -5,10 +5,35 @@ defined('SPRAVA') || exit;
 function uloz_a_nahlad(array $D, ?string $chyba, string $popis, string $spat, array $q = [], array $varovania = []): void
 {
     if ($chyba) { $_SESSION['formular'] = $_POST; Ui::presmeruj($spat, $q, $chyba, 'chyba'); }
-    if ($e = Zmena::ulozKoncept($D, $popis, [$spat, $q])) Ui::presmeruj($spat, $q, $e, 'chyba');   // S3: Späť z náhľadu vedie sem
+    if ($e = Zmena::ulozKoncept($D, $popis, [$spat, $q])) {   // S3: Späť z náhľadu vedie sem
+        // úprava sa neuložila (napr. medzitým ju zmenilo iné okno alebo zariadenie): polia, ktoré majiteľ zmenil, vráti
+        // sprava.js do formulára, ktorý už ukazuje aktuálny stav – ostatné polia ostanú aktuálne, takže druhé odoslanie
+        // cudziu zmenu neprepíše. Vybraný súbor prehliadač znova neodošle.
+        $polia = formular_zmenene();
+        if ($polia) {
+            $_SESSION['obnovit'] = ['a' => (string)($_POST['a'] ?? ''), 'kluc' => array_filter(array_intersect_key($_POST, array_flip(['id', 'album', 'foto', 'i'])), 'is_string'), 'polia' => $polia];
+            $subor = array_filter($_FILES, fn($f) => is_array($f) && in_array(UPLOAD_ERR_OK, (array)($f['error'] ?? []), true));
+            $e = preg_replace('/ Urobte úpravu znova\.$/u', '', $e) . ' To, čo ste zmenili, ostalo vo formulári: skontrolujte to a odošlite znova.' . ($subor ? ' Fotku alebo súbor vyberte znova.' : '');
+        }
+        Ui::presmeruj($spat, $q, $e, 'chyba');
+    }
     unset($_SESSION['formular']);
     if ($varovania) $_SESSION['varovania'] = $varovania;
     Ui::presmeruj('nahlad');
+}
+
+/** Polia, ktoré majiteľ vo formulári zmenil (mená posiela sprava.js v poli _zmenene), s odoslanými hodnotami; null =
+ *  nezaškrtnuté políčko. Súbory a polia s [] na konci sa nevracajú. */
+function formular_zmenene(): array
+{
+    $von = [];
+    foreach (explode("\n", (string)($_POST['_zmenene'] ?? '')) as $meno) {
+        if (count($von) >= 300 || !preg_match('/^[a-z_][a-z0-9_]{0,40}(\[[a-z0-9_]{1,40}\]){0,4}$/i', $meno)) continue;
+        $v = $_POST;
+        foreach (preg_split('/[\[\]]+/', rtrim($meno, ']')) as $k) $v = is_array($v) && array_key_exists($k, $v) ? $v[$k] : null;
+        if ($v === null || is_string($v)) $von[$meno] = $v;
+    }
+    return $von;
 }
 
 function form_hodnota(string $k, $pred)

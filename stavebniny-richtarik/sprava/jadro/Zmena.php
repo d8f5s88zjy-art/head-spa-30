@@ -94,6 +94,15 @@ final class Zmena
         return null;
     }
 
+    /** Veta pri neočakávanej chybe (index.php): „Web sa nezmenil“ len vtedy, keď nie je rozpísané zverejnenie (denník
+     *  zápisu) – pád počas zverejnenia mohol web zmeniť a správa ho vráti pri ďalšej požiadavke. */
+    public static function vetaPriChybe(): string
+    {
+        if (Nastavenie::$data !== '' && is_file(Nastavenie::d('zurnal.json')))
+            return 'Zverejnenie sa nedokončilo. Správa web vráti do pôvodného stavu pri ďalšom otvorení. Ak sa to opakuje, zavolajte programátora.';
+        return 'Pri spracovaní nastala chyba. Web sa nezmenil. Skúste to znova; ak sa to opakuje, zavolajte programátora.';
+    }
+
     // ---------- údaje ----------
     public static function zive(): array { return Nastavenie::dataWebu(); }
 
@@ -571,6 +580,7 @@ final class Zmena
             $ciel = self::cielZKluca((string)$kl);
             if ($ciel === null) continue;
             if (is_string($c['tmp'] ?? null)) @unlink($c['tmp']);
+            self::zmazZvysky($ciel);
             $info = $man['subory'][$kl] ?? null;
             if (!$info) continue;
             if (!self::vratSubor($ciel, $info, $zd . '/subory/' . self::bezpecneMeno((string)$kl), $cakania)) $zle[] = $kl;
@@ -612,10 +622,19 @@ final class Zmena
             if (is_file($ciel) && @hash_file('sha256', $ciel) === $info['pred']) return true;
             if (!is_file($zal) || @hash_file('sha256', $zal) !== $info['pred']) return false;   // nie je z čoho vrátiť
             $tmp = $ciel . '.obnova-' . bin2hex(random_bytes(4));
-            if (!@copy($zal, $tmp) || Ulozisko::zamknuty($ciel) || !@rename($tmp, $ciel)) { @unlink($tmp); continue; }
+            // dočasný súbor nezostane ani pri chybe v kóde (napr. neúplne nahratá správa)
+            try { if (!@copy($zal, $tmp) || Ulozisko::zamknuty($ciel) || !@rename($tmp, $ciel)) continue; } finally { @unlink($tmp); }
             if (@hash_file('sha256', $ciel) === $info['pred']) return true;
         }
         return false;
+    }
+
+    /** Dočasné súbory vedľa cieľa zo spadnutého zápisu alebo vrátenia (<cieľ>.tmp-…, <cieľ>.obnova-…). Volať len pod
+     *  zámkom zverejnenia, keď sa cieľ vracia (iný zápis do neho vtedy nebeží). */
+    private static function zmazZvysky(string $ciel): void
+    {
+        $dir = dirname($ciel); $vzor = '/^' . preg_quote(basename($ciel), '/') . '\.(tmp-[0-9a-f]{12}|obnova-[0-9a-f]{8})$/';
+        foreach (@scandir($dir) ?: [] as $f) if (preg_match($vzor, $f)) @unlink($dir . '/' . $f);
     }
 
     /** Kľúč cieľa → cesta (len vo webe alebo v údajoch, nikdy mimo). */

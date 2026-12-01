@@ -79,7 +79,7 @@ final class Pristup
         // Kým súbor s kódom existuje, nový kód najskôr o 15 min. Kto súbor zmaže cez FTP (dôkaz prístupu k hostingu),
         // dostane nový kód hneď – preto majiteľa nezdrží ani cudzí človek, ani zatvorený prehliadač.
         if ($k && $k['subor'] && time() - $k['cas'] < 900)
-            return 'Nový kód sa dá vytvoriť najskôr o ' . ceil((900 - (time() - $k['cas'])) / 60) . ' min.' . (Nastavenie::cudziVlastnik() ? '' : ' Ak ho potrebujete hneď, zmažte cez FTP (FileZilla alebo webftp.forpsi.com) súbor ' . self::KOD_SUBOR[$k['druh']] . ' a ťuknite znova.');
+            return 'Nový kód sa dá vytvoriť najskôr o ' . ceil((900 - (time() - $k['cas'])) / 60) . ' min.' . (Nastavenie::cudziVlastnik() ? '' : ' Ak ho potrebujete hneď, ' . Ui::hosting('zmazat') . ' súbor ' . self::KOD_SUBOR[$k['druh']] . ' a ťuknite znova.');
         $kod = '';
         for ($i = 0; $i < 16; $i++) $kod .= self::ABECEDA[random_int(0, strlen(self::ABECEDA) - 1)];
         $pekny = implode('-', str_split($kod, 4));

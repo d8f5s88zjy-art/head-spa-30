@@ -2,6 +2,29 @@
 // Správa webu Stavebniny Richtárik – jediný vstup (všetko ostatné v sprava/ je z webu zakázané: .htaccess, web.config).
 // Návštevníci webu túto stránku nikdy nevidia; verejné stránky sú statické súbory bez kódu správy.
 const SPRAVA = 1;
+// Neúplne nahratý kód (prerušené alebo ešte bežiace nahrávanie cez FTP): staré a nové súbory spolu by zverejnenie mohli
+// zapísať na web a potom spadnúť. Súbory kódu sa preto ešte pred načítaním tried porovnajú so zoznamom z balíka
+// (jadro/kod.json, odtlačky bez znakov CR – FTP v textovom režime mení konce riadkov). Keď nesedia, správa nič nespustí
+// ani nezapíše. V repozitári (vývoj, build.py vedľa) zoznam nie je a nekontroluje sa.
+(function (): void {
+    $kod = @file_get_contents(__DIR__ . '/jadro/kod.json');
+    if ($kod === false && is_file(dirname(__DIR__) . '/build.py')) return;
+    $z = is_string($kod) ? json_decode($kod, true) : null;
+    $ok = is_array($z['subory'] ?? null) && $z['subory'];
+    if ($ok) foreach ($z['subory'] as $f => $h) {
+        $s = preg_match('#^(index\.php|(jadro|obrazovky|kostry|sablony)/[A-Za-z0-9_.-]+)$#', (string)$f) ? @file_get_contents(__DIR__ . '/' . $f) : false;
+        if ($s === false || !is_string($h) || !hash_equals($h, hash('sha256', str_replace("\r", '', $s)))) { $ok = false; break; }
+    }
+    // obrazovky sa načítajú všetky (glob nižšie): súbor, ktorý v balíku nie je, tiež znamená iné nahratie
+    if ($ok) foreach (glob(__DIR__ . '/obrazovky/*.php') ?: [] as $f) if (!isset($z['subory']['obrazovky/' . basename($f)])) { $ok = false; break; }
+    if ($ok) return;
+    http_response_code(503);
+    header('Retry-After: 60'); header('Cache-Control: no-store'); header('Content-Type: text/html; charset=utf-8');
+    echo '<!doctype html><html lang="sk"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">'
+       . '<title>Správa webu</title><link rel="stylesheet" href="assets/sprava.css"><main id="obsah"><h1>Správa sa aktualizuje</h1>'
+       . '<p class="vela">Správa sa práve aktualizuje alebo sa nenahrala celá. Nahrajte znova celý priečinok sprava (prenos Binárny) a stránku načítajte znova. Web aj vaše údaje sú v poriadku.</p></main>';
+    exit;
+})();
 require __DIR__ . '/jadro/autoload.php';
 foreach (glob(__DIR__ . '/obrazovky/*.php') as $f) require $f;
 
@@ -12,7 +35,7 @@ date_default_timezone_set('Europe/Bratislava');
 
 set_exception_handler(function (Throwable $e) {
     Dennik::chyba($e);
-    if (!headers_sent()) Ui::chyba('Pri spracovaní nastala chyba. Web sa nezmenil. Skúste to znova; ak sa to opakuje, zavolajte programátora.', 500);
+    if (!headers_sent()) Ui::chyba(Zmena::vetaPriChybe(), 500);
 });
 
 try {
@@ -22,7 +45,7 @@ try {
     Dennik::chyba($e);
     Pristup::hlavicky();
     http_response_code(500);
-    echo '<!doctype html><meta charset="utf-8"><title>Správa webu</title><p>Správa webu sa nedá spustiť: priečinok údajov nie je dostupný.</p><p>Server nesmie zapisovať do priečinkov webu. Kto má údaje k FTP, nastaví v programe FileZilla priečinku www a jeho podpriečinkom práva 757 (pravé tlačidlo na www → Oprávnenia súborov → číslo 757 → zaškrtnúť „Rekurzívne použiť aj na vnorené adresáre“ a „Použiť iba na adresáre“) a túto stránku načíta znova.</p><p>Ak to nepomôže: odfoťte túto stránku a pošlite ju tomu, kto vám web nahrával.</p>';
+    echo '<!doctype html><meta charset="utf-8"><title>Správa webu</title><p>Správa webu sa nedá spustiť: priečinok údajov nie je dostupný.</p><p>Server nesmie zapisovať do priečinkov webu. ' . Ui::e(Ui::hosting('zapis')) . ' Potom túto stránku načítajte znova.</p><p>Ak to nepomôže: odfoťte túto stránku a pošlite ju tomu, kto vám web nahrával.</p>';
     exit;
 }
 
@@ -32,7 +55,7 @@ if (!Nastavenie::https() && !Nastavenie::lokalne()) {
     header('Content-Type: text/html; charset=utf-8');
     echo '<!doctype html><html lang="sk"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Správa webu</title>'
        . '<link rel="stylesheet" href="assets/sprava.css"><main id="obsah"><h1>Otvorte správu cez zabezpečené pripojenie</h1>'
-       . '<p class="vela">Správa webu funguje len cez <b>https://</b>. Ak adresa s https nejde: v zákazníckom účte Forpsi otvorte Webhosting → váš web → riadok SSL certifikát → Spravovať → Požiadať o certifikát. Býva hotový do niekoľkých minút; potom otvorte túto stránku s https:// na začiatku. Bezplatný certifikát dáva Forpsi len doméne, ktorá je registrovaná vo Forpsi.</p></main>';
+       . '<p class="vela">Správa webu funguje len cez <b>https://</b>. Ak adresa s https nejde: ' . Ui::e(Ui::hosting('https')) . '</p></main>';
     exit;
 }
 

@@ -128,9 +128,9 @@ final class Prostredie
     {
         $b = [];
         $https = Nastavenie::https() || Nastavenie::lokalne();
-        $b[] = self::bod('https', 'Zabezpečené pripojenie (HTTPS)', $https ? 'ok' : 'chyba', $https ? 'Správa ide cez https://.' : 'V zákazníckom účte Forpsi otvorte Webhosting → váš web → riadok SSL certifikát → Spravovať → Požiadať o certifikát. Býva hotový do niekoľkých minút; potom otvorte túto stránku s https:// na začiatku.');
+        $b[] = self::bod('https', 'Zabezpečené pripojenie (HTTPS)', $https ? 'ok' : 'chyba', $https ? 'Správa ide cez https://.' : Ui::hosting('https'));
         $v = version_compare(PHP_VERSION, '8.1.0', '>=');
-        $b[] = self::bod('php', 'Verzia PHP', $v ? 'ok' : 'chyba', $v ? 'PHP ' . PHP_VERSION : 'Je PHP ' . PHP_VERSION . '. V zákazníckom účte Forpsi nastavte PHP 8.1 alebo novšie (odporúčané 8.3).');
+        $b[] = self::bod('php', 'Verzia PHP', $v ? 'ok' : 'chyba', $v ? 'PHP ' . PHP_VERSION : 'Je PHP ' . PHP_VERSION . '. ' . Ui::hosting('php'));
         $chyba = array_values(array_filter(['session', 'json', 'hash', 'fileinfo', 'dom', 'libxml', 'mbstring', 'pcre'], fn($e) => !extension_loaded($e)));
         $b[] = self::bod('rozsirenia', 'Potrebné rozšírenia PHP', $chyba ? 'chyba' : 'ok', $chyba ? 'Chýba: ' . implode(', ', $chyba) . '. Zapnite ich v nastavení PHP v zákazníckom účte.' : 'session, json, hash, fileinfo, dom, mbstring');
         $w = self::webp();
@@ -139,7 +139,7 @@ final class Prostredie
         $b[] = self::bod('limity', 'Veľkosť nahrávaných súborov', $lim >= 8 << 20 ? 'ok' : 'upozornenie', 'Najviac ' . round($lim / 1048576) . ' MB naraz, pamäť ' . ini_get('memory_limit') . ', čas ' . ini_get('max_execution_time') . ' s.', false);
         // priečinok dát
         $zap = is_writable(Nastavenie::d()) && is_writable(Nastavenie::d('data'));
-        $b[] = self::bod('data', 'Priečinok údajov správy', $zap ? 'ok' : 'chyba', $zap ? (Nastavenie::$vnutriWebu ? 'V priečinku webu ' . basename(Nastavenie::d()) . ' (chránený).' : 'Mimo verejného webu.') : 'Do priečinka údajov sa nedá zapisovať. Nastavte mu práva 757 (FileZilla: pravé tlačidlo → Oprávnenia súborov).');
+        $b[] = self::bod('data', 'Priečinok údajov správy', $zap ? 'ok' : 'chyba', $zap ? (Nastavenie::$vnutriWebu ? 'V priečinku webu ' . basename(Nastavenie::d()) . ' (chránený).' : 'Mimo verejného webu.') : 'Do priečinka údajov sa nedá zapisovať. ' . Ui::hosting('zapis-data'));
         // dva informačné body (nepovinné): pomôžu zo snímky obrazovky zistiť, ako hosting zaobchádza so súbormi
         $cudzi = Nastavenie::cudziVlastnik();
         $b[] = self::bod('vlastnik', 'Súbory vytvorené správou', 'ok', $cudzi ? 'Server (PHP) beží pod iným používateľom než FTP. Súbor s kódom sa cez FTP dá prečítať, ale nie zmazať; nový kód vznikne najskôr o 15 minút.' : 'Server (PHP) beží pod tým istým používateľom ako FTP.', false);
@@ -174,7 +174,7 @@ final class Prostredie
         if (!$nezap && $skus !== null && Zmena::zamkni(false)) {
             try { $nahr = Ulozisko::skusNahradit(Nastavenie::w($skus)); } finally { Zmena::odomkni(); }
         }
-        if ($nezap) $zapis = ['chyba', 'Nedá sa zapisovať do: ' . implode(', ', $nezap) . '. Kto má údaje k FTP, nastaví v programe FileZilla priečinku www a jeho podpriečinkom práva 757 (pravé tlačidlo na www → Oprávnenia súborov → číslo 757 → zaškrtnúť „Rekurzívne použiť aj na vnorené adresáre“ a „Použiť iba na adresáre“). Potom túto stránku načítajte znova.'];
+        if ($nezap) $zapis = ['chyba', 'Nedá sa zapisovať do: ' . implode(', ', $nezap) . '. ' . Ui::hosting('zapis') . ' Potom túto stránku načítajte znova.'];
         elseif ($nahr === false) $zapis = ['chyba', 'Správa nevie nahradiť stránku, ktorá sa na web nahrala cez FTP (skúška na súbore ' . $skus . '). Zmeny by sa preto nedali zverejniť; web ostáva, ako je. Odfoťte túto stránku a pošlite ju tomu, kto vám web nahrával: server musí smieť súbory webu meniť aj mazať (na Windows právo „Upraviť“ pre priečinok webu a všetko v ňom; súbory nesmú byť len na čítanie).'];
         else $zapis = ['ok', 'Správa vie bezpečne prepisovať stránky.'];
         $b[] = self::bod('zapis', 'Zápis do súborov webu', $zapis[0], $zapis[1]);
@@ -198,12 +198,14 @@ final class Prostredie
         return $b;
     }
 
-    private static function sondaDat(): array
+    /** Priečinok údajov vo webe nie je dostupný z internetu (sonda cez vlastnú adresu). Obnova hesla bez prihlásenia volá
+     *  len túto sondu, nie celú kontrolu: tá skúša aj nahradiť stránku webu a drží zámok zverejnenia. */
+    public static function sondaDat(): array
     {
         if (!Nastavenie::$vnutriWebu) return self::bod('sonda-data', 'Údaje správy nie sú dostupné z webu', 'ok', 'Priečinok je mimo verejného webu.');
         $meno = 'sonda-' . bin2hex(random_bytes(8)) . '.txt';
         $tajne = bin2hex(random_bytes(8));
-        if (!self::kontrolaAdresy()) return self::bod('sonda-data', 'Údaje správy nie sú dostupné z webu', 'chyba', 'Server nevie overiť ochranu priečinka údajov: adresa ' . self::zakladUrl() . ' nevedie na tento hosting. Doména ešte nevedie na Forpsi alebo certifikát ešte nie je hotový; skúste to o hodinu. Ak web so zámkom už ide a toto vidíte stále: odfoťte túto stránku a pošlite ju tomu, kto vám web nahrával.');
+        if (!self::kontrolaAdresy()) return self::bod('sonda-data', 'Údaje správy nie sú dostupné z webu', 'chyba', 'Server nevie overiť ochranu priečinka údajov: adresa ' . self::zakladUrl() . ' nevedie na tento hosting. ' . Ui::hosting('domena') . ' Ak web so zámkom už ide a toto vidíte stále: odfoťte túto stránku a pošlite ju tomu, kto vám web nahrával.');
         file_put_contents(Nastavenie::d($meno), $tajne);
         $r = self::sonda(self::zakladUrl() . basename(Nastavenie::d()) . '/' . $meno);
         // Windows: priečinok s dlhým menom má aj krátke meno (SPRAVA~1), ktoré zákaz podľa mena priečinka nepokrýva – skúsi sa aj ono

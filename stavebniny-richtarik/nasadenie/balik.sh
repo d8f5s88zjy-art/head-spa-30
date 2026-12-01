@@ -33,6 +33,13 @@
 #   CASTI_SUBOROV=200 obmedzí aj počet súborov v časti (núdzová sada pre WebFTP, neoverená).
 #   FORPSI=windows sa nestavia: Hosting Windows Forpsi nemá PHP a nastavenie pre IIS nebolo nikdy spustené.
 # Bez FORPSI sa nič nemení.
+#
+# Správa v balíku má zoznam súborov kódu s odtlačkami (sprava/jadro/kod.json, číslo commitu): sprava/index.php podľa
+# neho spozná neúplne nahratú správu a nič nespustí (README, časť Aktualizácia správy na živom webe).
+# OPRAVA=<číslo> (len so SPRAVA=1): navyše opravný balík len so správou na aktualizáciu živého webu –
+#   <výstup>/richtarik-sprava-oprava-<číslo>.zip a <výstup>/NAVOD-OPRAVA.txt (z nasadenie/navod-oprava.txt). V ZIPe je
+#   priečinok sprava bez semeno/, verzia.json a testy/ (opisujú verejné stránky a údaje na hostingu, nesmú sa prepísať);
+#   priečinky majú práva 755, súbory 644. Skript ho rozbalí na skúšku a porovná s web/sprava.
 set -euo pipefail
 SRC="$(cd "$1" && pwd)"; OUT="$2"
 [ -f "$SRC/index.html" ] && [ -f "$SRC/assets/site.js" ] || { echo "CHYBA: $SRC nie je priečinok webu"; exit 1; }
@@ -167,7 +174,56 @@ for dp, dn, fn in os.walk(R):
                 if not os.path.exists(os.path.normpath(cesta)): bad.append((os.path.relpath(p, R), x))
 print('lokálnych odkazov', n, 'chýbajúcich', len(bad), bad[:10])
 EOF
+# správa: zoznam súborov kódu s odtlačkami bez znakov CR (FTP v textovom režime mení konce riadkov); až tu, keď sa
+# v balíku už nič nemení (profil.py upravuje aj kostry a šablóny)
+if [ -d "$OUT/web/sprava" ]; then
+  KOD_COMMIT="$(git -C "$SRC" rev-parse --short HEAD 2>/dev/null || echo neznamy)"
+  [ -z "$(git -C "$SRC" status --porcelain -- sprava 2>/dev/null)" ] || KOD_COMMIT="$KOD_COMMIT-upravene"
+  python3 -I - "$OUT/web/sprava" "$KOD_COMMIT" <<'EOF6'
+import hashlib, json, os, sys
+R, commit = sys.argv[1], sys.argv[2]; sub = {}
+for p in ['index.php'] + [f'{d}/{f}' for d in ('jadro', 'obrazovky', 'kostry', 'sablony') for f in sorted(os.listdir(os.path.join(R, d)))]:
+    if p != 'jadro/kod.json' and os.path.isfile(os.path.join(R, p)):
+        sub[p] = hashlib.sha256(open(os.path.join(R, p), 'rb').read().replace(b'\r', b'')).hexdigest()
+open(os.path.join(R, 'jadro', 'kod.json'), 'w', encoding='utf-8', newline='\n').write(json.dumps({'commit': commit, 'subory': sub}, indent=1, sort_keys=True) + '\n')
+print('správa webu: zoznam kódu sprava/jadro/kod.json,', len(sub), 'súborov, verzia', commit)
+EOF6
+fi
 (cd "$OUT/web" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sed 's|  \./|  |' > "$OUT/SHA256SUMS.txt")
+# opravný balík len so správou (OPRAVA=<číslo>)
+if [ -n "${OPRAVA:-}" ]; then
+  case "$OPRAVA" in *[!0-9]*) echo "CHYBA: OPRAVA musí byť číslo opravy"; exit 1;; esac
+  [ -d "$OUT/web/sprava" ] || { echo "CHYBA: OPRAVA potrebuje SPRAVA=1"; exit 1; }
+  OZ="$OUT/richtarik-sprava-oprava-$OPRAVA.zip"; rm -f "$OZ" "$OUT/NAVOD-OPRAVA.txt"
+  N=$(python3 -I - "$OUT/web" "$OZ" <<'EOF7'
+import os, sys, time, zipfile
+R, Z = sys.argv[1], sys.argv[2]; cas = time.localtime()[:6]; n = 0
+with zipfile.ZipFile(Z, 'w') as z:
+    for dp, dn, fn in os.walk(os.path.join(R, 'sprava')):
+        rel = os.path.relpath(dp, R).replace(os.sep, '/')
+        dn[:] = sorted(d for d in dn if not (rel == 'sprava' and d in ('semeno', 'testy')))
+        i = zipfile.ZipInfo(rel + '/', cas); i.create_system = 3; i.external_attr = (0o40755 << 16) | 0x10   # priečinok, drwxr-xr-x
+        z.writestr(i, b'')
+        for f in sorted(fn):
+            if rel == 'sprava' and f == 'verzia.json': continue
+            i = zipfile.ZipInfo(f'{rel}/{f}', cas); i.create_system = 3; i.external_attr = 0o100644 << 16; i.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(i, open(os.path.join(dp, f), 'rb').read()); n += 1
+print(n)
+EOF7
+)
+  # kontrola: rozbalené = web/sprava bez semena, verzie a testov; každý priečinok s právom vstúpiť (755)
+  T=$(mktemp -d); unzip -q "$OZ" -d "$T"
+  (cd "$T" && find sprava -type f | LC_ALL=C sort | xargs sha256sum) > "$T.a"
+  (cd "$OUT/web" && find sprava -type f ! -path 'sprava/semeno/*' ! -path 'sprava/testy/*' ! -path sprava/verzia.json | LC_ALL=C sort | xargs sha256sum) > "$T.b"
+  ZLE_PRAVA=$(find "$T/sprava" -type d ! -perm 755 | wc -l)
+  if ! cmp -s "$T.a" "$T.b" || [ "$ZLE_PRAVA" != 0 ] || [ -e "$T/sprava/verzia.json" ] || [ -e "$T/sprava/semeno" ]; then
+    echo "CHYBA: opravný balík sa nezhoduje so správou v balíku (alebo priečinky nemajú práva 755)"; diff "$T.a" "$T.b" | head; rm -rf "$T" "$T.a" "$T.b"; exit 1
+  fi
+  rm -rf "$T" "$T.a" "$T.b"
+  SHA=$(sha256sum "$OZ" | cut -c1-64)
+  { printf '\xEF\xBB\xBF'; sed -e "s/{SUBOR}/$(basename "$OZ")/g" -e "s/{SUBOROV}/$N/g" -e "s/{SHA256}/$SHA/g" -e "s/{VERZIA}/$KOD_COMMIT/g" "$SRC/nasadenie/navod-oprava.txt"; } > "$OUT/NAVOD-OPRAVA.txt"
+  echo "opravný balík: $(basename "$OZ"), $N súborov priečinka sprava (bez semeno/, verzia.json, testy/), priečinky 755, sha256 $SHA; návod NAVOD-OPRAVA.txt"
+fi
 if [ "$FORPSI" = linux ]; then
   bash "$SRC/nasadenie/balik-forpsi.sh" "$SRC" "$OUT" "$CASTI"
   exit 0

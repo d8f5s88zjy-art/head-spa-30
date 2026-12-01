@@ -1,0 +1,77 @@
+OPRAVA SPRÁVY WEBU STAVEBNINY RICHTÁRIK
+
+Súbor: {SUBOR} ({SUBOROV} súborov)
+Mení len priečinok sprava na hostingu. Stránky webu, fotky, PDF, údaje
+v správe ani meno a heslo sa nemenia.
+
+PRED NAHRATÍM
+
+1. V prehliadači otvorte stavebninyrichtarik.sk/sprava a prihláste sa.
+   Ak je hore „Nezverejnené“, kliknite na to a potom Zahodiť zmenu.
+   Potom sa odhláste.
+   Kým nahrávanie a kontrola v bode 9 neskončia, správu nepoužívajte
+   a nič v nej nezverejňujte.
+
+2. Rozbaľte {SUBOR}
+   (Windows: pravé tlačidlo, Extrahovať všetko).
+   Vznikne priečinok s menom ZIPu a v ňom je priečinok sprava.
+   Nahrávať budete ten vnútorný priečinok sprava.
+
+NAHRATIE
+
+3. Otvorte FileZillu a pripojte sa na hosting tak ako pri nahrávaní webu.
+
+4. Hore v menu kliknite Prenos, potom Typ prenosu, potom Binárny
+   (v anglickej FileZille Transfer, Transfer type, Binary).
+   Je to dôležité. Inak server pri nahrávaní zmení súbory.
+
+5. Vpravo, na strane servera, otvorte priečinok, v ktorom je súbor
+   index.html a priečinok sprava.
+
+6. Vľavo otvorte rozbalený priečinok z bodu 2 tak, aby ste videli
+   priečinok sprava. Pretiahnite priečinok sprava myšou na pravú stranu,
+   do toho istého priečinka ako v bode 5.
+
+7. FileZilla sa spýta, čo so súbormi, ktoré už existujú.
+   Vyberte Prepísať (Overwrite), zaškrtnite
+   Vždy vykonať túto činnosť (Always use this action) a kliknite OK.
+
+8. Počkajte, kým je dole prázdne Súbory vo fronte (Queued files).
+   Záložka Zlyhané prenosy (Failed transfers) musí byť prázdna.
+   Ak v nej niečo je, nahrajte celý priečinok sprava ešte raz
+   (body 6 a 7). Alebo kliknite do záložky pravým tlačidlom,
+   vyberte Resetovať a znovu zaradiť do frontu všetky
+   (Reset and requeue all), znova pravé tlačidlo a Spracovať front
+   (Process Queue).
+
+KONTROLA – NIČ SA PRI NEJ NEZVEREJŇUJE
+
+9. Počkajte 5 minút. Server si nové nastavenie načíta až po chvíli.
+   Potom otvorte stavebninyrichtarik.sk/sprava a prihláste sa menom
+   a heslom ako doteraz.
+   Otvorte Nastavenia a kliknite Skontrolovať server.
+   Pri riadku Web zodpovedá uloženým údajom má byť V poriadku.
+   Úplne dole má byť Verzia správy: {VERZIA}
+
+10. Skúška bez zverejnenia: otvorte Texty stránok a do poľa
+    „Služby – veta pod nadpisom“ pripíšte na koniec slovo Skúška.
+    Kliknite Pozrieť náhľad. Musí tam byť „Zmení sa 1 stránka“.
+    „Zmení sa 72 stránok“ znamená, že beží stará správa:
+    nahrajte priečinok sprava znova (body 4 až 8).
+    Potom kliknite Zahodiť zmenu.
+    Na skúšku nič nezverejňujte. Zverejnenie by zmenilo web pre zákazníkov.
+
+AK SA NIEČO NEPODARÍ
+
+Ak sa namiesto správy ukáže „Správa sa aktualizuje“, chybová stránka,
+biela stránka alebo anglická stránka s číslom 500, nahrajte celý
+priečinok sprava znova (body 4 až 8), počkajte 5 minút a skúste to znova.
+Web ani údaje to nepokazí.
+Ak to nepomôže, odfoťte obrazovku a pošlite ju.
+
+Nenahrávajte znova veľký balík webu v piatich častiach
+(richtarik-forpsi-cast-1-z-5.zip až cast-5-z-5.zip). Je v ňom ešte stará
+správa. Ak by ho niekto nahral, treba potom znova nahrať aj túto opravu.
+
+Kontrolný súčet SHA-256 súboru ZIP:
+{SHA256}

@@ -163,7 +163,7 @@ function obrazovka_nastavenia(): void
     $h .= '<h2>Stiahnuť zálohu pre programátora</h2><p class="pomocka">Súbor ' . Export::format() . ' s údajmi webu, nahratými fotkami a PDF. Heslá ani záznamy prihlásení v ňom nie sú.</p>'
         . '<form method="post" action="index.php?s=nastavenia">' . Ui::csrf() . '<input type="hidden" name="a" value="export"><label class="pole"><span>Vaše heslo</span><input type="password" name="heslo" required autocomplete="current-password"></label>'
         . '<button class="tl druhe siroke" type="submit">Stiahnuť zálohu</button></form>'
-        . '<p class="pomocka">Hosting Forpsi navyše robí vlastné zálohy každý deň (zákaznícky účet Forpsi).</p>';
+        . '<p class="pomocka">' . Ui::e(Ui::hosting('zalohy')) . '</p>';
     Ui::stranka('Nastavenia', $h);
 }
 
@@ -196,7 +196,9 @@ function obrazovka_kontrola(): void
     $body = Prostredie::kontroly();
     $h = '<ul class="body">';
     foreach ($body as $b) $h .= '<li class="' . Ui::e($b['stav']) . '"><b>' . Ui::e($b['nazov']) . '</b><small>' . Ui::e($b['detail']) . '</small></li>';
-    $h .= '</ul><p class="pomocka">PHP ' . Ui::e(PHP_VERSION) . ' · ' . Ui::e(PHP_OS_FAMILY) . ' · údaje: ' . Ui::e(Nastavenie::$vnutriWebu ? 'v priečinku webu (chránené)' : 'mimo webu') . '</p>';
+    $kod = Ulozisko::citajJson(Nastavenie::w('sprava/jadro/kod.json'), []);   // zoznam súborov kódu z balíka (index.php ho overuje)
+    $h .= '</ul><p class="pomocka">PHP ' . Ui::e(PHP_VERSION) . ' · ' . Ui::e(PHP_OS_FAMILY) . ' · údaje: ' . Ui::e(Nastavenie::$vnutriWebu ? 'v priečinku webu (chránené)' : 'mimo webu')
+        . ' · Verzia správy: ' . Ui::e(is_string($kod['commit'] ?? null) ? $kod['commit'] : 'neznáma') . '</p>';
     Ui::stranka('Kontrola servera', $h, 'nastavenia');
 }
 
@@ -231,14 +233,14 @@ function obrazovka_pomoc(): void
 <h2>Zverejnenie sa nepodarilo alebo sa prerušilo</h2>
 <p>Ak po ťuknutí na Zverejniť príde chyba alebo biela stránka, otvorte správu znova. Správa web sama vráti do pôvodného stavu a napíše, čo sa stalo; zmena ostane rozpracovaná a zverejníte ju znova. V Histórii sú len zmeny, ktoré sa na web naozaj dostali.</p>
 <h2>Na správe pracujú dvaja naraz</h2>
-<p>Keď niekto na inom telefóne alebo počítači medzitým niečo upravil alebo zverejnil, správa vašu úpravu neuloží a napíše to. Nič sa nestratí ani neprepíše: úpravu urobte znova, formulár už ukáže nový stav.</p>
+<p>Keď niekto na inom telefóne alebo počítači medzitým niečo upravil alebo zverejnil, správa vašu úpravu neuloží a napíše to. Nič sa nestratí ani neprepíše: formulár už ukáže nový stav a to, čo ste zmenili, v ňom ostane. Skontrolujte to a odošlite znova; fotku alebo súbor vyberte znova.</p>
 <h2>Odhlásenie</h2>
 <p>Odhlásiť zruší aj zapamätanie tohto zariadenia. Nabudúce sa prihlásite menom a heslom.</p>
 <h2>Zabudol som heslo</h2>
-<p>Na prihlásení ťuknite „Zabudli ste heslo?“. Správa zapíše na hosting súbor OBNOVA-KOD.txt; otvoríte ho rovnako ako pri prvom nastavení (programom FileZilla alebo na webftp.forpsi.com, údajmi k FTP).</p>
+<p>Na prihlásení ťuknite „Zabudli ste heslo?“. Správa zapíše na hosting súbor OBNOVA-KOD.txt; otvoríte ho rovnako ako pri prvom nastavení ({FTP}).</p>
 <h2>Čo sa tu nedá</h2>
 <p>Vzhľad webu, menu, katalóg a značky, adresu a IČO mení programátor. Pošlite mu, čo chcete zmeniť.</p>
 </section>
 HTML;
-    Ui::stranka('Pomoc', $h);
+    Ui::stranka('Pomoc', str_replace('{FTP}', Ui::e(Ui::hosting('ftp-kratko')), $h));
 }

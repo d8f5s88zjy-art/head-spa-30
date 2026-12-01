@@ -44,12 +44,32 @@
     Array.prototype.forEach.call(f.querySelectorAll('button[type=submit]'), function (b) { b.disabled = f._pripravuje > 0; });
   }
 
+  // mená polí, ktoré majiteľ zmenil (proti hodnotám, s ktorými sa formulár otvoril). Keď sa úprava neuloží, lebo ju
+  // medzitým zmenilo iné okno alebo zariadenie, server ich vráti (data-obnovit) a doplnia sa do formulára, ktorý už
+  // ukazuje aktuálny stav; ostatné polia ostanú aktuálne, takže druhé odoslanie cudziu zmenu neprepíše.
+  function zmenene(f) {
+    var m = {};
+    Array.prototype.forEach.call(f.elements, function (el) {
+      if (!el.name || /^_|^a$|\[\]$/.test(el.name) || /^(file|hidden|submit|button)$/.test(el.type)) return;
+      var zm = el.type === 'checkbox' || el.type === 'radio' ? el.checked !== el.defaultChecked
+        : el.tagName === 'SELECT' ? Array.prototype.some.call(el.options, function (o) { return o.selected !== o.defaultSelected; })
+        : el.value !== el.defaultValue;
+      if (zm) m[el.name] = 1;
+    });
+    return Object.keys(m);
+  }
+
   // potvrdenie pred nebezpečným úkonom, kontrola súborov, ochrana pred dvojitým odoslaním
   d.addEventListener('submit', function (e) {
-    var f = e.target, t = f.getAttribute('data-potvrdit'), z;
+    var f = e.target, t = f.getAttribute('data-potvrdit'), z, zm;
     if (f._pripravuje) { e.preventDefault(); return; }
     if ((z = privelke(f))) { e.preventDefault(); hlas(z[0], z[1]); return; }
     if (t && !window.confirm(t)) { e.preventDefault(); return; }
+    if ((zm = zmenene(f)).length) {
+      z = f.querySelector('input[name=_zmenene]');
+      if (!z) { z = d.createElement('input'); z.type = 'hidden'; z.name = '_zmenene'; f.appendChild(z); }
+      z.value = zm.join('\n');
+    }
     var b = f.querySelector('button[type=submit]');
     if (b && !f.hasAttribute('data-odoslane')) { f.setAttribute('data-odoslane', '1'); setTimeout(function () { b.disabled = true; b.textContent = 'Čakajte…'; }, 0); }
     else if (b) e.preventDefault();
@@ -78,6 +98,27 @@
     }
     p.addEventListener('input', obnov); obnov();
   });
+  // úprava, ktorá sa neuložila: zmenené polia späť do toho istého formulára (rovnaký úkon a rovnaká akcia, album či fotka)
+  (function () {
+    var ob = d.body.getAttribute('data-obnovit');
+    if (!ob) return;
+    try { ob = JSON.parse(ob); } catch (e) { return; }
+    Array.prototype.some.call(d.forms, function (f) {
+      var a = f.querySelector('input[name=a]');
+      if (!a || a.value !== ob.a) return false;
+      for (var k in ob.kluc) { var x = f.querySelector('input[name="' + k + '"]'); if (!x || x.value !== ob.kluc[k]) return false; }
+      Object.keys(ob.polia).forEach(function (meno) {
+        var v = ob.polia[meno];
+        Array.prototype.forEach.call(f.elements, function (el) {
+          if (el.name !== meno) return;
+          if (el.type === 'checkbox' || el.type === 'radio') el.checked = v !== null && el.value === v;
+          else if (v !== null) el.value = v;
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+      });
+      return true;
+    });
+  })();
   // vybraný súbor: stará veta o veľkosti zmizne
   Array.prototype.forEach.call(d.querySelectorAll('input[type=file]'), function (inp) {
     inp.addEventListener('change', function () { hlas(inp, ''); });

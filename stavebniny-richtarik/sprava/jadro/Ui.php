@@ -74,6 +74,9 @@ final class Ui
         Pristup::hlavicky();
         header('Content-Type: text/html; charset=utf-8');
         $v = self::verziaAssetov();
+        // polia, ktoré majiteľ zmenil vo formulári, ktorý sa neuložil (obsah.php, uloz_a_nahlad): doplní ich sprava.js
+        $ob = '';
+        if (isset($_SESSION['obnovit'])) { $ob = ' data-obnovit="' . self::e(json_encode($_SESSION['obnovit'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE)) . '"'; unset($_SESSION['obnovit']); }
         $hore = $prihlaseny && Pristup::ucet()
             ? '<header class="hore"><a class="spat" href="' . self::e(self::url($spat === 'domov' ? '' : $spat, $spatQ)) . '"' . ($titulok === 'Správa webu' ? ' hidden' : '') . '>‹ Späť</a><span class="meno">Správa webu</span>'
               . self::tlacidlo('odhlasit', 'Odhlásiť', 'maly', [], '', '') . '</header>' . self::stav()
@@ -83,7 +86,7 @@ final class Ui
            . '<link rel="manifest" href="assets/manifest.json"><link rel="icon" href="assets/ikona-192.png">'
            . '<link rel="stylesheet" href="assets/sprava.css?v=' . $v . '"><script src="assets/sprava.js?v=' . $v . '" defer></script></head>'
            // limity nahrávania pre sprava.js: priveľký súbor sa neodošle a majiteľ dostane vetu hneď, s vyplneným formulárom
-           . '<body data-max-pdf="' . Subory::maxPdf() . '" data-max-fotka="' . Subory::maxFotka() . '" data-max-spolu="' . Prostredie::limitPoziadavky() . '">'
+           . '<body data-max-pdf="' . Subory::maxPdf() . '" data-max-fotka="' . Subory::maxFotka() . '" data-max-spolu="' . Prostredie::limitPoziadavky() . '"' . $ob . '>'
            . $hore . '<main id="obsah"><h1>' . self::e($titulok) . '</h1>' . ($prihlaseny && Pristup::ucet() ? self::oznam() : '') . self::flash() . $obsah . '</main></body></html>';
         exit;
     }
@@ -117,6 +120,30 @@ final class Ui
     }
 
     public static function datumCas(int $t): string { return date('j. n. Y H:i', $t); }
+
+    /** Vety, ktoré závisia od hostingu. Na Hostingu Linux Forpsi (balík pre Forpsi) konkrétne kroky v jeho zákazníckom
+     *  účte; na Windows IIS (tam beží živý web, u iného hostingu) vety bez mena hostingu a bez práv 757, ktoré Windows
+     *  nepozná. 'ftp' je HTML (pevný text), ostatné obyčajný text. */
+    public static function hosting(string $co): string
+    {
+        $forpsi = !Nastavenie::iis();
+        $zapis = 'Kto má údaje k FTP, nastaví v programe FileZilla priečinku www a jeho podpriečinkom práva 757 (pravé tlačidlo na www → Oprávnenia súborov → číslo 757 → zaškrtnúť „Rekurzívne použiť aj na vnorené adresáre“ a „Použiť iba na adresáre“).';
+        $v = [
+            'ftp' => $forpsi ? 'Súbor otvorí ten, kto má údaje k FTP (sú v zákazníckom účte Forpsi): v počítači programom <b>FileZilla</b>, alebo v prehliadači na <b>webftp.forpsi.com</b>.'
+                : 'Súbor otvorí ten, kto má údaje k FTP od vášho hostingu (napríklad programom <b>FileZilla</b>).',
+            'ftp-kratko' => $forpsi ? 'programom FileZilla alebo na webftp.forpsi.com, údajmi k FTP' : 'napríklad programom FileZilla, údajmi k FTP od vášho hostingu',
+            'zmazat' => $forpsi ? 'zmažte cez FTP (FileZilla alebo webftp.forpsi.com)' : 'zmažte cez FTP (napríklad programom FileZilla)',
+            'spravca' => $forpsi ? 'cez správcu súborov Forpsi' : 'cez FTP',
+            'zalohy' => $forpsi ? 'Hosting Forpsi navyše robí vlastné zálohy každý deň (zákaznícky účet Forpsi).' : 'O zálohách na hostingu sa opýtajte správcu hostingu.',
+            'zapis' => $forpsi ? $zapis : 'Server musí smieť meniť a mazať súbory v priečinku webu; nastaví to správca hostingu.',
+            'zapis-data' => $forpsi ? 'Nastavte mu práva 757 (FileZilla: pravé tlačidlo → Oprávnenia súborov).' : 'Server musí smieť meniť a mazať súbory v priečinku údajov; nastaví to správca hostingu.',
+            'https' => $forpsi ? 'V zákazníckom účte Forpsi otvorte Webhosting → váš web → riadok SSL certifikát → Spravovať → Požiadať o certifikát. Býva hotový do niekoľkých minút; potom otvorte túto stránku s https:// na začiatku. Bezplatný certifikát dáva Forpsi len doméne, ktorá je registrovaná vo Forpsi.'
+                : 'Požiadajte správcu hostingu o certifikát SSL pre doménu webu; potom otvorte túto stránku s https:// na začiatku.',
+            'php' => $forpsi ? 'V zákazníckom účte Forpsi nastavte PHP 8.1 alebo novšie (odporúčané 8.3).' : 'Požiadajte správcu hostingu o PHP 8.1 alebo novšie (odporúčané 8.3).',
+            'domena' => $forpsi ? 'Doména ešte nevedie na Forpsi alebo certifikát ešte nie je hotový; skúste to o hodinu.' : 'Doména ešte nevedie na tento hosting alebo certifikát ešte nie je hotový; skúste to o hodinu.',
+        ];
+        return $v[$co] ?? '';
+    }
 
     /** Nápoveď pri poli na PDF: aký veľký súbor správa prijme. */
     public static function maxPdf(): string { return 'Najviac ' . (int)floor(Subory::maxPdf() / 1048576) . ' MB.'; }

@@ -8,7 +8,7 @@
 // sa nepodarilo vrátiť celý, zmena len v údajoch (dátum „Platí do“ a tlačidlo Uložiť zmenu), úprava akcie s cenami
 // z cenníka, cena s medzerou medzi tisíckami, obrázok na karte, nová akcia s rovnakým názvom, nahrávanie (priveľké PDF a priveľa
 // súborov naraz bez odoslania, požiadavka nad limit servera, odoslanie až po príprave fotky, priehľadné pozadie, fotka HEIC),
-// záloha pre programátora. Po každom úkone overí verejnú stránku,
+// záloha pre programátora, napísaný text pri dvoch zariadeniach naraz ostane vo formulári, neúplne nahratá správa (503). Po každom úkone overí verejnú stránku,
 // hľadanie a sitemap a že verejné stránky nemajú žiadny kód správy. Na každej obrazovke: bez vodorovného posúvania, polia ≥ 16 px,
 // ťukacie plochy ≥ 48 px, bez chýb v konzole, bez anglických slov.
 import { createRequire } from 'module';
@@ -342,6 +342,8 @@ try {
   await s.waitForLoadState('domcontentloaded');
   t('dve zariadenia: formulár zo starej obrazovky sa neuloží a správa povie prečo', (await s.locator('.hlaska.chyba').allInnerTexts()).join(' ').includes('Medzitým') && (await s.locator('h1').innerText()).startsWith('Otváracie hodiny'),
     (await s.locator('h1').innerText()) + ' ' + (await s.locator('.hlaska').allInnerTexts()).join(' ').slice(0, 120));
+  t('dve zariadenia: čo majiteľ zmenil, ostalo vo formulári a veta povie, že ho stačí odoslať znova', await s.locator('input[name="den[6][do]"]').inputValue() === '10:00'
+    && (await s.locator('.hlaska.chyba').allInnerTexts()).join(' ').includes('ostalo vo formulári'), await s.locator('input[name="den[6][do]"]').inputValue());
   await obrazovka('hodiny-medzitym');
   await s.goto(URL + 'sprava/index.php?s=nahlad');
   { const zm = nb(await s.locator('.zmeny').innerText());
@@ -357,6 +359,27 @@ try {
   await p2.waitForLoadState('domcontentloaded');
   t('dve zariadenia: Zverejniť zo starého náhľadu nič nezverejní', (await p2.locator('.hlaska.chyba').allInnerTexts()).join(' ').includes('Pozrite si náhľad znova') && !(await verejna('sluzby.html')).text.includes('upravená z druhého zariadenia')
     && (await verejna('kontakt.html')).text.includes('<td>Sobota</td><td>7:00 – 11:00</td>'), (await p2.locator('.hlaska').allInnerTexts()).join(' ').slice(0, 120));
+  // tá istá obrazovka, iné pole (R1-3): napísaný text sa nestratí a pole, ktoré medzitým zmenilo druhé zariadenie, sa
+  // druhým odoslaním neprepíše starým textom
+  await s.goto(URL + 'sprava/index.php?s=texty');
+  await p2.goto(URL + 'sprava/index.php?s=texty');
+  const vetaUvod = 'Veta úvodu napísaná na prvom zariadení, kým druhé menilo inú vetu.';
+  const vetaDruhe = 'Veta Služieb z druhého zariadenia, ktorá sa nesmie prepísať.';
+  await s.locator('textarea[name=uvod_lede]').fill(vetaUvod);
+  await p2.locator('textarea[name=sluzby_uvod]').fill(vetaDruhe);
+  await p2.locator('button:has-text("Pozrieť náhľad")').first().click();
+  await p2.waitForSelector('h1:has-text("Náhľad zmeny")');
+  await tuk('button:has-text("Pozrieť náhľad")');
+  await s.waitForLoadState('domcontentloaded');
+  t('dve zariadenia, tá istá obrazovka: napísaný text ostal, pole zmenené druhým zariadením ukazuje nový stav', (await s.locator('h1').innerText()).startsWith('Texty')
+    && await s.locator('textarea[name=uvod_lede]').inputValue() === vetaUvod && await s.locator('textarea[name=sluzby_uvod]').inputValue() === vetaDruhe,
+    (await s.locator('.hlaska').allInnerTexts()).join(' ').slice(0, 160));
+  await obrazovka('texty-medzitym');
+  await tuk('button:has-text("Pozrieť náhľad")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+  { const zm = nb(await s.locator('.zmeny').innerText());
+    // zoznam zmien text skracuje (60 znakov): stačí začiatok oboch viet
+    t('dve zariadenia, tá istá obrazovka: po druhom odoslaní sú v zmene obe vety', zm.includes(vetaUvod.slice(0, 40)) && zm.includes(vetaDruhe.slice(0, 40)), zm.slice(0, 300)); }
   await k2.close();
   await s.goto(URL + 'sprava/index.php?s=nahlad');
   await tuk('button:has-text("Zahodiť zmenu")');
@@ -761,6 +784,18 @@ try {
   t('kontrola servera: web zodpovedá uloženým údajom', (await s.locator('.body li.ok:has-text("Web zodpovedá uloženým údajom")').count()) === 1, (await s.locator('.body li:has-text("Web zodpovedá")').allInnerTexts()).join(' | ').slice(0, 200));
   { const www = DATA.replace(/\/+$/, '').replace(/[^/]+$/, 'www'), zv = fs.existsSync(www) ? fs.readdirSync(www).filter((f) => /\.tmp-|^\.sprava-test-/.test(f)) : ['?'];
     t('kontrola servera: zápis do súborov webu v poriadku, stránka 404 ostala a nezostal dočasný súbor', (await s.locator('.body li.ok:has-text("Zápis do súborov webu")').count()) === 1 && (await verejna('404.html')).kod === 200 && zv.length === 0, zv.join(' ')); }
+  t('kontrola servera: ukáže verziu správy (commit z balíka)', /Verzia správy: (?!neznáma)\S+/.test(await s.locator('main').innerText()), ((await s.locator('main').innerText()).match(/Verzia správy: \S+/) || [''])[0]);
+  // neúplne nahratá správa (R3-1): jeden súbor jadra iný než v balíku → správa nič nespustí, povie čo urobiť, web sa nezmení
+  if (fs.existsSync(`${WWW}/sprava/jadro/Ulozisko.php`)) {
+    const f = `${WWW}/sprava/jadro/Ulozisko.php`, povodny = fs.readFileSync(f), web0 = (await verejna('sluzby.html')).text;
+    fs.writeFileSync(f, Buffer.concat([povodny, Buffer.from('\n// staršia verzia\n')]));
+    const r = await s.request.get(URL + 'sprava/index.php?s=kontrola'), txt = await r.text();
+    fs.writeFileSync(f, povodny);
+    t('neúplne nahratá správa: 503 s vetou, čo urobiť; web sa nezmenil', r.status() === 503 && txt.includes('Správa sa práve aktualizuje alebo sa nenahrala celá') && !ZAKAZANE.test(txt)
+      && (await verejna('sluzby.html')).text === web0, `${r.status()} ${txt.replace(/<[^>]+>/g, ' ').slice(0, 120)}`);
+    const r2 = await s.request.get(URL + 'sprava/index.php?s=kontrola');
+    t('neúplne nahratá správa: po nahratí celej správy funguje znova', r2.status() === 200 && (await r2.text()).includes('Kontrola servera'));
+  }
 
   // ---------- 10. odhlásenie ----------
   await tuk('header button:has-text("Odhlásiť")');
