@@ -95,6 +95,8 @@ Klikni **Pripojiť** (Connect), zadaj heslo. Okno o neznámom certifikáte serve
 
 V menu **Server** zaškrtni **Vynútiť zobrazovanie skrytých súborov** (Force showing hidden files).
 
+V menu **Prenos** (Transfer) → **Typ prenosu** (Transfer type) zaškrtni **Binárny** (Binary). Inak sa pri nahrávaní môžu v súboroch zmeniť konce riadkov a server by mal iné súbory, než sú v ZIPoch.
+
 Na Macu: keď sa počítač opýta, či smie FileZilla čítať priečinok Plocha alebo Stiahnuté, povoľ.
 
 ok> Vpravo vidíš priečinok **www**. Niekedy najprv priečinok stavebninyrichtarik.sk a v ňom www.

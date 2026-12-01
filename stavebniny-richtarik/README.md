@@ -881,7 +881,8 @@ Platí pre všetky texty webu (úvod, podstránky, alt texty, titulky, popisy, t
   a presmerovania).
 
 ## Správa webu
-Majiteľ si na hostingu Forpsi sám upravuje akcie a ceny, letáky a cenník akcií v PDF, otváracie hodiny a oznamy
+Majiteľ si na hostingu sám upravuje (živý web: Windows IIS 10 s PHP, správa tam beží od 30. 11. 2026 – prvé nastavenie
+a prihlásenie; balík pre Hosting Linux Forpsi je v časti Balík pre Forpsi) akcie a ceny, letáky a cenník akcií v PDF, otváracie hodiny a oznamy
 k nim (sviatok, dovolenka, iné hodiny od – do), novinky (nové aj pôvodné: text, fotky, PDF, skrytie), fotky v albumoch
 galérie Predajňa a Areál a obrázky v albumoch grafiky (Letáky a bannery na stránke Leták, Logo a firemná grafika
 v Galérii), vybrané texty Úvodu, Služieb, O nás a Dopravy a telefón a e-mail: adresa
@@ -941,7 +942,9 @@ atribúte) a `zhoda Python = PHP` (`nastroje/sprava_zhoda.py`: všetky oblasti, 
 nastroje/sprava_zhoda.py --referencia <starý výstup>` overí, že web bez značiek je bajtovo ako predtým.
 
 **Živý web beží na Windows IIS 10 s PHP a nahral sa cez FTP v textovom režime** (stav k 30. 11. 2026, overené na
-replike živého webu, `sprava/testy/crlf.py`): všetky súbory `.html`, `.php`, `.css`, `.js`, `.txt`, `.xml` a súbory
+replike živého webu, `sprava/testy/crlf.py`; správa na ňom beží od 30. 11. 2026 – prvé nastavenie a prihlásenie
+fungujú, majiteľ zatiaľ nič nezverejnil; IIS posiela stránkam len `Last-Modified` a `ETag`, bez `Cache-Control`
+a `Expires` – overené jednou verejnou požiadavkou 1. 12. 2026): všetky súbory `.html`, `.php`, `.css`, `.js`, `.txt`, `.xml` a súbory
 s bodkou na začiatku majú na serveri konce riadkov CRLF (`.json` skôr LF). Správa je preto od konca riadkov nezávislá:
 - **Šablóny** (`Sablona.php`) sa čítajú s koncami CRLF aj LF rovnako, výstup je vždy s LF (ako Python v textovom režime).
 - **Web = údaje, náhľad, zverejnenie** (`Vykreslenie::prepis`, `Zmena::stavWebu`, `Zmena::priprav`): rozdiel, ktorý
@@ -985,9 +988,15 @@ s bodkou na začiatku majú na serveri konce riadkov CRLF (`.json` skôr LF). Sp
   `Zmena::paryBalika` hľadá starý kontakt a Domov rozhoduje o upozornení „Web bol nahratý zo staršej verzie“), preto sa
   pri aktualizácii len správy neprepisujú. Opravný balík presne s týmto obsahom a s návodom pre pomocníka vyrobí
   `OPRAVA=<číslo> SPRAVA=1 SPRAVA_REVIZIA=<revízia> bash nasadenie/balik.sh . <výstup>` → `richtarik-sprava-oprava-<číslo>.zip`
-  (priečinky s právami 755, súbory 644; skript ho rozbalí na skúšku a porovná) a `NAVOD-OPRAVA.txt`
-  (z `nasadenie/navod-oprava.txt`: pred nahratím zahodiť rozpracovanú zmenu, binárny prenos, celý priečinok, kontrola
-  bez zverejnenia – náhľad jednej vety musí hlásiť 1 stránku, nie 72).
+  (priečinky s právami 755, súbory 644; skript ho rozbalí na skúšku a porovná) a návod pre pomocníka
+  `NAVOD-OPRAVA.txt`, `.html` a `.pdf` (zdroj `nasadenie/navod-oprava.md` v značkách `navod_forpsi.py`, ten istý
+  nástroj ako NAVOD-FORPSI, PDF cez `navod-pdf.cjs`; `balik.sh` odmietne návod s pomlčkou alebo zátvorkou v texte).
+  Postup v návode: pred nahratím zahodiť rozpracovanú zmenu a odhlásiť sa; rozbaliť ZIP; FileZilla Prenos → Typ
+  prenosu → Binárny; priečinok `sprava` pretiahnuť na voľné miesto priečinka, kde je `index.html` a `sprava`; Prepísať
+  s „Vždy vykonať túto činnosť“ len pre aktuálny front; prázdne Zlyhané prenosy; 5 minút počkať; prihlásiť sa,
+  Nastavenia → Skontrolovať server (fotku stránky poslať nám); skúška: slovo „Skúška“ k vete Služieb → náhľad musí
+  hlásiť „Zmení sa 1 stránka“ (stará správa hlási 72 a vtedy sa zmena zahodí) → Zverejniť na webe → História a Vrátiť
+  späť → Vrátiť → Zverejniť na webe.
 - **Neúplne nahratá správa** (prerušený prenos, staré a nové súbory naraz): `balik.sh` zapíše do balíka
   `sprava/jadro/kod.json` so SHA-256 každého súboru kódu (`index.php`, `jadro/`, `obrazovky/`, `kostry/`, `sablony/`;
   rátané bez znakov CR) a číslom commitu. `sprava/index.php` ich porovná ešte pred načítaním tried; keď súbor chýba,
@@ -995,6 +1004,51 @@ s bodkou na začiatku majú na serveri konce riadkov CRLF (`.json` skôr LF). Sp
   a nič nespustí ani nezapíše (v repozitári, kde je vedľa `build.py`, sa nekontroluje). Kontrola servera ukáže
   „Verzia správy: <commit>“. Pád počas zverejnenia (denník zápisu existuje) hlási „Zverejnenie sa nedokončilo…“, nie „Web
   sa nezmenil“ (`Zmena::vetaPriChybe`); dočasné súbory `<cieľ>.obnova-*` a `<cieľ>.tmp-*` po páde zmaže vrátenie.
+
+**Aktualizácia živého webu (1. 12. 2026).** Na živý server sa nahrá len `sprava/` z
+`na-stiahnutie/richtarik/richtarik-sprava-oprava-1.zip` (78 súborov, verzia správy `e70c6d21`, sha256 v
+`SHA256SUMS.txt` a v návode) podľa `NAVOD-OPRAVA.txt` alebo `NAVOD-OPRAVA.pdf`. Oproti správe `ea15d339`, ktorá je na
+serveri, pribudli `sprava/assets/manifest.json` a `sprava/jadro/kod.json`, nič neubudlo. Verejné stránky (CRLF),
+koreňový `.htaccess`, `sprava/semeno/`, `sprava/verzia.json` ani priečinok údajov sa nemenia.
+- **Overené na replike živého webu** (`overenie/zaklad/www`: bajtovo ako živý web, stránky s CRLF, stará správa
+  `ea15d339`; beží na Linuxe pod `php -S`, IIS napodobňuje len meno servera `RS_SERVER`): prvé nastavenie starou
+  správou → súbory zo ZIPu cez existujúce (binárne, aj ako FTP v textovom režime vrátane `.json`) → verejné súbory,
+  `semeno/` a `verzia.json` bez zmeny → prihlásenie účtom zo starej správy → kontrola servera bez chyby („Zápis do
+  súborov webu“ a „Web zodpovedá uloženým údajom“ v poriadku, `.htaccess` len informácia, „Verzia správy: e70c6d21“)
+  → skúška z návodu: náhľad „Zmení sa 1 stránka“, zverejnenie zapíše `sluzby.html`, `assets/index.json`, `sitemap.xml`
+  → Vrátiť v Histórii: `sluzby.html` a `assets/index.json` bajtovo ako pred skúškou, v `sitemap.xml` ostane nový
+  dátum `lastmod` Služieb; žiadna stránka so zmiešanými koncami riadkov, 0 varovaní PHP. Stará správa na tej istej
+  replike hlási v rovnakom náhľade „Zmení sa 72 stránok“ a Zahodiť zmenu web nezmení.
+- **Testy na tomto stave** (1. 12. 2026): `build.py` všetky kontroly OK, Python = PHP 0 rozdielov, vygenerované
+  stránky bez zmeny; jednotkové testy 387 z 387 na kópii s LF aj s CRLF; e2e 399 z 399 pri 390 × 844 a 1440 × 900
+  (LF) a 1440 × 900 (CRLF); `bezpecnost.sh` 39 z 39; `nasadenie/test-forpsi.sh` kroky 1 až 4 89 z 89, kroky 5 a 6
+  preskočené (na stroji nie je `apache2` s mod_php).
+- **Opravené nálezy overenia** (30. 11. – 1. 12. 2026, podrobnosti v odsekoch vyššie a nižšie):
+  - konce riadkov a IIS: ZO-1, ZA-6, CK-1 (web s CRLF už nehlási 72 rozdielnych stránok, prvá zmena prepíše len
+    zmenené stránky), CK-3, ZA-5 (odtlačok vloženého skriptu v náhľade), ZO-3, CK-2 (záloha a import bez ohľadu na
+    konce riadkov), IF-6, WS-7 (`.htaccess` na IIS len informácia), WS-6 (kontrola nahradí stránku nahratú cez FTP),
+    WS-N1 (`web.config` priečinka údajov), IF-1, ZO-5 (odkazy s číslom revízie, 10 minút len na Apache), IF-5
+    (`manifest.json` správy);
+  - zverejnenie: OD-2, WS-1 (overené vrátenie), WS-2, OD-7 (v Histórii len dokončené zmeny), DV-N1 (Vrátiť pri
+    rozpracovanej zmene), ZA-3 (Zahodiť nezmaže fotky Histórie), OD-5 (dve zariadenia), ZO-2 (starý kontakt mimo
+    oblastí), OD-11 (pád po zápise), OD-12 (oznam po automatickej oprave);
+  - obsah: ZA-1 (ceny bez dátumu cenníka), ZA-2 (zmena len v údajoch), CK-4 (rovnaký názov hneď v náhľade), ZA-7
+    (zoznam zmien), OD-10 (cena s medzerou medzi tisíckami), OD-3 (veľké písmená);
+  - nahrávanie: OD-1, DV-N2 (kontrola PDF), OD-4 (priehľadné pozadie), OD-6, ZA-4, IF-2, IF-3, WS-5 (veľkosť súborov),
+    OD-8 (fotka sa odošle až pripravená), OD-9 (HEIC), WS-3, ZO-4 (otočenie bez `exif`), WS-4 (záloha TAR), IF-4
+    (časové limity);
+  - revízia 1. 12. 2026: R1-1, R2-1, R2-2, R2-3 (PDF), R1-2 (vety bez Forpsi na IIS), R1-3 (napísaný text sa
+    nestratí), R2-4 (obnova hesla bez nahradenia stránky), R2-5 (limit PDF), R3-1 (neúplne nahratá správa, `kod.json`),
+    R3-2 až R3-6 (opravný balík, návod a nový celý balík).
+- **Na skutočnom serveri neoverené** (Windows ani IIS sme nemali; všetko je z repliky na Linuxe alebo z napodobnenia):
+  či PHP smie nahradiť súbory nahraté cez FTP aj v podpriečinkoch (práva NTFS; kontrola servera skúša len `404.html`
+  v koreni, preto je v návode skúška so zverejnením a vrátením); zamknuté súbory (IIS, antivírus, zálohovanie) pri
+  zverejnení a vrátení – overené len napodobnením (`chattr +i`, háčik `Ulozisko::$zamknute`); limity IIS a PHP
+  (`requestLimits` 30 000 000 B, `requestTimeout` a `activityTimeout` FastCGI, `post_max_size`, `upload_max_filesize`
+  a či platí `sprava/.user.ini`); rozšírenia `exif` a `zip` (správa funguje aj bez nich); kde vznikol priečinok
+  údajov (vedľa webu, alebo vo webe s `web.config` a sondou vrátane krátkeho mena `SPRAVA~1`). Ďalej na IIS
+  nefunguje stránka „Stránka sa nenašla“, staré adresy ani verejný `manifest.webmanifest` a stránky nemajú hlavičky
+  pamäte – to rieši až koreňový `web.config` (IIS-01 až IIS-11), ktorý táto aktualizácia nemení.
 
 **Zverejnenie, ktoré sa nepodarí alebo preruší** (`sprava/jadro/Zmena.php`, od 30. 11. 2026; na Windows sa súbor, ktorý
 práve číta IIS, antivírus alebo zálohovanie, nedá nahradiť ani zmazať):
@@ -1213,7 +1267,7 @@ skončila, a `noindex`); úplne ju odstráni programátor. Úvod (`index.html`) 
 **Testy správy** (všetky na kópii v `/dev/shm`, nikdy na hostingu ani na repozitári – bez argumentov sa nespustia;
 jednotkové aj e2e testy musia prejsť na kópii balíka s koncami riadkov LF aj na kópii prevedenej na CRLF nástrojom
 `python3 -I sprava/testy/crlf.py <kópia balíka>`, ktorý urobí to isté čo FTP v textovom režime):
-`php sprava/testy/jednotky.php <kópia balíka> <vstupy>` (371 testov: vstupy, šablóny, konce riadkov CRLF, kontrola
+`php sprava/testy/jednotky.php <kópia balíka> <vstupy>` (387 testov: vstupy, šablóny, konce riadkov CRLF, kontrola
 servera na IIS, nahradenie stránky, ochrana priečinka údajov, fotky, PDF, zámky, zálohy,
 prerušený zápis, súbeh, overené vrátenie po zlyhanom zápise (súbor „drží iný proces“ – háčik `Ulozisko::$zamknute`), História
 len s dokončenými zmenami, Vrátiť pri rozpracovanej zmene, nahrávky pri Zahodiť, dve zariadenia naraz, pád po zverejnení,
@@ -1224,7 +1278,7 @@ všetkých PDF firmy a na vyrobených prípadoch – náhodné „/JS“ v obrá
 koncom stlačených dát), mená cez `#xx`, dodatok s `/OpenAction`, príloha z Distilleru, slovník schovaný v niečom, čo sa
 ako prúd len tvári, súbor so státisícmi falošných začiatkov prúdu –, otočenie fotky bez rozšírenia exif, priehľadné
 pozadie, veta pre HEIC, požiadavka nad limit servera, záloha TAR bez rozšírenia zip),
-`bash sprava/testy/e2e.sh <snímky>` (Playwright 390 × 844 aj 1440 × 900, 390 kontrol na šírku: celý postup majiteľa
+`bash sprava/testy/e2e.sh <snímky>` (Playwright 390 × 844 aj 1440 × 900, 399 kontrol na šírku: celý postup majiteľa
 vrátane kontroly čerstvo nahratého webu, prvej malej zmeny s jednou stránkou v náhľade, náhľadu Úvodu bez zablokovaného
 skriptu, odkazu na web s číslom revízie, novinky, sviatku, fotky v galérii, textu, telefónu, e-mailu a pevnej linky a ich vrátenia, obrázka pridaného do
 albumu grafiky a skrytia všetkých letákov, Vrátiť pri rozpracovanej zmene, dvoch zariadení naraz (druhé okno prehliadača), troch stránok
@@ -1275,8 +1329,9 @@ https://www.stavebninyrichtarik.sk/ (canonical, sitemap a og:image sú nastaven�
 
 ## HTTPS a presmerovania
 - Web počíta s adresou `https://www.stavebninyrichtarik.sk/` (`DOMENA` v `build.py`: canonical, og:url, og:image,
-  sitemap, JSON-LD aj ciele presmerovaní). Pôvodný hosting (IIS 10) HTTPS dnes nemá; ostať, alebo prejsť inam, je
-  otvorená otázka majiteľa.
+  sitemap, JSON-LD aj ciele presmerovaní). Pôvodný hosting (IIS 10) HTTPS k 19. 11. 2026 nemal; ostať, alebo prejsť
+  inam, je otvorená otázka majiteľa. Od 30. 11. 2026 beží nový web na serveri IIS 10 s PHP a správa sa na ňom otvorí
+  (bez HTTPS by ukázala len stránku o zabezpečenom pripojení).
 - `python3 -I nasadenie/presmerovania.py . nasadenie` vyrobí pravidlá v tomto poradí:
   1. **Kanonická adresa** (schéma a host podľa `DOMENA`): `http://…` a adresy bez `www` jedným 301 na
      `https://www.…`. Pravidlo je **pripravené, ale vypnuté** (v `htaccess.txt` zakomentované, vo `web.config.txt`
@@ -1314,6 +1369,18 @@ buď z verejnej dokumentácie Forpsi (adresa a citácia), alebo zmerané u nás,
 `mail.mrhosting.net`; server IIS 10 / ASP.NET bez HTTPS). Čo má majiteľ v účte Forpsi (hosting, doména), nevieme –
 návod pre laika preto začína krokom 0. Majiteľ si má obsah meniť sám, takže balík pre Forpsi je **len pre Hosting
 Linux a vždy so správou** (Hosting Windows Forpsi nemá PHP, F-01).
+Od 30. 11. 2026 je nový web so správou nahratý na serveri Windows IIS 10 s PHP (cez FTP v textovom režime) a správa
+tam beží (časť Správa webu, Aktualizácia živého webu); vety o dnešnom serveri v tejto časti sú k 19. 11. 2026.
+
+**Na stiahnutie** (`na-stiahnutie/richtarik/`, stav 1. 12. 2026): časti `richtarik-forpsi-cast-1-z-5.zip` až `-5-z-5.zip`
+zostavené znova s novou správou (`FORPSI=linux SPRAVA=1 SPRAVA_REVIZIA=1 CASTI=40 NAVOD_SPRAVA=…`, správa `e70c6d21`
+s `kod.json`). Porovnané podľa obsahu (`unzip -v`: CRC a mená, bez časov): časti 1 a 2 sú nové (iná správa
+a súbory `cast-1-z-5.txt`, `cast-2-z-5.txt`; päť obrázkov `img/p/441`, `443`, `445`, `446` a `447.webp` sa presunulo z časti 1 do časti 2),
+časti 3 až 5 majú rovnaký obsah a ostali tie isté súbory. Verejné stránky, obrázky, PDF a ostatné súbory sú bajtovo
+ako predtým. `SHA256SUMS.txt` (súbory webu a na konci riadok `richtarik-sprava-oprava-1.zip`), `casti-sha256.txt`
+a `zoznam.txt` zodpovedajú súborom, ktoré tam sú. `NAVOD-FORPSI.txt` a `.pdf` majú v kroku 3 nastavenie
+Prenos → Typ prenosu → Binárny. Vedľa je opravný balík pre živý web `richtarik-sprava-oprava-1.zip`
+s `NAVOD-OPRAVA.txt` a `.pdf`.
 
 **Výroba.** `FORPSI=linux SPRAVA=1 SPRAVA_REVIZIA=<revízia z data/verzia.json> [CASTI=40] NAVOD_SPRAVA=<navod-sprava.pdf>
 bash nasadenie/balik.sh . <výstup>` (druhú polovicu robí `nasadenie/balik-forpsi.sh`). Bez `FORPSI` sa `balik.sh` správa
@@ -1342,7 +1409,7 @@ ako doteraz (časť Nasadenie). Rozdiely profilu:
 (PDF cez Playwright; bez neho balík vznikne a skript vypíše POZOR). Značky zdroja sú v hlavičke `navod_forpsi.py`.
 Obsah: čo nikdy nemazať a ďalšie nahratie hneď na začiatku; krok 0 (čo je v účte Forpsi – Linux / Windows / nič, doména
 vo Forpsi áno / nie, e-maily na doméne ako fakt); FTP, PHP 8.3, FileZilla so slovenskými aj anglickými názvami (slovenské
-z prekladu `sk_SK.po` FileZilly); vyprázdnenie `www` len pri úplne prvom nahratí a so skúškou; nahratie častí; doména
+z prekladu `sk_SK.po` FileZilly) a od 1. 12. 2026 s typom prenosu Binárny (v textovom režime FTP mení konce riadkov); vyprázdnenie `www` len pri úplne prvom nahratí a so skúškou; nahratie častí; doména
 a e-maily ako rozhodnutie majiteľa s dvoma cestami a hotovými vetami; certifikát; kontrola; **Aby si Mário vedel sám
 meniť veci** (podmienky, prvé prihlásenie s kódom `PRVY-KOD.txt`, heslo si volí majiteľ sám, tabuľka hlásení podľa
 toho, čo je doslova na obrazovke, úkon „práva 757“); čo nie je overené na účte.
@@ -1382,7 +1449,8 @@ v zákazníckom účte · *overiť na účte* = nevieme, kým to niekto neuvidí
 | F-28 | Hosting Linux Easy: cena | forpsi.sk/webhosting/linux/ – „Easy Hosting Linux 1,30 € + DPH/mesiac/prvý rok … 2,60 € + DPH/mesiac/ďalší rok“ | návod krok 0 c); objednáva majiteľ, my nič | administrácia (rozhodnutie majiteľa) |
 
 **Testy** (`bash nasadenie/test-forpsi.sh [port php -S] [port Apache] [snímky]`, na kópii v `/dev/shm/rs-forpsi-test`,
-na konci servery ukončí a kópiu zmaže; 19. 11. 2026: 165 kontrol v poriadku, 0 zlých):
+na konci servery ukončí a kópiu zmaže; 19. 11. 2026: 165 kontrol v poriadku, 0 zlých; 1. 12. 2026 na stroji bez
+`apache2`: kroky 1 až 4, 89 kontrol v poriadku, 0 zlých, kroky 5 a 6 preskočené):
 1. balík `FORPSI=linux` so všetkými kontrolami, veľkosť častí ≤ 40 MB, aspoň 2 položky v koreni každého ZIPu, návody,
    bez `SPRAVA=1` a s `FORPSI=windows` balík nevznikne;
 2. `nasadenie/test_forpsi.py staticke`: všetky `web.config` (aj ten, ktorý správa píše do priečinka údajov) sú platné
@@ -1441,7 +1509,8 @@ pre IIS, treba najprv vyriešiť:
   19. 11. 2026 pred každým `add` aj `remove` (zdvojená položka by dala 500.19); neriešené ostáva: hlavička CORS
   v `web.config.txt` bez `remove`. Limit IIS 28,6 MB na nahrávanie proti 34 MB v `sprava/.user.ini` rieši od
   30. 11. 2026 správa v prehliadači (väčšiu požiadavku než 28 MB neodošle, časť Správa webu – Nahrávanie fotiek a PDF).
-  Správa na IIS nebola nikdy spustená a nepodporujeme ju.
+  Správa na IIS beží od 30. 11. 2026 na živom webe (prvé nastavenie a prihlásenie); opravy sa tam dodávajú len ako
+  priečinok `sprava/` (časť Správa webu, Aktualizácia živého webu).
 - **IIS-10 (drobná)** vety „Windows funguje“ sú od 19. 11. 2026 preč zo `sprava/`, z návodov aj z tohto súboru.
 - **IIS-11 (drobná)** režim bez `FORPSI` ďalej vyrába `ku-korenu/web.config` s mapou `rewriteMaps` (rozlišuje veľkosť
   písmen, Forpsi ju nedokumentuje) – ponechané zámerne (správanie bez parametra sa nemení), na Forpsi sa nedodáva.

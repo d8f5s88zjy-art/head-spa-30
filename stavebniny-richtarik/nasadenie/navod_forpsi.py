@@ -2,15 +2,18 @@
 """Návod pre laika k balíku FORPSI=linux: z jedného zdroja (nasadenie/navod-forpsi.md) vyrobí
   NAVOD-FORPSI.txt   riadky do 72 znakov, UTF-8 s BOM a CRLF (Poznámkový blok vo Windows),
   NAVOD-FORPSI.html  jeden stĺpec, veľké písmo; z neho nasadenie/navod-pdf.cjs spraví PDF so stranou na šírku telefónu.
-Použitie: python3 -I nasadenie/navod_forpsi.py <navod-forpsi.md> <výstupný priečinok> <casti.tsv>
-casti.tsv (píše balik-forpsi.sh): číslo časti, počet súborov, veľkosť ZIPu v bajtoch, obsah.
+Použitie: python3 -I nasadenie/navod_forpsi.py <navod-forpsi.md> <výstupný priečinok> <casti.tsv> [meno]
+casti.tsv (píše balik-forpsi.sh): číslo časti, počet súborov, veľkosť ZIPu v bajtoch, obsah; „-“ = bez častí.
+meno: meno výstupných súborov (predvolene NAVOD-FORPSI; balik.sh s OPRAVA dáva NAVOD-OPRAVA z nasadenie/navod-oprava.md).
+Titulok HTML je nadpis # zdroja.
 Značky zdroja (zámerne len tieto): # ## ### nadpisy · prázdny riadok oddeľuje odseky · „- “ odrážka · „1. “ číslovaný krok ·
 „[ ] “ políčko · „!> “ výstraha · „ok> “ je to dobre, keď · „ak> “ keď nie · „veta> “ hotová veta na odpísanie ·
 „| a | b |“ dvojstĺpcový riadok · **tučné** · {N} počet častí · {CASTI} zoznam častí s veľkosťami."""
 import html, re, sys, textwrap
 
 ZDROJ, OUT, TSV = sys.argv[1], sys.argv[2], sys.argv[3]
-casti = [l.rstrip('\n').split('\t') for l in open(TSV, encoding='utf-8') if l.strip()]
+MENO = sys.argv[4] if len(sys.argv) > 4 else 'NAVOD-FORPSI'
+casti = [l.rstrip('\n').split('\t') for l in open(TSV, encoding='utf-8') if l.strip()] if TSV != '-' else []
 N = len(casti)
 mb = lambda b: f'{int(b) / 1e6:.1f}'.replace('.', ',')
 zoznam = '\n'.join(f'- **richtarik-forpsi-cast-{i}-z-{N}.zip** – {mb(v)} MB ({o})' for i, n, v, o in casti)
@@ -45,7 +48,7 @@ for druh, b in bloky:
     elif druh == 'p': t += [zalom(b), '']
     elif druh == 'li': t += [zalom(b, '  • ', '    ')]
     elif druh == 'box': t += [zalom(b, '  [ ] ', '      ')]
-    elif druh == 'ol': t += [zalom(b[1], f'  {b[0]}. ', '     '), '']
+    elif druh == 'ol': t += [zalom(b[1], f'  {b[0]}. ', ' ' * (len(b[0]) + 4)), '']
     elif druh == 'pozor': t += [zalom(b, '  !! POZOR: ', '     '), '']
     elif druh == 'ok': t += [zalom(b, '  ✔ Je to dobre, keď: ', '    '), '']
     elif druh == 'ak': t += [zalom(b, '  ✘ Keď nie: ', '    '), '']
@@ -55,7 +58,7 @@ for druh, b in bloky:
 txt = re.sub(r'\n{3,}', '\n\n', '\n'.join(t)).strip() + '\n'
 dlhe = [r for r in txt.split('\n') if len(r) > 72]
 if dlhe: sys.exit('CHYBA: riadok návodu dlhší ako 72 znakov: ' + dlhe[0])
-open(OUT + '/NAVOD-FORPSI.txt', 'w', encoding='utf-8-sig', newline='\r\n').write(txt)
+open(OUT + '/' + MENO + '.txt', 'w', encoding='utf-8-sig', newline='\r\n').write(txt)
 
 # --- HTML (jeden stĺpec; tlač = strana 90 × 160 mm, na telefóne čitateľná na celú šírku) ---
 def r(s):
@@ -119,8 +122,9 @@ dt { font-weight: 700; margin-bottom: 1mm; }
 dd { margin: 0; }
 .adr { overflow-wrap: anywhere; }
 '''
-open(OUT + '/NAVOD-FORPSI.html', 'w', encoding='utf-8').write(
+TITULOK = html.escape(bez(next(b for d, b in bloky if d == 'h1')), quote=False)
+open(OUT + '/' + MENO + '.html', 'w', encoding='utf-8').write(
     '<!doctype html>\n<html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-    '<meta name="robots" content="noindex"><title>Stavebniny Richtárik – ako dať nový web na Forpsi</title><style>' + CSS + '</style></head><body>\n'
+    '<meta name="robots" content="noindex"><title>' + TITULOK + '</title><style>' + CSS + '</style></head><body>\n'
     + '\n'.join(h) + '\n</body></html>\n')
-print(f'návod pre laika: {N} častí, {len(bloky)} blokov, TXT {txt.count(chr(10))} riadkov (najdlhší {max(map(len, txt.split(chr(10))))} znakov)')
+print(f'návod pre laika {MENO}: {N} častí, {len(bloky)} blokov, TXT {txt.count(chr(10))} riadkov (najdlhší {max(map(len, txt.split(chr(10))))} znakov)')

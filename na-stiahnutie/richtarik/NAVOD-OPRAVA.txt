@@ -1,51 +1,136 @@
 ﻿OPRAVA SPRÁVY WEBU STAVEBNINY RICHTÁRIK
+=======================================
 
-Súbor: richtarik-sprava-oprava-1.zip
-Mení len priečinok sprava na hostingu. Stránky webu, fotky, PDF, údaje
-v správe ani meno a heslo sa nemenia.
+Návod pre toho, kto nahrá opravu na server programom FileZilla. Trvá to
+asi pol hodiny.
 
-1. Rozbaľte richtarik-sprava-oprava-1.zip. Vznikne priečinok sprava.
+V súbore richtarik-sprava-oprava-1.zip je nová verzia správy webu. Je to
+78 súborov v priečinku sprava. Verzia správy je e70c6d21.
 
-2. Otvorte FileZillu a pripojte sa na hosting tak ako pri nahrávaní webu.
+ČO SA MENÍ A ČO NIE
+-------------------
 
-3. Hore v menu kliknite Prenos, potom Typ prenosu, potom Binárny.
-   V anglickej FileZille je to Transfer, Transfer type, Binary.
-   Je to dôležité. Inak server pri nahrávaní zmení súbory.
+Mení sa len priečinok sprava na serveri.
 
-4. Vpravo, na strane servera, otvorte priečinok, v ktorom je súbor
-   index.html a priečinok sprava.
+Stránky webu, fotky a PDF sa nemenia. Údaje v správe, história zmien,
+meno a heslo do správy ostávajú tak, ako sú.
 
-5. Vľavo nájdite rozbalený priečinok sprava a pretiahnite ho myšou
-   na pravú stranu, do toho istého priečinka ako v bode 4.
+Kroky 1 a 11 až 15 sa robia v správe webu. Treba na ne meno a heslo do
+správy. Ak ich nepoznáte, urobte tieto kroky spolu s majiteľom.
 
-6. FileZilla sa spýta, čo so súbormi, ktoré už existujú.
-   Vyberte Prepísať, v anglickej FileZille Overwrite.
-   Zaškrtnite Vždy použiť túto akciu a potom Použiť iba pre aktuálny rad.
-   Kliknite OK.
+PRED NAHRATÍM
+-------------
 
-7. Počkajte, kým je rad dole prázdny.
-   Záložka Zlyhané prenosy musí byť prázdna.
-   Ak v nej niečo je, kliknite do nej pravým tlačidlom
-   a vyberte Resetovať a znovu zaradiť do frontu.
+  1. V prehliadači otvorte www.stavebninyrichtarik.sk/sprava a prihláste
+     sa. Hore má byť Všetko je na webe ✓. Ak je tam Nezverejnené,
+     kliknite naň a potom na Zahodiť zmenu. Po oprave tú zmenu urobte
+     znova. Potom kliknite Odhlásiť.
 
-8. V prehliadači otvorte stavebninyrichtarik.sk/sprava
-   a prihláste sa menom a heslom ako doteraz.
+  !! POZOR: Kým nedokončíte krok 15, správu nepoužívajte a nič v nej
+     nezverejňujte.
 
-9. Otvorte Nastavenia a kliknite Skontrolovať server.
-   Pri riadku Web zodpovedá uloženým údajom má byť V poriadku.
+  2. Rozbaľte súbor richtarik-sprava-oprava-1.zip. Na Windows naň
+     kliknite pravým tlačidlom a vyberte Extrahovať všetko. Na Macu naň
+     dvakrát kliknite. Vznikne priečinok sprava. Na Windows je vo vnútri
+     priečinka s menom súboru.
 
-10. Skúška: v časti Otváracie hodiny a sviatky pridajte oznam,
-    pozrite náhľad a kliknite Zverejniť na webe.
-    Pri ozname je normálne, že sa mení veľa stránok,
-    lebo oznam je v päte každej stránky.
-    Potom otvorte História a Vrátiť späť, pri ozname kliknite Vrátiť
-    a znova Zverejniť na webe.
+V rozbalenom priečinku sprava chýba priečinok semeno a súbor
+verzia.json. Tak je to správne. Nič do neho nepridávajte.
 
-Ak sa v bode 9 alebo 10 ukáže chyba, nič ďalšie nemeňte.
-Odfoťte obrazovku a pošlite ju.
+NAHRATIE
+--------
 
-Nenahrávajte znova celý veľký balík webu v piatich častiach.
-V ňom je ešte stará správa.
+  3. Otvorte FileZillu a pripojte sa na server tak ako pri nahrávaní
+     webu.
 
-Kontrolný súčet SHA-256 súboru ZIP:
-df3117ed839501afed05ab7524f29dde9abb3aace279ae29357694534be65099
+  4. V menu hore kliknite Prenos, potom Typ prenosu a potom Binárny. V
+     anglickej FileZille je to Transfer, Transfer type a Binary. Inak by
+     server súbory pri nahrávaní zmenil.
+
+  5. Vpravo je server. Otvorte tam priečinok, v ktorom je súbor
+     index.html a priečinok sprava. Do priečinka sprava nevchádzajte.
+
+  6. Vľavo je váš počítač. Otvorte rozbalený priečinok tak, aby ste
+     vľavo videli priečinok sprava.
+
+  7. Priečinok sprava chyťte myšou a pretiahnite ho doprava na voľné
+     miesto v zozname servera. Nepúšťajte ho na priečinok sprava ani na
+     iný priečinok.
+
+  8. FileZilla sa spýta, čo so súbormi, ktoré už na serveri sú. Vyberte
+     Prepísať. Zaškrtnite Vždy vykonať túto činnosť a pod ním aj
+     políčko, že to platí len pre aktuálny front. Kliknite OK. V
+     anglickej FileZille je to Overwrite, Always use this action a Apply
+     to current queue only.
+
+  9. Počkajte, kým je dole záložka Súbory vo fronte prázdna. Potom
+     kliknite na záložku Zlyhané prenosy. Musí byť prázdna. V anglickej
+     FileZille sú to Queued files a Failed transfers.
+
+  ✘ Keď nie: V záložke Zlyhané prenosy niečo je. Pretiahnite priečinok
+    sprava ešte raz celý podľa krokov 7 až 9.
+
+  10. Potom počkajte 5 minút. Server si nové súbory načíta až po chvíli.
+
+KONTROLA
+--------
+
+  11. V prehliadači otvorte www.stavebninyrichtarik.sk/sprava a
+      prihláste sa menom a heslom ako doteraz.
+
+  ✔ Je to dobre, keď: Hore je Všetko je na webe ✓ a na Domove nie je
+    žltá veta Web bol nahratý zo staršej verzie.
+
+  12. Kliknite Nastavenia a potom Skontrolovať server. Každý riadok má
+      vľavo farebný pruh. Zelený pruh je v poriadku.
+
+  ✔ Je to dobre, keď: Pri riadku Zápis do súborov webu je Správa vie
+    bezpečne prepisovať stránky. Pri riadku Web zodpovedá uloženým
+    údajom je V poriadku. Úplne dole je Verzia správy: e70c6d21.
+
+  !! POZOR: Červený pruh nesmie byť pri žiadnom riadku. Žltý pruh pri
+     riadku o súbore .htaccess je na tomto serveri v poriadku. Celú
+     stránku kontroly odfoťte a fotku pošlite tomu, kto vám poslal túto
+     opravu.
+
+  13. Malá skúška: kliknite dvakrát hore vľavo na Späť. Na Domove
+      kliknite Texty stránok. Pod nadpisom Služby je pole s jednou
+      vetou. Na koniec vety pripíšte slovo Skúška. Kliknite Pozrieť
+      náhľad.
+
+  ✔ Je to dobre, keď: V náhľade je Zmení sa 1 stránka.
+
+  ✘ Keď nie: V náhľade je viac stránok, napríklad Zmení sa 72 stránok.
+    Vtedy beží ešte stará správa. Nič nezverejňujte. Kliknite Zahodiť
+    zmenu a potvrďte. Potom nahrajte priečinok sprava znova podľa krokov
+    4 až 10.
+
+  14. Kliknite Zverejniť na webe. Slovo Skúška je teraz na stránke
+      Služby.
+
+  15. Skúšku hneď vráťte. Na Domove kliknite História a Vrátiť späť. Pri
+      prvom zázname hore kliknite Vrátiť. Ukáže sa náhľad. Kliknite
+      Zverejniť na webe.
+
+  ✔ Je to dobre, keď: Hore je znova Všetko je na webe ✓. Stránka Služby
+    je zase taká ako pred skúškou.
+
+KEĎ NIEČO NEJDE
+---------------
+
+Ak sa namiesto správy ukáže Správa sa aktualizuje, biela stránka alebo
+anglická chyba s číslom 500, nahrajte celý priečinok sprava znova podľa
+krokov 4 až 10. Web ani údaje v správe to nepokazí.
+
+Ak chyba ostane, odfoťte obrazovku správy a okno FileZilly. Heslá na
+fotke nesmú byť. Fotky pošlite tomu, kto vám poslal túto opravu.
+
+Na serveri nič nemažte. Nahrajte len priečinok sprava z tohto súboru,
+nič iné.
+
+Balík celého webu v piatich častiach na tento server nenahrávajte. Je
+len na prvé nahratie webu na nový hosting.
+
+Kontrolný súčet SHA256 súboru richtarik-sprava-oprava-1.zip:
+
+460beda4678ec028e086e854a3ee1fe2a44e5de7b46342eb6bc058ae122b151e

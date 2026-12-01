@@ -1574,6 +1574,7 @@ sluzby.html
 sprava/.htaccess
 sprava/.user.ini
 sprava/assets/ikona-192.png
+sprava/assets/manifest.json
 sprava/assets/manifest.webmanifest
 sprava/assets/sprava.css
 sprava/assets/sprava.js
@@ -1601,6 +1602,7 @@ sprava/jadro/Vykreslenie.php
 sprava/jadro/Zmena.php
 sprava/jadro/autoload.php
 sprava/jadro/caste-hesla.txt
+sprava/jadro/kod.json
 sprava/kostry/akcia.html
 sprava/kostry/konstanty.json
 sprava/kostry/novinka.html

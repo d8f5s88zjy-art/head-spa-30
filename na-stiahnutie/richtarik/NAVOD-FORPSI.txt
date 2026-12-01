@@ -13,12 +13,12 @@ znieť trochu inak.
 ČO MÁŠ MAŤ PRED SEBOU
 ---------------------
 
-Nový web v 5 častiach, spolu 163,9 MB. Ak má stiahnutý súbor inú
+Nový web v 5 častiach, spolu 164,0 MB. Ak má stiahnutý súbor inú
 veľkosť, stiahni ho znova.
 
-  • richtarik-forpsi-cast-1-z-5.zip – 37,1 MB (stránky, štýly, správa,
+  • richtarik-forpsi-cast-1-z-5.zip – 37,0 MB (stránky, štýly, správa,
     obrázky úvodu, obrázky)
-  • richtarik-forpsi-cast-2-z-5.zip – 36,4 MB (obrázky, PDF)
+  • richtarik-forpsi-cast-2-z-5.zip – 36,5 MB (obrázky, PDF)
   • richtarik-forpsi-cast-3-z-5.zip – 36,3 MB (PDF)
   • richtarik-forpsi-cast-4-z-5.zip – 34,7 MB (PDF)
   • richtarik-forpsi-cast-5-z-5.zip – 19,4 MB (PDF, súbory na
@@ -158,6 +158,10 @@ servera *.forpsi.com potvrď.
 
 V menu Server zaškrtni Vynútiť zobrazovanie skrytých súborov (Force
 showing hidden files).
+
+V menu Prenos (Transfer) → Typ prenosu (Transfer type) zaškrtni Binárny
+(Binary). Inak sa pri nahrávaní môžu v súboroch zmeniť konce riadkov a
+server by mal iné súbory, než sú v ZIPoch.
 
 Na Macu: keď sa počítač opýta, či smie FileZilla čítať priečinok Plocha
 alebo Stiahnuté, povoľ.
