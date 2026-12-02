@@ -893,6 +893,18 @@ letákov a bannerov, telefónu a e-mailu so skrývaním obrázkov a textov; zdro
 zo skutočnej správy na kópii `navod/nastroje/spusti.sh` – plné Chromium so slovenčinou, `LANGUAGE=sk`, PDF `navod/nastroje/vyrob.sh`;
 po zmene obrazoviek správy snímky a PDF vyrobiť znova); architektúra a výsledky testov v `richtarik/sprava/zapis/ZAPIS.md`.
 
+**Návod pre majiteľa (od 2. 12. 2026).** Platný návod pre Mária je `na-stiahnutie/richtarik/navod-sprava.pdf` (18 strán, nahradil
+návod z 19. 11.): snímky z novej správy e70c6d21 na kópii živého webu, bez Forpsi, FTP a prvého nastavenia a namiesto vety
+„najneskôr o 10 minút“ rada obnoviť stránku (živý IIS neposiela Cache-Control). Zdroj je natrvalo v `nasadenie/navod-sprava/`:
+`navod.html` (text), `snimky/*.png` a `snimky/ramiky.js` (modré rámiky), `snimky.cjs` (nafotí všetko na lokálnej kópii webu so
+správou a testovacím účtom, ukážkové zmeny na konci vráti v Histórii), `zmensi.py` (paleta 256 farieb) a `vyrob-pdf.sh` (PDF cez
+`nasadenie/navod-pdf.cjs` a kontrola textu: bez pomlčiek, zátvoriek, Forpsi, FTP, „kód“, „10 minút“, najviac 6 MB). Znova
+po zmene obrazoviek: kópia webu so správou a účtom, `RS_SERVER="Microsoft-IIS/10.0" php -d upload_max_filesize=32M -d
+post_max_size=34M -S 127.0.0.1:<port> -t <www> sprava/testy/router.php`, potom `NAVOD_HESLO=<heslo účtu> NODE_PATH=$(npm root -g)
+node nasadenie/navod-sprava/snimky.cjs http://127.0.0.1:<port>/ <meno> <vstupy>` (vstupy opisuje hlavička skriptu),
+`/usr/bin/python3 -I nasadenie/navod-sprava/zmensi.py` a `bash nasadenie/navod-sprava/vyrob-pdf.sh`. Len text: stačí `vyrob-pdf.sh`.
+PDF je vedľa častí balíka, v žiadnom ZIPe nie je.
+
 **Ako to funguje.** Návštevník dostáva len statické súbory ako doteraz – na verejných stránkach nie je žiadny skript,
 štýl, cookie ani odkaz správy. Obsah, ktorý správa mení, je v stránkach v označených oblastiach
 `<!--s:ID-->…<!--/s:ID-->` (353 oblastí na 77 stránkach – od 18. 11. 2026 aj 3D vizitka v päte každej stránky `pata-grafika` a miniatúra 3D karty v páse faktov úvodu `uvod-karta-mini`; od 16. 11. 2026 aj karty Zavolajte nám a Napíšte

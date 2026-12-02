@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Správa webu Stavebniny Richtárik: návod pre majiteľa</title>
+<!-- Zdroj návodu pre majiteľa. PDF: bash nasadenie/navod-sprava/vyrob-pdf.sh (README, časť Návod pre majiteľa).
+     Snímky: nasadenie/navod-sprava/snimky.cjs na lokálnej kópii webu, rámiky sú v snimky/ramiky.js.
+     Pravidlá textu: krátke vety, vykanie, bez pomlčiek a bez zátvoriek, bez technických slov. vyrob-pdf.sh to kontroluje. -->
+<style>
+@font-face{font-family:'Barlow';font-weight:400;src:url(../../assets/fonts/Barlow-400-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+20A0-20AB,U+20AD-20C0,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Barlow';font-weight:400;src:url(../../assets/fonts/Barlow-400-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Barlow';font-weight:600;src:url(../../assets/fonts/Barlow-600-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+20A0-20AB,U+20AD-20C0,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Barlow';font-weight:600;src:url(../../assets/fonts/Barlow-600-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Barlow Condensed';font-weight:700;src:url(../../assets/fonts/BarlowCondensed-700-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+20A0-20AB,U+20AD-20C0,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Barlow Condensed';font-weight:700;src:url(../../assets/fonts/BarlowCondensed-700-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@page { size: A4; margin: 13mm 13mm 15mm; @bottom-center { content: "Správa webu Stavebniny Richtárik · strana " counter(page) " z " counter(pages); font: 8.5pt 'Barlow', sans-serif; color: #6b6560; } }
+@page :first { @bottom-center { content: none; } }
+:root { --ink: #161412; --siva: #5e5852; --tehla: #b42226; --ciara: #dcd7cf; --modra: #1565c0; }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0 auto; max-width: 186mm; font: 400 10.6pt/1.42 'Barlow', 'Inter', 'DejaVu Sans', sans-serif; color: var(--ink); background: #fff; }
+@media screen { body { padding: 10mm 6mm 20mm; } }
+b, strong { font-weight: 600; }
+h1, h2, h3 { font-family: 'Barlow Condensed', 'Barlow', sans-serif; font-weight: 700; line-height: 1.08; break-after: avoid; }
+h2 { font-size: 22pt; margin: 7mm 0 3mm; padding: 0 0 2mm; border-bottom: 2.5pt solid var(--tehla); }
+.titul + h2 { break-before: page; margin-top: 0; }
+h2 .c { color: var(--tehla); margin-right: 2.5mm; }
+h3 { font-size: 14pt; margin: 5mm 0 2mm; }
+p { margin: 0 0 2.4mm; }
+.uvod { font-size: 11.4pt; margin-bottom: 4mm; }
+ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
+li { margin-bottom: 1.2mm; }
+.ram-info, .box, .pozor, .ok { border-radius: 2.5mm; padding: 3mm 4mm; margin: 3mm 0; break-inside: avoid; }
+.box { background: #f4f1ec; }
+.pozor { background: #fff4d9; border-left: 3pt solid #b26a00; }
+.ok { background: #e9f3ea; border-left: 3pt solid #2e7d32; }
+.box > :last-child, .pozor > :last-child, .ok > :last-child { margin-bottom: 0; }
+.box h3, .pozor h3, .ok h3 { margin-top: 0; }
+/* kroky so snímkami: tri v riadku, snímka z počítača cez dva stĺpce */
+.kroky { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5mm 6mm; margin: 3mm 0 4mm; align-items: start; }
+.krok { margin: 0; break-inside: avoid; }
+.krok.siroky { grid-column: span 2; }
+.obr { position: relative; border: 0.6pt solid #c9c4ba; border-radius: 2mm; overflow: hidden; line-height: 0; background: #faf8f4; }
+.obr img { width: 100%; height: auto; display: block; }
+.obr .ram { position: absolute; border: 2.2pt solid var(--modra); border-radius: 1.6mm; box-shadow: 0 0 0 1pt #fff; }
+figcaption { margin-top: 2.2mm; font-size: 10pt; line-height: 1.36; }
+figcaption .c { display: inline-flex; align-items: center; justify-content: center; width: 5.4mm; height: 5.4mm; border-radius: 50%; background: var(--tehla); color: #fff; font-weight: 600; font-size: 9pt; margin-right: 1.2mm; vertical-align: 0.2mm; }
+/* titulná strana */
+.titul { min-height: 255mm; display: flex; flex-direction: column; }
+.titul .znacka { font: 700 13pt 'Barlow Condensed', sans-serif; letter-spacing: 0.08em; color: var(--tehla); text-transform: uppercase; margin-bottom: 2mm; }
+.titul h1 { font-size: 46pt; margin: 0 0 1mm; }
+.titul .pod { font: 700 22pt 'Barlow Condensed', sans-serif; color: var(--siva); margin: 0 0 7mm; }
+.adresa { border: 1.6pt solid var(--ink); border-radius: 3mm; padding: 4mm 5mm; margin: 4mm 0 5mm; font-size: 11.4pt; break-inside: avoid; }
+.adresa .url { font: 700 19pt 'Barlow Condensed', sans-serif; color: var(--tehla); display: block; margin: 1mm 0 1.5mm; }
+.tri { counter-reset: tri; list-style: none; padding: 0; margin: 0 0 4mm; }
+.tri li { counter-increment: tri; position: relative; padding-left: 11mm; margin-bottom: 3mm; font-size: 11pt; }
+.tri li::before { content: counter(tri); position: absolute; left: 0; top: -0.3mm; width: 7.5mm; height: 7.5mm; border-radius: 50%; background: var(--tehla); color: #fff; font: 700 13pt/7.5mm 'Barlow Condensed', sans-serif; text-align: center; }
+.obsah { columns: 2; column-gap: 8mm; padding-left: 7mm; margin: 0 0 4mm; font-size: 10.8pt; }
+.obsah li { margin-bottom: 1mm; break-inside: avoid; }
+.stav { margin-top: auto; color: var(--siva); font-size: 9.5pt; }
+.ram-vzor { display: inline-block; width: 9mm; height: 4mm; border: 2.2pt solid var(--modra); border-radius: 1.2mm; vertical-align: -0.6mm; margin-right: 1mm; }
+</style>
+</head>
+<body>
+
+<section class="titul">
+  <div class="znacka">Stavebniny Richtárik</div>
+  <h1>Správa webu</h1>
+  <p class="pod">Návod pre majiteľa</p>
+  <p class="uvod">Pán Richtárik, v správe webu si sami zmeníte texty na stránkach, akcie a ceny, otváracie hodiny a oznam o sviatku alebo dovolenke. Pridáte fotku, leták v PDF alebo novinku a zmeníte telefón či e-mail. Ide to v telefóne aj v počítači.</p>
+  <div class="adresa">Adresa správy:
+    <span class="url">www.stavebninyrichtarik.sk/sprava/</span>
+    Prihlasujete sa svojím menom a heslom. Heslo nikomu neposielajte.</div>
+  <h3>Tri veci, ktoré platia vždy</h3>
+  <ol class="tri">
+    <li><b>Najprv náhľad, potom web.</b> Každú zmenu najprv uvidíte v náhľade so zoznamom „Čo sa zmení“. Kým neťuknete <b>Zverejniť na webe</b>, web sa nemení.</li>
+    <li><b>Každá zmena sa dá vrátiť.</b> V časti <b>História a Vrátiť späť</b> ťuknete <b>Vrátiť</b> a web je ako predtým.</li>
+    <li><b>Zmenu nevidíte? Obnovte stránku.</b> Prehliadač si stránky pamätá. Kto si web nedávno pozeral, môže starú stránku vidieť aj niekoľko dní, kým ju neobnoví. Viac je v kapitole 13.</li>
+  </ol>
+  <p class="box"><span class="ram-vzor"></span> Modrý rámik na obrázkoch ukazuje, kam ťuknúť alebo čo vyplniť. Obrázky sú z telefónu, tri sú z počítača. Všetko, čo je označené slovom <b>Ukážka</b>, je len príklad pre návod. Rovnako ceny 4,59 € pri cemente a 12,34 € pri Porfixe. Na vašom webe to nie je.</p>
+  <h3>Obsah</h3>
+  <ol class="obsah">
+    <li>Prihlásenie a zabudnuté heslo</li>
+    <li>Zmeniť text na stránke, náhľad a Zverejniť</li>
+    <li>Zmeniť cenu</li>
+    <li>Pridať novú akciu</li>
+    <li>Platí do a skrytie akcie</li>
+    <li>Otváracie hodiny, sviatok a dovolenka</li>
+    <li>Fotky, aj z telefónu</li>
+    <li>Leták a cenník v PDF</li>
+    <li>Novinky</li>
+    <li>Telefón a e-mail</li>
+    <li>Pomýlil som sa: História a Vrátiť</li>
+    <li>Odhlásenie, heslo a stratený telefón</li>
+    <li>Zmenu na webe nevidím</li>
+    <li>Dobré vedieť a na koho sa obrátiť</li>
+  </ol>
+  <p class="stav">Stav správy k 2. 12. 2026.</p>
+</section>
+
+<h2><span class="c">1</span>Prihlásenie a zabudnuté heslo</h2>
+<p class="uvod">Správu otvoríte v prehliadači v telefóne alebo v počítači. Nič sa neinštaluje. Adresu <b>www.stavebninyrichtarik.sk/sprava/</b> napíšte do horného riadka prehliadača, kde je adresa stránky. Nepíšte ju do vyhľadávania Google. Píšte ju bez medzier a bez dĺžňov.</p>
+<div class="kroky">
+  <figure class="krok"><div class="obr"><img src="snimky/01-prihlasenie.png" alt=""></div>
+    <figcaption><span class="c">1</span>Napíšte svoje meno a heslo. Na veľkých písmenách a dĺžňoch v mene nezáleží. Nechajte zaškrtnuté <b>Zapamätať toto zariadenie</b>. Potom sa 30 dní nemusíte prihlasovať. Ťuknite <b>Prihlásiť sa</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/02-domov.png" alt=""></div>
+    <figcaption><span class="c">2</span>Ste na Domove. Hore vidíte <b>Všetko je na webe ✓</b>. Pod tým vyberiete, čo chcete upraviť.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/03-domov-dole.png" alt=""></div>
+    <figcaption><span class="c">3</span>Nižšie sú <b>História a Vrátiť späť</b>, <b>Nastavenia</b> a <b>Pomoc</b>. Odkaz <b>Otvoriť web</b> otvorí váš web s poslednými zmenami.</figcaption></figure>
+</div>
+<p>Adresu si v prehliadači uložte medzi záložky. Nabudúce ju nemusíte písať.</p>
+<p>Ak sa pri hesle viackrát pomýlite, správa prihlásenie z toho pripojenia na niekoľko minút zastaví. Napíše, o koľko minút to máte skúsiť znova.</p>
+<div class="pozor">
+  <h3>Zabudli ste heslo?</h3>
+  <p>Na prihlásení je odkaz <b>Zabudli ste heslo?</b> Na ďalšej obrazovke ťuknete na tlačidlo na obnovu hesla. Správa potom zapíše na hosting súbor s údajom na overenie, ktorý platí hodinu. Ten súbor otvorí len ten, kto má prístup k súborom webu na hostingu. Údaj z neho opíšete do správy a zvolíte si nové heslo. Všetky zapamätané telefóny a počítače sa pritom odhlásia.</p>
+  <p>Pri zabudnutom hesle preto zavolajte tomu, kto vám web spravuje, a nové heslo si nastavte spolu s ním. Heslo si zvolíte sami a nikomu ho nehovorte.</p>
+</div>
+
+<h2><span class="c">2</span>Zmeniť text na stránke, náhľad a Zverejniť</h2>
+<p class="uvod">V časti <b>Texty stránok</b> zmeníte vybrané texty na Úvode, v Službách, O nás a v Doprave. Mení sa len text, vzhľad stránky ostáva. Na tejto zmene je ukázané, ako ide každá zmena v správe.</p>
+<div class="kroky">
+  <figure class="krok"><div class="obr"><img src="snimky/10-texty.png" alt=""></div>
+    <figcaption><span class="c">1</span>Domov → <b>Texty stránok</b>. Prepíšte vetu alebo odsek. Odseky oddeľte prázdnym riadkom. Pod poľom je počet znakov. Odkaz <b>pozrieť</b> ukáže stránku, kde text je. Ťuknite <b>Pozrieť náhľad</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/11-nahlad.png" alt=""></div>
+    <figcaption><span class="c">2</span>Náhľad zmeny. V časti <b>Čo sa zmení</b> je starý a nový text. Web sa zatiaľ nezmenil, hore svieti žltý pás <b>Nezverejnené</b>. Ak je všetko v poriadku, ťuknite <b>Zverejniť na webe</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/12-nahlad-stranky.png" alt=""></div>
+    <figcaption><span class="c">3</span>Pod vetou <b>Zmení sa 1 stránka</b> je odkaz <b>náhľad</b>. Ukáže stránku tak, ako bude vyzerať, s červeným pásom <b>Náhľad</b>. Potom okno zatvorte.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/13-hotovo.png" alt=""></div>
+    <figcaption><span class="c">4</span>Po ťuknutí na <b>Zverejniť na webe</b> správa napíše <b>Hotovo. Zmena je na webe.</b> Hore je znova <b>Všetko je na webe ✓</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/14-web-text.png" alt=""></div>
+    <figcaption><span class="c">5</span>Na webe je nový text. V ukážke sme na koniec vety pridali <b>Ukážka zmeny textu pre návod.</b></figcaption></figure>
+</div>
+<div class="kroky">
+  <figure class="krok siroky"><div class="obr"><img src="snimky/11p-nahlad-pocitac.png" alt=""></div>
+    <figcaption>V počítači vyzerá náhľad podobne. Tlačidlá majú rovnaké nápisy.</figcaption></figure>
+  <div class="box">
+    <h3>Dobré vedieť o náhľade</h3>
+    <p><b>Upraviť ďalej</b> vás vráti do formulára.</p>
+    <p><b>Zahodiť zmenu</b> rozpracovanú zmenu zruší. Web ostane, ako je.</p>
+    <p>Rozpracovaná zmena počká, kým ju nezverejníte alebo nezahodíte. Medzitým môžete upraviť aj niečo iné a zverejniť všetko naraz.</p>
+    <p>Ťuknutím na žltý pás <b>Nezverejnené</b> sa vždy vrátite do náhľadu.</p>
+  </div>
+</div>
+<p>Ak je text príliš krátky alebo príliš dlhý, správa to napíše jednou vetou. Text nikdy sama neoreže.</p>
+
+<h2 style="break-before: page"><span class="c">3</span>Zmeniť cenu</h2>
+<p class="uvod">Ceny sú v tabuľke na stránke akcie. V ukážke sme cenu cementu zmenili zo 4,42 € na 4,59 €. Je to len príklad pre návod.</p>
+<div class="kroky">
+  <figure class="krok"><div class="obr"><img src="snimky/21-akcie-cement.png" alt=""></div>
+    <figcaption><span class="c">1</span>Domov → <b>Akcie a ceny</b>. Ťuknite na akciu, v ukážke <b>Cement 325 R a 425 R</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/22-cena.png" alt=""></div>
+    <figcaption><span class="c">2</span>V časti <b>4. Ceny</b> prepíšte cenu. Píšte ju s DPH, napríklad 4,59 €/vrece. Ťuknite <b>Pozrieť náhľad</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/23-nahlad-cena.png" alt=""></div>
+    <figcaption><span class="c">3</span>Náhľad ukáže starú a novú cenu. Ak je stará cena aj v texte akcie, v štítku alebo v textoch pre Google, ťuknite <b>Nahradiť starú cenu novou všade</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/24-nahlad-nahradene.png" alt=""></div>
+    <figcaption><span class="c">4</span>Náhľad ukáže všetky miesta s novou cenou. Ťuknite <b>Zverejniť na webe</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/25-web-cena.png" alt=""></div>
+    <figcaption><span class="c">5</span>Na stránke akcie je nová cena. Nad tabuľkou je dátum, kedy ste ceny zadali.</figcaption></figure>
+</div>
+<div class="kroky">
+  <figure class="krok siroky"><div class="obr"><img src="snimky/22p-cena-pocitac.png" alt=""></div>
+    <figcaption>V počítači je tabuľka cien širšia. Postup je rovnaký.</figcaption></figure>
+  <div class="pozor">
+    <p><b>Cenu na fotke letáku a v letákoch PDF správa nezmení.</b> Náhľad vás na to upozorní. Ak je na nich stará cena, odfoťte nový leták alebo ho pri akcii odstráňte.</p>
+  </div>
+</div>
+
+<h2><span class="c">4</span>Pridať novú akciu</h2>
+<p class="uvod">V ukážke pridávame akciu <b>Ukážka: Porfix tvárnice</b> s cenou 12,34 €. Na vašom webe nie je.</p>
+<div class="kroky">
+  <figure class="krok"><div class="obr"><img src="snimky/20-akcie-zoznam.png" alt=""></div>
+    <figcaption><span class="c">1</span>Domov → <b>Akcie a ceny</b> → <b>+ Pridať akciu</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/31-nova-akcia.png" alt=""></div>
+    <figcaption><span class="c">2</span>Napíšte názov akcie, 2 až 7 slov. Ťuknite na štítok, napríklad <b>Akciová cena</b>. Iný štítok napíšte do poľa pod <b>Vlastný</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/31b-nova-akcia-text.png" alt=""></div>
+    <figcaption><span class="c">3</span>Napíšte, čo je v akcii a za akých podmienok. Ceny píšte s DPH.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/32-nova-akcia-letak.png" alt=""></div>
+    <figcaption><span class="c">4</span>Ťuknite na pole <b>Fotka letáku</b>. Telefón ponúkne odfotiť leták alebo vybrať fotku. Nižšie môžete pridať leták v PDF a fotku tovaru na kartu akcie. Obidve veci sú nepovinné.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/33-nova-akcia-ceny.png" alt=""></div>
+    <figcaption><span class="c">5</span>Ceny sú nepovinné. Napíšte výrobok a cenu. Ďalší riadok pridáte tlačidlom <b>+ Ďalší riadok</b>. Prázdne riadky sa vynechajú.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/34-nova-akcia-kde.png" alt=""></div>
+    <figcaption><span class="c">6</span>Ak má byť akcia aj na úvodnej stránke, zaškrtnite <b>Ukázať na úvode</b>. Nižšie vyberte fotku do hlavičky stránky alebo <b>Bez fotky</b>. Ťuknite <b>Pozrieť náhľad</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/35-nahlad-nova-akcia.png" alt=""></div>
+    <figcaption><span class="c">7</span>Náhľad ukáže novú akciu a jej novú stránku. Ťuknite <b>Zverejniť na webe</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/36-web-akcie.png" alt=""></div>
+    <figcaption><span class="c">8</span>Akcia je na stránke Akcie s fotkou letáku. Má aj vlastnú stránku.</figcaption></figure>
+  <div class="box">
+    <h3>Upraviť akciu</h3>
+    <p>V zozname akcií ťuknite na názov akcie. Prepíšte, čo treba, a ťuknite <b>Pozrieť náhľad</b>.</p>
+    <p>Na úvode je miesto pre 6 akcií. Keď zaškrtnete ďalšiu, náhľad napíše, ktorá akcia z úvodu ustúpi. Na stránke Akcie ostáva.</p>
+    <p>Šípky <b>↑ ↓</b> v zozname menia poradie akcií. Potom ťuknite na žltý pás <b>Nezverejnené</b> a zmenu zverejnite.</p>
+  </div>
+</div>
+
+<h2><span class="c">5</span>Platí do a skrytie akcie</h2>
+<p class="uvod">Dátum <b>Platí do</b> je pripomienka pre vás. Na webe sa neukazuje a akcia sa po ňom sama neskryje. Skryjete ju jedným tlačidlom.</p>
+<div class="kroky">
+  <figure class="krok"><div class="obr"><img src="snimky/37-plati-do.png" alt=""></div>
+    <figcaption><span class="c">1</span>Otvorte akciu a nižšie vyplňte <b>Platí do</b>. Ťuknite <b>Pozrieť náhľad</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/38-nahlad-plati-do.png" alt=""></div>
+    <figcaption><span class="c">2</span>Náhľad napíše <b>Stránky webu sa nezmenia</b>. Tlačidlo sa preto volá <b>Uložiť zmenu</b>. Ťuknite naň.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/39-domov-plati-do.png" alt=""></div>
+    <figcaption><span class="c">3</span>Keď dátum prejde, Domov vám akciu pripomenie. Ťuknite <b>Otvoriť a skryť</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/39b-akcie-platila.png" alt=""></div>
+    <figcaption><span class="c">4</span>Aj v zozname akcií je pri nej červené <b>platila do</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/40-skryt.png" alt=""></div>
+    <figcaption><span class="c">5</span>V akcii celkom dole ťuknite <b>Skryť akciu z webu</b>. Telefón sa opýta, či chcete pokračovať. Potvrďte to. V náhľade potom ťuknite <b>Zverejniť na webe</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/42-akcie-skryta.png" alt=""></div>
+    <figcaption><span class="c">6</span>Akcia zmizne zo zoznamu na webe, z úvodu aj z hľadania. V správe má značku <b>skrytá</b>.</figcaption></figure>
+  <div class="box">
+    <p>Stránka skrytej akcie ostane na webe s vetou, že akcia skončila. Kto ju má uloženú, nedostane chybu.</p>
+    <p>Skrytú akciu znova zobrazíte tlačidlom <b>Znova zobraziť akciu</b> celkom dole v akcii.</p>
+  </div>
+</div>
+
+<h2><span class="c">6</span>Otváracie hodiny, sviatok a dovolenka</h2>
+<p class="uvod">Bežné hodiny zmeníte hore na obrazovke. Sviatok, dovolenku alebo inventúru zadáte nižšie ako oznam. Bežné hodiny pritom nemeníte.</p>
+<div class="kroky">
+  <figure class="krok"><div class="obr"><img src="snimky/50-hodiny-hore.png" alt=""></div>
+    <figcaption><span class="c">1</span>Domov → <b>Otváracie hodiny a sviatky</b>. Hore vidíte, čo je teraz na webe.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/50-hodiny.png" alt=""></div>
+    <figcaption><span class="c">2</span>Pri dni zmeňte čas alebo zrušte <b>Otvorené</b>. V ukážke sobota do 11:00. Ťuknite <b>Pozrieť náhľad</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/51-nahlad-hodiny.png" alt=""></div>
+    <figcaption><span class="c">3</span>Náhľad ukáže hodiny pred a po. Vymenuje aj obrázky so starými hodinami, ktoré sa z webu skryjú. <b>Zverejniť na webe</b> zmení hodiny na všetkých stránkach naraz.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/52-zahodene.png" alt=""></div>
+    <figcaption><span class="c">4</span>V ukážke sme zmenu zrušili tlačidlom <b>Zahodiť zmenu</b>. Web ostal bez zmeny.</figcaption></figure>
+  <div class="pozor" style="grid-column: span 2">
+    <p><b>Hodiny priamo v obrázku.</b> Na troch obrázkoch sú dnešné hodiny napísané v obrázku: hodiny na stránke Kontakt, leták Prečo nakupovať u nás a tabuľa s adresou. Keď zmeníte bežné hodiny, tieto obrázky sa z webu skryjú, aby zákazníkov nemýlili.</p>
+    <p>Leták a tabuľu potom nahradíte novými vo Fotkách v galérii, kapitola 7. Obrázky na stránke Kontakt vymení ten, kto vám web spravuje. Keď zmenu hodín vrátite v Histórii, obrázky sa vrátia samy. Oznam o sviatku obrázky neskryje.</p>
+  </div>
+</div>
+<h3>Oznam: sviatok, dovolenka, inventúra</h3>
+<div class="kroky">
+  <figure class="krok"><div class="obr"><img src="snimky/53-oznam.png" alt=""></div>
+    <figcaption><span class="c">5</span>Na tej istej obrazovke nižšie zadajte <b>Od</b> a <b>Do</b>. Vyberte <b>Zatvorená</b> alebo iný čas. Napíšte názov, v ukážke Ukážka: Vianoce. Ťuknite <b>Pridať oznam a pozrieť náhľad</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/54-nahlad-oznam.png" alt=""></div>
+    <figcaption><span class="c">6</span>Náhľad hlási, že sa zmení veľa stránok, v ukážke 78. <b>To je v poriadku.</b> Oznam sa ukáže v päte všetkých stránok. Ťuknite <b>Zverejniť na webe</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/55-web-oznam.png" alt=""></div>
+    <figcaption><span class="c">7</span>Oznam je na Kontakte pri otváracích hodinách. Je aj na úvodnej stránke.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/55b-web-oznam-pata.png" alt=""></div>
+    <figcaption><span class="c">8</span>Oznam je aj v päte každej stránky.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/56-oznam-odstranit.png" alt=""></div>
+    <figcaption><span class="c">9</span>Po poslednom dni oznam z webu sám zmizne. Skôr ho odstránite tlačidlom <b>Odstrániť</b>.</figcaption></figure>
+</div>
+<p>Oznam o sviatku zadajte s predstihom. Zákazník, ktorý si web nedávno pozeral, uvidí oznam až vtedy, keď sa mu stránka znova načíta. Viac je v kapitole 13.</p>
+
+<h2><span class="c">7</span>Fotky, aj z telefónu</h2>
+<p class="uvod">Vo <b>Fotkách v galérii</b> sú fotky predajne na stránke Galéria, vaše letáky a bannery na stránke Akciový leták a logá a firemná grafika. Fotku môžete odfotiť priamo telefónom.</p>
+<div class="kroky">
+  <figure class="krok"><div class="obr"><img src="snimky/60-galeria-pridat.png" alt=""></div>
+    <figcaption><span class="c">1</span>Domov → <b>Fotky v galérii</b>. Pri albume ťuknite na pole <b>Pridať fotku</b> a odfoťte alebo vyberte fotku. Telefón ju sám zmenší a napíše <b>Fotka je pripravená</b>. Napíšte, čo je na fotke, a ťuknite <b>Pridať fotku a pozrieť náhľad</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/63-web-galeria.png" alt=""></div>
+    <figcaption><span class="c">2</span>V náhľade ťuknite <b>Zverejniť na webe</b>. Na stránke Galéria je potom nová fotka v albume prvá.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/64-fotka-uprava.png" alt=""></div>
+    <figcaption><span class="c">3</span>Úprava fotky: ťuknite na jej popis. Môžete zmeniť popis a ťuknúť <b>Uložiť popis</b>, fotku nahradiť inou, posunúť ju šípkami <b>↑ ↓</b> alebo ju <b>Skryť</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/61-heic.png" alt=""></div>
+    <figcaption><span class="c">4</span>Fotka z iPhonu: ak správa napíše, že fotka je vo formáte HEIC a prehliadač ju nevie pripraviť, nahrajte ju v správe priamo z iPhonu. Alebo si ju z iPhonu pošlite e-mailom, príde ako JPEG, a nahrajte tú.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/65-galeria-letaky.png" alt=""></div>
+    <figcaption><span class="c">5</span>Nižšie je album <b>Letáky a bannery</b> a ešte nižšie <b>Logo a firemná grafika</b>. Opravený leták nahrajte cez <b>Nahradiť inou fotkou</b>. Nepotrebný skryte.</figcaption></figure>
+</div>
+<p>Popis, nahradenie aj skrytie idú cez náhľad a <b>Zverejniť na webe</b>. Po šípkach <b>↑ ↓</b> ťuknite na žltý pás <b>Nezverejnené</b> a zmenu zverejnite. V albume predajne musí ostať aspoň jedna fotka. Popis je text pre Google a pre nevidiacich. Nápis v obrázku správa nezmení.</p>
+<div class="pozor">
+  <p><b>Obrázky s telefónom, e-mailom, adresou alebo hodinami.</b> Na niektorých obrázkoch sú tieto údaje priamo v obrázku: leták Prečo nakupovať u nás, leták so sortimentom, tabuľa s adresou, vizitka a zákaznícka karta. Taký obrázok je na webe len dovtedy, kým sú údaje v správe rovnaké ako na ňom. Po zmene údajov sa sám skryje a v správe pri ňom uvidíte <b>nie je na webe</b>. Keď nahráte nový obrázok so správnymi údajmi, bude na webe znova.</p>
+</div>
+
+<h2 style="break-before: page"><span class="c">8</span>Leták a cenník v PDF</h2>
+<p class="uvod">Letáky v PDF sú na stránke Akcie na stiahnutie. Zákazník ich otvorí ťuknutím. Pri poli na PDF správa napíše, aký veľký súbor prijme.</p>
+<div class="kroky">
+  <figure class="krok"><div class="obr"><img src="snimky/70-cennik.png" alt=""></div>
+    <figcaption><span class="c">1</span>Domov → <b>Cenník a letáky</b>. Hore je aktuálny cenník akcií a nahratie nového cenníka.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/71-letak.png" alt=""></div>
+    <figcaption><span class="c">2</span>Nižšie pri <b>Nový leták v PDF</b> vyberte súbor. Napíšte názov a dátum letáku. Ťuknite <b>Pridať leták a pozrieť náhľad</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/73-web-letak.png" alt=""></div>
+    <figcaption><span class="c">3</span>V náhľade ťuknite <b>Zverejniť na webe</b>. Leták je potom na stránke Akcie medzi letákmi.</figcaption></figure>
+  <div class="box" style="grid-column: span 3">
+    <h3>Nový cenník akcií</h3>
+    <p>Celý nový cenník akcií v PDF nahráte hore. Vyberte súbor a dátum cenníka a ťuknite <b>Pozrieť náhľad</b>.</p>
+    <p>Ak sa ceny zmenili, nechajte <b>Zatiaľ ich skryť</b>. Web nikdy neukáže staré ceny s dátumom nového cenníka. Ceny potom prepíšete pri jednotlivých akciách.</p>
+    <p>Starý leták odstránite tlačidlom <b>Odstrániť</b> pri jeho názve.</p>
+  </div>
+</div>
+<p class="pozor">Pozor, dve rôzne veci. Leták v PDF z tejto kapitoly je na stránke Akcie na stiahnutie. Obrázky vašich letákov a bannerov sú na stránke Akciový leták a meníte ich vo Fotkách v galérii, kapitola 7.</p>
+
+<h2><span class="c">9</span>Novinky</h2>
+<div class="kroky">
+  <figure class="krok"><div class="obr"><img src="snimky/80-novinky.png" alt=""></div>
+    <figcaption><span class="c">1</span>Domov → <b>Novinky</b> → <b>+ Pridať novinku</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/81-novinka-nova.png" alt=""></div>
+    <figcaption><span class="c">2</span>Napíšte názov, krátky popis a text. Nižšie pridáte fotky alebo PDF a zaškrtnete, či má byť novinka na úvodnej stránke. Potom <b>Pozrieť náhľad</b> a <b>Zverejniť na webe</b>.</figcaption></figure>
+  <div class="box">
+    <p>Pri staršej novinke zmeníte názov a popis, pridáte text a fotky alebo ju skryjete tlačidlom <b>Skryť novinku z webu</b>.</p>
+    <p>Na úvodnej stránke sú najviac 4 novinky.</p>
+  </div>
+</div>
+
+<h2><span class="c">10</span>Telefón a e-mail</h2>
+<div class="kroky">
+  <figure class="krok"><div class="obr"><img src="snimky/85-kontakt.png" alt=""></div>
+    <figcaption><span class="c">1</span>Domov → <b>Telefón a e-mail</b>. Prepíšte mobil, pevnú linku alebo e-mail a ťuknite <b>Pozrieť náhľad</b>. Potom <b>Zverejniť na webe</b>.</figcaption></figure>
+  <div class="box" style="grid-column: span 2">
+    <p>Údaj sa zmení na všetkých stránkach naraz, aj na tlačidlách Zavolať a v údajoch pre Google.</p>
+    <p>Obrázky, ktoré majú číslo alebo e-mail priamo v obrázku, sa po zmene z webu skryjú. Náhľad ich vymenuje. Vizitku, zákaznícku kartu, tabuľu s adresou a leták so sortimentom v Galérii nahradíte sami vo Fotkách v galérii. Obrázky na úvode, na Kontakte a v Službách vymení ten, kto vám web spravuje. Keď zmenu vrátite v Histórii, obrázky sa vrátia.</p>
+    <p>Adresu, IČO a názov firmy v správe nezmeníte.</p>
+  </div>
+</div>
+
+<h2><span class="c">11</span>Pomýlil som sa: História a Vrátiť</h2>
+<p class="uvod">Každé zverejnenie sa dá vrátiť. Aj vrátenie ide cez náhľad a na web sa dostane až po <b>Zverejniť na webe</b>.</p>
+<div class="kroky">
+  <figure class="krok"><div class="obr"><img src="snimky/90-historia.png" alt=""></div>
+    <figcaption><span class="c">1</span>Domov → <b>História a Vrátiť späť</b>. Pri každom zverejnení je dátum, čas, kto ho urobil a čo sa zmenilo. Pri zmene, ktorú chcete vrátiť, ťuknite <b>Vrátiť</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/91-nahlad-vratenie.png" alt=""></div>
+    <figcaption><span class="c">2</span>Náhľad ukáže, čo sa vráti. Ťuknite <b>Zverejniť na webe</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/92-hotovo-vratenie.png" alt=""></div>
+    <figcaption><span class="c">3</span>Hotovo, web je ako pred zmenou. Aj vrátenie je v Histórii, takže sa dá vrátiť.</figcaption></figure>
+  <figure class="krok siroky"><div class="obr"><img src="snimky/90p-historia-pocitac.png" alt=""></div>
+    <figcaption>História v počítači.</figcaption></figure>
+  <div class="pozor">
+    <p><b>Vrátiť pri staršej zmene</b> vráti web do stavu pred ňou. Vrátia sa teda aj všetky zmeny, ktoré ste urobili po nej. Náhľad vždy vymenuje všetko, čo sa zmení.</p>
+    <p>Nová akcia alebo novinka sa pri vrátení skryje. Jej stránka ostane na webe s vetou, že akcia skončila alebo že novinka už nie je v ponuke.</p>
+    <p>Ak práve čaká nezverejnená zmena, najprv ju zverejnite alebo zahoďte.</p>
+  </div>
+</div>
+
+<h2><span class="c">12</span>Odhlásenie, heslo a stratený telefón</h2>
+<div class="kroky">
+  <figure class="krok"><div class="obr"><img src="snimky/96-odhlasit.png" alt=""></div>
+    <figcaption><span class="c">1</span>Vpravo hore ťuknite <b>Odhlásiť</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/97-odhlaseny.png" alt=""></div>
+    <figcaption><span class="c">2</span>Správa napíše <b>Boli ste odhlásený.</b> Telefón sa tým aj zabudne. Nabudúce zadáte meno a heslo.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/95-nastavenia.png" alt=""></div>
+    <figcaption><span class="c">3</span>Domov → <b>Nastavenia</b>. Tu zmeníte heslo. Ostatné zariadenia sa potom odhlásia. Aj tento telefón sa nabudúce opýta heslo. Nižšie je zoznam zapamätaných telefónov a počítačov. Každý z nich odhlásite tlačidlom <b>Odhlásiť</b>.</figcaption></figure>
+</div>
+<p>Nové heslo musí mať aspoň 10 znakov. Dobré sú tri slová. Heslo nesmie obsahovať názov firmy ani slovo heslo.</p>
+<p class="pozor"><b>Stratil sa vám telefón?</b> Prihláste sa v počítači. V Nastaveniach odhláste stratený telefón a zmeňte heslo.</p>
+
+<h2><span class="c">13</span>Zmenu na webe nevidím</h2>
+<p class="uvod">Správa zapíše zmenu na web hneď po ťuknutí na <b>Zverejniť na webe</b>. Prehliadač si však stránky, ktoré ste nedávno otvorili, pamätá. Preto môže starú stránku ukazovať aj niekoľko dní.</p>
+<div class="ok">
+  <h3>Čo urobiť</h3>
+  <ul>
+    <li><b>V telefóne</b> stránku obnovte. V Chrome potiahnite stránku prstom dole alebo v ponuke ťuknite na krúžok so šípkou. V Safari ťuknite na krúžok so šípkou pri adrese.</li>
+    <li><b>V počítači</b> stlačte kláves <b>F5</b>.</li>
+    <li>Odkazy zo správy, napríklad <b>Otvoriť web</b> na Domove alebo <b>pozrieť</b> pri textoch, ukazujú vždy stránku so všetkými zmenami.</li>
+  </ul>
+</div>
+<p>Zákazník, ktorý otvára web prvýkrát alebo po dlhšom čase, uvidí zmenu hneď. Kto si web nedávno pozeral, môže starú stránku vidieť aj niekoľko dní, kým ju neobnoví alebo kým sa mu znova nenačíta. Správa to po každom zverejnení pripomenie jednou vetou. Dôležité zmeny, napríklad zatvorené cez sviatky, preto zadajte s predstihom.</p>
+
+<h2><span class="c">14</span>Dobré vedieť a na koho sa obrátiť</h2>
+<ul>
+  <li>Ak správa niečo nedovolí, napríklad príliš dlhý názov, napíše jednou vetou, čo upraviť. Text nikdy sama neoreže.</li>
+  <li>Keď medzitým niekto na inom telefóne alebo počítači niečo zmenil, správa vašu úpravu neuloží a napíše to. Nič sa neprepíše. To, čo ste zmenili, ostane vo formulári. Skontrolujte to a odošlite znova. Fotku alebo súbor vyberte znova.</li>
+  <li>Ak po ťuknutí na <b>Zverejniť na webe</b> príde chyba alebo biela stránka, otvorte správu znova. Správa web sama vráti do pôvodného stavu a napíše, čo sa stalo. Zmena ostane rozpracovaná a zverejníte ju znova.</li>
+  <li>Stručný postup ku všetkému je aj priamo v správe pod <b>Pomoc</b>.</li>
+  <li>Vzhľad webu, menu, katalóg a značky, adresu a IČO v správe nezmeníte.</li>
+</ul>
+<div class="box">
+  <h3>Na koho sa obrátiť</h3>
+  <p>Ak si neviete rady, zabudli ste heslo alebo správa hlási niečo, čomu nerozumiete, obráťte sa na toho, kto vám web spravuje. Pošlite mu fotku obrazovky. Heslo mu neposielajte.</p>
+</div>
+
+<script src="snimky/ramiky.js"></script>
+<script>
+// rámiky zo snimky/ramiky.js: [x, y, šírka, výška] v percentách snímky
+(function () {
+  var R = window.RAMIKY || {};
+  Array.prototype.forEach.call(document.querySelectorAll('.obr img'), function (img) {
+    var meno = img.getAttribute('src').replace(/^.*\//, '').replace(/\.png$/, '');
+    (R[meno] || []).forEach(function (r) {
+      var d = document.createElement('div');
+      d.className = 'ram';
+      d.style.left = r[0] + '%'; d.style.top = r[1] + '%'; d.style.width = r[2] + '%'; d.style.height = r[3] + '%';
+      img.parentNode.appendChild(d);
+    });
+  });
+})();
+</script>
+</body>
+</html>
