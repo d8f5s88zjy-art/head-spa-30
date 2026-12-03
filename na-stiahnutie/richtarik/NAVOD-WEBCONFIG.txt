@@ -1,0 +1,133 @@
+﻿NASTAVENIE SERVERA PRE WEB STAVEBNINY RICHTÁRIK
+===============================================
+
+Návod pre toho, kto nahrá súbor web.config na server programom
+FileZilla. Trvá to asi 10 minút.
+
+ČO TO ROBÍ
+==========
+
+Súbor web.config je nastavenie servera pre celý web. Po nahratí:
+
+Neexistujúca adresa ukáže stránku webu Stránka sa nenašla.
+
+Staré adresy pôvodného webu, ktoré končia na .aspx, otvoria novú
+stránku.
+
+Zákazník po zmene v správe uvidí novú stránku hneď.
+
+Fotky, PDF a písma si prehliadač pamätá dlhšie.
+
+Správa webu sa tým nemení.
+
+KEDY
+====
+
+  1. Najprv musí byť nahratá oprava správy podľa návodu na opravu
+     správy a kontrola v správe musí byť v poriadku. Až potom nahrajte
+     web.config.
+
+Súbor web.config stiahnite z odkazu, ktorý ste dostali. Ak sa v
+prehliadači ukáže ako text, stlačte Ctrl+S, na Macu Cmd+S, a uložte
+ho do počítača.
+
+PRED NAHRATÍM
+=============
+
+  2. Otvorte FileZillu a pripojte sa na server tak ako pri nahrávaní
+     webu.
+
+  3. V menu hore kliknite Prenos, potom Typ prenosu a potom Binárny. V
+     anglickej FileZille je to Transfer, Transfer type a Binary.
+
+  4. Vpravo je server. Otvorte tam priečinok, v ktorom je súbor
+     index.html a priečinok sprava. Do priečinka sprava nevchádzajte.
+
+  5. Pozrite sa, či v tomto priečinku vpravo už je súbor web.config.
+     Počíta sa aj meno s veľkými písmenami, napríklad Web.config.
+
+  ✘ Keď tam už je: Nič nenahrávajte a nič neprepisujte. Kliknite naň
+    pravým tlačidlom a vyberte Stiahnuť. V anglickej FileZille je to
+    Download. Stiahnutý súbor pošlite tomu, kto vám poslal tento návod.
+    Ďalej nepokračujte.
+
+NAHRATIE
+========
+
+  6. Vľavo je váš počítač. Otvorte priečinok, v ktorom je stiahnutý
+     súbor web.config. Meno musí byť presne web.config. Ak je vľavo
+     web.config.txt, kliknite naň pravým tlačidlom, vyberte Premenovať
+     a napíšte web.config. V anglickej FileZille je to Rename.
+
+  7. Súbor web.config chyťte myšou a pretiahnite ho doprava na voľné
+     miesto v zozname servera, k súboru index.html. Nepúšťajte ho na
+     priečinok sprava ani na iný priečinok.
+
+  !! POZOR: Ak sa FileZilla spýta, čo so súborom, ktorý už na serveri
+     je, nič neprepisujte. Okno odfoťte a kliknite Zrušiť. V anglickej
+     FileZille je to Cancel. Fotku pošlite tomu, kto vám poslal tento
+     návod. Ďalej nepokračujte.
+
+  8. Počkajte, kým je dole záložka Súbory vo fronte prázdna. Záložka
+     Zlyhané prenosy musí byť tiež prázdna.
+
+  9. Počkajte pol minúty.
+
+KONTROLA HNEĎ PO NAHRATÍ
+========================
+
+Kontrolu robte v novom súkromnom okne prehliadača. Tak sa stránka
+nenačíta z pamäte prehliadača, ale naozaj zo servera. Súkromné okno
+otvoríte klávesmi Ctrl+Shift+N, na Macu Cmd+Shift+N. Vo Firefoxe je
+to Ctrl+Shift+P, na Macu Cmd+Shift+P.
+
+Všetky adresy píšte do horného riadka súkromného okna.
+
+  10. V súkromnom okne otvorte www.stavebninyrichtarik.sk
+
+  ✔ Je to dobre, keď: Úvod webu vyzerá ako predtým.
+
+  11. Otvorte www.stavebninyrichtarik.sk/sluzby.html
+
+  ✔ Je to dobre, keď: Ukáže sa stránka Služby.
+
+  12. Otvorte www.stavebninyrichtarik.sk/sprava
+
+  ✔ Je to dobre, keď: Ukáže sa prihlásenie do správy alebo Domov
+    správy ako predtým. V správe nič nemeňte.
+
+  13. Otvorte www.stavebninyrichtarik.sk/katalog/neexistuje
+
+  ✔ Je to dobre, keď: Ukáže sa stránka webu Stránka sa nenašla s logom
+    a ponukou webu.
+
+  14. Otvorte www.stavebninyrichtarik.sk/sk/kontakt.aspx
+
+  ✔ Je to dobre, keď: Otvorí sa stránka Kontakt a adresa hore sa
+    zmení na kontakt.html.
+
+KEĎ NIEČO NEJDE
+===============
+
+  !! POZOR: Ak sa v ktoromkoľvek kroku 10 až 14 ukáže chyba s číslom
+     500, web.config hneď zmažte. Platí to aj pre HTTP Error 500.19 a
+     každú inú chybu s číslom 500. Rovnako ho hneď zmažte, ak krok 10,
+     11 alebo 12 nie je v poriadku, napríklad keď sa správa neotvorí.
+
+Ako web.config zmazať: Chybu rýchlo odfoťte. Potom vo FileZille
+vpravo, v priečinku so súborom index.html, kliknite pravým tlačidlom
+na web.config a vyberte Vymazať. V anglickej FileZille je to Delete.
+Web je potom ako predtým. Zatvorte súkromné okno, otvorte nové a
+pozrite sa, či web ide. Fotku chyby pošlite tomu, kto vám poslal
+tento návod.
+
+Ak sa v žiadnom kroku neukázala chyba s číslom 500 a kroky 10 až 12
+sú v poriadku, ale krok 13 alebo 14 nie, web.config nechajte na
+serveri. Web aj správa fungujú. Odfoťte, čo sa ukázalo, a fotku
+pošlite tomu, kto vám poslal tento návod.
+
+Na serveri nič iné nemažte. Nahrajte len súbor web.config, nič iné.
+
+Kontrolný súčet SHA256 súboru web.config:
+
+ae273200b9e318016d77c960c3fcea83c2c638e3c72923871f4a783068c20f23

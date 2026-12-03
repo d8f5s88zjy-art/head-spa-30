@@ -1339,6 +1339,31 @@ https://www.stavebninyrichtarik.sk/ (canonical, sitemap a og:image sú nastaven�
 5. Po nahratí: Google Search Console – odoslať `sitemap.xml`, skontrolovať niekoľko starých adries (301) a jednu
    neexistujúcu (404).
 
+## Koreňový web.config pre živý IIS (3. 12. 2026)
+`na-stiahnutie/richtarik/web.config` s návodom `NAVOD-WEBCONFIG.txt` je samostatný súbor do koreňa živého webu (IIS 10
+s PHP) vedľa `index.html`; v balíku ani v ZIPe nie je. Nahráva sa až po oprave správy a jej kontrole, len ak v koreni
+ešte žiadny `web.config` nie je (návod to kontroluje). Nahrádza pokus `nasadenie/web.config.txt` (ten má `<rewrite>`,
+ktorý bez modulu URL Rewrite dá 500.19 pre celý web).
+- **Robí:** vlastná stránka `404.html` (`httpErrors errorMode="Custom"`, `responseMode="File"` s cestou relatívnou ku
+  koreňu webu, stav ostáva 404); typy `.webmanifest`, `.webp`, `.avif` (pred každým `mimeMap` je `remove`); kéš:
+  stránky, JSON, CSS a JS `Cache-Control: no-cache` (prehliadač sa vždy spýta, ETag dá 304; `site.css` a `site.js`
+  nemajú `?v=`), `img/`, `pdf/`, `subory/` 30 dní, `img/s/`, `pdf/s/` (mená zo správy sú vždy nové) a písma 365 dní;
+  236 starých adries z `nasadenie/presmerovania.tsv` (83 `.aspx`, 153 `files/…`) cez `<location path="…">`
+  a `httpRedirect` 301 na cestu od koreňa (`exactDestination="true"`).
+- **Nerobí:** žiadne `rewrite`, `handlers`, `modules`, `urlCompression`, `requestFiltering`, `defaultDocument` ani
+  nastavenia PHP. Bez voliteľného modulu HTTP Redirection staré adresy len ostanú 404 (sekcia je v schéme IIS vždy).
+- **Správa:** `<location path="sprava">` jej vráti predvolené správanie (`errorMode="Detailed"`, ako živý server
+  ukazoval chyby; `clientCache NoControl`; bez typu `.webmanifest`). `sprava/web.config`, PHP, POST, nahrávanie
+  a limity sa nemenia; sondy kontroly servera (stav ≥ 400 pre `sprava/kostry`, 200 a typ pre `img/s` a `pdf/s`) platia ďalej.
+- **Overené bez IIS:** xmllint; každý element a atribút proti `IIS_schema.xml` (IIS 10); použité sekcie majú
+  v predvolenom `applicationHost.config` `overrideModeDefault="Allow"` a nepoužíva sa zamknutý atribút (`defaultPath`,
+  `allowAbsolutePathsWhenDelegated`, `isDocFooterFileName`); žiadny dvojitý kľúč ani s vnorenými `web.config`; každý
+  cieľ presmerovania existuje v kópii živého webu aj v repe; čistý ASCII, CRLF, 53 kB (predvolený limit IIS 250 kB).
+  **Na skutočnom IIS neoverené:** či hosting nezamkol sekcie prísnejšie než predvolene, či má HTTP Redirection
+  a ako hľadá relatívnu cestu `404.html` pri adrese v podpriečinku (návod to skúša adresou `/katalog/neexistuje`).
+- **Vrátenie:** súbor `web.config` v koreni webu zmazať, web je hneď ako predtým (prehliadače si 301 pamätajú, to
+  neškodí). Pri chybe 500 alebo nefunkčnej správe hneď po nahratí ho pomocník maže sám podľa návodu.
+
 ## HTTPS a presmerovania
 - Web počíta s adresou `https://www.stavebninyrichtarik.sk/` (`DOMENA` v `build.py`: canonical, og:url, og:image,
   sitemap, JSON-LD aj ciele presmerovaní). Pôvodný hosting (IIS 10) HTTPS k 19. 11. 2026 nemal; ostať, alebo prejsť
