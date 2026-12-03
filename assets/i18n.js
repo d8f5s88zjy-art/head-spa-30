@@ -173,7 +173,7 @@
   function load(code, cb) {
     if (code === 'sk') return cb(null);
     if (cache[code]) return cb(cache[code]);
-    fetch('assets/i18n/' + code + '.json', { cache: 'force-cache' })
+    fetch('assets/i18n/' + code + '.json', { cache: 'no-cache' })   /* overí, či sa preklad nezmenil (admin), pri zhode príde krátka odpoveď 304 */
       .then(function (r) { if (!r.ok) throw 0; return r.json(); })
       .then(function (map) { cache[code] = map; cb(map); })
       .catch(function () { cb(null); });   /* keď sa preklad nenačíta, zostane slovenčina */

@@ -824,10 +824,14 @@
       if (h && now >= h[0] && now < h[1]) { open = true; text = `${W.open} ${hm(h[1])}`; }
       else if (h && now < h[0]) text = `${W.soon} ${hm(h[0])}`;
       else {
-        let d = (wd + 1) % 7, n = 1; while (!HOURS[d]) { d = (d + 1) % 7; n++; }
-        const when = n === 1 ? W.tomorrow : W.days[d];
-        // deň, keď sme vôbec neotvorili, znie inak ako deň, ktorý sa práve skončil
-        text = `${h ? W.shut : W.none}, ${W.next} ${when} ${W.at ? W.at + ' ' : ''}${hm(HOURS[d][0])}`;
+        // n < 7: keď sú zatvorené všetky dni (napríklad dlhá dovolenka), cyklus sa musí skončiť, inak web zamrzne
+        let d = (wd + 1) % 7, n = 1; while (!HOURS[d] && n < 7) { d = (d + 1) % 7; n++; }
+        if (!HOURS[d]) text = h ? W.shut : W.none;
+        else {
+          const when = n === 1 ? W.tomorrow : W.days[d];
+          // deň, keď sme vôbec neotvorili, znie inak ako deň, ktorý sa práve skončil
+          text = `${h ? W.shut : W.none}, ${W.next} ${when} ${W.at ? W.at + ' ' : ''}${hm(HOURS[d][0])}`;
+        }
       }
       // v úvode sa pri zatvorenom salóne neukazuje „zatvorené“, ale to, čo platí vždy: online rezervácia
       els.forEach((el) => { const hero = !el.closest('.contact'); const t = !open && hero ? W.nonstop : text;
