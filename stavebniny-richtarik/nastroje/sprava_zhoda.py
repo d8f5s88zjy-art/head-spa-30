@@ -90,10 +90,12 @@ def velke_pismena(P):
 
 
 def asistent_varianty(D):
-    """Znalosti a okno asistenta po zmene hodín (R-1): Python aj PHP musia vyrobiť ten istý text z tých istých súborov."""
+    """Znalosti a okno asistenta po zmene hodín (R-1) a odpovede k novinkám (zmenená odpoveď o cene, skrytá novinka, nová
+    novinka v zozname noviniek): Python aj PHP musia vyrobiť ten istý text z tých istých súborov."""
     import copy
     from nastroje import vykreslenie as V
-    X = copy.deepcopy(D); X.pop('verzia', None)
+    K = json.load(open(os.path.join(ROOT, 'sprava', 'kostry', 'konstanty.json'), encoding='utf-8'))
+    X = copy.deepcopy(dict(D, k=K)); X.pop('verzia', None)
     X['firma']['hodiny'][-1]['do'] = '11:30'
     von = []
     for c in V.ASISTENT_OTAZKY + (V.ASISTENT_ZNALOSTI,) + V.ASISTENT_JS:
@@ -102,6 +104,17 @@ def asistent_varianty(D):
         t = open(f, encoding='utf-8').read()
         n = V.asistent_znalosti(X, t) if c.endswith('.md') else V.asistent_js(X, t) if c.endswith('.js') else V.asistent_otazky(X, t)
         von.append([c, t, n])
+    N = copy.deepcopy(dict(D, k=K)); N.pop('verzia', None)
+    for n in N['novinky']['novinky']:
+        if n['id'] == 'dekoracne-kamene': n['asistent'] = dict(n.get('asistent') or {'id': 'novinky-kamene'}, odpoved='Dekoračné kamene „biele“ & iné: 11,90 € za vrece, kôra od 7,90 €.')
+        if n['id'] in ('delap-ohybny-kamenny-obklad', 'ekostyren'): n['viditelna'] = False
+    N['novinky']['novinky'].insert(0, {'id': 'palety-eur', 'stranka': 'novinky/palety-eur.html', 'zdroj': 'sprava', 'viditelna': True, 'nazov': 'Palety EUR & „iné“', 'popis': 'Palety.',
+                                      'karta': {'druh': 'prazdna'}, 'seo': {'h1': 'Palety EUR', 'titulok': 'Palety EUR', 'popis': 'Palety.'}, 'bloky': []})
+    for c in V.ASISTENT_OTAZKY:
+        f = os.path.join(ROOT, c)
+        if not os.path.exists(f): continue
+        t = open(f, encoding='utf-8').read()
+        von.append([c, t, V.asistent_otazky(N, t), N])
     return [von, X]
 
 
@@ -182,6 +195,9 @@ def oblasti_varianty(D):
     cen['polozky'].append({'nazov': 'Kamenná kôra **10-20 cm** & „biela“', 'pozn': 'vrece 25 kg, cena s DPH', 'cena': 'od 7,40 €/m²'})
     cen['poznamka'] = 'Ceny s DPH, **platia do vypredania** & „kým trvá zásoba“.'
     kam['karta']['auto'] = True
+    kam['popis_uvod'] = 'Text na úvodnej stránke „kamene“ & kôra za 7,40 €.'   # 1b: text na úvode z vlastného poľa
+    bet = next(n for n in B['novinky']['novinky'] if n['id'] == 'betonove-vyrobky')
+    bet['karta'] = {'druh': 'cena', 'nad': 'Betónové „výrobky“', 'cena': 'od 12 €', 'pod': '', 'auto': False}   # ručná cena na karte, bez textu pod cenou
     next(n for n in B['novinky']['novinky'] if n['id'] == 'ekostyren')['viditelna'] = False
     nf = {'zdroj': 'sprava', 'velka': 'img/s/2026/11/foto-1a2b3c4d-1200.webp', 'src': 'img/s/2026/11/foto-1a2b3c4d-1200.webp', 'w': 1200, 'h': 900,
           'webp': [[600, 'img/s/2026/11/foto-1a2b3c4d-600.webp'], [1200, 'img/s/2026/11/foto-1a2b3c4d-1200.webp']], 'avif': [[600, 'img/s/2026/11/foto-1a2b3c4d-600.avif']],

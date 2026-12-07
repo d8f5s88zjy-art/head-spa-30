@@ -1883,6 +1883,14 @@ def kontrola_listy_paty():
     return not chyba
 
 
+# Všeobecná odpoveď asistenta „Čo máte nové v ponuke?“ (id novinky v assets/asistent-otazky.json) sa skladá zo zoznamu
+# viditeľných noviniek (vykreslenie.asistent_novinky): pôvodné novinky týmito slovami, nové novinky zo správy názvom.
+# Pri dnešných údajoch dajú presne doterajšiu odpoveď; skrytá novinka z nej zmizne.
+ASISTENT_NOVINKY = {'betonove-vyrobky': 'betónové výrobky', 'dekoracne-kamene': 'dekoračné kamene', 'delap-ohybny-kamenny-obklad': 'ohybný obklad Delap',
+                    'ekostyren': 'Ekostyrén', 'garaze-zahradne-domceky': 'garáže a záhradné domčeky', 'magic-floor-vynilova-podlaha': 'vinylové podlahy Magic Floor',
+                    'topstone-oprava-starych-chodnikov': 'kamenný koberec Bianka', 'vyrobky-z-plastu': 'výrobky z recyklovaného plastu'}
+
+
 def konstanty():
     """Konštanty pre vykreslenie oblastí (nastroje/vykreslenie.py aj sprava/jadro/Vykreslenie.php): doména, farba, titulky
     stránok s oblasťou meta, názvy stránok katalógu (odkazy „Tento tovar v katalógu“) a hotové fotky hlavičiek, z ktorých
@@ -1903,7 +1911,7 @@ def konstanty():
         sl = s.split('__')
         if sl[0] == 'katalog-roduktov' and len(sl) > 1: hladanie[c] = {'k': KAT[sl[1]][1], 'ponuka': PONUKA_UVOD.get(sl[1], '') if len(sl) == 2 else ''}
     return {'domena': DOMENA, 'og_img': OG_IMG[0], 'farba': FARBA, 'pripona': texty.PRIPONA, 'hladanie': hladanie, 'kontakt_obr': KONTAKT_OBR, 'grafika_udaje': GRAFIKA_UDAJE,
-            'grafika_pri': GRAFIKA_PRI, 'sluzby_obr': SLUZBY_OBR,
+            'grafika_pri': GRAFIKA_PRI, 'sluzby_obr': SLUZBY_OBR, 'asistent_novinky': ASISTENT_NOVINKY,
             'stranky': {p: texty.STRANKY[p]['t'] for p in sorted(META_OBLAST)}, 'nazvy': nazvy, 'hlavicky': hlavicky,
             'kat_hlavicka': kat_hlavicka, 'predvolena_hlavicka': HLAVICKA_FOTO['akcie/index.html']}
 
@@ -1981,7 +1989,7 @@ def asistent_zosulad():
         f = os.path.join(OUT, c)
         if not os.path.exists(f): continue
         t = open(f, encoding='utf-8').read()
-        n = V.asistent_znalosti(DATA, t) if c.endswith('.md') else V.asistent_js(DATA, t) if c.endswith('.js') else V.asistent_otazky(DATA, t)
+        n = V.asistent_znalosti(VD, t) if c.endswith('.md') else V.asistent_js(VD, t) if c.endswith('.js') else V.asistent_otazky(VD, t)
         if n != t:
             open(f, 'w', encoding='utf-8').write(n); zmenene.append(c)
     pozor = []

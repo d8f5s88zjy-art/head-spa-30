@@ -61,6 +61,65 @@ final class Rozdiel
         return $v;
     }
 
+    /** Obsah stránky novinky v blokoch, karta, texty pre Google, text na úvode a odpoveď chatu. */
+    private static function novinkaObsah(array $a, array $b, string $n): array
+    {
+        $v = [];
+        if (isset($a['bloky'], $b['bloky'])) {
+            $ba = self::podlaId($a['bloky']); $bb = self::podlaId($b['bloky']);
+            $nazov = fn(array $x) => Bloky::NAZVY[$x['typ'] ?? ''] ?? 'Blok';
+            $kratky = fn(array $x) => self::kratko(explode(' · ', Bloky::suhrn($x), 2)[1] ?? '', 50);
+            $poradie = 0;
+            foreach ($b['bloky'] as $x) {
+                if (($x['typ'] ?? '') === 'medzera') continue;
+                $poradie++;
+                $y = $ba[$x['id']] ?? null;
+                if (!$y) { $v[] = "Novinka $n: nový blok " . $nazov($x) . ' „' . $kratky($x) . '“'; continue; }
+                if (Pomocne::rovnake($x, $y)) continue;
+                if (($x['typ'] ?? '') === 'cennik' && ($y['typ'] ?? '') === 'cennik') { array_push($v, ...self::cennik($y, $x, $n)); continue; }
+                $v[] = "Novinka $n: zmenený blok $poradie (" . $nazov($x) . ' „' . $kratky($x) . '“)';
+            }
+            foreach ($a['bloky'] as $y) if (!isset($bb[$y['id']]) && ($y['typ'] ?? '') !== 'medzera') $v[] = "Novinka $n: odstránený blok " . $nazov($y) . ' „' . $kratky($y) . '“';
+            $spolocne = fn(array $bl, array $iny) => array_values(array_filter(array_column($bl, 'id'), fn($id) => isset($iny[$id])));
+            if ($spolocne($a['bloky'], $bb) !== $spolocne($b['bloky'], $ba)) $v[] = "Novinka $n: iné poradie obsahu stránky";
+        }
+        $ka = Vykreslenie::karta_novinky($a, $a['stranka']); $kb = Vykreslenie::karta_novinky($b, $b['stranka']);
+        if (!Pomocne::rovnake([$ka['foto'], $ka['dlazdica'], $ka['prazdna']], [$kb['foto'], $kb['dlazdica'], $kb['prazdna']])) {
+            if ($kb['dlazdica'] && $ka['dlazdica'] && $ka['dlazdica']['suma'] !== $kb['dlazdica']['suma']) $v[] = "Novinka $n: karta v zozname noviniek {$ka['dlazdica']['suma']} → {$kb['dlazdica']['suma']}";
+            else $v[] = "Novinka $n: karta v zozname noviniek (" . ($kb['foto'] ? 'fotka' : ($kb['dlazdica'] ? 'cena ' . $kb['dlazdica']['suma'] : 'bez obrázka')) . ')';
+        }
+        $seo = fn(array $x) => [$x['seo']['h1'] ?? '', $x['seo']['titulok'] ?? '', $x['seo']['popis'] ?? ''];
+        if ($seo($a) !== $seo($b) && $a['nazov'] === $b['nazov']) $v[] = "Novinka $n: nadpis a texty pre Google";
+        if (($a['popis_uvod'] ?? null) !== ($b['popis_uvod'] ?? null) && $a['popis'] === $b['popis'])
+            $v[] = "Novinka $n: text na úvodnej stránke " . (($b['popis_uvod'] ?? null) !== null ? '„' . self::kratko($b['popis_uvod']) . '“' : '(bude krátky popis)');
+        if (($a['asistent']['odpoved'] ?? null) !== ($b['asistent']['odpoved'] ?? null) && isset($b['asistent'])) $v[] = "Novinka $n: odpoveď chatu „" . self::kratko((string)$b['asistent']['odpoved']) . '“';
+        return $v;
+    }
+
+    /** Cenník novinky: zmenená cena, nový a odstránený riadok, nadpis a poznámka. */
+    private static function cennik(array $a, array $b, string $n): array
+    {
+        $v = []; $c = "Novinka $n – cenník";
+        $riadky = fn(array $x) => array_map(fn($r) => ['n' => Bloky::bezTucneho((string)($r['nazov'] ?? '')), 'p' => (string)($r['pozn'] ?? ''), 'c' => (string)($r['cena'] ?? '')], $x['polozky'] ?? []);
+        $ra = $riadky($a); $rb = $riadky($b);
+        $volne = array_keys($ra); $par = [];   // riadok po zmene => riadok pred zmenou (podľa názvu, potom podľa poradia)
+        foreach ($rb as $j => $r) foreach ($volne as $x => $i) if ($ra[$i]['n'] === $r['n']) { $par[$j] = $i; unset($volne[$x]); break; }
+        foreach ($rb as $j => $r) if (!isset($par[$j]) && in_array($j, $volne, true)) { $par[$j] = $j; $volne = array_values(array_diff($volne, [$j])); }
+        foreach ($rb as $j => $r) {
+            if (!isset($par[$j])) { $v[] = "$c: pribudol riadok {$r['n']} {$r['c']}"; continue; }
+            $s = $ra[$par[$j]];
+            if ($s['n'] !== $r['n']) $v[] = "$c: {$s['n']} → {$r['n']}";
+            if ($s['c'] !== $r['c']) $v[] = "$c: {$r['n']} {$s['c']} → {$r['c']}";
+            if ($s['p'] !== $r['p']) $v[] = "$c: {$r['n']} – text pod názvom „" . self::kratko($r['p'], 50) . '“';
+        }
+        foreach ($volne as $i) $v[] = "$c: odstránený riadok {$ra[$i]['n']} {$ra[$i]['c']}";
+        ksort($par); $pp = array_values($par); $zor = $pp; sort($zor);
+        if ($pp !== $zor) $v[] = "$c: iné poradie riadkov";
+        if (($a['nadpis'] ?? '') !== ($b['nadpis'] ?? '') || ($a['podnadpis'] ?? '') !== ($b['podnadpis'] ?? '')) $v[] = "$c: nadpis „" . self::kratko(trim(($b['nadpis'] ?? '') . ' ' . ($b['podnadpis'] ?? ''))) . '“';
+        if (($a['poznamka'] ?? '') !== ($b['poznamka'] ?? '')) $v[] = "$c: poznámka „" . self::kratko((string)($b['poznamka'] ?? ''), 60) . '“';
+        return $v;
+    }
+
     /** Vety o zmene z údajov $A (teraz na webe) na $B (koncept). */
     public static function vety(array $A, array $B): array
     {
@@ -124,6 +183,7 @@ final class Rozdiel
             if (count($a['fotky']) !== count($b['fotky'])) $v[] = "Novinka $n: fotiek " . count($a['fotky']) . ' → ' . count($b['fotky']);
             if (count($a['pdf']) !== count($b['pdf'])) $v[] = "Novinka $n: PDF " . count($a['pdf']) . ' → ' . count($b['pdf']);
             if (!empty($a['na_uvode']) !== !empty($b['na_uvode'])) $v[] = (!empty($b['na_uvode']) ? 'Na úvod: novinka ' : 'Z úvodu: novinka ') . $n;
+            array_push($v, ...self::novinkaObsah($a, $b, $n));
         }
         if (!Pomocne::rovnake($A['novinky']['kategorie'], $B['novinky']['kategorie'])) $v[] = 'Novinky v katalógu (kategórie)';
         // galéria

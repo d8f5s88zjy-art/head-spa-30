@@ -73,6 +73,40 @@ curl -s -b "$C3" -c "$C3" -o /dev/null -d "_t=$T3&a=kontakt&mobil=0911000000&pev
 Z0=$(zaloh); curl -s -L -b "$C3" -c "$C3" -o "$T/mig.html" -d "_t=$T3&a=migracia-znova" "$B/sprava/index.php"
 t "príprava starých stránok bez prihlásenia (s platným tokenom): prihlasovacia stránka, nič sa nespustí" "$(grep -q 'name="heslo"' "$T/mig.html" && [ "$(zaloh)" = "$Z0" ] && [ "$(schema)" = 2 ] && echo 1)"
 t "kontakt bez prihlásenia (s platným tokenom) nič nezmení" "$([ "$(sha256sum "$T/host/sprava-data/data/firma.json" | cut -c1-64)" = "$F0" ] && [ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
+echo "8c. obsah novinky v blokoch (bloky, stará cena v textoch)"
+for a in blok-ulozit blok-pridat blok-zmazat blok-vyssie blok-nizsie novinka-nahradit-cenu; do
+  t "$a bez tokenu → 403" "$([ "$(kod -b "$C" -d "a=$a&id=dekoracne-kamene&b=000000&typ=cennik" $B/sprava/index.php)" = 403 ] && echo 1)"
+  curl -s -L -b "$C3" -c "$C3" -o "$T/anon.html" -d "_t=$T3&a=$a&id=dekoracne-kamene&b=000000&typ=cennik&verzia=1&_cely=1" "$B/sprava/index.php"
+  t "$a bez prihlásenia (s platným tokenom): prihlasovacia stránka, nič sa neuloží" "$(grep -q 'name="heslo"' "$T/anon.html" && [ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
+done
+NOV=$(curl -s -b "$C" -c "$C" "$B/sprava/index.php?s=novinka&id=dekoracne-kamene")
+BK=$(echo "$NOV" | grep -o 's=blok&amp;id=dekoracne-kamene&amp;b=[0-9a-f]\{6\}' | head -1 | grep -o '[0-9a-f]\{6\}$')
+VK=$(curl -s -b "$C" -c "$C" "$B/sprava/index.php?s=blok&id=dekoracne-kamene&b=$BK" | grep -o 'name="verzia" value="[0-9]*"' | head -1 | grep -o '[0-9]*')
+T1=$(tok "$C" "?s=blok&id=dekoracne-kamene&b=$BK")
+blok() { curl -s -L -b "$C" -c "$C" -o "$T/blok.html" -d "_t=$T1&a=blok-ulozit&_cely=1" "$@" "$B/sprava/index.php"; }
+blok -d "id=dekoracne-kamene&b=zzzzzz&verzia=$VK" --data-urlencode 'poradie[]=r0' --data-urlencode 'r[r0][nazov]=Kameň' --data-urlencode 'r[r0][cena]=1 €'
+t "podsunuté id bloku odmietnuté, nič sa neuložilo" "$([ -n "$BK" ] && [ -n "$VK" ] && grep -q 'neexistuje' "$T/blok.html" && [ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
+blok -d "id=dekoracne-kamene&b=$BK&verzia=$VK" --data-urlencode 'poradie[]=../../x' --data-urlencode 'r[../../x][nazov]=Cudzí riadok' --data-urlencode 'r[../../x][cena]=1 €'
+t "kľúč riadka s cestou sa vynechá (cenník bez riadkov sa neuloží)" "$(grep -q 'aspoň jeden riadok' "$T/blok.html" && [ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
+blok -d "id=dekoracne-kamene&b=$BK&verzia=$VK" --data-urlencode 'poradie[]=r0' --data-urlencode 'r[r0][nazov]=Kameň <script>alert(1)</script>' --data-urlencode 'r[r0][cena]=1 €'
+t "značky v riadku cenníka odmietnuté vetou" "$(grep -q 'nepoužívajte znaky' "$T/blok.html" && [ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
+blok -d "id=dekoracne-kamene&b=$BK&verzia=$VK" --data-urlencode 'poradie[]=r0' --data-urlencode 'r[r0][nazov]=Kameň " onmouseover=alert(1) x="' --data-urlencode 'r[r0][pozn]=**tučné** & iné' --data-urlencode 'r[r0][cena]=1 €' --data-urlencode 'r[r0][src]=../../sprava-data/ucty.json'
+curl -s -b "$C" -c "$C" -o /dev/null "$B/sprava/index.php?s=nahlad"
+curl -s -b "$C" -o "$T/nahlad-k.html" "$B/sprava/index.php?s=stranka&p=novinky/dekoracne-kamene.html"
+t "úvodzovky v texte bloku escapované, ** ako <strong>, & ako &amp;" "$(grep -q 'Kameň &quot; onmouseover=alert(1) x=&quot;' "$T/nahlad-k.html" && ! grep -q '" onmouseover' "$T/nahlad-k.html" && grep -q '<strong>tučné</strong> &amp; iné' "$T/nahlad-k.html" && echo 1)"
+t "pole src vo formulári cenníka sa do údajov nedostane" "$([ -f "$T/host/sprava-data/koncept/navrh.json" ] && ! grep -q 'ucty.json' "$T/host/sprava-data/koncept/navrh.json" && echo 1)"
+T1=$(tok "$C" '?s=nahlad'); curl -s -b "$C" -c "$C" -o /dev/null -d "_t=$T1&a=zahodit" "$B/sprava/index.php"
+NOVG=$(curl -s -b "$C" -c "$C" "$B/sprava/index.php?s=novinka&id=garaze-zahradne-domceky")
+BF=$(echo "$NOVG" | grep -o 'b=[0-9a-f]\{6\}"><b>Fotky</b>' | head -1 | grep -o '[0-9a-f]\{6\}')
+VG=$(curl -s -b "$C" -c "$C" "$B/sprava/index.php?s=blok&id=garaze-zahradne-domceky&b=$BF" | grep -o 'name="verzia" value="[0-9]*"' | head -1 | grep -o '[0-9]*')
+SRC0=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); n=[x for x in d["novinky"] if x["id"]=="garaze-zahradne-domceky"][0]; print([b for b in n["bloky"] if b["typ"]=="fotky"][0]["fotky"][0]["src"])' "$T/host/sprava-data/data/novinky.json")
+T1=$(tok "$C" "?s=blok&id=garaze-zahradne-domceky&b=$BF")
+curl -s -L -b "$C" -c "$C" -o "$T/blok.html" -d "_t=$T1&a=blok-ulozit&_cely=1&id=garaze-zahradne-domceky&b=$BF&verzia=$VG" --data-urlencode 'poradie[]=r0' --data-urlencode 'f[r0][popis]=Nový popis' \
+  --data-urlencode 'f[r0][src]=../../sprava-data/ucty.json' --data-urlencode 'f[r0][velka]=index.php' --data-urlencode 'f[r0][subor]=../index.php' --data-urlencode 'f[r0][zdroj]=sprava' "$B/sprava/index.php"
+SRC1=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["data"]; n=[x for x in d["novinky"]["novinky"] if x["id"]=="garaze-zahradne-domceky"][0]; f=[b for b in n["bloky"] if b["typ"]=="fotky"][0]["fotky"][0]; print(f["src"], f.get("zdroj","-"), f.get("popis",""))' "$T/host/sprava-data/koncept/navrh.json" 2>/dev/null)
+t "fotky: cesty a zdroj z formulára sa ignorujú, uloží sa len popis" "$([ -n "$BF" ] && [ "$SRC1" = "$SRC0 - Nový popis" ] && ! grep -q 'ucty.json\|index.php' "$T/host/sprava-data/koncept/navrh.json" && echo 1)" "$SRC1"
+T1=$(tok "$C" '?s=nahlad'); curl -s -b "$C" -c "$C" -o /dev/null -d "_t=$T1&a=zahodit" "$B/sprava/index.php"
+t "po skúškach nič rozpracované" "$([ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
 echo "12. prechod cestou v náhľade"
 for p in '../../sprava-data/ucty.json' '%2e%2e%2fsprava-data%2fucty.json' '/etc/passwd' 'kontakt.html%00.html' '../index.php'; do
   t "náhľad p=$p → 404" "$([ "$(kod -b "$C" "$B/sprava/index.php?s=stranka&p=$p")" = 404 ] && echo 1)"

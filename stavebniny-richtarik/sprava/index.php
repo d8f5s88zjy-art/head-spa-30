@@ -68,8 +68,9 @@ $post = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
 // požiadavka väčšia, než server prijme: PHP ju zahodí celú, chýba teda aj kontrolné pole formulára. Nič sa nevykonalo;
 // majiteľ dostane vetu o veľkosti súborov na obrazovke, z ktorej odosielal – nie „Formulár vypršal“, ktorý by skúšal dookola
 if ($post && Prostredie::privelkaPoziadavka()) {
-    $id = $_GET['id'] ?? null;
-    Ui::presmeruj($s, is_string($id) && preg_match('/^[a-z0-9-]{1,80}$/', $id) ? ['id' => $id] : [], Prostredie::vetaPrivelke(), 'chyba');
+    $q = [];
+    foreach (['id' => '/^[a-z0-9-]{1,80}$/', 'b' => '/^([a-f0-9]{6}|nova)$/', 'typ' => '/^[a-z]{1,12}$/'] as $k => $vz) if (is_string($_GET[$k] ?? null) && preg_match($vz, $_GET[$k])) $q[$k] = $_GET[$k];
+    Ui::presmeruj($s, $q, Prostredie::vetaPrivelke(), 'chyba');
 }
 if ($post && !Pristup::overPost()) { http_response_code(403); Ui::chyba('Formulár vypršal. Otvorte stránku znova a skúste to ešte raz.', 403); }
 
@@ -95,6 +96,8 @@ if ($post) {
         case 'vynimka-pridat': case 'vynimka-zmazat': akcia_vynimka($a);
         case 'novinka': akcia_novinka();
         case 'novinka-skryt': case 'novinka-zobrazit': case 'novinka-vyssie': case 'novinka-nizsie': akcia_novinky_zoznam($a);
+        case 'blok-ulozit': case 'blok-pridat': case 'blok-zmazat': case 'blok-vyssie': case 'blok-nizsie': akcia_blok($a);
+        case 'novinka-nahradit-cenu': akcia_novinka_nahradit_cenu();
         case 'galeria-pridat': case 'galeria-nahradit': case 'galeria-popis': case 'galeria-skryt': case 'galeria-zobrazit': case 'galeria-vyssie': case 'galeria-nizsie': akcia_galeria($a);
         case 'texty': akcia_texty();
         case 'kontakt': akcia_kontakt();
@@ -118,6 +121,7 @@ switch ($s) {
     case 'hodiny': obrazovka_hodiny();
     case 'novinky': obrazovka_novinky();
     case 'novinka': obrazovka_novinka();
+    case 'blok': obrazovka_blok();
     case 'galeria': obrazovka_galeria();
     case 'texty': obrazovka_texty();
     case 'kontakt': obrazovka_kontakt();

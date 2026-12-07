@@ -548,11 +548,34 @@ def odpoved_casy(D, a):
     return a
 
 
+NOVINKA_CHAT_SKRYTA = 'Táto novinka už nie je v ponuke. Aktuálne novinky: '
+
+
+def asistent_novinky(D):
+    """Odpovede asistenta k novinkám (to isté ako Vykreslenie::asistent_novinky): odpoveď na otázku o cene novinky
+    (asistent.id → asistent.odpoved, pri skrytej novinke veta, že už nie je v ponuke) a všeobecná odpoveď „novinky“ zo
+    zoznamu viditeľných noviniek (pôvodné novinky slovami z konštánt asistent_novinky, nové názvom)."""
+    k = D.get('k') or {}
+    url = k.get('domena', '') + 'novinky/index.html'
+    odp = {}
+    for n in D['novinky']['novinky']:
+        a = n.get('asistent')
+        if isinstance(a, dict) and isinstance(a.get('id'), str) and isinstance(a.get('odpoved'), str):
+            odp[a['id']] = a['odpoved'] if n['viditelna'] else NOVINKA_CHAT_SKRYTA + url
+    frazy = k.get('asistent_novinky')
+    if isinstance(frazy, dict) and 'domena' in k:
+        m = [str(frazy.get(n['id'], n['nazov'])) for n in novinky_viditelne(D)]
+        odp['novinky'] = ('Novinky: ' + (m[0] if len(m) == 1 else ', '.join(m[:-1]) + ' a ' + m[-1]) + '. Viac: ' + url) if m else 'Aktuálne novinky nájdete na stránke ' + url
+    return odp
+
+
 def asistent_otazky(D, text):
     z = json.loads(text)
     odp = {i: a for i, t, q, a in caste_odpovede(D)}
+    nov = asistent_novinky(D)
     for o in z.get('otazky', []):
         if o.get('id') in odp: o['a'] = odp[o['id']]
+        elif o.get('id') in nov: o['a'] = nov[o['id']]
         elif isinstance(o.get('a'), str): o['a'] = odpoved_casy(D, o['a'])
     return json.dumps(z, ensure_ascii=False, indent=1) + ('\n' if text.endswith('\n') else '')
 

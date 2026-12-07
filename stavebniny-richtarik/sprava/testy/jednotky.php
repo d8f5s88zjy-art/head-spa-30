@@ -1513,5 +1513,262 @@ $tz = (string)file_get_contents($wM($pz));
 t('živý súbor sa pripravil: mimo dvoch značiek je každý bajt rovnaký, obsah s CRLF ostal', substr_count($tz, $ZN[0]) === 1 && substr_count($tz, $ZN[1]) === 1 && $bezZn($tz) === $fixS && $obal($tz) && str_contains($tz, "</div><!--/s:novinka-obsah--><!--s:novinka-doplnok-->")
   && substr_count($tz, "\r\n") === substr_count($tz, "\n") && !in_array($pz, Zmena::stavWebu()['rozdielne'], true) && in_array($pz, Migracia::stav()['migracia']['kroky']['novinky-obsah']['ok'] ?? [], true));
 
+echo "Úpravy obsahu novinky v blokoch (obrazovka bloku, Obsah::blok, karta, texty pre Google, stará cena, chat)\n";
+// web je po príprave (časť L); úpravy idú cez Obsah:: tak, ako ich pošle obrazovka bloku (sprava/obrazovky/bloky.php)
+require_once "$WEB/sprava/obrazovky/bloky.php";
+if (Zmena::koncept()) Zmena::zahodKoncept();
+Ulozisko::$zlyhajPri = 0;
+$NB = "\u{a0}";
+$nb = fn(string $x) => str_replace("\u{a0}", ' ', $x);
+$kid = 'dekoracne-kamene'; $pk = "novinky/$kid.html";
+// formulár cenníka, ako ho pošle obrazovka (uložené riadky r0…, prázdny nový riadok n0); $zmen(&$post) ho upraví
+$formC = function (array $n, ?callable $zmen = null): array {
+    $b = $n['bloky'][0];
+    $p = ['verzia' => (string)$n['verzia'], 'nadpis' => $b['nadpis'] ?? '', 'podnadpis' => $b['podnadpis'] ?? '', 'poznamka' => $b['poznamka'] ?? '', 'poradie' => [], 'r' => [], '_cely' => '1'];
+    foreach ($b['polozky'] as $i => $r) { $p['poradie'][] = "r$i"; $p['r']["r$i"] = ['nazov' => $r['nazov'], 'pozn' => $r['pozn'], 'cena' => $r['cena']]; }
+    $p['poradie'][] = 'n0'; $p['r']['n0'] = ['nazov' => '', 'pozn' => '', 'cena' => ''];
+    if ($zmen) $zmen($p);
+    return $p;
+};
+$nD = function (array $D, string $id): array { foreach ($D['novinky']['novinky'] as $n) if ($n['id'] === $id) return $n; throw new RuntimeException("novinka $id"); };
+// odpoveď chatu o cene (príprava ju skopíruje z assets/asistent-otazky.json, ak je asistent na webe; v balíku nie je)
+$X = Zmena::zive();
+foreach ($X['novinky']['novinky'] as &$x) if ($x['id'] === $kid) $x['asistent'] = ['id' => 'novinky-kamene', 'odpoved' => 'Dekoračné kamene sú vo vreciach 25 kg, ceny s DPH: kamenná kôra od 8,95 € za vrece, mramorový okruhliak biely 11,20 €.'];
+unset($x);
+[$e] = $zverejniM($X, 'Odpoveď chatu');
+$D = Zmena::zive(); $kn = $nD($D, $kid); $bidK = $kn['bloky'][0]['id'];
+$stranaK = (string)file_get_contents($wM($pk));
+// 1. nezmenený formulár: blok do bajtu rovnaký (typografia len na zmenené polia, nezlomiteľné medzery ostávajú)
+[$X, $e, , $blok] = Obsah::blok($D, $kid, $bidK, $formC($kn), []);
+t('blok: nezmenený formulár cenníka uloží blok do bajtu rovnaký (aj nezlomiteľné medzery)', $e === null && $blok === $kn['bloky'][0] && json_encode($nD($X, $kid)['bloky']) === json_encode($kn['bloky']), (string)$e);
+// 2. 11,20 → 11,90 v oboch riadkoch M16: náhľad hlási len stránku novinky (a index hľadania, mapu webu)
+$f = $formC($kn, function (&$p) { $p['r']['r0']['cena'] = '11,90'; $p['r']['r1']['cena'] = '11,90 €'; });
+[$X, $e, , $blok] = Obsah::blok($D, $kid, $bidK, $f, []);
+$r0 = $blok['polozky'] ?? [];
+t('blok: zmenená cena dostane tvar webu (11,90 € s nezlomiteľnou medzerou), ostatné riadky do bajtu', $e === null && $r0[0]['cena'] === "11,90{$NB}€" && $r0[1]['cena'] === "11,90{$NB}€" && $r0[2] === $kn['bloky'][0]['polozky'][2] && $r0[0]['nazov'] === $kn['bloky'][0]['polozky'][0]['nazov'] && $nD($X, $kid)['verzia'] === $kn['verzia'] + 1, (string)$e);
+$vety = Rozdiel::vety($D, $X);
+t('blok: Čo sa zmení – „cenník: M16 … 11,20 € → 11,90 €“', (bool)preg_grep('/^Novinka „Dekoračné kamene“ – cenník: M16 Mramor okruhliak 2-4 cm, biely 11,20 € → 11,90 €$/u', array_map($nb, $vety)), implode(' | ', $vety));
+$sc = Obsah::stareCeny($D, $X);
+$sk = array_values(array_filter($sc['ceny'], fn($x) => $x['id'] === $kid && $x['stara'] === '11,20'));
+t('stará cena: 11,20 € ostala v popise pre Google a v odpovedi chatu, nová je 11,90', count($sk) === 1 && $sk[0]['nova'] === '11,90' && $sk[0]['kde'] === ['Popis pre Google', 'Odpoveď chatu'], json_encode($sc, JSON_UNESCAPED_UNICODE));
+// znalosti chatu na serveri (súbor mimo údajov správy): len na vedomie
+@mkdir(Nastavenie::w('asistent/znalosti'), 0755, true);
+file_put_contents(Nastavenie::w(Vykreslenie::ASISTENT_ZNALOSTI), "## Novinky v ponuke\n- Dekoračné kamene vo vreciach 25 kg: mramorový okruhliak biely 11,20 €.\n- Iné 11,20 € bez názvu.\n");
+$sc2 = Obsah::stareCeny($D, $X);
+unlink(Nastavenie::w(Vykreslenie::ASISTENT_ZNALOSTI)); @rmdir(Nastavenie::w('asistent/znalosti')); @rmdir(Nastavenie::w('asistent'));
+t('stará cena: znalosti chatu na serveri sú len na vedomie', ($sc2['subory'][Vykreslenie::ASISTENT_ZNALOSTI] ?? null) === ['11,20'] && $sc['subory'] === []);
+[$Y, $e, $kolko] = Obsah::nahradCenyNovinky($D, $X, $kid);
+$ky = $nD($Y, $kid);
+t('Nahradiť starú cenu aj tam: popis pre Google a odpoveď chatu majú 11,90 €, nič iné sa nezmenilo', $e === null && $kolko === 1 && str_contains($ky['seo']['popis'], 'okruhliak za 11,90 €') && !str_contains($ky['seo']['popis'], '11,20')
+  && str_contains($ky['asistent']['odpoved'], 'biely 11,90 €') && $ky['popis'] === $kn['popis'] && $ky['seo']['h1'] === $kn['seo']['h1'] && Obsah::stareCeny($D, $Y)['ceny'] === [], (string)$e);
+[$e, $r] = $zverejniM($Y, 'Novinka: Dekoračné kamene');
+$zm = $r['zmenene'];
+t('náhľad: zmení sa len stránka novinky (a index hľadania, mapa webu)', $e === null && !$r['chyby'] && in_array($pk, $zm, true) && !array_diff($zm, [$pk, 'assets/index.json', 'sitemap.xml']), json_encode([$e, $zm, $r['chyby']], JSON_UNESCAPED_UNICODE));
+$stranaK2 = (string)file_get_contents($wM($pk));
+t('po zverejnení: nová cena na stránke (cenník aj popis pre Google), zvyšok stránky bez zmeny', substr_count($stranaK2, "<strong>11,90{$NB}€</strong>") === 2 && str_replace('11,90', '11,20', $stranaK2) === $stranaK && !Zmena::stavWebu()['rozdielne'], (string)substr_count($stranaK2, '11,90'));
+$uvod = (string)file_get_contents($wM('index.html'));
+t('karta s najnižšou cenou ostala „od 8,95 €“ (najnižšia cena sa nezmenila)', str_contains($nb($uvod), '<b>od 8,95 €</b>'));
+// 3. najnižšia cena 8,95 → 9,40: karta na úvode a v Novinkách ukáže novú cenu
+$kn = $novM($kid);
+[$X, $e] = Obsah::blok(Zmena::zive(), $kid, $bidK, $formC($kn, function (&$p) { $p['r']['r3']['cena'] = '9,40'; $p['r']['r4']['cena'] = '9,40 €'; }), []);
+$vety = array_map($nb, Rozdiel::vety(Zmena::zive(), $X));
+t('karta: Čo sa zmení hovorí aj o karte „od 8,95 € → od 9,40 €“', $e === null && in_array('Novinka „Dekoračné kamene“: karta v zozname noviniek od 8,95 € → od 9,40 €', $vety, true), implode(' | ', $vety));
+[$e, $r] = $zverejniM($X, 'Novinka: Dekoračné kamene');
+t('karta: po zverejnení úvod aj Novinky ukážu „od 9,40 €“', $e === null && str_contains($nb((string)file_get_contents($wM('index.html'))), '<b>od 9,40 €</b>') && str_contains($nb((string)file_get_contents($wM('novinky/index.html'))), '<b>od 9,40 €</b>')
+  && in_array('index.html', $r['zmenene'], true), json_encode([$e, $r['chyby']], JSON_UNESCAPED_UNICODE));
+// 4. pridať, odstrániť a posunúť riadky
+$kn = $novM($kid);
+$f = $formC($kn, function (&$p) { $p['poradie'] = ['r1', 'r0', 'r2', 'r3', 'r4', 'n0']; $p['r']['r3']['zmazat'] = '1'; $p['r']['n0'] = ['nazov' => 'Kamenná kôra 10-20 cm', 'pozn' => 'vrece 25 kg, cena s DPH', 'cena' => 'od 9,40 €/vrece']; });
+[$X, $e, , $blok] = Obsah::blok(Zmena::zive(), $kid, $bidK, $f, []);
+$mena = array_map(fn($r) => $nb($r['nazov']), $blok['polozky'] ?? []);
+t('riadky: nový riadok na konci, odstránený chýba, prvé dva vymenené', $e === null && $mena === ['M16 Mramor okruhliak 4-6 cm, biely', 'M16 Mramor okruhliak 2-4 cm, biely', 'Nero Ebono okruhliak 3-5 cm, čierny', 'Kamenná kôra 3-10 cm', 'Kamenná kôra 10-20 cm']
+  && $blok['polozky'][4] === ['nazov' => "Kamenná kôra 10-20{$NB}cm", 'pozn' => "vrece 25{$NB}kg, cena s DPH", 'cena' => "od 9,40{$NB}€/vrece"], json_encode([$e, $mena], JSON_UNESCAPED_UNICODE));
+$vety = array_map($nb, Rozdiel::vety(Zmena::zive(), $X));
+t('riadky: Čo sa zmení – pribudol, odstránený, iné poradie', in_array('Novinka „Dekoračné kamene“ – cenník: pribudol riadok Kamenná kôra 10-20 cm od 9,40 €/vrece', $vety, true)
+  && in_array('Novinka „Dekoračné kamene“ – cenník: odstránený riadok Kamenná kôra 1-3 cm 9,40 €', $vety, true) && in_array('Novinka „Dekoračné kamene“ – cenník: iné poradie riadkov', $vety, true), implode(' | ', $vety));
+// 5. zlé vstupy
+$zlyVstup = fn(callable $zm) => Obsah::blok(Zmena::zive(), $kid, $bidK, $formC($novM($kid), $zm), [])[1];
+$e1 = $zlyVstup(function (&$p) { $p['r']['r0']['cena'] = '12abc'; });
+$e2 = $zlyVstup(function (&$p) { $p['r']['r0']['nazov'] = 'Kameň <script>alert(1)</script>'; });
+$e3 = $zlyVstup(function (&$p) { $p['poznamka'] = 'Poznámka {{x}}'; });
+$e4 = $zlyVstup(function (&$p) { $p['r']['r0']['nazov'] = 'Kameň **biely'; });
+$e5 = $zlyVstup(function (&$p) { foreach ($p['r'] as &$x) $x['zmazat'] = '1'; });
+t('zlé vstupy: cena, značky, {{ }}, nespárované **, prázdny cenník – veta pre majiteľa', str_contains((string)$e1, Bloky::VETA_CENA) && str_contains((string)$e2, 'nepoužívajte znaky') && str_contains((string)$e3, 'nepoužívajte znaky')
+  && str_contains((string)$e4, 'dvoma pármi hviezdičiek') && str_contains((string)$e5, 'aspoň jeden riadok'), json_encode([$e1, $e2, $e3, $e4, $e5], JSON_UNESCAPED_UNICODE));
+[$X, $e, , $blok] = Obsah::blok(Zmena::zive(), $kid, $bidK, $formC($novM($kid), function (&$p) { $p['r']['r0']['nazov'] = 'M16 **biely** & „mramor“'; }), []);
+$html = Vykreslenie::bloky_html([$blok], $pk);
+t('**tučné** sa vykreslí ako <strong>, & a úvodzovky escapované', $e === null && str_contains($html, '<b>M16 <strong>biely</strong> &amp; „mramor“</b>'), substr($html, 0, 300));
+t('ceny v rozšírenom tvare: od, rozpätie, %, zátvorka, na dopyt; všetky ceny akcií bez zmeny', Bloky::cena('od 8,95 €/m2') === 'od 8,95 €/m2' && Bloky::cena('9,22-12,36 €/m²') === '9,22 – 12,36 €/m²' && Bloky::cena('20%') === '20 %'
+  && Bloky::cena('8,95 € (25 kg)') === '8,95 € (25 kg)' && Bloky::cena('na dopyt') === 'na dopyt' && Bloky::cena('4.42') === '4,42 €' && Bloky::cena('12abc') === null && Bloky::cena('4 €<b>') === null
+  && !array_filter($ceny, fn($c) => Bloky::cena($c) !== $c));
+// 6. podsunuté id bloku, cesta v kľúči riadka, src a subor vo formulári, medzera
+$Dz = Zmena::zive(); $gid = 'garaze-zahradne-domceky'; $gn = $nD($Dz, $gid);
+$e1 = Obsah::blok($Dz, $kid, 'zzzzzz', $formC($novM($kid)), [])[1];
+$e2 = Obsah::blok($Dz, $gid, $gn['bloky'][1]['id'], ['verzia' => $gn['verzia']], [])[1];
+[$X, $e3, , $blok] = Obsah::blok($Dz, $kid, $bidK, $formC($novM($kid), function (&$p) { $p['poradie'][] = '../../x'; $p['r']['../../x'] = ['nazov' => 'Cudzí', 'pozn' => '', 'cena' => '1 €']; }), []);
+$fb = null; foreach ($gn['bloky'] as $b) if ($b['typ'] === 'fotky') { $fb = $b; break; }
+$fp = ['verzia' => $gn['verzia'], 'poradie' => ['r0'], 'f' => ['r0' => ['popis' => 'Nový popis', 'src' => 'img/x.webp', 'w' => '1', 'subor' => 'pdf/x.pdf', 'lupa' => 'span']]];
+[$X, $e4, , $blokF] = Obsah::blok($Dz, $gid, $fb['id'], $fp, []);
+t('podsunuté: neexistujúci blok a medzera odmietnuté, kľúč riadka s cestou vynechaný', str_contains((string)$e1, 'Blok neexistuje') && str_contains((string)$e2, 'Blok neexistuje') && $e3 === null && count($blok['polozky']) === count($novM($kid)['bloky'][0]['polozky']));
+t('podsunuté: src, rozmery, subor a lupa z formulára sa ignorujú (len popis), neposlané fotky ostanú', $e4 === null && $blokF['fotky'][0]['src'] === $fb['fotky'][0]['src'] && $blokF['fotky'][0]['w'] === $fb['fotky'][0]['w'] && $blokF['fotky'][0]['lupa'] === $fb['fotky'][0]['lupa']
+  && $blokF['fotky'][0]['popis'] === 'Nový popis' && count($blokF['fotky']) === count($fb['fotky']) && array_slice($blokF['fotky'], 1) === array_slice($fb['fotky'], 1), (string)$e4);
+// 7. súbeh: stará verzia novinky a stav obrazovky (_z)
+$kn = $novM($kid);
+$fStara = $formC($kn); $fStara['verzia'] = (string)($kn['verzia'] - 1);
+t('súbeh: formulár so starou verziou novinky sa neuloží', str_contains((string)Obsah::blok(Zmena::zive(), $kid, $bidK, $fStara, [])[1], 'Medzitým túto novinku niekto zmenil'));
+$z0 = Zmena::stavUdajov();
+[$X] = Obsah::blok(Zmena::zive(), $kid, $bidK, $formC($kn, function (&$p) { $p['r']['r0']['cena'] = '12,10'; }), []);
+Zmena::ulozKoncept($X, 'Novinka: Dekoračné kamene', ['novinka', ['id' => $kid]]);
+Zmena::zObrazovky($z0);
+[$X2] = Obsah::blok(Zmena::pracovne(), $kid, $bidK, $formC($nD(Zmena::pracovne(), $kid), function (&$p) { $p['r']['r1']['cena'] = '12,20'; }), []);
+$e = Zmena::ulozKoncept($X2, 'Novinka: Dekoračné kamene');
+Zmena::zObrazovky(null);
+t('súbeh: obrazovka zo stavu pred inou úpravou (pole _z) sa neuloží', str_contains((string)$e, 'Medzitým') && $nD(Zmena::koncept()['data'], $kid)['bloky'][0]['polozky'][1]['cena'] !== "12,20{$NB}€", (string)$e);
+t('návrat z náhľadu po úprave bloku vedie na novinku', Zmena::navrat(Zmena::koncept()) === ['novinka', ['id' => $kid]]);
+Zmena::zahodKoncept();
+// 8. bloky: nadpis, text (typografia len zmeneného odseku), zoznam, posun (medzera sa preskočí), odstránenie, nový blok
+$Dz = Zmena::zive(); $gn = $nD($Dz, $gid);
+$tid = 'topstone-oprava-starych-chodnikov'; $tn = $nD($Dz, $tid); $tb = null; foreach ($tn['bloky'] as $b) if ($b['typ'] === 'text' && count($b['odseky']) > 1) { $tb = $b; break; }
+$od = $tb['odseky']; $od[1] = 'Nový odsek: balenie 25 kg, cena 5 - 6 €.';
+[$X, $e, , $blokT] = Obsah::blok($Dz, $tid, $tb['id'], ['verzia' => $tn['verzia'], 'text' => implode("\n\n", array_map($nb, $od))], []);
+t('text: nezmenené odseky do bajtu, zmenený dostane typografiu webu', $e === null && $blokT['odseky'][0] === $tb['odseky'][0] && $blokT['odseky'][1] === "Nový odsek: balenie 25{$NB}kg, cena 5 – 6{$NB}€." && count($blokT['odseky']) === count($tb['odseky']), json_encode([$e, $blokT['odseky'][1] ?? null], JSON_UNESCAPED_UNICODE));
+[$e, $r] = $zverejniM($X, 'Text novinky');
+$ts = (string)file_get_contents($wM("novinky/$tid.html"));
+t('text: zverejnený; stránka s pôvodnými obrázkami width=640 bez úvodzoviek prejde kontrolami', $e === null && !$r['chyby'] && str_contains($ts, 'width=640 height=') && str_contains($ts, "balenie 25{$NB}kg, cena 5 – 6{$NB}€.") && !Zmena::stavWebu()['rozdielne'], json_encode([$e, $r['chyby']], JSON_UNESCAPED_UNICODE));
+$Dz = Zmena::zive(); $tn = $nD($Dz, $tid); $gn = $nD($Dz, $gid);
+$hb = null; foreach ($tn['bloky'] as $b) if ($b['typ'] === 'nadpis') { $hb = $b; break; }
+[$X, $e, , $blokH] = Obsah::blok($Dz, $tid, $hb['id'], ['verzia' => $tn['verzia'], 'text' => 'Dekory podláh', 'velkost' => '3', 'podnadpis' => 'nepoužije sa'], []);
+t('nadpis: text a veľkosť (malý nadpis bez malého textu vedľa)', $e === null && $blokH['id'] === $hb['id'] && $blokH['velkost'] === 3 && !isset($blokH['podnadpis']) && $blokH['text'] === 'Dekory podláh', (string)$e);
+$m = array_search('medzera', array_column($gn['bloky'], 'typ'), true);
+[$X, $e] = Obsah::blokPosun($Dz, $gid, $gn['bloky'][$m + 1]['id'], -1, $gn['verzia']);
+t('posun ↑ preskočí prázdny riadok (medzera)', $e === null && array_column($nD($X, $gid)['bloky'], 'id') === array_merge([$gn['bloky'][$m + 1]['id']], array_column(array_slice($gn['bloky'], 0, $m + 1), 'id'), array_column(array_slice($gn['bloky'], $m + 2), 'id')));
+[$X2, $e] = Obsah::blokPosun($X, $gid, $gn['bloky'][$m + 1]['id'], 1, $nD($X, $gid)['verzia']);
+$bezMedzier = fn(array $bl) => array_column(array_filter($bl, fn($b) => $b['typ'] !== 'medzera'), 'id');
+t('posun ↓ vráti poradie (bez prázdneho riadka)', $e === null && $bezMedzier($nD($X2, $gid)['bloky']) === $bezMedzier($gn['bloky']));
+[$X, $e] = Obsah::blokZmazat($Dz, $gid, $gn['bloky'][0]['id'], $gn['verzia']);
+$vety = array_map($nb, Rozdiel::vety($Dz, $X));
+t('odstránenie bloku: zmizne z údajov, Čo sa zmení „odstránený blok Nadpis …“', $e === null && count($nD($X, $gid)['bloky']) === count($gn['bloky']) - 1 && (bool)preg_grep('/^Novinka „.*“: odstránený blok Nadpis „/u', $vety), implode(' | ', $vety));
+// výrobky a tabuľka: nezmenený formulár = blok do bajtu; zmena názvu, parameter, odstránená fotka, nový výrobok, bunka, riadok
+$Dz = Zmena::zive(); $gn = $nD($Dz, $gid);
+$vb = null; foreach ($gn['bloky'] as $b) if ($b['typ'] === 'vyrobky' && (!$vb || count($b['polozky']) > count($vb['polozky']))) $vb = $b;
+$formV = function (array $b, string $ver): array {
+    $p = ['verzia' => $ver, 'poradie' => [], 'v' => [], '_cely' => '1'];
+    foreach ($b['polozky'] as $i => $it) {
+        $p['poradie'][] = "r$i";
+        $x = ['nazov' => (string)($it['nazov'] ?? ''), 'text' => implode("\n\n", array_column($it['texty'], 't')), 'zoznam' => implode("\n", $it['zoznam']), 'par' => [], 'f' => [], 'pdf' => []];
+        foreach ($it['parametre'] as $j => [$k, $h]) $x['par']["r$j"] = ['n' => $k, 'h' => $h];
+        foreach ($it['fotky'] as $j => $f) $x['f']["r$j"] = ['popis' => ($f['zdroj'] ?? '') === 'sprava' || $it['druh'] === 'clanok' ? (string)($f['popis'] ?? '') : (string)($f['alt'] ?? '')];
+        foreach ($it['pdf'] as $j => $o) $x['pdf']["r$j"] = ['text' => $o['text']];
+        $p['v']["r$i"] = $x;
+    }
+    return $p;
+};
+[$X, $e, , $blokV] = Obsah::blok($Dz, $gid, $vb['id'], $formV($vb, (string)$gn['verzia']), []);
+t('výrobky: nezmenený formulár (' . count($vb['polozky']) . ' výrobkov) uloží blok do bajtu rovnaký', $e === null && $blokV === $vb, (string)$e);
+$fv = $formV($vb, (string)$gn['verzia']);
+$i0 = null; foreach ($vb['polozky'] as $i => $it) if (count($it['fotky']) >= 1) { $i0 = $i; break; }
+$fv['v']["r$i0"]['nazov'] = 'Garáž **3511** nová';
+$fv['v']["r$i0"]['par']['n0'] = ['n' => 'Farba', 'h' => 'sivá'];
+$fv['v']["r$i0"]['f']['r0']['zmazat'] = '1';
+$fv['v']['n1'] = ['nazov' => 'Garáž 7000', 'text' => 'Nová garáž na objednávku.', 'zoznam' => "pozinkovaný plech\nbrána s pružinami", 'par' => ['n0' => ['n' => 'Rozmer', 'h' => '7 × 6 m']]];
+array_unshift($fv['poradie'], 'n1');
+[$X, $e, , $blokV] = Obsah::blok($Dz, $gid, $vb['id'], $fv, []);
+$it0 = $blokV['polozky'][$i0 + 1] ?? [];
+t('výrobky: nový výrobok prvý, zmenený názov, pridaný parameter, odstránená fotka, ostatné výrobky do bajtu', $e === null && $blokV['polozky'][0]['nazov'] === 'Garáž 7000' && $blokV['polozky'][0]['druh'] === 'karta' && $blokV['polozky'][0]['parametre'] === [['Rozmer', "7{$NB}× 6{$NB}m"]]
+  && $it0['nazov'] === 'Garáž **3511** nová' && end($it0['parametre']) === ['Farba', 'sivá'] && $it0['fotky'] === array_slice($vb['polozky'][$i0]['fotky'], 1)
+  && array_slice($blokV['polozky'], $i0 + 2) === array_slice($vb['polozky'], $i0 + 1) && str_contains(Vykreslenie::bloky_html([$blokV], "novinky/$gid.html"), '<h3>Garáž <strong>3511</strong> nová</h3>'),
+  json_encode([$e, $i0, $it0['nazov'] ?? null], JSON_UNESCAPED_UNICODE));
+$en = $nD($Dz, 'ekostyren'); $tbB = null; foreach ($en['bloky'] as $b) if ($b['typ'] === 'tabulka') { $tbB = $b; break; }
+$formT = function (array $b, string $ver): array { $p = ['verzia' => $ver, 'poradie' => [], 't' => [], '_cely' => '1']; foreach ($b['riadky'] as $i => $r) { $p['poradie'][] = "r$i"; $p['t']["r$i"] = array_column($r, 't'); } return $p; };
+[$X, $e, , $blokT] = Obsah::blok($Dz, 'ekostyren', $tbB['id'], $formT($tbB, (string)$en['verzia']), []);
+$ft = $formT($tbB, (string)$en['verzia']); $ft['t']['r2'][2] = '1300'; $ft['t']['r3']['zmazat'] = '1'; $ft['poradie'][] = 'n0'; $ft['t']['n0'] = ['Voda', '(litre)', '80'];
+[$X, $e2, , $blokT2] = Obsah::blok($Dz, 'ekostyren', $tbB['id'], $ft, []);
+$st = 0; foreach ($tbB['riadky'][0] as $c) $st += $c['cs'] ?? 1;
+t('tabuľka: nezmenená do bajtu; zmenená bunka, odstránený riadok, nový riadok so stĺpcami prvého riadka (zlúčené bunky ostanú)', $e === null && $blokT === $tbB && $e2 === null && $blokT2['riadky'][2][2]['t'] === '1300' && count($blokT2['riadky']) === count($tbB['riadky'])
+  && $blokT2['riadky'][0] === $tbB['riadky'][0] && $blokT2['riadky'][3] === $tbB['riadky'][4] && count(end($blokT2['riadky'])) === $st && end($blokT2['riadky'])[0] === ['t' => 'Voda'] && end($blokT2['riadky'])[3] === ['t' => ''], json_encode([$e, $e2], JSON_UNESCAPED_UNICODE));
+// nová novinka zo správy: bloky [], pridaný cenník aj fotky a PDF (Subory: rovnaké limity a kontroly)
+[$X, $e, , $nidB] = Obsah::novinka(Zmena::zive(), null, ['nazov' => 'Palety a obaly', 'popis' => 'Palety EUR a ďalšie obaly priamo v predajni, ceny na stránke novinky.', 'text' => 'Odsek novinky.', 'seo_h1' => '', 'seo_titulok' => '', 'seo_popis' => ''], []);
+$nn = $nD($X, $nidB);
+[$X, $e1, , $blokN] = Obsah::blok($X, $nidB, 'nova', ['verzia' => $nn['verzia'], 'typ' => 'cennik', 'nadpis' => 'Cenník paliet', 'podnadpis' => '', 'poznamka' => '', 'poradie' => ['n0', 'n1'], 'r' => ['n0' => ['nazov' => 'Paleta EUR', 'pozn' => 'kus', 'cena' => '12,50'], 'n1' => ['nazov' => 'Paleta nevratná', 'pozn' => '', 'cena' => 'na dopyt']]], []);
+$nn = $nD($X, $nidB);
+[$X, $e2, , $blokF] = Obsah::blok($X, $nidB, 'nova', ['verzia' => $nn['verzia'], 'typ' => 'fotky', 'foto_popis' => 'Palety v predajni'], ['foto' => nahraj("$VST/letak.jpg")]);
+$nn = $nD($X, $nidB);
+[$X, $e3, , $blokP] = Obsah::blok($X, $nidB, 'nova', ['verzia' => $nn['verzia'], 'typ' => 'pdf', 'pdf_text' => 'Technický list paliet (PDF)'], ['pdf' => nahraj("$VST/letak.pdf", 'application/pdf')]);
+$nn = $nD($X, $nidB);
+$e4 = Obsah::blok($X, $nidB, 'nova', ['verzia' => $nn['verzia'], 'typ' => 'pdf', 'pdf_text' => 'Zlé PDF'], ['pdf' => nahraj("$VST/zly.pdf", 'application/pdf')])[1];
+$e5 = Obsah::blok($X, $nidB, 'nova', ['verzia' => $nn['verzia'], 'typ' => 'fotky'], ['foto' => nahraj("$VST/shell.jpg")])[1];
+$e6 = Obsah::blok($X, $nidB, 'nova', ['verzia' => $nn['verzia'], 'typ' => 'tabulka'], [])[1];
+t('nová novinka: cenník, nahratá fotka a PDF ako nové bloky (cesty z nahrávky, nie z formulára)', $e === null && $e1 === null && $e2 === null && $e3 === null && $nn['bloky'][0]['typ'] === 'cennik' && $nn['bloky'][0]['polozky'][1]['cena'] === 'na dopyt'
+  && ($blokF['fotky'][0]['zdroj'] ?? '') === 'sprava' && preg_match('#^img/s/\d{4}/\d{2}/[a-z0-9-]+\.webp$#', $blokF['fotky'][0]['src'] ?? '') && preg_match('#^pdf/s/\d{4}/\d{2}/[a-z0-9-]+\.pdf$#', $blokP['odkazy'][0]['subor'] ?? '')
+  && count($nn['bloky']) === 3, json_encode([$e, $e1, $e2, $e3], JSON_UNESCAPED_UNICODE));
+t('nová novinka: PDF s JavaScriptom a súbor, ktorý nie je fotka, odmietnuté; tabuľka sa nepridáva', is_string($e4) && is_string($e5) && str_contains((string)$e6, 'Neznámy druh'), json_encode([$e4, $e5, $e6], JSON_UNESCAPED_UNICODE));
+[$e, $r] = $zverejniM($X, 'Nová novinka: Palety a obaly');
+$tp = (string)file_get_contents($wM("novinky/$nidB.html"));
+t('nová novinka: stránka s cenníkom, fotkou a PDF v oblasti novinka-obsah, kontroly zverejnenia prejdú', $e === null && !$r['chyby'] && str_contains($tp, '<!--s:novinka-obsah--><div class="content"><h2 class="sh rv"><span class="dr"><span>Cenník paliet</span></span></h2><div class="cennik">')
+  && str_contains($tp, $blokF['fotky'][0]['webp'][0][1]) && str_contains($tp, $blokP['odkazy'][0]['subor']) && !Zmena::stavWebu()['rozdielne'], json_encode([$e, $r['chyby']], JSON_UNESCAPED_UNICODE));
+// 9. karta: ručná cena, fotka len z fotiek novinky, bez obrázka; text na úvode
+$kn = $novM($kid);
+$fN = fn(array $n, array $x) => array_merge(['verzia' => $n['verzia'], 'nazov' => $n['nazov'], 'popis' => $n['popis'], 'text' => implode("\n\n", $n['odseky']), 'na_uvode' => $n['na_uvode'] ? '1' : '',
+    'karta_druh' => $n['karta']['druh'], 'karta_nad' => $n['karta']['nad'] ?? '', 'karta_cena' => $n['karta']['cena'] ?? '', 'karta_pod' => $n['karta']['pod'] ?? '', 'karta_auto' => !empty($n['karta']['auto']) ? '1' : '',
+    'karta_foto' => $n['karta']['src'] ?? '', 'popis_uvod' => (string)($n['popis_uvod'] ?? ''), 'seo_h1' => $n['seo']['h1'], 'seo_titulok' => $n['seo']['titulok'], 'seo_popis' => $n['seo']['popis'],
+    'kategorie' => array_keys(array_filter(Zmena::zive()['novinky']['kategorie'], fn($z) => in_array($n['id'], $z, true)))] + (isset($n['asistent']) ? ['asistent_odpoved' => $n['asistent']['odpoved']] : []), $x);
+[$X, $e] = Obsah::novinka(Zmena::zive(), $kid, $fN($kn, []), []);
+$k2 = $nD($X, $kid);
+t('novinka: uloženie bez zmeny nezmení kartu, texty pre Google, text na úvode ani odpoveď chatu', $e === null && $k2['karta'] === $kn['karta'] && $k2['seo'] === $kn['seo'] && $k2['popis_uvod'] === $kn['popis_uvod'] && $k2['asistent'] === $kn['asistent'] && $k2['bloky'] === $kn['bloky'] && !Rozdiel::vety(Zmena::zive(), $X), (string)$e);
+[$X, $e] = Obsah::novinka(Zmena::zive(), $kid, $fN($kn, ['karta_auto' => '', 'karta_cena' => 'od 12 €']), []);
+t('karta: ručná cena (bez Najnižšej ceny z cenníka)', $e === null && $nD($X, $kid)['karta'] === ['druh' => 'cena', 'nad' => $kn['karta']['nad'], 'cena' => 'od 12 €', 'pod' => $kn['karta']['pod'], 'auto' => false]
+  && Vykreslenie::karta_novinky($nD($X, $kid), 'index.html')['dlazdica']['suma'] === "od 12{$NB}€", (string)$e);
+$e1 = Obsah::novinka(Zmena::zive(), $kid, $fN($kn, ['karta_auto' => '', 'karta_cena' => 'od 12abc']), [])[1];
+$foto = Obsah::fotkyKarty($nD(Zmena::zive(), $gid));
+[$X, $e2] = Obsah::novinka(Zmena::zive(), $gid, $fN($novM($gid), ['karta_druh' => 'foto', 'karta_foto' => array_keys($foto)[1]]), []);
+[$X3, $e3] = Obsah::novinka(Zmena::zive(), $gid, $fN($novM($gid), ['karta_druh' => 'foto', 'karta_foto' => '../../sprava-data/ucty.json']), []);
+[$X4, $e4] = Obsah::novinka(Zmena::zive(), $kid, $fN($kn, ['karta_druh' => 'prazdna']), []);
+t('karta: fotka len z fotiek novinky (podsunutá cesta nie), bez obrázka; zlá cena odmietnutá', str_contains((string)$e1, Bloky::VETA_CENA) && $e2 === null && $nD($X, $gid)['karta']['src'] === array_keys($foto)[1]
+  && $e3 === null && isset($foto[$nD($X3, $gid)['karta']['src']]) && $e4 === null && $nD($X4, $kid)['karta'] === ['druh' => 'prazdna'], json_encode([$e1, $e2, $e3, $e4], JSON_UNESCAPED_UNICODE));
+[$X, $e] = Obsah::novinka(Zmena::zive(), $kid, $fN($kn, ['popis_uvod' => 'Dekoračné kamene do záhrady: mramor, Nero Ebono a kamenná kôra.']), []);
+[$X2, $e2] = Obsah::novinka(Zmena::zive(), $kid, $fN($kn, ['popis_uvod' => '']), []);
+t('text na úvodnej stránke: z poľa, prázdne = krátky popis', $e === null && $nD($X, $kid)['popis_uvod'] === 'Dekoračné kamene do záhrady: mramor, Nero Ebono a kamenná kôra.'
+  && str_contains(Vykreslenie::vykresli('uvod-novinky', 'index.html', Zmena::sKonstantami($X)), 'Dekoračné kamene do záhrady') && $e2 === null && $nD($X2, $kid)['popis_uvod'] === null, json_encode([$e, $e2], JSON_UNESCAPED_UNICODE));
+// 10. texty pre Google: ručný nadpis ostane, jednoslovný názov, polia v Ďalších nastaveniach
+$sid = 'topstone-oprava-starych-chodnikov'; $sn = $novM($sid);
+[$X, $e] = Obsah::novinka(Zmena::zive(), $sid, $fN($sn, ['popis' => 'Kamenný koberec Bianka na schody, balkóny, vstupy a chodníky z prírodného kameňa alebo drveného mramoru.']), []);
+t('„Stone“ (jedno slovo): zmena popisu prejde, ručný nadpis a texty pre Google ostanú', $e === null && $nD($X, $sid)['seo'] === $sn['seo'], (string)$e);
+[$X, $e] = Obsah::novinka(Zmena::zive(), $kid, $fN($kn, ['nazov' => 'Dekoračné kamene a kôra']), []);
+t('ručný nadpis sa pri zmene názvu neprepíše', $e === null && $nD($X, $kid)['seo'] === $kn['seo'], (string)$e);
+[$X, $e] = Obsah::novinka(Zmena::zive(), $kid, $fN($kn, ['seo_h1' => 'Dekoračné kamene do záhrady']), []);
+$e2 = Obsah::novinka(Zmena::zive(), $kid, $fN($kn, ['seo_h1' => 'Kamene']), [])[1];
+t('Ďalšie nastavenia: nový nadpis stránky sa uloží (ručný), jednoslovný odmietnutý', $e === null && $nD($X, $kid)['seo']['h1'] === 'Dekoračné kamene do záhrady' && $nD($X, $kid)['seo']['rucne'] === true && $nD($X, $kid)['seo']['popis'] === $kn['seo']['popis'] && str_contains((string)$e2, '2 až 7 slov'), json_encode([$e, $e2], JSON_UNESCAPED_UNICODE));
+[$X, $e] = Obsah::novinka(Zmena::zive(), $nidB, $fN($novM($nidB), ['nazov' => 'Palety']), []);
+t('novinka zo správy (zložené texty): jednoslovný názov si nechá nadpis stránky', $e === null && $nD($X, $nidB)['seo']['h1'] === 'Palety a obaly' && $nD($X, $nidB)['seo']['titulok'] === 'Palety', (string)$e);
+$e = Obsah::novinka(Zmena::zive(), null, ['nazov' => 'Ekostyrén2', 'popis' => 'Plnivo do betónu z polystyrénovej drte na ľahký tepelnoizolačný betón.', 'text' => 'Odsek.', 'seo_h1' => '', 'seo_titulok' => '', 'seo_popis' => ''], [])[1];
+[$X, $e2] = Obsah::novinka(Zmena::zive(), null, ['nazov' => 'Ekostyrén2', 'popis' => 'Plnivo do betónu z polystyrénovej drte na ľahký tepelnoizolačný betón.', 'text' => 'Odsek.', 'seo_h1' => 'Ekostyrén do betónu', 'seo_titulok' => '', 'seo_popis' => ''], []);
+t('nová novinka s jednoslovným názvom: rada napísať nadpis v Ďalších nastaveniach, s nadpisom prejde', str_contains((string)$e, '„Ďalšie nastavenia“') && $e2 === null, json_encode([$e, $e2], JSON_UNESCAPED_UNICODE));
+// 11. odpovede chatu (ak je asistent na webe): odpoveď z novinky, skrytá novinka, všeobecná odpoveď zo zoznamu noviniek
+$oj = json_encode(['otazky' => [['id' => 'novinky-kamene', 'a' => 'stará'], ['id' => 'novinky-delap', 'a' => 'stará'], ['id' => 'novinky', 'a' => 'stará'], ['id' => 'iná', 'a' => 'bez zmeny']]], JSON_UNESCAPED_UNICODE);
+$X = Zmena::zive();
+foreach ($X['novinky']['novinky'] as &$x) {
+    if ($x['id'] === 'delap-ohybny-kamenny-obklad') $x['asistent'] = ['id' => 'novinky-delap', 'odpoved' => 'Delap stojí 17,80 € za m².'];
+    if ($x['id'] === 'delap-ohybny-kamenny-obklad' || $x['id'] === $nidB) $x['viditelna'] = false;
+    if ($x['id'] === $kid) $x['asistent']['odpoved'] = 'Nová odpoveď o kameňoch.';
+}
+unset($x);
+$A = json_decode(Vykreslenie::asistent_otazky(Zmena::sKonstantami($X), $oj), true)['otazky'];
+$A0 = json_decode(Vykreslenie::asistent_otazky(Zmena::sKonstantami(Zmena::zive()), $oj), true)['otazky'];
+t('chat: odpoveď z novinky, skrytá novinka „už nie je v ponuke“, všeobecná odpoveď bez skrytej', $A[0]['a'] === 'Nová odpoveď o kameňoch.' && $A[1]['a'] === 'Táto novinka už nie je v ponuke. Aktuálne novinky: https://www.stavebninyrichtarik.sk/novinky/index.html'
+  && str_contains($A[2]['a'], ', betónové výrobky, dekoračné kamene, Ekostyrén, ') && !str_contains($A[2]['a'], 'Delap') && !str_contains($A[2]['a'], 'Palety') && str_starts_with($A0[2]['a'], 'Novinky: Palety a obaly, ') && $A[3]['a'] === 'bez zmeny', json_encode([$A[2]['a'], $A0[2]['a']], JSON_UNESCAPED_UNICODE));
+// 12. obrazovka bloku: najväčší formulár ďaleko pod limitom polí servera; obrazovka novinky
+$max = 0; $kde = '';
+foreach (Zmena::zive()['novinky']['novinky'] as $n) foreach ($n['bloky'] ?? [] as $b) {
+    if ($b['typ'] === 'medzera') continue;
+    // polia, ktoré prehliadač naozaj odošle (limit max_input_vars): bez vzorov <template>, súborov a nezaškrtnutých políčok
+    $fh = formular_bloku($n, $b, $b['id'], null);
+    do { $fh = preg_replace('#<template[^>]*>(?:(?!<template).)*?</template>#s', '', $fh, -1, $c); } while ($c);
+    $poc = preg_match_all('/<(?:input(?![^>]*type="(?:file|checkbox|radio)")|textarea|select)\b[^>]*\bname="/', $fh) + (preg_match('/type="radio"/', $fh) ? 1 : 0);
+    if ($poc > $max) { $max = $poc; $kde = $n['id'] . ' ' . $b['typ']; }
+}
+t("najväčší formulár bloku odošle menej ako 300 polí ($max, $kde)", $max > 50 && $max < 300);
+$fh = formular_bloku($novM($kid), $novM($kid)['bloky'][0], $bidK, null);
+t('formulár cenníka: riadky r0… s poradím, vzor nového riadka, posledné pole _cely, žiadne cesty k súborom', str_contains($fh, 'name="poradie[]" value="r0"') && str_contains($fh, 'name="r[n0][cena]"') && str_contains($fh, '<template data-kluc="__N__">')
+  && strrpos($fh, 'name="_cely"') > strrpos($fh, 'name="r[') && !preg_match('/name="[^"]*(src|subor|velka)/', $fh));
 echo "\nSpolu: $ok v poriadku, $zle zlých\n";
 exit($zle ? 1 : 0);

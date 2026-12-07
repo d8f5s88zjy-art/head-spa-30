@@ -8,7 +8,10 @@
 // sa nepodarilo vrátiť celý, zmena len v údajoch (dátum „Platí do“ a tlačidlo Uložiť zmenu), úprava akcie s cenami
 // z cenníka, cena s medzerou medzi tisíckami, obrázok na karte, nová akcia s rovnakým názvom, nahrávanie (priveľké PDF a priveľa
 // súborov naraz bez odoslania, požiadavka nad limit servera, odoslanie až po príprave fotky, priehľadné pozadie, fotka HEIC),
-// záloha pre programátora, napísaný text pri dvoch zariadeniach naraz ostane vo formulári, neúplne nahratá správa (503). Po každom úkone overí verejnú stránku,
+// záloha pre programátora, napísaný text pri dvoch zariadeniach naraz ostane vo formulári, neúplne nahratá správa (503).
+// Web je pred aktualizáciou správy (e2e.sh: odmigruj.php): po prihlásení oznam o príprave starých noviniek, potom cena
+// v pôvodnej novinke (Ceny na tejto stránke → zmena ceny, nový riadok, posun riadka → Uložiť → náhľad so starou cenou
+// v texte pre Google a „Nahradiť starú cenu aj tam“ → Zverejniť; karta „od …“) a cenník v novinke pridanej v správe. Po každom úkone overí verejnú stránku,
 // hľadanie a sitemap a že verejné stránky nemajú žiadny kód správy. Na každej obrazovke: bez vodorovného posúvania, polia ≥ 16 px,
 // ťukacie plochy ≥ 48 px, bez chýb v konzole, bez anglických slov.
 import { createRequire } from 'module';
@@ -137,6 +140,8 @@ try {
   await tuk('button:has-text("Uložiť a pokračovať")');
   await s.waitForSelector('.dlazdice');
   t('po nastavení prihlásený na Domove', (await s.locator('h1').innerText()) === 'Správa webu');
+  // web pred aktualizáciou správy (schéma 1, e2e.sh: odmigruj.php): prvé otvorenie po prihlásení pripraví staré novinky
+  t('Domov po aktualizácii správy: oznam, že staré novinky sa dajú meniť celé', (await s.locator('.hlaska').allInnerTexts()).join(' ').includes('Správa je aktualizovaná. Staré novinky (napríklad Dekoračné kamene) teraz zmeníte celé'));
   await obrazovka('domov');
 
   // ---------- 2. odhlásenie a prihlásenie ----------
@@ -409,6 +414,63 @@ try {
   t('novinka: v zozname Noviniek a na úvode', (await verejna('novinky/index.html')).text.includes('Skúšobná novinka dlažba') && (await verejna('index.html')).text.includes('Skúšobná novinka dlažba'));
   t('novinka: v hľadaní a sitemap', (await verejna('assets/index.json')).text.includes('"p":"' + nn + '"') && (await verejna('sitemap.xml')).text.includes(nn));
   await bezKoduSpravy([nn, 'novinky/index.html']);
+
+  // ---------- 8a-1. cena v pôvodnej novinke (obsah stránky v blokoch) ----------
+  await s.goto(URL + 'sprava/');
+  await tuk('a.dlazdica:has-text("Novinky")');
+  await tuk('a.riadok:has-text("Dekoračné kamene")');
+  await s.waitForSelector('h2:has-text("Ceny na tejto stránke")');
+  t('novinka: Ceny na tejto stránke a Obsah stránky s blokmi', nb(await s.locator('#ceny ~ ul').first().innerText()).includes('Cenník – Dekoračné kamene: od 8,95 € (5 položiek)')
+    && (await s.locator('h2:has-text("Obsah stránky")').count()) === 1 && (await s.locator('button:has-text("Cenník")').count()) === 1);
+  await obrazovka('novinka-obsah-stranky');
+  await tuk(s.locator('#ceny ~ ul a.riadok').first());
+  await s.waitForSelector('input[name="r[r0][cena]"]');
+  await obrazovka('cennik-editor');
+  await pis('input[name="r[r0][cena]"]', '11,90 €', TELEFON);
+  await pis('input[name="r[r1][cena]"]', '11,90');
+  await tuk('button:has-text("+ Ďalší riadok")');
+  await s.waitForSelector('input[name="r[n1][nazov]"]');
+  await pis('input[name="r[n1][nazov]"]', 'Kamenná kôra 10-20 cm');
+  await pis('input[name="r[n1][pozn]"]', 'vrece 25 kg, cena s DPH');
+  await pis('input[name="r[n1][cena]"]', '7,90');
+  await tuk('[data-riadok]:has(input[name="poradie[]"][value="r0"]) button[data-dole]');
+  t('cenník: ↓ posunie riadok (poradie na obrazovke)', (await s.locator('input[name="poradie[]"]').evaluateAll((x) => x.map((i) => i.value).slice(0, 2).join(','))) === 'r1,r0');
+  await obrazovka('cennik-editor-zmeneny');
+  await tuk('button:has-text("Uložiť")');
+  await s.waitForSelector('h2:has-text("Ceny na tejto stránke")');
+  t('cenník uložený do rozpracovanej zmeny, späť na novinke', (await s.locator('.hlaska.ok').innerText()).includes('Uložené do rozpracovanej zmeny') && (await s.locator('.stav.cak').count()) === 1
+    && nb(await s.locator('#ceny ~ ul').first().innerText()).includes('od 7,90 € (6 položiek)'));
+  await tuk('button:has-text("Pozrieť náhľad")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
+  { const z = nb(await s.locator('.zmeny').innerText());
+    t('náhľad: Čo sa zmení – nová cena, nový riadok, poradie, karta', z.includes('cenník: M16 Mramor okruhliak 2-4 cm, biely 11,20 € → 11,90 €') && z.includes('pribudol riadok Kamenná kôra 10-20 cm 7,90 €')
+      && z.includes('iné poradie riadkov') && z.includes('karta v zozname noviniek od 8,95 € → od 7,90 €'), z.slice(0, 400)); }
+  t('náhľad: stará cena 11,20 € je ešte v popise pre Google', nb(await s.locator('.hlaska.var').allInnerTexts().then((x) => x.join(' '))).includes('Stará cena 11,20 € je ešte v: popis pre Google.'));
+  await tuk('button:has-text("Nahradiť starú cenu aj tam")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
+  t('náhľad: stará cena nahradená jedným ťuknutím', (await s.locator('.hlaska.var').allInnerTexts()).join(' ').includes('Stará cena je nahradená novou') && !nb((await s.locator('main').innerText())).includes('Stará cena 11,20 € je ešte v'));
+  await zverejni('novinka-cena');
+  { const p = nb((await verejna('novinky/dekoracne-kamene.html')).text), uv = nb((await verejna('index.html')).text), ni = nb((await verejna('novinky/index.html')).text);
+    t('verejná novinka: nová cena, nový riadok, nové poradie, nový popis pre Google', p.includes('<strong>11,90 €</strong>') && !p.includes('11,20') && p.includes('<b>Kamenná kôra 10-20 cm</b>')
+      && p.indexOf('M16 Mramor okruhliak 4-6') < p.indexOf('M16 Mramor okruhliak 2-4') && /<meta name="description" content="[^"]*11,90 €/.test(p));
+    t('karta na úvode a v Novinkách: od 7,90 €', uv.includes('<b>od 7,90 €</b>') && ni.includes('<b>od 7,90 €</b>')); }
+  await bezKoduSpravy(['novinky/dekoracne-kamene.html']);
+  // novinka pridaná v správe dostane cenník tlačidlom + Pridať: Cenník
+  await s.goto(URL + 'sprava/index.php?s=novinka&id=skusobna-novinka-dlazba');
+  await tuk('.pridat button:has-text("Cenník")');
+  await s.waitForSelector('h1:has-text("Nový cenník")');
+  await pis('input[name=nadpis]', 'Cenník dlažby');
+  await pis('input[name="r[n0][nazov]"]', 'Dlažba Holland sivá');
+  await pis('input[name="r[n0][pozn]"]', 'm², cena s DPH');
+  await pis('input[name="r[n0][cena]"]', 'od 9,22 €/m2');
+  await tuk('button:has-text("Uložiť")');
+  await s.waitForSelector('h2:has-text("Ceny na tejto stránke")');
+  t('nová novinka: pridaný cenník je v Obsahu stránky', nb(await s.locator('#ceny ~ ul').first().innerText()).includes('Cenník – Cenník dlažby: od 9,22 €/m² (1 položka)'));
+  await tuk('button:has-text("Pozrieť náhľad")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
+  t('nová novinka: náhľad – nový blok Cenník', nb(await s.locator('.zmeny').innerText()).includes('Novinka „Skúšobná novinka dlažba“: nový blok Cenník „Cenník dlažby · 1 položka“'));
+  await zverejni('novinka-novy-cennik');
+  t('nová novinka: cenník na stránke', nb((await verejna(nn)).text).includes('<!--s:novinka-obsah--><div class="content"><h2 class="sh rv"><span class="dr"><span>Cenník dlažby</span></span></h2><div class="cennik"><article class="cen rv"><div><b>Dlažba Holland sivá</b><span>m², cena s DPH</span></div><strong>od 9,22 €/m²</strong>'));
 
   // ---------- 8b. sviatok bez zmeny bežných hodín (V2) ----------
   await s.goto(URL + 'sprava/');

@@ -67,6 +67,17 @@ function obrazovka_nahlad(): void
         foreach ($nr['pary'] as $p) $h .= '<li>' . Ui::e($p['stara'] . ' € → ' . $p['nova'] . ' € v poliach: ' . implode(', ', $p['kde'])) . '</li>';
         $h .= '</ul>' . Ui::tlacidlo('nahradit-cenu', 'Nahradiť starú cenu novou všade', 'druhe siroke', [], 'nahlad') . '</div>';
     }
+    // 5.7: stará cena z obsahu novinky ostala v jej textoch (popis, texty pre Google, karta, odpoveď chatu)
+    $sc = Obsah::stareCeny(Zmena::zive(), $k['data']);
+    $poNovinke = [];
+    foreach ($sc['ceny'] as $x) $poNovinke[$x['id']][] = $x;
+    foreach ($poNovinke as $nid => $zoz) {
+        $h .= '<div class="hlaska var"><b>Novinka „' . Ui::e($zoz[0]['nazov']) . '“:</b><ul>';
+        foreach ($zoz as $x) $h .= '<li>' . Ui::e('Stará cena ' . $x['stara'] . ' € je ešte v: ' . implode(', ', array_map(fn($k) => mb_strtolower(mb_substr($k, 0, 1)) . mb_substr($k, 1), $x['kde'])) . '.' . ($x['nova'] === null ? ' Prepíšte ju ručne.' : ' Nová je ' . $x['nova'] . ' €.')) . '</li>';
+        $h .= '</ul>' . (array_filter($zoz, fn($x) => $x['nova'] !== null) ? Ui::tlacidlo('novinka-nahradit-cenu', 'Nahradiť starú cenu aj tam', 'druhe siroke', ['id' => $nid], 'nahlad') : '') . '</div>';
+    }
+    foreach ($sc['subory'] as $subor => $ceny)
+        $h .= '<p class="pomocka">' . Ui::e('Na vedomie: ' . (count($ceny) > 1 ? 'staré ceny ' : 'stará cena ') . implode(' €, ', $ceny) . ' € je aj v znalostiach chatu na serveri (' . $subor . '). Tie opraví programátor.') . '</p>';
     if ($r['chyby']) {
         // rada pri rovnakom nadpise alebo textoch pre Google vedie do časti „Ďalšie nastavenia“: „Upraviť ďalej“ ju otvorí rozbalenú
         if (array_filter($r['chyby'], fn($x) => str_contains($x, '„Ďalšie nastavenia“'))) $_SESSION['otvor_dalsie'] = 1;
@@ -126,7 +137,7 @@ function akcia_zverejnit(): void
 
 function obrazovka_historia(): void
 {
-    $h = '<p class="vela">Každé zverejnenie sa dá vrátiť. Vrátenie ukáže náhľad a zverejní sa až po potvrdení.</p>'
+    $h = '<p class="vela">Každé zverejnenie sa dá vrátiť. Vrátenie ukáže náhľad a zverejní sa až po potvrdení. Prípravu starých stránok správa vráti hneď (na webe sa pri nej nič nemení).</p>'
        . (Zmena::koncept() ? '<p class="pomocka">Práve čaká nezverejnená zmena. Vrátiť sa dá až potom, keď ju zverejníte alebo zahodíte.</p>' : '') . '<ul class="zoznam">';
     $z = Zmena::zalohy();
     if (!$z) $h .= '<li class="pomocka">Zatiaľ ste nič nezverejnili.</li>';
@@ -247,7 +258,11 @@ function obrazovka_pomoc(): void
 <p>Bežné hodiny: Otváracie hodiny a sviatky → zaškrtnite dni a časy → Pozrieť náhľad → Zverejniť. Zmenia sa naraz na všetkých stránkach. Z webu sa pritom skryjú obrázky s dnešnými hodinami (hodiny na Kontakte, leták Prečo nakupovať u nás, tabuľa s adresou); náhľad ich vymenuje.</p>
 <p>Sviatok alebo dovolenka: na tej istej obrazovke dole vyplňte dátum od – do, vyberte „Zatvorená“ alebo iný čas a napíšte názov (napríklad Vianoce). Bežné hodiny sa nemenia. Po poslednom dni oznam z webu sám zmizne.</p>
 <h2>Novinka</h2>
-<p>Novinky → + Pridať novinku → názov, krátky popis, text, fotky alebo PDF → Pozrieť náhľad → Zverejniť. Pri starej novinke môžete zmeniť názov, popis, pridať text a fotky, alebo ju skryť.</p>
+<p>Novinky → + Pridať novinku → názov, krátky popis, text, fotky alebo PDF → Pozrieť náhľad → Zverejniť. Potom môžete novinku otvoriť znova a v časti <b>Obsah stránky</b> pridať cenník, nadpis, text, zoznam, fotky alebo PDF.</p>
+<p>Pri každej novinke zmeníte celú stránku: v časti Obsah stránky ťuknite na časť, ktorú chcete zmeniť (cenník, nadpis, text, fotky, výrobky…), upravte ju a ťuknite Uložiť. Šípky ↑ ↓ posunú časť vyššie alebo nižšie, „Odstrániť celý blok“ ju zo stránky odstráni. V časti Karta v zozname noviniek vyberiete, či má karta fotku, cenu alebo nič. Nadpis stránky a texty pre Google sú v časti Ďalšie nastavenia.</p>
+<p>Skrytá novinka zmizne zo zoznamov a z úvodu. Jej stránka ostane len s vetou, že novinka už nie je v ponuke; ceny ani obsah na nej nebudú.</p>
+<h2>Zmeniť cenu v novinke</h2>
+<ol><li>Novinky → ťuknite na novinku → Ceny na tejto stránke → Upraviť.</li><li>Prepíšte cenu, pridajte riadok (+ Ďalší riadok) alebo riadok odstráňte.</li><li>Uložiť.</li><li>Pozrieť náhľad. Ak je stará cena ešte v texte pre Google alebo v odpovedi chatu, náhľad to ukáže a nahradíte ju jedným ťuknutím.</li><li>Zverejniť na webe. Karta s cenou „od …“ sa zmení sama, ak má zaškrtnuté Najnižšia cena z cenníka.</li></ol>
 <h2>Fotky v galérii</h2>
 <p>Fotky v galérii → pri albume Predajňa alebo Areál ťuknite Pridať fotku a napíšte, čo je na nej. Pri fotke ťuknite na jej popis: môžete ju nahradiť inou, zmeniť popis, posunúť alebo skryť.</p>
 <p>Na tej istej obrazovke sú aj vaše letáky a bannery (stránka Akciový leták) a logá, tabule, vizitka a karta (album Logo a firemná grafika v Galérii). Opravený leták nahrajte cez „Nahradiť inou fotkou“, nepotrebný skryte. Obrázok, na ktorom je telefón, e-mail, adresa alebo otváracie hodiny (leták Prečo nakupovať u nás, leták so sortimentom, tabuľa s adresou, vizitka, zákaznícka karta), sa na webe ukazuje, len kým sú tieto údaje v správe rovnaké ako na ňom. Po zmene údajov sa sám skryje a v správe pri ňom uvidíte „nie je na webe“; keď nahráte nový obrázok so správnymi údajmi, bude na webe znova. Keď zmenu údajov vrátite v Histórii, starý obrázok sa vráti sám.</p>
@@ -266,7 +281,7 @@ function obrazovka_pomoc(): void
 <h2>Zabudol som heslo</h2>
 <p>Na prihlásení ťuknite „Zabudli ste heslo?“. Správa zapíše na hosting súbor OBNOVA-KOD.txt; otvoríte ho rovnako ako pri prvom nastavení ({FTP}).</p>
 <h2>Čo sa tu nedá</h2>
-<p>Vzhľad webu, menu, katalóg a značky, adresu a IČO mení programátor. Pošlite mu, čo chcete zmeniť.</p>
+<p>Vzhľad webu, menu, katalóg a značky, adresu a IČO mení programátor. Zatiaľ aj Časté otázky, podmienky dopravy pri akciách a vety o zľavách so zákazníckou kartou. Pošlite mu, čo chcete zmeniť.</p>
 </section>
 HTML;
     Ui::stranka('Pomoc', str_replace('{FTP}', Ui::e(Ui::hosting('ftp-kratko')), $h));

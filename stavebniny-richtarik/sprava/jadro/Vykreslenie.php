@@ -600,11 +600,34 @@ final class Vykreslenie
         $z = json_decode($text, false, 512, JSON_THROW_ON_ERROR);
         $odp = [];
         foreach (self::caste_odpovede($D) as [$i, $t, $q, $a]) $odp[$i] = $a;
+        $nov = self::asistent_novinky($D);
         foreach ($z->otazky ?? [] as $o) {
             if (isset($o->id, $odp[$o->id])) $o->a = $odp[$o->id];
+            elseif (isset($o->id, $nov[$o->id])) $o->a = $nov[$o->id];
             elseif (isset($o->a) && is_string($o->a)) $o->a = self::odpoved_casy($D, $o->a);
         }
         return Pomocne::jsonPyOdsad($z, 1) . (str_ends_with($text, "\n") ? "\n" : '');
+    }
+
+    const NOVINKA_CHAT_SKRYTA = 'Táto novinka už nie je v ponuke. Aktuálne novinky: ';
+
+    /** Odpovede asistenta k novinkám (to isté ako asistent_novinky v nastroje/vykreslenie.py): odpoveď na otázku o cene
+     *  novinky (asistent.id → asistent.odpoved, pri skrytej novinke veta, že už nie je v ponuke) a všeobecná odpoveď
+     *  „novinky“ zo zoznamu viditeľných noviniek (pôvodné novinky slovami z konštánt asistent_novinky, nové názvom). */
+    public static function asistent_novinky(array $D): array
+    {
+        $url = ($D['k']['domena'] ?? '') . 'novinky/index.html';
+        $odp = [];
+        foreach ($D['novinky']['novinky'] ?? [] as $n) {
+            $a = $n['asistent'] ?? null;
+            if (is_array($a) && is_string($a['id'] ?? null) && is_string($a['odpoved'] ?? null)) $odp[$a['id']] = $n['viditelna'] ? $a['odpoved'] : self::NOVINKA_CHAT_SKRYTA . $url;
+        }
+        $frazy = $D['k']['asistent_novinky'] ?? null;
+        if (is_array($frazy) && isset($D['k']['domena'])) {
+            $m = array_map(fn($n) => (string)($frazy[$n['id']] ?? $n['nazov']), self::novinky_viditelne($D));
+            $odp['novinky'] = $m ? 'Novinky: ' . (count($m) === 1 ? $m[0] : implode(', ', array_slice($m, 0, -1)) . ' a ' . end($m)) . '. Viac: ' . $url : 'Aktuálne novinky nájdete na stránke ' . $url;
+        }
+        return $odp;
     }
 
     /** Časy v ostatných odpovediach asistenta (to isté ako odpoved_casy v nastroje/vykreslenie.py). */

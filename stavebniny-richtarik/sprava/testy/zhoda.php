@@ -38,13 +38,14 @@ if (isset($argv[2])) {
         $chyby += $z;
         unset($P['oblasti']);
     }
-    if (isset($P['asistent'])) {   // znalosti a okno asistenta po zmene hodín (R-1)
+    if (isset($P['asistent'])) {   // znalosti a okno asistenta po zmene hodín (R-1), odpovede k novinkám (vlastné dáta v $r[3])
         [$zoz, $X] = $P['asistent']; $z = 0;
-        foreach ($zoz as [$c, $t, $ocak]) {
-            $v = str_ends_with($c, '.md') ? Vykreslenie::asistent_znalosti($X, $t) : (str_ends_with($c, '.js') ? Vykreslenie::asistent_js($X, $t) : Vykreslenie::asistent_otazky($X, $t));
-            if ($v !== $ocak || $v === $t) { $z++; if ($z <= 5) fwrite(STDERR, "ROZDIEL asistent $c\n"); }
+        foreach ($zoz as $r) {
+            [$c, $t, $ocak] = $r; $Y = $r[3] ?? $X;
+            $v = str_ends_with($c, '.md') ? Vykreslenie::asistent_znalosti($Y, $t) : (str_ends_with($c, '.js') ? Vykreslenie::asistent_js($Y, $t) : Vykreslenie::asistent_otazky($Y, $t));
+            if ($v !== $ocak || $v === $t) { $z++; if ($z <= 5) fwrite(STDERR, "ROZDIEL asistent $c" . (isset($r[3]) ? ' (novinky)' : '') . "\n"); }
         }
-        echo 'asistent po zmene hodín: ' . count($zoz) . " súborov, rozdielov $z\n";
+        echo 'asistent po zmene hodín a pri novinkách: ' . count($zoz) . " prípadov, rozdielov $z\n";
         $chyby += $z;
         unset($P['asistent']);
     }

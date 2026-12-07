@@ -41,6 +41,366 @@ final class Bloky
         return $id;
     }
 
+    // ---------- úpravy v správe (obrazovka bloku, Obsah::blok) ----------
+    /** Druhy blokov, ako ich volá majiteľ. */
+    const NAZVY = ['nadpis' => 'Nadpis', 'text' => 'Text', 'zoznam' => 'Zoznam', 'cennik' => 'Cenník', 'fotky' => 'Fotky', 'pdf' => 'PDF', 'tabulka' => 'Tabuľka', 'vyrobky' => 'Výrobky'];
+    /** Bloky, ktoré majiteľ pridá tlačidlom „+ Pridať“ (na koniec obsahu stránky). */
+    const NOVE = ['cennik', 'nadpis', 'text', 'zoznam', 'fotky', 'pdf'];
+    const VETA_CENA = 'Cenu napíšte napríklad 11,20 € alebo od 8,95 €/m².';
+    const VETA_TUCNE = 'tučné písmo musí byť medzi dvoma pármi hviezdičiek, napríklad **takto**.';
+    const FOTIEK = 40, ODKAZOV = 30, ODSEKOV = 50;
+
+    /** Cena v bloku a na karte novinky: ako Ulohy::normalizujCenu (4.42 → 4,42 €, 1 250 € → 1250 €, eur → €, „+ doplnok“)
+     *  a navyše „od“ na začiatku, rozpätie „9,22 – 12,36 €/m²“, percentá „20 %“, dovetok v zátvorke „(25 kg)“ a text bez
+     *  číslic („na dopyt“). Vráti cenu s obyčajnými medzerami (nezlomiteľné doplní typografia pri uložení) alebo null. */
+    public static function cena(string $c): ?string
+    {
+        $c = trim(preg_replace('/[\x{a0}\x{202f} ]+/u', ' ', Kontrola::text($c, 200)));
+        if ($c === '' || mb_strlen($c) > 60 || preg_match('/[<>{}\\\\*]/', $c)) return null;
+        if (!preg_match('/\d/', $c)) return mb_strlen($c) <= 30 ? $c : null;   // „na dopyt“, „podľa dohody“
+        $od = '';
+        if (preg_match('/^od\s+/iu', $c, $m)) { $od = 'od '; $c = substr($c, strlen($m[0])); }
+        $zat = '';
+        if (preg_match('/\s*\(([^()]{1,30})\)$/u', $c, $m)) {
+            $v = trim($m[1]);
+            if ($v === '' || !preg_match('/^[\p{L}\p{N}²³ .,\/+%-]+$/u', $v)) return null;
+            $zat = " ($v)"; $c = rtrim(substr($c, 0, -strlen($m[0])));
+        }
+        $N = '\d{1,3}(?: \d{3})+(?:[.,]\d{1,2})?(?!\d)|\d{1,6}(?:[.,]\d{1,2})?(?!\d)';
+        if (!preg_match('/^(' . $N . ')(?:\s*[-–]\s*(' . $N . '))?\s*(€|eur\b|%)?\s*(?:\/\s*([\p{L}²³0-9 .]{1,20}?))?\s*(?:\+\s*([\p{L} ]{1,30}))?$/iu', $c, $m, PREG_UNMATCHED_AS_NULL)) return null;
+        $cislo = fn(string $x) => str_replace([' ', '.'], ['', ','], $x);
+        $pct = $m[3] === '%';
+        if ($pct && $m[4] !== null) return null;
+        return $od . $cislo($m[1]) . ($m[2] !== null ? ' – ' . $cislo($m[2]) : '') . ($pct ? ' %' : ' €') . ($m[4] !== null ? '/' . trim($m[4]) : '')
+             . ($m[5] !== null ? ' + ' . trim($m[5]) : '') . $zat;
+    }
+
+    /** Porovnanie textu z formulára s uloženým bez ohľadu na druh medzier (nezlomiteľné medzery z typografie). */
+    public static function rovnake(string $a, string $b): bool
+    {
+        $n = fn(string $x) => trim(preg_replace('/[\s\x{a0}\x{202f}]+/u', ' ', $x));
+        return $n($a) === $n($b);
+    }
+
+    /** Jedno pole bloku. Nezmenený text ($stary) ostane do bajtu, ako je uložený; zmenený dostane typografiu webu
+     *  (Typografia::txt – pri vykreslení sa text už nemení). Vráti [text, chyba alebo null]. */
+    public static function pole($v, ?string $stary, string $pole, int $min, int $max): array
+    {
+        $v = Kontrola::text($v, $max + 500);
+        if ($stary !== null && self::rovnake($v, $stary)) return [$stary, null];
+        if ($v === '') return ['', $min > 0 ? "Vyplňte pole $pole." : null];
+        $t = Typografia::txt($v);
+        if ($e = Kontrola::chybaTextu($t, $pole, $min, $max)) return [$t, $e];
+        if (substr_count($t, '**') % 2) return [$t, "Pole $pole: " . self::VETA_TUCNE];
+        return [$t, null];
+    }
+
+    /** Odseky z textového poľa (prázdny riadok = nový odsek; $riadky: každý riadok zvlášť). Odsek, ktorý je rovnaký ako
+     *  niektorý uložený, ostane uložený do bajtu. Vráti [odseky, chyba]. */
+    public static function odseky($text, array $stare, string $pole, int $max, int $pocet, bool $riadky = false): array
+    {
+        $text = str_replace("\r", '', is_string($text) ? $text : '');
+        $volne = $stare; $von = [];
+        foreach (preg_split($riadky ? '/\n/' : '/\n\s*\n/u', $text) as $o) {
+            $o = Kontrola::text(str_replace("\n", ' ', $o), $max + 500);
+            if ($o === '') continue;
+            $k = null;
+            foreach ($volne as $j => $s) if (is_string($s) && self::rovnake($o, $s)) { $k = $j; break; }
+            if ($k !== null) { $von[] = $volne[$k]; unset($volne[$k]); continue; }
+            [$t, $e] = self::pole($o, null, $pole, 1, $max);
+            if ($e) return [$von, $e];
+            $von[] = $t;
+        }
+        if (count($von) > $pocet) return [$von, "Pole $pole môže mať najviac $pocet " . ($riadky ? 'riadkov' : 'odsekov') . '.'];
+        return [$von, null];
+    }
+
+    /** Text bez značiek tučného písma (súhrny v správe). */
+    public static function bezTucneho(string $t): string { return str_replace('**', '', $t); }
+
+    private static function skrat(string $t, int $n = 50): string
+    {
+        $t = self::bezTucneho($t);
+        return mb_strlen($t) > $n ? rtrim(mb_substr($t, 0, $n - 1)) . '…' : $t;
+    }
+
+    /** Má blok cenu? (cenník vždy, iný blok so znakom €) – zoznam „Ceny na tejto stránke“. */
+    public static function maCenu(array $b): bool
+    {
+        return ($b['typ'] ?? '') === 'cennik' || str_contains(json_encode($b, JSON_UNESCAPED_UNICODE), '€');
+    }
+
+    /** Jednoriadkový súhrn bloku pre zoznam „Obsah stránky“ („Cenník · Dekoračné kamene · 5 položiek“). */
+    public static function suhrn(array $b): string
+    {
+        $t = $b['typ'] ?? '';
+        $n = self::NAZVY[$t] ?? 'Blok';
+        switch ($t) {
+            case 'nadpis': return "$n · " . self::skrat($b['text'] ?? '', 60);
+            case 'text': return "$n · " . self::skrat($b['odseky'][0] ?? '', 60);
+            case 'zoznam': return "$n · " . Ui::pocet(count($b['polozky'] ?? []), '%d položka', '%d položky', '%d položiek') . ' (' . self::skrat($b['polozky'][0] ?? '', 40) . ')';
+            case 'cennik': return "$n · " . (($b['nadpis'] ?? '') !== '' ? self::skrat($b['nadpis'], 40) . ' · ' : '') . Ui::pocet(count($b['polozky'] ?? []), '%d položka', '%d položky', '%d položiek');
+            case 'fotky': return "$n · " . count($b['fotky'] ?? []);
+            case 'pdf': return "$n · " . self::skrat($b['odkazy'][0]['text'] ?? '', 50) . (count($b['odkazy'] ?? []) > 1 ? ' a ďalšie (' . (count($b['odkazy']) - 1) . ')' : '');
+            case 'tabulka': return "$n · " . Ui::pocet(count($b['riadky'] ?? []), '%d riadok', '%d riadky', '%d riadkov');
+            case 'vyrobky':
+                $mena = array_values(array_filter(array_map(fn($x) => $x['nazov'] ?? null, $b['polozky'] ?? []), fn($x) => $x !== null && $x !== ''));
+                return "$n · " . count($b['polozky'] ?? []) . ($mena ? ' (' . self::skrat(implode(', ', array_slice($mena, 0, 2)), 50) . (count($mena) > 2 ? ', …' : '') . ')' : '');
+        }
+        return $n;
+    }
+
+    /** Riadok zoznamu „Ceny na tejto stránke“: „Cenník – Dekoračné kamene: od 8,95 € (5 položiek)“. */
+    public static function suhrnCeny(array $b): string
+    {
+        if (($b['typ'] ?? '') === 'cennik') {
+            $od = Vykreslenie::karta_auto(['bloky' => [$b]]);
+            return 'Cenník' . (($b['nadpis'] ?? '') !== '' ? ' – ' . self::skrat($b['nadpis'], 40) : '') . ($od !== null ? ": $od" : '')
+                 . ' (' . Ui::pocet(count($b['polozky'] ?? []), '%d položka', '%d položky', '%d položiek') . ')';
+        }
+        preg_match_all('/(?:od[ \x{a0}])?\d[\d \x{a0}]*(?:,\d{1,2})?[ \x{a0}]?€(?:\/[\p{L}²³]+)?/u', json_encode($b, JSON_UNESCAPED_UNICODE), $m);
+        return self::suhrn($b) . ($m[0] && ($b['typ'] ?? '') !== 'nadpis' ? ' – ' . implode(', ', array_slice(array_unique($m[0]), 0, 3)) : '');
+    }
+
+    // ---------- blok z formulára obrazovky bloku ----------
+    /** Jeden súbor z poľa súborov s menom v tvare pole[kľúč] (PHP ich dáva po vlastnostiach: name[kľúč], tmp_name[kľúč]…). */
+    private static function subor(array $files, string $pole, string $kluc): array
+    {
+        $f = $files[$pole] ?? null;
+        if (!is_array($f) || !is_array($f['name'] ?? null)) return [];
+        $von = [];
+        foreach (['name', 'type', 'tmp_name', 'error', 'size'] as $k) { $x = $f[$k][$kluc] ?? null; if (is_array($x)) return []; $von[$k] = $x; }
+        return $von;
+    }
+
+    /** Nahratá fotka v bloku: rovnaký tvar ako fotky v novinka-doplnok (Obsah::fotkaZNahravky), bez polí galérie. */
+    public static function fotkaBloku(array $f, string $popis): array
+    {
+        return ['zdroj' => 'sprava', 'velka' => $f['velka'], 'src' => end($f['sirky'])[1], 'w' => $f['w'], 'h' => $f['h'], 'webp' => $f['sirky'], 'avif' => $f['avif'] ?? [], 'popis' => $popis];
+    }
+
+    /** Poradie riadkov z formulára (poradie[] = kľúče riadkov v poradí na obrazovke; JS ich posúva). Kľúč je r<číslo>
+     *  (uložený riadok) alebo n<číslo> (nový). Neplatné a opakované kľúče sa vynechajú. */
+    private static function poradie($p): array
+    {
+        $von = [];
+        foreach (is_array($p) ? $p : [] as $k) if (is_string($k) && preg_match('/^[rn]\d{1,4}$/', $k) && !in_array($k, $von, true)) $von[] = $k;
+        return array_slice($von, 0, self::RIADKOV + 50);
+    }
+
+    private static function stary(string $kluc, array $zoznam): ?array
+    {
+        return preg_match('/^r(\d{1,4})$/', $kluc, $m) && is_array($zoznam[(int)$m[1]] ?? null) ? $zoznam[(int)$m[1]] : null;
+    }
+
+    /** Pole z poľa $post (reťazec, inak prázdne). */
+    private static function s(array $x, string $k): string
+    {
+        return is_string($x[$k] ?? null) ? $x[$k] : '';
+    }
+
+    /** Blok z formulára. $stary: blok v údajoch (pri novom len ['typ' => …]). Texty sa berú len z polí formulára; cesty
+     *  k obrázkom a PDF, rozmery a obaly obrázkov len zo $stary (podľa poradového čísla) alebo z novej nahrávky (Subory) –
+     *  z formulára nikdy. Súbory sa nahrávajú až po kontrole textov. Vráti [blok bez id, chyba]; blok aj pri chybe
+     *  (obrazovka ho ukáže znova s tým, čo majiteľ napísal). */
+    public static function zFormulara(array $stary, array $post, array $files, string $nazov): array
+    {
+        $typ = $stary['typ'] ?? '';
+        $chyba = null;
+        $e = function (?string $x, string $kde = '') use (&$chyba) { if ($x !== null && $chyba === null) $chyba = $kde . $x; };
+        switch ($typ) {
+            case 'nadpis':
+                $v = (int)self::s($post, 'velkost');
+                if (!in_array($v, [1, 2, 3], true)) $v = (int)($stary['velkost'] ?? 1);
+                [$t, $x] = self::pole(self::s($post, 'text'), $stary['text'] ?? null, 'Nadpis', 1, self::NADPIS); $e($x);
+                $b = ['typ' => 'nadpis', 'velkost' => $v, 'text' => $t];
+                if ($v === 1) {
+                    [$p, $x] = self::pole(self::s($post, 'podnadpis'), $stary['podnadpis'] ?? null, 'Malý text vedľa nadpisu', 0, self::NADPIS); $e($x);
+                    if ($p !== '') $b['podnadpis'] = $p;
+                }
+                return [$b, $chyba];
+            case 'text':
+                [$o, $x] = self::odseky(self::s($post, 'text'), $stary['odseky'] ?? [], 'Text', self::ODSEK, self::ODSEKOV); $e($x);
+                if (!$o) $e('Napíšte text. Ak ho na stránke nechcete, ťuknite Odstrániť celý blok.');
+                return [['typ' => 'text', 'obal' => ($stary['obal'] ?? 'div') === 'p' && count($o) === 1 ? 'p' : 'div', 'odseky' => $o], $chyba];
+            case 'zoznam':
+                [$o, $x] = self::odseky(self::s($post, 'text'), $stary['polozky'] ?? [], 'Zoznam', self::POLOZKA, self::RIADKOV, true); $e($x);
+                if (!$o) $e('Napíšte aspoň jednu položku. Ak zoznam na stránke nechcete, ťuknite Odstrániť celý blok.');
+                return [['typ' => 'zoznam', 'polozky' => $o], $chyba];
+            case 'cennik':
+                [$nad, $x] = self::pole(self::s($post, 'nadpis'), $stary['nadpis'] ?? null, 'Nadpis', 0, self::NADPIS); $e($x);
+                [$pod, $x] = self::pole(self::s($post, 'podnadpis'), $stary['podnadpis'] ?? null, 'Malý text vedľa nadpisu', 0, self::NADPIS); $e($x);
+                if ($pod !== '' && $nad === '') $e('Malý text vedľa nadpisu sa ukáže len pri nadpise. Napíšte aj nadpis, alebo malý text vymažte.');
+                [$poz, $x] = self::pole(self::s($post, 'poznamka'), $stary['poznamka'] ?? null, 'Poznámka pod cenníkom', 0, self::POLOZKA); $e($x);
+                $r = is_array($post['r'] ?? null) ? $post['r'] : [];
+                $rows = []; $n = 0;
+                foreach (self::poradie($post['poradie'] ?? []) as $k) {
+                    $x = is_array($r[$k] ?? null) ? $r[$k] : [];
+                    if (!empty($x['zmazat'])) continue;
+                    $s = self::stary($k, $stary['polozky'] ?? []);
+                    $na = self::s($x, 'nazov'); $po = self::s($x, 'pozn'); $ce = self::s($x, 'cena');
+                    if (trim($na . $po . $ce) === '') continue;
+                    $n++;
+                    [$na, $y] = self::pole($na, $s['nazov'] ?? null, 'Názov výrobku', 1, self::POLOZKA); $e($y, "Riadok $n: ");
+                    [$po, $y] = self::pole($po, $s['pozn'] ?? null, 'Text pod názvom', 0, self::POLOZKA); $e($y, "Riadok $n: ");
+                    if ($s !== null && self::rovnake($ce, (string)($s['cena'] ?? ''))) $ce = $s['cena'];
+                    elseif (($c = self::cena($ce)) === null) $e('Cenu pri „' . self::bezTucneho($na) . '“ sa nedá prečítať. ' . self::VETA_CENA);
+                    else $ce = Typografia::txt($c);
+                    $rows[] = ['nazov' => $na, 'pozn' => $po, 'cena' => $ce];
+                }
+                if (!$rows) $e('Cenník musí mať aspoň jeden riadok s názvom a cenou. Ak ho na stránke nechcete, ťuknite Odstrániť celý blok.');
+                if (count($rows) > self::RIADKOV) $e('Cenník môže mať najviac ' . self::RIADKOV . ' riadkov.');
+                $b = ['typ' => 'cennik'] + ($nad !== '' ? ['nadpis' => $nad] : []) + ($pod !== '' && $nad !== '' ? ['podnadpis' => $pod] : []) + ['polozky' => $rows] + ($poz !== '' ? ['poznamka' => $poz] : []);
+                return [$b, $chyba];
+            case 'tabulka':
+                $stare = $stary['riadky'] ?? [];
+                $stlpce = 0;
+                foreach ($stare[0] ?? [] as $c) $stlpce += max(1, (int)($c['cs'] ?? 1));
+                $stlpce = $stlpce ?: 2;
+                $t = is_array($post['t'] ?? null) ? $post['t'] : [];
+                $rows = []; $n = 0;
+                foreach (self::poradie($post['poradie'] ?? []) as $k) {
+                    $x = is_array($t[$k] ?? null) ? $t[$k] : [];
+                    if (!empty($x['zmazat'])) continue;
+                    $s = self::stary($k, $stare);
+                    $vzor = $s ?? array_fill(0, $stlpce, ['t' => '']);
+                    if ($s === null && trim(implode('', array_map(fn($i) => self::s($x, (string)$i), array_keys($vzor)))) === '') continue;
+                    $n++; $riadok = [];
+                    foreach ($vzor as $i => $c) {
+                        [$c['t'], $y] = self::pole(self::s($x, (string)$i), $s !== null ? ($c['t'] ?? '') : null, 'Bunka', 0, self::BUNKA); $e($y, "Riadok $n: ");
+                        $riadok[] = $c;
+                    }
+                    $rows[] = $riadok;
+                }
+                if (!$rows) $e('Tabuľka musí mať aspoň jeden riadok. Ak ju na stránke nechcete, ťuknite Odstrániť celý blok.');
+                if (count($rows) > self::RIADKOV) $e('Tabuľka môže mať najviac ' . self::RIADKOV . ' riadkov.');
+                return [['typ' => 'tabulka', 'riadky' => $rows], $chyba];
+            case 'fotky':
+                $fotky = self::fotkyZFormulara($stary['fotky'] ?? [], $post['f'] ?? [], self::poradie($post['poradie'] ?? []), true, $e);
+                $novy = $files['foto'] ?? [];
+                if (!empty($novy['name']) && count($fotky) >= self::FOTIEK) $e('Blok môže mať najviac ' . self::FOTIEK . ' fotiek. Novú fotku pridajte do nového bloku Fotky.');
+                [$p, $x] = self::pole(self::s($post, 'foto_popis'), null, 'Popis novej fotky', 0, self::POLOZKA); $e($x);
+                if ($chyba === null && !empty($novy['name'])) {
+                    $f = Subory::fotka($novy, $p !== '' ? $p : $nazov);
+                    if (is_string($f)) $e($f); else $fotky[] = self::fotkaBloku($f, $p);
+                }
+                if (!$fotky) $e('Blok musí mať aspoň jednu fotku. Ak ho na stránke nechcete, ťuknite Odstrániť celý blok.');
+                return [['typ' => 'fotky', 'fotky' => $fotky], $chyba];
+            case 'pdf':
+                $odkazy = self::pdfZFormulara($stary['odkazy'] ?? [], $post['o'] ?? [], self::poradie($post['poradie'] ?? []), $e);
+                $novy = $files['pdf'] ?? [];
+                [$p, $x] = self::pole(self::s($post, 'pdf_text'), null, 'Text odkazu na nové PDF', 0, self::POLOZKA); $e($x);
+                if (!empty($novy['name']) && count($odkazy) >= self::ODKAZOV) $e('Blok môže mať najviac ' . self::ODKAZOV . ' odkazov na PDF.');
+                if ($chyba === null && !empty($novy['name'])) {
+                    $f = Subory::pdf($novy, $p !== '' ? $p : $nazov);
+                    if (is_string($f)) $e($f);
+                    else {
+                        $dat = $f['datum'] ? Kontrola::datum($f['datum']) : null;
+                        $odkazy[] = ['subor' => $f['subor'], 'text' => $p !== '' ? $p : Typografia::txt("$nazov (PDF" . ($dat ? ", $dat" : '') . ')')];
+                    }
+                }
+                if (!$odkazy) $e('Blok musí mať aspoň jeden odkaz na PDF. Ak ho na stránke nechcete, ťuknite Odstrániť celý blok.');
+                return [['typ' => 'pdf', 'odkazy' => $odkazy], $chyba];
+            case 'vyrobky':
+                $styl = in_array($stary['styl'] ?? '', self::STYLY, true) ? $stary['styl'] : 'prods';
+                $stare = $stary['polozky'] ?? [];
+                $v = is_array($post['v'] ?? null) ? $post['v'] : [];
+                $pol = []; $n = 0; $nahrat = [];
+                foreach (self::poradie($post['poradie'] ?? []) as $k) {
+                    $x = is_array($v[$k] ?? null) ? $v[$k] : [];
+                    if (!empty($x['zmazat'])) continue;
+                    $s = self::stary($k, $stare);
+                    $subor = self::subor($files, 'vf', $k);
+                    if ($s === null && trim(self::s($x, 'nazov') . self::s($x, 'text') . self::s($x, 'zoznam')) === '' && empty($subor['name'])) continue;
+                    $n++; $kde = "Výrobok $n: ";
+                    $it = $s ?? ['druh' => $styl === 'arts' ? 'clanok' : 'karta', 'nazov' => null, 'nadpis' => $stare[0]['nadpis'] ?? 'h3', 'fotky' => [], 'texty' => [], 'zoznam' => [], 'parametre' => [], 'pdf' => []];
+                    [$na, $y] = self::pole(self::s($x, 'nazov'), $s !== null ? (string)($s['nazov'] ?? '') : null, 'Názov', 0, self::NADPIS); $e($y, $kde);
+                    $it['nazov'] = $na !== '' ? $na : null;
+                    $stareT = array_map(fn($t) => (string)($t['t'] ?? ''), $it['texty']);
+                    [$od, $y] = self::odseky(self::s($x, 'text'), $stareT, 'Text', self::ODSEK, self::ODSEKOV); $e($y, $kde);
+                    $texty = [];
+                    foreach ($od as $o) {
+                        $st = false;
+                        foreach ($it['texty'] as $t) if (($t['t'] ?? null) === $o && !empty($t['stitok'])) $st = true;
+                        $texty[] = ['t' => $o] + ($st ? ['stitok' => true] : []);
+                    }
+                    $it['texty'] = $texty;
+                    [$it['zoznam'], $y] = self::odseky(self::s($x, 'zoznam'), $it['zoznam'], 'Zoznam', self::POLOZKA, self::RIADKOV, true); $e($y, $kde);
+                    $par = []; $sp = $it['parametre'];
+                    foreach (is_array($x['par'] ?? null) ? $x['par'] : [] as $pk => $pr) {
+                        if (!is_array($pr) || !empty($pr['zmazat'])) continue;
+                        $sv = preg_match('/^r(\d{1,3})$/', (string)$pk, $mm) ? ($sp[(int)$mm[1]] ?? null) : null;
+                        $pn = self::s($pr, 'n'); $ph = self::s($pr, 'h');
+                        if (trim($pn . $ph) === '') continue;
+                        [$pn, $y] = self::pole($pn, $sv[0] ?? null, 'Názov parametra', 1, self::PARAMETER); $e($y, $kde);
+                        [$ph, $y] = self::pole($ph, $sv[1] ?? null, 'Hodnota parametra', 0, self::PARAMETER); $e($y, $kde);
+                        $par[] = [$pn, $ph];
+                    }
+                    $it['parametre'] = $par;
+                    $it['fotky'] = self::fotkyZFormulara($it['fotky'], $x['f'] ?? [], null, $it['druh'] === 'clanok', $e, $kde);
+                    $it['pdf'] = self::pdfZFormulara($it['pdf'], $x['pdf'] ?? [], null, $e, $kde);
+                    if (!empty($subor['name'])) {
+                        if (count($it['fotky']) >= self::FOTIEK) $e('Výrobok môže mať najviac ' . self::FOTIEK . ' fotiek.', $kde);
+                        $nahrat[] = [count($pol), $subor];
+                    }
+                    $pol[] = $it;
+                }
+                if (!$pol) $e('Blok musí mať aspoň jeden výrobok. Ak ho na stránke nechcete, ťuknite Odstrániť celý blok.');
+                if (count($pol) > self::RIADKOV) $e('Blok môže mať najviac ' . self::RIADKOV . ' výrobkov.');
+                foreach ($nahrat as [$i, $subor]) {
+                    if ($chyba !== null) break;
+                    $f = Subory::fotka($subor, (string)($pol[$i]['nazov'] ?? $nazov));
+                    if (is_string($f)) $e($f, 'Výrobok ' . ($i + 1) . ': '); else $pol[$i]['fotky'][] = self::fotkaBloku($f, self::bezTucneho((string)($pol[$i]['nazov'] ?? '')));
+                }
+                return [['typ' => 'vyrobky', 'styl' => $styl, 'polozky' => $pol], $chyba];
+        }
+        return [$stary, 'Tento blok sa nedá upraviť.'];
+    }
+
+    /** Fotky z formulára: len uložené fotky (podľa poradového čísla), s novým popisom, v novom poradí, bez odstránených.
+     *  Fotka, ktorej číslo formulár neposlal, ostane na konci (nič sa nestratí potichu). $popisok: pôvodná fotka má popis
+     *  pod fotkou (figcaption); inak sa mení jej alternatívny text. */
+    private static function fotkyZFormulara(array $stare, $f, ?array $poradie, bool $popisok, callable $e, string $kde = ''): array
+    {
+        $f = is_array($f) ? $f : [];
+        $kluce = $poradie ?? array_map('strval', array_keys($f));
+        $von = []; $pouzite = [];
+        foreach ($kluce as $k) {
+            if (!preg_match('/^r(\d{1,3})$/', (string)$k, $m) || !isset($stare[(int)$m[1]]) || isset($pouzite[(int)$m[1]])) continue;
+            $i = (int)$m[1]; $pouzite[$i] = 1;
+            $x = is_array($f[$k] ?? null) ? $f[$k] : [];
+            if (!empty($x['zmazat'])) continue;
+            $foto = $stare[$i];
+            $pole = ($foto['zdroj'] ?? '') === 'sprava' ? 'popis' : ($popisok ? 'popis' : 'alt');
+            if (array_key_exists('popis', $x)) {
+                [$p, $y] = self::pole(self::s($x, 'popis'), isset($foto[$pole]) ? (string)$foto[$pole] : null, 'Popis fotky', 0, self::POLOZKA); $e($y, $kde);
+                if ($pole === 'popis' && ($foto['zdroj'] ?? '') !== 'sprava' && $p === '') unset($foto['popis']); else $foto[$pole] = $p;
+            }
+            $von[] = $foto;
+        }
+        foreach ($stare as $i => $foto) if (!isset($pouzite[$i])) $von[] = $foto;
+        return $von;
+    }
+
+    /** Odkazy na PDF z formulára: len uložené (podľa poradového čísla), s novým textom, bez odstránených. */
+    private static function pdfZFormulara(array $stare, $o, ?array $poradie, callable $e, string $kde = ''): array
+    {
+        $o = is_array($o) ? $o : [];
+        $kluce = $poradie ?? array_map('strval', array_keys($o));
+        $von = []; $pouzite = [];
+        foreach ($kluce as $k) {
+            if (!preg_match('/^r(\d{1,3})$/', (string)$k, $m) || !isset($stare[(int)$m[1]]) || isset($pouzite[(int)$m[1]])) continue;
+            $i = (int)$m[1]; $pouzite[$i] = 1;
+            $x = is_array($o[$k] ?? null) ? $o[$k] : [];
+            if (!empty($x['zmazat'])) continue;
+            $p = $stare[$i];
+            if (array_key_exists('text', $x)) { [$p['text'], $y] = self::pole(self::s($x, 'text'), (string)($p['text'] ?? ''), 'Text odkazu', 2, self::POLOZKA); $e($y, $kde); }
+            $von[] = $p;
+        }
+        foreach ($stare as $i => $p) if (!isset($pouzite[$i])) $von[] = $p;
+        return $von;
+    }
+
     // ---------- rozbor ----------
     private static function zle(string $pravidlo, string $kus, int $bajt = -1): BlokyChyba
     {

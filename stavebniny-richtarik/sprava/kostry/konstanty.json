@@ -1,4 +1,14 @@
 {
+ "asistent_novinky": {
+  "betonove-vyrobky": "betónové výrobky",
+  "dekoracne-kamene": "dekoračné kamene",
+  "delap-ohybny-kamenny-obklad": "ohybný obklad Delap",
+  "ekostyren": "Ekostyrén",
+  "garaze-zahradne-domceky": "garáže a záhradné domčeky",
+  "magic-floor-vynilova-podlaha": "vinylové podlahy Magic Floor",
+  "topstone-oprava-starych-chodnikov": "kamenný koberec Bianka",
+  "vyrobky-z-plastu": "výrobky z recyklovaného plastu"
+ },
  "domena": "https://www.stavebninyrichtarik.sk/",
  "farba": "#b42226",
  "grafika_pri": {

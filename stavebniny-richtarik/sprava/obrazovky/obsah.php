@@ -11,7 +11,7 @@ function uloz_a_nahlad(array $D, ?string $chyba, string $popis, string $spat, ar
         // cudziu zmenu neprepíše. Vybraný súbor prehliadač znova neodošle.
         $polia = formular_zmenene();
         if ($polia) {
-            $_SESSION['obnovit'] = ['a' => (string)($_POST['a'] ?? ''), 'kluc' => array_filter(array_intersect_key($_POST, array_flip(['id', 'album', 'foto', 'i'])), 'is_string'), 'polia' => $polia];
+            $_SESSION['obnovit'] = ['a' => (string)($_POST['a'] ?? ''), 'kluc' => array_filter(array_intersect_key($_POST, array_flip(['id', 'b', 'album', 'foto', 'i'])), 'is_string'), 'polia' => $polia];
             $subor = array_filter($_FILES, fn($f) => is_array($f) && in_array(UPLOAD_ERR_OK, (array)($f['error'] ?? []), true));
             $e = preg_replace('/ Urobte úpravu znova\.$/u', '', $e) . ' To, čo ste zmenili, ostalo vo formulári: skontrolujte to a odošlite znova.' . ($subor ? ' Fotku alebo súbor vyberte znova.' : '');
         }

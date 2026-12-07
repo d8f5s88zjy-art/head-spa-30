@@ -86,17 +86,51 @@
     novy.querySelector('input').focus();
   });
   // počítadlo znakov: text sa nikdy neoreže (S7); nad limitom počítadlo zčervená a povie, o koľko skrátiť
-  Array.prototype.forEach.call(d.querySelectorAll('[data-pocitadlo]'), function (p) {
-    var s = d.createElement('small'), max = +(p.getAttribute('data-max') || p.getAttribute('maxlength'));
-    if (!max) return;
-    s.className = 'pocet'; s.setAttribute('aria-live', 'polite');
-    p.parentNode.appendChild(s);
-    function obnov() {
-      var n = p.value.length, nad = n - max;
-      s.textContent = n + ' / ' + max + ' znakov' + (nad > 0 ? ' – skráťte o ' + nad : '');
-      s.classList.toggle('prilis', nad > 0);
+  function pocitadla(koren) {
+    Array.prototype.forEach.call(koren.querySelectorAll('[data-pocitadlo]'), function (p) {
+      var s = d.createElement('small'), max = +(p.getAttribute('data-max') || p.getAttribute('maxlength'));
+      if (!max) return;
+      s.className = 'pocet'; s.setAttribute('aria-live', 'polite');
+      p.parentNode.appendChild(s);
+      function obnov() {
+        var n = p.value.length, nad = n - max;
+        s.textContent = n + ' / ' + max + ' znakov' + (nad > 0 ? ' – skráťte o ' + nad : '');
+        s.classList.toggle('prilis', nad > 0);
+      }
+      p.addEventListener('input', obnov); obnov();
+    });
+  }
+  pocitadla(d);
+  // riadky na obrazovke bloku (cenník, tabuľka, fotky, výrobky, parametre): ↑ ↓ posunú riadok medzi susedmi (poradie
+  // posiela formulár v poradí na obrazovke), „+“ pridá nový riadok zo vzoru <template> – kľúč vo vzore (__N__) dostane
+  // nové číslo n1, n2, …; zaškrtnuté „Odstrániť“ riadok len zosvetlí (odstráni sa až pri uložení)
+  d.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-hore],[data-dole],[data-pridaj]');
+    if (!t) return;
+    if (t.hasAttribute('data-pridaj')) {
+      var zoz = d.getElementById(t.getAttribute('data-pridaj')), vzor = zoz && zoz.querySelector('template[data-kluc]');
+      if (!vzor) return;
+      var k = +(zoz.getAttribute('data-dalsi') || 1), obal = d.createElement('div');
+      zoz.setAttribute('data-dalsi', k + 1);
+      obal.innerHTML = vzor.innerHTML.split(vzor.getAttribute('data-kluc')).join('n' + k);
+      var novy = obal.firstElementChild;
+      zoz.appendChild(novy);
+      pocitadla(novy);
+      var pole = novy.querySelector('input:not([type=hidden]),textarea');
+      if (pole) pole.focus();
+      return;
     }
-    p.addEventListener('input', obnov); obnov();
+    var r = t.closest('[data-riadok]'), dalsi = function (x, smer) { do { x = smer < 0 ? x.previousElementSibling : x.nextElementSibling; } while (x && !x.hasAttribute('data-riadok')); return x; };
+    if (!r) return;
+    var s = dalsi(r, t.hasAttribute('data-hore') ? -1 : 1);
+    if (!s) return;
+    if (t.hasAttribute('data-hore')) r.parentNode.insertBefore(r, s); else r.parentNode.insertBefore(s, r);
+    t.focus();
+    if (r.scrollIntoView) r.scrollIntoView({ block: 'nearest' });
+  });
+  d.addEventListener('change', function (e) {
+    var c = e.target;
+    if (c.hasAttribute && c.hasAttribute('data-zmazat')) { var r = c.closest('[data-riadok]'); if (r) r.classList.toggle('zmazany', c.checked); }
   });
   // úprava, ktorá sa neuložila: zmenené polia späť do toho istého formulára (rovnaký úkon a rovnaká akcia, album či fotka)
   (function () {

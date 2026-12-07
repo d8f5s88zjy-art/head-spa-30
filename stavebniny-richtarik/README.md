@@ -1266,10 +1266,15 @@ je podmienka, rozdiel znamená chybu kódu, nie obsahu. Commit „Stavebniny Ric
 prihlásení ukáže a tlačidlo „Vrátiť na web moje zmeny“ vykreslí web znova z uložených údajov (aj telefón a e-mail mimo
 označených oblastí).
 
-**Čo správa nemení:** vzhľad, menu, katalóg a značky, ostatné albumy galérie (výstavy), pôvodný obsah starých noviniek
-(dá sa doplniť text, fotky a PDF pod neho), adresu a IČO, uvítanie, prechádzku, tému, presmerovania a štruktúru JSON-LD
+**Čo správa nemení:** vzhľad, menu, katalóg a značky, ostatné albumy galérie (výstavy), časté otázky, vety o zľavách
+a o doprave pri akciách mimo označených oblastí, adresu a IČO, uvítanie, prechádzku, tému, presmerovania a štruktúru JSON-LD
 (to ostáva v `build.py` a `index.html`). Asistent: hodiny v znalostiach, odpovediach a v okne (`asistent.js`,
 `asistent-ukazka.js`) aj odpovede z Častých otázok zosúladí správa aj `build.py` (riadok `znalosti asistenta z dát`);
+odpoveď na otázku o cene novinky je v údajoch novinky (`asistent.odpoved`, pole „Odpoveď chatu“; pri skrytej novinke
+veta, že už nie je v ponuke) a všeobecná odpoveď „Čo máte nové v ponuke?“ sa skladá zo zoznamu viditeľných noviniek
+(`Vykreslenie::asistent_novinky` = `vykreslenie.asistent_novinky`, slová pôvodných noviniek v `build.py`
+`ASISTENT_NOVINKY` → `konstanty.json`; pri dnešných údajoch presne doterajšia odpoveď). Časť „Novinky v ponuke“
+v `asistent/znalosti/richtarik.md` je písaná ručne a správa ju nemení; starú cenu v nej náhľad len oznámi;
 novú akciu či novinku do znalostí nepridá – `build.py` to vypíše ako `POZOR` a pred zapnutím asistenta ju treba
 doplniť (`asistent/README.md`). Krok späť pri novej akcii alebo novinke ju len skryje (stránka ostane s vetou, že
 skončila, a `noindex`); úplne ju odstráni programátor. Úvod (`index.html`) má v kartách akcií typografiu podstránok
@@ -1298,14 +1303,34 @@ a rozbor; zapíše len údaje, stránky potom `python3 build.py`, ktorý obsah k
 starého webu bez blokov odmietne). Oblasti sú konečný výstup vykreslenia: úpravy celej stránky v `build.py`
 (`uprav_vystup`: opravy, typografia, nadpisy, drážky, rozmery) platia len mimo nich (`mimo_oblasti`). Návrat
 k staršej správe: najprv v Histórii vrátiť prípravu, až potom nahrať starší `sprava/` (staršia správa oblasť
-`novinka-obsah` nepozná). Úprava blokov v správe (Obsah stránky) pribudne v ďalšej verzii.
+`novinka-obsah` nepozná).
+
+**Obsah stránky novinky v správe** (`sprava/obrazovky/bloky.php`, `Obsah::blok`, `Bloky::zFormulara`). Obrazovka
+novinky má časti Ceny na tejto stránke (bloky s cenou, Upraviť), Obsah stránky (jeden riadok na blok, ↑ ↓, + Pridať:
+Cenník, Nadpis, Text, Zoznam, Fotky, PDF), Karta v zozname noviniek (Fotka z fotiek novinky, Cena s „Najnižšia cena
+z cenníka“ = `karta.auto`, Bez obrázka), Text na úvodnej stránke (`popis_uvod`) a v Ďalších nastaveniach nadpis
+stránky, texty pre Google a odpoveď chatu. Obrazovka bloku (`?s=blok&id=…&b=…`) je jeden malý formulár na blok
+(najväčší, výrobky Garáží, odošle 167 polí; posledné skryté pole `_cely` odhalí formulár orezaný limitom servera);
+riadky (cenník, tabuľka, fotky, PDF, výrobky, parametre) posúva a pridáva `sprava.js` (`data-hore`, `data-dole`,
+`data-pridaj` so vzorom `<template>`), poradie posiela `poradie[]`. Formulár posiela len texty: cesty k obrázkom
+a PDF, rozmery a obaly obrázkov sa berú z uložených údajov podľa poradového čísla alebo z novej nahrávky (`Subory`).
+Text sa kontroluje ako ostatné polia (`< > { } \` nie, dĺžky v `Bloky`, nespárované `**` nie); typografia webu sa
+použije len na zmenené pole, nezmenené ostane do bajtu (`Bloky::pole`). Cena: `Bloky::cena` (ako ceny akcií a navyše
+„od“, rozpätie, %, dovetok v zátvorke, „na dopyt“). Úkony `blok-ulozit`, `blok-pridat`, `blok-zmazat`, `blok-vyssie`,
+`blok-nizsie` (CSRF, prihlásenie, verzia novinky a stav obrazovky `_z`) idú do rozpracovanej zmeny a späť na novinku.
+Náhľad vypíše zmeny cenníka po riadkoch (`Rozdiel`) a starú cenu, ktorá ostala v popise, textoch pre Google, ručnej
+cene na karte alebo odpovedi chatu, s tlačidlom „Nahradiť starú cenu aj tam“ (`novinka-nahradit-cenu`,
+`Obsah::stareCeny`, `nahradCenyNovinky`). Texty pre Google pôvodných noviniek sú ručné (`seo.rucne`) a správa ich
+sama nemení; zložené sa skladajú znova pri zmene názvu alebo popisu, jednoslovný názov („Stone“) si nechá nadpis.
 
 **Testy správy** (všetky na kópii v `/dev/shm`, nikdy na hostingu ani na repozitári – bez argumentov sa nespustia;
 jednotkové aj e2e testy musia prejsť na kópii balíka s koncami riadkov LF aj na kópii prevedenej na CRLF nástrojom
 `python3 -I sprava/testy/crlf.py <kópia balíka>`, ktorý urobí to isté čo FTP v textovom režime):
-`php sprava/testy/jednotky.php <kópia balíka> <vstupy>` (434 testov; časť „Migrácia na schému 2“ si stav živého webu
+`php sprava/testy/jednotky.php <kópia balíka> <vstupy>` (479 testov; časť „Migrácia na schému 2“ si stav živého webu
 pred prípravou vyrobí nástrojom `php sprava/testy/odmigruj.php <kópia>` a skúša aj skutočný súbor zo živého webu
-`sprava/testy/zivy/vyrobky-z-plastu.html` s CRLF; ďalej vstupy, šablóny, konce riadkov CRLF, kontrola
+`sprava/testy/zivy/vyrobky-z-plastu.html` s CRLF; časť „Úpravy obsahu novinky v blokoch“ skúša zmenu ceny s náhľadom
+len stránky novinky, kartu „od …“, riadky, zlé a podsunuté vstupy, súbeh, všetky druhy blokov, kartu, text na úvode, texty
+pre Google, starú cenu v textoch, odpovede chatu a počet polí formulára; ďalej vstupy, šablóny, konce riadkov CRLF, kontrola
 servera na IIS, nahradenie stránky, ochrana priečinka údajov, fotky, PDF, zámky, zálohy,
 prerušený zápis, súbeh, overené vrátenie po zlyhanom zápise (súbor „drží iný proces“ – háčik `Ulozisko::$zamknute`), História
 len s dokončenými zmenami, Vrátiť pri rozpracovanej zmene, nahrávky pri Zahodiť, dve zariadenia naraz, pád po zverejnení,
@@ -1316,7 +1341,10 @@ všetkých PDF firmy a na vyrobených prípadoch – náhodné „/JS“ v obrá
 koncom stlačených dát), mená cez `#xx`, dodatok s `/OpenAction`, príloha z Distilleru, slovník schovaný v niečom, čo sa
 ako prúd len tvári, súbor so státisícmi falošných začiatkov prúdu –, otočenie fotky bez rozšírenia exif, priehľadné
 pozadie, veta pre HEIC, požiadavka nad limit servera, záloha TAR bez rozšírenia zip),
-`bash sprava/testy/e2e.sh <snímky>` (Playwright 390 × 844 aj 1440 × 900, 399 kontrol na šírku: celý postup majiteľa
+`bash sprava/testy/e2e.sh <snímky>` (Playwright 390 × 844 aj 1440 × 900, 433 kontrol na šírku, na kópii v stave
+živého webu pred aktualizáciou správy – `odmigruj.php`: oznam o príprave starých noviniek, cena v pôvodnej novinke cez
+Ceny na tejto stránke so zmenou ceny, novým a posunutým riadkom, náhľadom a „Nahradiť starú cenu aj tam“, karta
+„od …“, cenník v novinke pridanej v správe; celý postup majiteľa
 vrátane kontroly čerstvo nahratého webu, prvej malej zmeny s jednou stránkou v náhľade, náhľadu Úvodu bez zablokovaného
 skriptu, odkazu na web s číslom revízie, novinky, sviatku, fotky v galérii, textu, telefónu, e-mailu a pevnej linky a ich vrátenia, obrázka pridaného do
 albumu grafiky a skrytia všetkých letákov, Vrátiť pri rozpracovanej zmene, dvoch zariadení naraz (druhé okno prehliadača), troch stránok

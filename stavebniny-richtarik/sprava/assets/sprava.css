@@ -112,6 +112,30 @@ small.zle{display:block;margin-top:6px;color:#7a1b13;font-weight:600;font-size:1
 .zoznam .riadok small.zmeny-h{display:block;margin-top:2px}
 .teraz{background:#fff;border-radius:10px;padding:10px 12px}
 .pomoc ol{padding-left:22px}
+/* obsah stránky novinky v blokoch: zoznam blokov, + Pridať, riadky na obrazovke bloku (cenník, fotky, tabuľka, výrobky) */
+.zoznam.bloky .riadok{min-width:0}
+.zoznam.bloky .riadok small{display:block;overflow-wrap:anywhere}
+.zoznam.bloky .riadok b{overflow-wrap:anywhere}
+.pridat{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 4px}
+.pridat b{margin-right:4px}
+.riadky-bloku{margin:8px 0}
+.blok-riadok{background:#fff;border:1px solid var(--ciara);border-radius:var(--r);padding:2px 12px 10px;margin:10px 0;min-width:0}
+.blok-riadok .pole{margin:10px 0}
+.blok-riadok.zmazany{opacity:.55;background:#f3f1ed}
+.riadok-tl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.riadok-tl .prepinac{padding:4px 4px 4px 6px;align-items:center}
+.blok-riadok.foto{display:grid;grid-template-columns:96px minmax(0,1fr);gap:4px 12px;align-items:start;padding-top:10px}
+.blok-riadok.foto img{width:96px;height:72px;object-fit:cover;border-radius:8px}
+.blok-riadok.foto .pole{margin:0}
+.blok-riadok.foto .riadok-tl{grid-column:1/-1}
+.bunky{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:10px 0}
+.bunka{display:block;min-width:0}
+.bunka span{display:block;font-size:14px;color:var(--sivy)}
+.bunka input{padding:10px 8px}
+details.vyrobok{padding:0 12px 10px}
+details.vyrobok>summary{overflow-wrap:anywhere}
+.blok-riadok.param{padding-top:0}
+.tl.pridaj{margin:4px 0 12px}
 @media (min-width:700px){
  .cena-riadok{grid-template-columns:2fr 1fr}
  .stlpce{columns:2}
