@@ -315,8 +315,9 @@ final class Vykreslenie
                 'prazdna' => $k['druh'] === 'prazdna'];
     }
 
-    /** Najnižšia cena z prvého cenníka v blokoch novinky („od 8,95 €“), alebo null (bez cenníka, bez riadka s číslom).
-     *  Riadok sa vyberá podľa čísla na začiatku ceny (bez „od “); vypíše sa jeho vlastný text, nič sa neprepočítava. */
+    /** Najnižšia cena z prvého cenníka v blokoch novinky („od 8,95 €“), alebo null (bez cenníka, bez riadka s cenou
+     *  v eurách). Riadok sa vyberá podľa čísla na začiatku ceny (bez „od “); vypíše sa jeho vlastný text, nič sa
+     *  neprepočítava. Riadok bez znaku € („na dopyt“, zľava „5 %“) sa nepočíta. */
     public static function karta_auto(array $n): ?string
     {
         foreach ($n['bloky'] ?? [] as $b) {
@@ -324,7 +325,7 @@ final class Vykreslenie
             $naj = null; $text = null;
             foreach ($b['polozky'] ?? [] as $r) {
                 $c = preg_replace('/^od[ \x{a0}]+/u', '', (string)($r['cena'] ?? ''));
-                if (!preg_match('/^([0-9]{1,3}(?:[ \x{a0}][0-9]{3})+|[0-9]+)(?:,([0-9]+))?/u', $c, $m)) continue;
+                if (!str_contains($c, '€') || !preg_match('/^([0-9]{1,3}(?:[ \x{a0}][0-9]{3})+|[0-9]+)(?:,([0-9]+))?/u', $c, $m)) continue;
                 $v = (float)(str_replace([' ', "\u{a0}"], '', $m[1]) . '.' . (($m[2] ?? '') !== '' ? $m[2] : '0'));
                 if ($naj === null || $v < $naj) { $naj = $v; $text = $c; }
             }

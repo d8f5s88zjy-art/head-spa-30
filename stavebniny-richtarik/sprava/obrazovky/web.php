@@ -260,7 +260,7 @@ function obrazovka_pomoc(): void
 <h2>Novinka</h2>
 <p>Novinky → + Pridať novinku → názov, krátky popis, text, fotky alebo PDF → Pozrieť náhľad → Zverejniť. Potom môžete novinku otvoriť znova a v časti <b>Obsah stránky</b> pridať cenník, nadpis, text, zoznam, fotky alebo PDF.</p>
 <p>Pri každej novinke zmeníte celú stránku: v časti Obsah stránky ťuknite na časť, ktorú chcete zmeniť (cenník, nadpis, text, fotky, výrobky…), upravte ju a ťuknite Uložiť. Šípky ↑ ↓ posunú časť vyššie alebo nižšie, „Odstrániť celý blok“ ju zo stránky odstráni. V časti Karta v zozname noviniek vyberiete, či má karta fotku, cenu alebo nič. Nadpis stránky a texty pre Google sú v časti Ďalšie nastavenia.</p>
-<p>Skrytá novinka zmizne zo zoznamov a z úvodu. Jej stránka ostane len s vetou, že novinka už nie je v ponuke; ceny ani obsah na nej nebudú.</p>
+<p>Skrytá novinka zmizne zo zoznamov a z úvodu. Na jej stránke bude veta, že novinka už nie je v ponuke. Obsah stránky s cenníkmi na nej nebude. Text, fotky a PDF z konca stránky tam ostanú. Ak je v nich stará cena, vymažte ju.</p>
 <h2>Zmeniť cenu v novinke</h2>
 <ol><li>Novinky → ťuknite na novinku → Ceny na tejto stránke → Upraviť.</li><li>Prepíšte cenu, pridajte riadok (+ Ďalší riadok) alebo riadok odstráňte.</li><li>Uložiť.</li><li>Pozrieť náhľad. Ak je stará cena ešte v texte pre Google alebo v odpovedi chatu, náhľad to ukáže a nahradíte ju jedným ťuknutím.</li><li>Zverejniť na webe. Karta s cenou „od …“ sa zmení sama, ak má zaškrtnuté Najnižšia cena z cenníka.</li></ol>
 <h2>Fotky v galérii</h2>

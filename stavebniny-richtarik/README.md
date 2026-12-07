@@ -1285,7 +1285,8 @@ skončila, a `noindex`); úplne ju odstráni programátor. Úvod (`index.html`) 
 8 starých noviniek je v `data/novinky.json` ako bloky (`bloky`: nadpis, text, zoznam, cenník, fotky, PDF, tabuľka,
 výrobky, medzera; text je konečný, jediná značka je `**tučné**`) a na stránke v oblasti `novinka-obsah` (šablóny
 `sprava/sablony/blok-*.html` a `novinka-obsah.html`, vykreslenie `Vykreslenie::bloky_html` = `vykreslenie.bloky_html`).
-Karta novinky s `karta.auto` ukazuje najnižšiu cenu z prvého cenníka v blokoch (text riadka, nič sa neprepočítava);
+Karta novinky s `karta.auto` ukazuje najnižšiu cenu z prvého cenníka v blokoch (text riadka, nič sa neprepočítava; riadok
+bez znaku € sa nepočíta; uložená cena karty `karta.cena` sa pri každej úprave blokov drží rovnaká, `Obsah::kartaAuto`);
 skrytá novinka obsah nevykreslí. Na živom webe to urobí správa sama, opravný balík nesie len `sprava/`: po prihlásení
 pri otvorení obrazovky (GET) `Migracia::automaticky` rozoberie **živé** stránky prísnym rozborom (`Bloky::rozober`,
 povolené sú len tvary, ktoré vyrába vykreslenie), overí, že vykreslenie blokov dá pôvodné bajty (znaky CR sa
@@ -1326,7 +1327,7 @@ sama nemení; zložené sa skladajú znova pri zmene názvu alebo popisu, jednos
 **Testy správy** (všetky na kópii v `/dev/shm`, nikdy na hostingu ani na repozitári – bez argumentov sa nespustia;
 jednotkové aj e2e testy musia prejsť na kópii balíka s koncami riadkov LF aj na kópii prevedenej na CRLF nástrojom
 `python3 -I sprava/testy/crlf.py <kópia balíka>`, ktorý urobí to isté čo FTP v textovom režime):
-`php sprava/testy/jednotky.php <kópia balíka> <vstupy>` (479 testov; časť „Migrácia na schému 2“ si stav živého webu
+`php sprava/testy/jednotky.php <kópia balíka> <vstupy>` (483 testov; časť „Migrácia na schému 2“ si stav živého webu
 pred prípravou vyrobí nástrojom `php sprava/testy/odmigruj.php <kópia>` a skúša aj skutočný súbor zo živého webu
 `sprava/testy/zivy/vyrobky-z-plastu.html` s CRLF; časť „Úpravy obsahu novinky v blokoch“ skúša zmenu ceny s náhľadom
 len stránky novinky, kartu „od …“, riadky, zlé a podsunuté vstupy, súbeh, všetky druhy blokov, kartu, text na úvode, texty

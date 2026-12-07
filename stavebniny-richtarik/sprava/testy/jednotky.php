@@ -1513,6 +1513,20 @@ $tz = (string)file_get_contents($wM($pz));
 t('živý súbor sa pripravil: mimo dvoch značiek je každý bajt rovnaký, obsah s CRLF ostal', substr_count($tz, $ZN[0]) === 1 && substr_count($tz, $ZN[1]) === 1 && $bezZn($tz) === $fixS && $obal($tz) && str_contains($tz, "</div><!--/s:novinka-obsah--><!--s:novinka-doplnok-->")
   && substr_count($tz, "\r\n") === substr_count($tz, "\n") && !in_array($pz, Zmena::stavWebu()['rozdielne'], true) && in_array($pz, Migracia::stav()['migracia']['kroky']['novinky-obsah']['ok'] ?? [], true));
 
+// M. druhé zariadenie po dokončenej príprave a chýbajúci súbor v správe o príprave
+$v0 = (string)file_get_contents(Nastavenie::d('data/verzia.json'));
+$r = Migracia::spusti(false);
+t('príprava bez potreby (druhé zariadenie čakalo na zámok): nič nezapíše, správa o príprave ostane', $r['stav'] === 'bez-zmeny' && (string)file_get_contents(Nastavenie::d('data/verzia.json')) === $v0, json_encode($r, JSON_UNESCAPED_UNICODE));
+$bm = null; foreach ($novM('betonove-vyrobky')['bloky'] as $b) { foreach ($b['fotky'] ?? [] as $f) if (str_starts_with($f['src'] ?? '', 'img/p/')) { $bm = $f['src']; break 2; } }
+rename($wM($bm), $wM($bm) . '.bok');
+Migracia::spusti(true);
+$rk = Migracia::riadokKontroly();
+$chm = Migracia::stav()['migracia']['kroky']['novinky-obsah']['chybajuce'] ?? [];
+rename($wM($bm) . '.bok', $wM($bm));
+Migracia::spusti(true);
+t('Skúsiť znova na pripravenom webe: chýbajúci súbor ostane v správe o príprave a v kontrole servera', in_array(['stranka' => 'novinky/betonove-vyrobky.html', 'subor' => $bm], $chm, true) && $rk[0] === 'upozornenie' && str_contains($rk[1], "Na stránke chýba súbor: $bm")
+  && !isset(Migracia::stav()['migracia']['kroky']['novinky-obsah']['chybajuce']), json_encode([$bm, $chm, $rk], JSON_UNESCAPED_UNICODE));
+
 echo "Úpravy obsahu novinky v blokoch (obrazovka bloku, Obsah::blok, karta, texty pre Google, stará cena, chat)\n";
 // web je po príprave (časť L); úpravy idú cez Obsah:: tak, ako ich pošle obrazovka bloku (sprava/obrazovky/bloky.php)
 require_once "$WEB/sprava/obrazovky/bloky.php";
@@ -1725,6 +1739,26 @@ $foto = Obsah::fotkyKarty($nD(Zmena::zive(), $gid));
 [$X4, $e4] = Obsah::novinka(Zmena::zive(), $kid, $fN($kn, ['karta_druh' => 'prazdna']), []);
 t('karta: fotka len z fotiek novinky (podsunutá cesta nie), bez obrázka; zlá cena odmietnutá', str_contains((string)$e1, Bloky::VETA_CENA) && $e2 === null && $nD($X, $gid)['karta']['src'] === array_keys($foto)[1]
   && $e3 === null && isset($foto[$nD($X3, $gid)['karta']['src']]) && $e4 === null && $nD($X4, $kid)['karta'] === ['druh' => 'prazdna'], json_encode([$e1, $e2, $e3, $e4], JSON_UNESCAPED_UNICODE));
+// karta s najnižšou cenou z cenníka: uložená cena karty ide s cenníkom (pole Cena neukazuje starú cenu; po vypnutí voľby
+// alebo odstránení cenníka karta neukáže dávno starú cenu); odstránenie cenníka upozorní
+$kn = $novM($kid);
+[$X, $e, $var] = Obsah::blok(Zmena::zive(), $kid, $bidK, $formC($kn, function (&$p) { $p['r']['r0']['cena'] = '7,80'; }), []);
+$kx = $nD($X, $kid);
+[$X2, $e2] = Obsah::novinka($X, $kid, $fN($kx, ['karta_auto' => '']), []);
+[$X3, $e3, $var3] = Obsah::blokZmazat($X, $kid, $bidK, $kx['verzia']);
+t('karta auto: uložená cena karty = najnižšia z cenníka; po vypnutí voľby nová cena, po odstránení cenníka upozornenie', $e === null && !$var && $nb($kx['karta']['cena']) === 'od 7,80 €' && $kx['karta']['auto'] === true
+  && $e2 === null && $nb($nD($X2, $kid)['karta']['cena']) === 'od 7,80 €' && $nD($X2, $kid)['karta']['auto'] === false && $e3 === null && $nb($nD($X3, $kid)['karta']['cena']) === 'od 7,80 €'
+  && count($var3) === 1 && str_contains($var3[0], 'nie je cenník'), json_encode([$e, $kx['karta'], $e2, $e3, $var3], JSON_UNESCAPED_UNICODE));
+// karta novinky zo správy: odstránená fotka z karty zmizne, prvá pridaná fotka sa na kartu dostane (ako pred kartou vo formulári)
+[$X, $e, , $fid] = Obsah::novinka(Zmena::zive(), null, ['nazov' => 'Karta s fotkou', 'popis' => 'Novinka na skúšku karty s fotkou: fotka sa pridá a potom odstráni.', 'text' => 'Odsek.', 'seo_h1' => '', 'seo_titulok' => '', 'seo_popis' => ''], ['foto' => nahraj("$VST/letak.jpg")]);
+$fn = $nD($X, $fid);
+[$X2, $e2] = Obsah::novinka($X, $fid, $fN($fn, ['foto_zmazat' => [0 => '1']]), []);
+[$X3, $e3, , $gid2] = Obsah::novinka(Zmena::zive(), null, ['nazov' => 'Karta bez fotky', 'popis' => 'Novinka na skúšku karty bez fotky: prvá fotka sa pridá neskôr.', 'text' => 'Odsek.', 'seo_h1' => '', 'seo_titulok' => '', 'seo_popis' => ''], []);
+$gn2 = $nD($X3, $gid2);
+[$X4, $e4] = Obsah::novinka($X3, $gid2, $fN($gn2, []), ['foto' => nahraj("$VST/letak.jpg")]);
+$k4 = $nD($X4, $gid2)['karta'];
+t('karta novinky zo správy: odstránená fotka z karty zmizne, prvá pridaná fotka je na karte', $e === null && $fn['karta']['druh'] === 'foto' && $e2 === null && $nD($X2, $fid)['karta'] === ['druh' => 'prazdna']
+  && $e3 === null && $gn2['karta'] === ['druh' => 'prazdna'] && $e4 === null && $k4['druh'] === 'foto' && $k4['src'] === $nD($X4, $gid2)['fotky'][0]['webp'][0][1], json_encode([$e, $e2, $e3, $e4, $k4], JSON_UNESCAPED_UNICODE));
 [$X, $e] = Obsah::novinka(Zmena::zive(), $kid, $fN($kn, ['popis_uvod' => 'Dekoračné kamene do záhrady: mramor, Nero Ebono a kamenná kôra.']), []);
 [$X2, $e2] = Obsah::novinka(Zmena::zive(), $kid, $fN($kn, ['popis_uvod' => '']), []);
 t('text na úvodnej stránke: z poľa, prázdne = krátky popis', $e === null && $nD($X, $kid)['popis_uvod'] === 'Dekoračné kamene do záhrady: mramor, Nero Ebono a kamenná kôra.'

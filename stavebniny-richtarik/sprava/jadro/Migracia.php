@@ -82,6 +82,8 @@ final class Migracia
             if (is_file(Nastavenie::d('zurnal.json'))) return ['stav' => 'zaneprazdnene', 'chyba' => Zmena::VETA_POCKAJ];
             $fv = Nastavenie::d('data/verzia.json');
             $V0 = Ulozisko::citajJson($fv, []);
+            // druhé zariadenie: kým čakalo na zámok, prípravu dokončilo prvé (správa o príprave sa neprepíše)
+            if (!$rucne && !self::treba($V0)) return ['stav' => 'bez-zmeny', 'chyba' => null, 'zmenene' => [], 'zle' => [], 'zaloha' => null];
             // rozpracovaná zmena: príprava zvyšuje revíziu, rozpracovaná zmena by potom neprešla („Medzitým niekto zverejnil“)
             if (Zmena::koncept()) {
                 if (!$rucne && ($V0['migracia']['stav'] ?? null) !== 'caka') {
@@ -305,7 +307,7 @@ final class KrokNovinkyObsah implements KrokMigracie
         $t = Pomocne::bezCr($text);
         // 1. stránka už má oblasť: chýbajúce bloky sa doplnia z nej
         if (str_contains($t, '<!--s:novinka-obsah-->')) {
-            if (array_key_exists('bloky', $n)) return [null, null, null, []];
+            if (array_key_exists('bloky', $n)) return [null, null, null, ['chybajuce' => self::chybajuce($n['bloky'] ?? [])]];   // správa o chýbajúcich súboroch ostane
             $obl = array_values(array_filter(Vykreslenie::oblasti_v($t), fn($x) => $x[0] === 'novinka-obsah'));
             if (count($obl) !== 1) return [null, null, 'oblasť novinka-obsah nie je na stránke práve raz', []];
             if ($obl[0][1] === '') return [null, $len([]), null, []];

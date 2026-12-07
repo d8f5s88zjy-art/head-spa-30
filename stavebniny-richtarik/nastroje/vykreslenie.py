@@ -295,14 +295,15 @@ def karta_novinky(n, cesta, uvod=False):
 
 def karta_auto(n):
     """Najnižšia cena z prvého cenníka v blokoch novinky („od 8,95 €“), alebo None. Riadok podľa čísla na začiatku ceny
-    (bez „od “), vypíše sa jeho vlastný text – nič sa neprepočítava (starý nov_tile dával z 11.2 text „11,2“)."""
+    (bez „od “), vypíše sa jeho vlastný text – nič sa neprepočítava (starý nov_tile dával z 11.2 text „11,2“). Riadok bez
+    znaku € („na dopyt“, zľava „5 %“) sa nepočíta."""
     for b in n.get('bloky') or []:
         if b.get('typ') != 'cennik': continue
         naj = text = None
         for r in b.get('polozky') or []:
             c = re.sub(r'^od[  ]+', '', r.get('cena') or '')
             m = re.match(r'([0-9]{1,3}(?:[  ][0-9]{3})+|[0-9]+)(?:,([0-9]+))?', c)
-            if not m: continue
+            if '€' not in c or not m: continue
             v = float(m.group(1).replace(' ', '').replace(' ', '') + '.' + (m.group(2) or '0'))
             if naj is None or v < naj: naj, text = v, c
         return None if text is None else 'od ' + text

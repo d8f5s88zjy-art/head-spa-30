@@ -187,7 +187,7 @@ def oblasti_varianty(D):
         von.append([oid, c, V.vykresli(oid, c, A), A])
     # obsah novinky v blokoch (schéma 2): upravený cenník (nový riadok, cena s „od“, **tučné**, &, „úvodzovky“), karta
     # s najnižšou cenou z cenníka (auto), skrytá novinka s blokmi (prázdny obsah) a nová novinka zo správy so všetkými
-    # druhmi blokov vrátane nahratých fotiek (vo fotkách aj vo výrobku a v článku)
+    # druhmi blokov vrátane nahratých fotiek (vo fotkách aj vo výrobku a v článku); riadok cenníka bez € („5 %“) karta nepočíta
     B = copy.deepcopy(dict(D, k=K)); B.pop('verzia', None)
     kam = next(n for n in B['novinky']['novinky'] if n['id'] == 'dekoracne-kamene')
     cen = next(b for b in kam['bloky'] if b['typ'] == 'cennik')
@@ -204,7 +204,8 @@ def oblasti_varianty(D):
           'popis': 'Nová fotka „palety“ & iné'}
     stara = {'src': 'img/p/660.webp', 'w': 640, 'h': 480, 'alt': 'Šalovacie diely „DT“', 'lupa': 'cap', 'cap': 'Betónové výrobky & iné'}
     bloky = [{'id': 'a1b2c3', 'typ': 'cennik', 'nadpis': 'Cenník palety', 'podnadpis': 'ceny za kus', 'polozky': [{'nazov': 'Paleta EUR', 'pozn': 'kus, cena s DPH', 'cena': '12,50 €'},
-              {'nazov': 'Paleta **nevratná**', 'pozn': '', 'cena': 'na dopyt'}, {'nazov': 'Paleta 1 200 kg', 'pozn': 'kus', 'cena': '1 250,00 €'}], 'poznamka': 'Ceny platia pri odbere nad 10 kusov.'},
+              {'nazov': 'Paleta **nevratná**', 'pozn': '', 'cena': 'na dopyt'}, {'nazov': 'Paleta 1 200 kg', 'pozn': 'kus', 'cena': '1 250,00 €'},
+              {'nazov': 'Zľava pri odbere', 'pozn': '', 'cena': '5 %'}], 'poznamka': 'Ceny platia pri odbere nad 10 kusov.'},
              {'id': 'b2c3d4', 'typ': 'fotky', 'fotky': [dict(nf), dict(nf, avif=[], popis=''), dict(stara, siroka=True, popis='Popis **pod** fotkou'), dict(stara, lupa='span', siroka=False)]},
              {'id': 'c3d4e5', 'typ': 'text', 'obal': 'div', 'odseky': ['**Tučný** začiatok & „úvodzovky“.', 'Druhý odsek.']},
              {'id': 'c3d4e6', 'typ': 'text', 'obal': 'p', 'odseky': ['Jediný odsek v obale p.']},

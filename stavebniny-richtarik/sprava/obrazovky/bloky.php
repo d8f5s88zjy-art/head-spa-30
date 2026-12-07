@@ -32,7 +32,7 @@ function zoznam_blokov(array $n): string
     }
     $h .= '<div class="pridat"><b>+ Pridať:</b>';
     foreach (Bloky::NOVE as $t) $h .= Ui::tlacidlo('blok-pridat', Bloky::NAZVY[$t], 'maly', ['id' => $n['id'], 'typ' => $t], 'novinka');
-    return $h . '</div><p class="pomocka">Nová časť sa pridá na koniec stránky. Posuniete ju šípkami ↑ ↓.</p>';
+    return $h . '</div><p class="pomocka">Nová časť sa pridá na koniec časti Obsah stránky, nad text, fotky a PDF nižšie. Posuniete ju šípkami ↑ ↓.</p>';
 }
 
 /** Hodnota poľa formulára bloku: po chybe to, čo majiteľ napísal ($P = odoslaný formulár), inak uložená hodnota. */
@@ -308,11 +308,12 @@ function akcia_blok(string $a): void
         if ($e = Zmena::ulozKoncept($X, $popis, $spat)) { $znova(); Ui::presmeruj('blok', $q, preg_replace('/ Urobte úpravu znova\.$/u', '', $e) . ' To, čo ste napísali, ostalo vo formulári: skontrolujte to a uložte znova.', 'chyba'); }
         Ui::presmeruj('novinka', ['id' => $id], 'Uložené do rozpracovanej zmeny. Keď skončíte, ťuknite Pozrieť náhľad.' . ($var ? ' ' . implode(' ', $var) : ''));
     }
-    if ($a === 'blok-zmazat') [$X, $e] = Obsah::blokZmazat($D, $id, $bid, $_POST['verzia'] ?? -1);
+    $var = [];
+    if ($a === 'blok-zmazat') [$X, $e, $var] = Obsah::blokZmazat($D, $id, $bid, $_POST['verzia'] ?? -1);
     else [$X, $e] = Obsah::blokPosun($D, $id, $bid, $a === 'blok-vyssie' ? -1 : 1, $_POST['verzia'] ?? -1);
     if (!$e) $e = Zmena::ulozKoncept($X, $popis, $spat);
     if ($e) Ui::presmeruj('novinka', ['id' => $id], $e, 'chyba');
-    Ui::presmeruj('novinka', ['id' => $id], $a === 'blok-zmazat' ? 'Časť stránky je odstránená v rozpracovanej zmene. Keď skončíte, ťuknite Pozrieť náhľad.' : null);
+    Ui::presmeruj('novinka', ['id' => $id], $a === 'blok-zmazat' ? 'Časť stránky je odstránená v rozpracovanej zmene. Keď skončíte, ťuknite Pozrieť náhľad.' . ($var ? ' ' . implode(' ', $var) : '') : null);
 }
 
 /** „Nahradiť starú cenu aj tam“ z náhľadu: v textoch novinky (popis, texty pre Google, karta, odpoveď chatu). */

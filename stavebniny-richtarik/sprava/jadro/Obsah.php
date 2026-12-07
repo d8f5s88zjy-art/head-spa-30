@@ -140,8 +140,13 @@ final class Obsah
         if ($stara && array_key_exists('karta_druh', $post)) {
             [$k, $e] = self::kartaZFormulara(array_merge($n, ['fotky' => $fotky]), $post);
             if ($e) return [$D, $e, [], $id];
+            // novinka zo správy bez fotky dostala prvú fotku: karta ju ukáže (ako pred kartou vo formulári), ak majiteľ
+            // kartu nezmenil
+            if ($n['zdroj'] === 'sprava' && $k['druh'] === 'prazdna' && ($stara['karta']['druh'] ?? '') === 'prazdna' && !$stara['fotky'] && $fotky)
+                $k = array_values(self::fotkyKarty(['karta' => $k, 'fotky' => $fotky]))[0] ?? $k;
             $n['karta'] = $k;
         } elseif ($n['zdroj'] === 'sprava') $n['karta'] = $fotky ? ['druh' => 'foto', 'src' => $fotky[0]['webp'][0][1], 'w' => $fotky[0]['webp'][0][0], 'h' => (int)round($fotky[0]['h'] * $fotky[0]['webp'][0][0] / $fotky[0]['w'])] : ['druh' => 'prazdna'];
+        $n = self::kartaAuto($n);
         // text na úvodnej stránke (nepovinný; prázdny = krátky popis). Nezmenený pri zmene popisu zmizne (úvod ukáže nový popis).
         if (array_key_exists('popis_uvod', $post)) {
             $pu = Kontrola::text($post['popis_uvod'], 1000);
@@ -203,7 +208,8 @@ final class Obsah
     }
 
     /** Fotky, z ktorých si majiteľ vyberie fotku na kartu novinky: fotky v blokoch, fotky pod obsahom a terajšia fotka
-     *  karty. Kľúč = cesta k obrázku, hodnota = karta ['druh' => 'foto', 'src', 'w', 'h'] (nahratá fotka v najmenšej šírke). */
+     *  karty zo starého webu (nahratá fotka karty len kým je v novinke – odstránená fotka z karty zmizne).
+     *  Kľúč = cesta k obrázku, hodnota = karta ['druh' => 'foto', 'src', 'w', 'h'] (nahratá fotka v najmenšej šírke). */
     public static function fotkyKarty(array $n): array
     {
         $m = [];
@@ -213,7 +219,7 @@ final class Obsah
             else { $src = $f['src'] ?? ''; $w = (int)($f['w'] ?? 0); $h = (int)($f['h'] ?? 0); }
             if (is_string($src) && preg_match(Bloky::CESTA, $src) && !str_ends_with($src, '.pdf') && $w > 0 && $h > 0 && !isset($m[$src])) $m[$src] = ['druh' => 'foto', 'src' => $src, 'w' => $w, 'h' => $h];
         };
-        if (($n['karta']['druh'] ?? '') === 'foto') $pridaj(['src' => $n['karta']['src'], 'w' => $n['karta']['w'], 'h' => $n['karta']['h']]);
+        if (($n['karta']['druh'] ?? '') === 'foto' && !str_starts_with((string)$n['karta']['src'], 'img/s/')) $pridaj(['src' => $n['karta']['src'], 'w' => $n['karta']['w'], 'h' => $n['karta']['h']]);
         foreach ($n['bloky'] ?? [] as $b) {
             foreach ($b['fotky'] ?? [] as $f) $pridaj($f);
             foreach ($b['polozky'] ?? [] as $it) if (is_array($it)) foreach ($it['fotky'] ?? [] as $f) $pridaj($f);
@@ -231,7 +237,11 @@ final class Obsah
         if ($druh === 'foto') {
             $m = self::fotkyKarty($n);
             $src = (string)($post['karta_foto'] ?? '');
-            if (!isset($m[$src])) { if (!$m) return [$stara, 'Novinka zatiaľ nemá fotku. Pridajte fotku, alebo vyberte kartu Cena či Bez obrázka.']; $src = array_key_first($m); }
+            // fotka karty bola odstránená: prvá fotka novinky, bez fotiek karta bez obrázka (ako pred kartou vo formulári)
+            if (!isset($m[$src])) {
+                if (!$m) return ($stara['druh'] ?? '') === 'foto' ? [['druh' => 'prazdna'], null] : [$stara, 'Novinka zatiaľ nemá fotku. Pridajte fotku, alebo vyberte kartu Cena či Bez obrázka.'];
+                $src = array_key_first($m);
+            }
             if (($stara['druh'] ?? '') === 'foto' && ($stara['src'] ?? '') === $src) return [$stara, null];
             return [$m[$src], null];
         }
@@ -251,6 +261,24 @@ final class Obsah
         }
         if ($druh === 'prazdna') return [($stara['druh'] ?? '') === 'prazdna' ? $stara : ['druh' => 'prazdna'], null];
         return [$stara, null];
+    }
+
+    /** Karta s „Najnižšia cena z cenníka“ (auto): uložená cena karty sa drží rovnaká ako najnižšia cena z cenníka. Na webe
+     *  je aj tak tá; pole Cena na obrazovke novinky potom neukazuje inú cenu a po vypnutí voľby alebo odstránení cenníka
+     *  karta neukáže dávno starú cenu. Cena, ktorá sa líši len typografiou, ostane do bajtu. */
+    public static function kartaAuto(array $n): array
+    {
+        if (($n['karta']['druh'] ?? '') !== 'cena' || empty($n['karta']['auto'])) return $n;
+        $a = Vykreslenie::karta_auto($n);
+        if ($a !== null && Typografia::txt($a) !== Typografia::txt((string)($n['karta']['cena'] ?? ''))) $n['karta']['cena'] = $a;
+        return $n;
+    }
+
+    /** Upozornenie, keď karta s najnižšou cenou z cenníka nemá z čoho brať (cenník odstránený alebo bez ceny v €). */
+    private static function varovanieKarty(array $n): array
+    {
+        return ($n['karta']['druh'] ?? '') === 'cena' && !empty($n['karta']['auto']) && Vykreslenie::karta_auto($n) === null
+            ? ['Karta v zozname noviniek ukáže cenu ' . $n['karta']['cena'] . ': na stránke nie je cenník s cenou v eurách. Cenu na karte zmeníte v časti Karta v zozname noviniek.'] : [];
     }
 
     // ---------- obsah novinky v blokoch (schéma 2, obrazovka bloku) ----------
@@ -295,24 +323,24 @@ final class Obsah
         if ($e) return [$D, $e, [], $nb, $bid];
         $nb = ['id' => $j === null ? Bloky::noveId(array_column($n['bloky'], 'id')) : $stary['id']] + $nb;
         if ($j === null) $n['bloky'][] = $nb; else $n['bloky'][$j] = $nb;
-        $var = [];
-        if (($n['karta']['druh'] ?? '') === 'cena' && !empty($n['karta']['auto']) && Vykreslenie::karta_auto($n) === null)
-            $var[] = 'Karta v zozname noviniek ukáže cenu ' . $n['karta']['cena'] . ': v cenníku nie je cena s číslom.';
+        $n = self::kartaAuto($n);
+        $var = self::varovanieKarty($n);
         $n['verzia']++;
         $D['novinky']['novinky'][$i] = $n;
         return [$D, null, $var, $nb, $nb['id']];
     }
 
-    /** Odstráni celý blok. */
+    /** Odstráni celý blok. Vráti [$D, chyba, varovania]. */
     public static function blokZmazat(array $D, string $id, string $bid, $verzia): array
     {
         [$i, $e] = self::novinkaBlokov($D, $id, $verzia);
-        if ($e) return [$D, $e];
+        if ($e) return [$D, $e, []];
         $j = self::indexBloku($D['novinky']['novinky'][$i], $bid);
-        if ($j === null) return [$D, 'Blok neexistuje. Otvorte novinku znova.'];
+        if ($j === null) return [$D, 'Blok neexistuje. Otvorte novinku znova.', []];
         array_splice($D['novinky']['novinky'][$i]['bloky'], $j, 1);
+        $D['novinky']['novinky'][$i] = self::kartaAuto($D['novinky']['novinky'][$i]);
         $D['novinky']['novinky'][$i]['verzia']++;
-        return [$D, null];
+        return [$D, null, self::varovanieKarty($D['novinky']['novinky'][$i])];
     }
 
     /** Posunie blok o jedno miesto vyššie (-1) alebo nižšie (+1); prázdny riadok (medzera, v správe sa neukazuje) preskočí. */
@@ -329,6 +357,7 @@ final class Obsah
         $b = array_splice($bl, $j, 1)[0];
         array_splice($bl, $k, 0, [$b]);   // nahor: pred suseda; nadol: za neho (po vybratí bloku sa sused posunul o jedno)
         $D['novinky']['novinky'][$i]['bloky'] = $bl;
+        $D['novinky']['novinky'][$i] = self::kartaAuto($D['novinky']['novinky'][$i]);   // karta berie prvý cenník
         $D['novinky']['novinky'][$i]['verzia']++;
         return [$D, null];
     }
