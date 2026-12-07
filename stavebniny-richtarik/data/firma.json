@@ -32,6 +32,16 @@
   "nazov": "Stavebniny Richtárik",
   "pevna": "037 651 17 77",
   "pevna_tel": "+421376511777",
+  "platby": [
+    {
+      "nazov": "Platba kartou",
+      "pozn": "terminál VÚB banky"
+    },
+    {
+      "nazov": "Nákup na splátky",
+      "pozn": "Quatro"
+    }
+  ],
   "ulica": "Novozámocká 62/68",
   "vynimky": []
 }

@@ -1,5 +1,6 @@
 {
  "404.html": [
+  "meta",
   "hodiny-pata",
   "pata-grafika"
  ],
@@ -146,12 +147,14 @@
   "pata-grafika"
  ],
  "caste-otazky.html": [
+  "meta",
   "faq-ld",
   "faq",
   "hodiny-pata",
   "pata-grafika"
  ],
  "doprava.html": [
+  "meta",
   "doprava-polozky",
   "doprava-cennik-odkaz",
   "doprava-cennik-veta",
@@ -160,12 +163,14 @@
   "pata-grafika"
  ],
  "galeria/index.html": [
+  "meta",
   "galeria-predajna",
   "galeria-grafika",
   "hodiny-pata",
   "pata-grafika"
  ],
  "index.html": [
+  "meta",
   "ld-firma",
   "hodiny-uvod-info",
   "uvod-lede",
@@ -174,6 +179,7 @@
   "uvod-cennik-veta",
   "uvod-akcie",
   "uvod-karta",
+  "uvod-novinky-lede",
   "uvod-novinky",
   "uvod-onas",
   "hodiny-uvod",
@@ -181,230 +187,290 @@
   "pata-grafika"
  ],
  "katalog/dlazby.html": [
+  "meta",
+  "kat-lede",
   "v-akcii",
   "novinky-kat",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/dlazby/dlazby-in-vest.html": [
+  "meta",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/dlazby/dlazby-in-vest/plotovy-system.html": [
+  "meta",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/dlazby/dlazby-in-vest/prvky-pre-cestne-komunikacie.html": [
+  "meta",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/dlazby/dlazby-in-vest/prvky-vonkajsej-architektury.html": [
+  "meta",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/dlazby/dlazby-in-vest/prvky-zahradnej-architektury.html": [
+  "meta",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/dvere-okna.html": [
+  "meta",
+  "kat-lede",
   "v-akcii",
   "novinky-kat",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/farby-laky.html": [
+  "meta",
+  "kat-lede",
   "v-akcii",
   "novinky-kat",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/fasadny-system.html": [
+  "meta",
+  "kat-lede",
   "v-akcii",
   "novinky-kat",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/hutny-material.html": [
+  "meta",
+  "kat-lede",
   "v-akcii",
   "novinky-kat",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/index.html": [
+  "meta",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/izolacny-material.html": [
+  "meta",
+  "kat-lede",
   "v-akcii",
   "novinky-kat",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/kominove-systemy.html": [
+  "meta",
+  "kat-lede",
+  "kat-obr-571",
   "v-akcii",
   "novinky-kat",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/kominove-systemy/qatro.html": [
+  "meta",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/kominove-systemy/qatro/komin-nerezovy.html": [
+  "meta",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/kominove-systemy/qatro/komin-samotovy.html": [
+  "meta",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/kominove-systemy/schiedel.html": [
+  "meta",
+  "kat-obr-571",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/murovaci-material.html": [
+  "meta",
+  "kat-lede",
   "v-akcii",
   "novinky-kat",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/murovaci-material/pezinske-tehelne.html": [
+  "meta",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/murovaci-material/pezinske-tehelne/priecky.html": [
+  "meta",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/murovaci-material/pezinske-tehelne/stropny-system.html": [
+  "meta",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/murovaci-material/porfix.html": [
+  "meta",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/murovaci-material/ytong.html": [
+  "meta",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/podhlady-pvc.html": [
+  "meta",
+  "kat-lede",
   "v-akcii",
   "novinky-kat",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/sadrokartonovy-zateplovaci-system.html": [
+  "meta",
+  "kat-lede",
   "v-akcii",
   "novinky-kat",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/stavebne-naradie-doplnky.html": [
+  "meta",
+  "kat-lede",
   "v-akcii",
   "novinky-kat",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/stavebne-rezivo.html": [
+  "meta",
+  "kat-lede",
   "v-akcii",
   "novinky-kat",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/stresne-kritiny.html": [
+  "meta",
+  "kat-lede",
   "v-akcii",
   "novinky-kat",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/stresne-kritiny/blachotrapez.html": [
+  "meta",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/stresne-kritiny/blachotrapez/plech-trapezovy.html": [
+  "meta",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/stresne-kritiny/blachotrapez/plech-vzor-skridla.html": [
+  "meta",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/stresne-kritiny/icopal.html": [
+  "meta",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/stresne-kritiny/mediterran.html": [
+  "meta",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/stresne-kritiny/onduline.html": [
+  "meta",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/stresne-kritiny/tondach.html": [
+  "meta",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/stresne-okna.html": [
+  "meta",
+  "kat-lede",
   "v-akcii",
   "novinky-kat",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/stresne-okna/fakro.html": [
+  "meta",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/stresne-okna/fakro/fakro-schody-vylezy.html": [
+  "meta",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/sypke-zmesy.html": [
+  "meta",
+  "kat-lede",
   "v-akcii",
   "novinky-kat",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/sypke-zmesy/baumit.html": [
+  "meta",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/sypke-zmesy/calmit.html": [
+  "meta",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/sypke-zmesy/cemmac.html": [
+  "meta",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
  ],
  "katalog/sypke-zmesy/holcim.html": [
+  "meta",
   "v-akcii",
   "hodiny-pata",
   "pata-grafika"
@@ -415,6 +481,7 @@
   "kontakt-karty",
   "kontakt-tabula",
   "hodiny-kontakt",
+  "kontakt-platby",
   "hodiny-pata",
   "pata-grafika"
  ],
@@ -422,7 +489,9 @@
   "meta",
   "letak-lede",
   "letak-cennik",
+  "letak-stare",
   "galeria-letaky",
+  "letak-reklama",
   "hodiny-pata",
   "pata-grafika"
  ],
@@ -472,6 +541,8 @@
   "pata-grafika"
  ],
  "novinky/index.html": [
+  "meta",
+  "novinky-lede",
   "novinky-index",
   "hodiny-pata",
   "pata-grafika"
@@ -504,12 +575,14 @@
   "pata-grafika"
  ],
  "o-nas.html": [
+  "meta",
   "onas-text",
   "karta-zlavy",
   "hodiny-pata",
   "pata-grafika"
  ],
  "sluzby.html": [
+  "meta",
   "sluzby-lede",
   "sluzby-polozky",
   "sluzby-zlavy",

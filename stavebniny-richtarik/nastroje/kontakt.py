@@ -3,13 +3,19 @@
 zdrojoch a výstupoch (index.html, zdroj/pages.json, assets/*.js, znalosti asistenta…); build.py potom vyrobí ostatné."""
 import os, re
 
-POLIA = ('mobil', 'pevna', 'email')
+POLIA = ('mobil', 'pevna', 'email', 'majitel', 'ulica', 'mesto', 'ico', 'dic', 'mapa')
 PRIPONY = ('.html', '.js', '.json', '.xml', '.txt', '.md', '.webmanifest', '.py', '.css', '.tsv', '.php')
 VYNECHAT = {'img', 'pdf', 'subory', '.git', '__pycache__', 'data', 'vendor'}
 
 
 def podoby(pole, v):
-    if pole == 'email': return [v]
+    """Podoby údaja na webe; pri údajoch firmy slovník (nové sa párujú podľa kľúča), ako Kontakt::podoby v PHP."""
+    if pole in ('email', 'ulica', 'ico', 'dic'): return [v]
+    if pole == 'majitel': return {'plny': v, 'pomlcka': v.replace(' - ', ' – ')}
+    if pole == 'mapa': return {'plny': v, 'html': v.replace('&', '&amp;')}
+    if pole == 'mesto':
+        bez = re.sub(r'^[0-9]{3} ?[0-9]{2} +', '', v, count=1)
+        return {'plny': v, 'pomlcka': v.replace(', ', ' – '), 'bez': bez, 'bez_pomlcka': bez.replace(', ', ' – ')}
     p = [v, v.replace(' ', ' '), v.replace(' ', '&nbsp;')]
     lomka = re.sub(r'^(\d+) ', r'\1/', v, count=1)
     if lomka != v: p.append(lomka)
@@ -19,10 +25,13 @@ def podoby(pole, v):
 def pary(stara, nova):
     von = []
     for pole in POLIA:
-        if stara.get(pole, '') == nova.get(pole, '') or not stara.get(pole): continue
+        if stara.get(pole, '') == nova.get(pole, '') or not stara.get(pole) or not nova.get(pole): continue
         s, n = podoby(pole, stara[pole]), podoby(pole, nova[pole])
-        von += [(x, n[min(i, len(n) - 1)]) for i, x in enumerate(s)]
-        if pole != 'email':
+        if isinstance(s, dict):
+            if pole == 'mesto' and ',' not in s['bez']: s = {k: x for k, x in s.items() if not k.startswith('bez')}   # samotné „Nitra“ nie
+            von += [(x, n[k]) for k, x in s.items() if x and x not in [a for a, _ in von]]
+        else: von += [(x, n[min(i, len(n) - 1)]) for i, x in enumerate(s)]
+        if pole in ('mobil', 'pevna'):
             von += [(stara[pole + '_tel'], nova[pole + '_tel']), (stara[pole + '_tel'].lstrip('+'), nova[pole + '_tel'].lstrip('+'))]
     return sorted(von, key=lambda x: -len(x[0].encode('utf-8')))
 

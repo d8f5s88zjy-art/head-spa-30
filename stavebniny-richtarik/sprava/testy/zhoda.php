@@ -6,7 +6,7 @@ const SPRAVA = 1;
 require __DIR__ . '/../jadro/autoload.php';
 $R = rtrim($argv[1] ?? dirname(__DIR__, 2), '/');
 $D = [];
-foreach (['firma', 'cennik', 'akcie', 'caste', 'novinky', 'galeria', 'texty'] as $m) $D[$m] = json_decode(file_get_contents("$R/data/$m.json"), true, 512, JSON_THROW_ON_ERROR);
+foreach (Zmena::MENA as $m) $D[$m] = json_decode(file_get_contents("$R/data/$m.json"), true, 512, JSON_THROW_ON_ERROR);
 $D['k'] = json_decode(file_get_contents("$R/sprava/kostry/konstanty.json"), true, 512, JSON_THROW_ON_ERROR);
 $obl = json_decode(file_get_contents("$R/sprava/kostry/oblasti.json"), true, 512, JSON_THROW_ON_ERROR);
 $chyby = 0; $n = 0;

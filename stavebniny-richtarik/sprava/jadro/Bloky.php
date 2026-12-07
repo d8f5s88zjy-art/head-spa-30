@@ -17,7 +17,8 @@ final class Bloky
     const CESTA = '#\A(img|pdf)/[a-z0-9/_-]+\.(webp|avif|pdf)\z#';
 
     private const VOID = ['img', 'br', 'source', 'hr', 'input', 'wbr'];
-    private const IMG = '<img src="([^"]+)" alt="([^"]*)" loading="lazy" width=(\d+) height=(\d+)>';
+    /** Obrázok pôvodného obsahu: rozmery bez úvodzoviek (novinky, width=640) alebo s nimi (Akciový leták, width="1024"). */
+    private const IMG = '<img src="([^"]+)" alt="([^"]*)" loading="lazy" width=("?)(\d+)\g{-2} height=\g{-2}(\d+)\g{-3}>';
     private const IMGWRAP = '(?:<a [^>]*>(?:<img [^>]*>)</a>|<span class="[a-z]*"><img [^>]*></span>)';
     private const TIT = '(?:<h3>([^<]*)</h3>|<h2 class="h3">([^<]*)</h2>)';
     private const PDF = '<a class="pdf"(?: data-typ="(DOC|VIDEO)")? href="([^"]+)" target="_blank" rel="noopener"><span>([^<]*)</span></a>';
@@ -203,8 +204,9 @@ final class Bloky
     /** Blok z formulára. $stary: blok v údajoch (pri novom len ['typ' => …]). Texty sa berú len z polí formulára; cesty
      *  k obrázkom a PDF, rozmery a obaly obrázkov len zo $stary (podľa poradového čísla) alebo z novej nahrávky (Subory) –
      *  z formulára nikdy. Súbory sa nahrávajú až po kontrole textov. Vráti [blok bez id, chyba]; blok aj pri chybe
-     *  (obrazovka ho ukáže znova s tým, čo majiteľ napísal). */
-    public static function zFormulara(array $stary, array $post, array $files, string $nazov): array
+     *  (obrazovka ho ukáže znova s tým, čo majiteľ napísal). $prazdne: blok fotiek smie ostať bez fotky (leták Schiedel:
+     *  obrázok sa odstráni, blok ostane). */
+    public static function zFormulara(array $stary, array $post, array $files, string $nazov, bool $prazdne = false): array
     {
         $typ = $stary['typ'] ?? '';
         $chyba = null;
@@ -285,7 +287,7 @@ final class Bloky
                     $f = Subory::fotka($novy, $p !== '' ? $p : $nazov);
                     if (is_string($f)) $e($f); else $fotky[] = self::fotkaBloku($f, $p);
                 }
-                if (!$fotky) $e('Blok musí mať aspoň jednu fotku. Ak ho na stránke nechcete, ťuknite Odstrániť celý blok.');
+                if (!$fotky && !$prazdne) $e('Blok musí mať aspoň jednu fotku. Ak ho na stránke nechcete, ťuknite Odstrániť celý blok.');
                 return [['typ' => 'fotky', 'fotky' => $fotky], $chyba];
             case 'pdf':
                 $odkazy = self::pdfZFormulara($stary['odkazy'] ?? [], $post['o'] ?? [], self::poradie($post['poradie'] ?? []), $e);
@@ -374,8 +376,12 @@ final class Bloky
             $foto = $stare[$i];
             $pole = ($foto['zdroj'] ?? '') === 'sprava' ? 'popis' : ($popisok ? 'popis' : 'alt');
             if (array_key_exists('popis', $x)) {
-                [$p, $y] = self::pole(self::s($x, 'popis'), isset($foto[$pole]) ? (string)$foto[$pole] : null, 'Popis fotky', 0, self::POLOZKA); $e($y, $kde);
+                $stary = isset($foto[$pole]) ? (string)$foto[$pole] : null;
+                [$p, $y] = self::pole(self::s($x, 'popis'), $stary, 'Popis fotky', 0, self::POLOZKA); $e($y, $kde);
                 if ($pole === 'popis' && ($foto['zdroj'] ?? '') !== 'sprava' && $p === '') unset($foto['popis']); else $foto[$pole] = $p;
+                // pôvodná fotka s rovnakým textom v opise obrázka a v popise pre lupu (Akciový leták): nový popis platí aj tam
+                if ($pole === 'popis' && ($foto['zdroj'] ?? '') !== 'sprava' && $p !== '' && $p !== $stary)
+                    foreach (['alt', 'cap'] as $k) if (isset($foto[$k]) && $stary !== null && $foto[$k] === $stary) $foto[$k] = $p;
             }
             $von[] = $foto;
         }
@@ -569,13 +575,14 @@ final class Bloky
                   'span' => '<span class="' . $poz . '">' . self::IMG . '</span>'] as $druh => $rx) {
             if (!preg_match('#\A' . $rx . '\z#', $s, $m)) continue;
             $cap = null;
-            if ($druh === 'a') [, $href, $src, $alt, $w, $h] = $m;
-            elseif ($druh === 'cap') [, $href, $cap, $src, $alt, $w, $h] = $m;
-            else { [, $src, $alt, $w, $h] = $m; $href = $src; }
+            if ($druh === 'a') [, $href, $src, $alt, $q, $w, $h] = $m;
+            elseif ($druh === 'cap') [, $href, $cap, $src, $alt, $q, $w, $h] = $m;
+            else { [, $src, $alt, $q, $w, $h] = $m; $href = $src; }
             if ($href !== $src) throw self::zle('odkaz obrázka vedie inam ako obrázok', $s);
             $f = ['src' => self::cesta($src, $s), 'w' => (int)$w, 'h' => (int)$h, 'alt' => self::atribut($alt), 'lupa' => $druh];
             if ((string)$f['w'] !== $w || (string)$f['h'] !== $h) throw self::zle('rozmery obrázka', $s);
             if ($cap !== null) $f['cap'] = self::atribut($cap);
+            if ($q === '"') $f['uvodzovky'] = true;
             return $f;
         }
         throw self::zle('obrázok', $s);

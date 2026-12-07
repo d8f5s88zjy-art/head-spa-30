@@ -6,7 +6,7 @@ final class Kontrola
 {
     /** Oblasti s obsahom z blokov a doplnkov: veľká zmena veľkosti stránky v nich je zámer majiteľa (skrytá novinka bez
      *  starého obsahu, odstránený veľký blok), nie chyba vykreslenia – kontrola veľkosti vtedy len upozorní. */
-    const BLOKOVE = ['novinka-obsah', 'novinka-doplnok'];
+    const BLOKOVE = ['novinka-obsah', 'novinka-doplnok', 'letak-stare', 'letak-reklama', 'kat-obr-571'];
 
     // ---------- vstupy ----------
     /** Čistý jednoriadkový text: NFC, bez riadiacich znakov a značiek, orezaný, najviac $max znakov. */
@@ -174,6 +174,8 @@ final class Kontrola
         $novinky = count(array_filter($str, fn($p) => str_starts_with($p, 'novinky/') && Zmena::spravovana($p)));
         if ($akcie) return ($akcie > 1 ? 'Otvorte jednu z týchto akcií' : 'Otvorte túto akciu') . ' a v časti „Ďalšie nastavenia“ prepíšte pole „' . $pole . '“' . ($akcie > 1 ? ', alebo jednu z nich skryte.' : '.');
         if ($novinky) return 'Zmeňte ' . ($co === 'popis pre Google' ? 'názov alebo krátky popis' : 'názov') . ($novinky > 1 ? ' jednej z týchto noviniek, alebo jednu z nich skryte.' : ' tejto novinky.');
+        // ostatné stránky majú texty pre Google v správe (data/texty.json stranky, po príprave starých stránok)
+        if ($co !== 'nadpis' && is_array(Zmena::zive()['texty']['stranky'] ?? null)) return 'Zmeňte ' . ($co === 'popis pre Google' ? 'popis' : 'názov') . ' pri jednej z nich v Texty pre Google.';
         return 'Zavolajte programátora.';
     }
 

@@ -77,7 +77,7 @@ if [ "${SPRAVA:-}" = "1" ]; then
     exit 1
   fi
   mkdir -p "$OUT/web/sprava/semeno"
-  cp "$SRC"/data/{firma,cennik,akcie,caste,novinky,galeria,texty,verzia}.json "$OUT/web/sprava/semeno/"
+  cp "$SRC"/data/{firma,cennik,akcie,caste,novinky,galeria,texty,stranky,verzia}.json "$OUT/web/sprava/semeno/"
   printf '{"revizia": %s, "z_commitu": "%s"}\n' "$REV" "$(git -C "$SRC" rev-parse --short HEAD 2>/dev/null || echo neznamy)" > "$OUT/web/sprava/verzia.json"
   echo "správa webu: v balíku (revízia údajov $REV)"
 else

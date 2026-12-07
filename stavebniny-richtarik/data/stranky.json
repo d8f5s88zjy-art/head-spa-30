@@ -1,0 +1,149 @@
+{
+  "katalog/kominove-systemy.html": {
+    "kat-obr-571": {
+      "bloky": [
+        {
+          "fotky": [
+            {
+              "alt": "Leták Schiedel – jarná akcia",
+              "h": 172,
+              "lupa": "span",
+              "src": "img/p/571.webp",
+              "w": 120
+            }
+          ],
+          "id": "0cb79b",
+          "typ": "fotky"
+        }
+      ],
+      "logo": {
+        "alt": "Logo Schiedel",
+        "h": 37,
+        "src": "img/p/53.webp",
+        "w": 161
+      },
+      "tvar": "znacka",
+      "verzia": 0
+    }
+  },
+  "katalog/kominove-systemy/schiedel.html": {
+    "kat-obr-571": {
+      "bloky": [
+        {
+          "fotky": [
+            {
+              "alt": "Leták Schiedel – jarná akcia",
+              "h": 172,
+              "lupa": "span",
+              "src": "img/p/571.webp",
+              "w": 120
+            }
+          ],
+          "id": "446005",
+          "typ": "fotky"
+        }
+      ],
+      "tvar": "logos",
+      "verzia": 0
+    }
+  },
+  "letak.html": {
+    "letak-reklama": {
+      "bloky": [
+        {
+          "id": "6939d3",
+          "text": "Reklama",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "fotky": [
+            {
+              "alt": "Reklama Spravodaj Nitra 2010",
+              "cap": "Reklama Spravodaj Nitra 2010",
+              "h": 172,
+              "lupa": "cap",
+              "popis": "Reklama Spravodaj Nitra 2010",
+              "siroka": false,
+              "src": "img/p/360.webp",
+              "uvodzovky": true,
+              "w": 983
+            },
+            {
+              "alt": "Reklamná tabuľa na plote",
+              "cap": "Reklamná tabuľa na plote",
+              "h": 335,
+              "lupa": "cap",
+              "popis": "Reklamná tabuľa na plote",
+              "siroka": false,
+              "src": "img/p/361.webp",
+              "uvodzovky": true,
+              "w": 411
+            }
+          ],
+          "id": "413464",
+          "typ": "fotky"
+        }
+      ],
+      "verzia": 0
+    },
+    "letak-stare": {
+      "akcie_letaky": true,
+      "bloky": [
+        {
+          "id": "b60563",
+          "text": "Staršie letáky",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "b3b0c7",
+          "odkazy": [
+            {
+              "subor": "pdf/386.pdf",
+              "text": "Akciový leták 1 (PDF, 27. 4. 2012)"
+            },
+            {
+              "subor": "pdf/385.pdf",
+              "text": "Akciový leták 2 (PDF, 10. 4. 2012)"
+            },
+            {
+              "subor": "pdf/197.pdf",
+              "text": "Leták Stavebniny Richtárik (PDF, 30. 11. 2009)"
+            }
+          ],
+          "typ": "pdf"
+        },
+        {
+          "fotky": [
+            {
+              "alt": "Akciový leták 1",
+              "cap": "Akciový leták 1",
+              "h": 748,
+              "lupa": "cap",
+              "popis": "Akciový leták 1",
+              "siroka": false,
+              "src": "img/p/886.webp",
+              "uvodzovky": true,
+              "w": 1024
+            },
+            {
+              "alt": "Akciový leták 2",
+              "cap": "Akciový leták 2",
+              "h": 748,
+              "lupa": "cap",
+              "popis": "Akciový leták 2",
+              "siroka": false,
+              "src": "img/p/887.webp",
+              "uvodzovky": true,
+              "w": 1024
+            }
+          ],
+          "id": "0dff9b",
+          "typ": "fotky"
+        }
+      ],
+      "verzia": 0
+    }
+  }
+}

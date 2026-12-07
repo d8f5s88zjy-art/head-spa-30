@@ -525,7 +525,7 @@ try {
 
   // ---------- 8e. telefón a e-mail (V4) a vrátenie ----------
   await s.goto(URL + 'sprava/');
-  await tuk('a.dlazdica:has-text("Telefón a e-mail")');
+  await tuk('a.dlazdica:has-text("Kontakt a firma")');
   await obrazovka('kontakt');
   await pis('input[name=mobil]', '0905 111 222');
   await tuk('button:has-text("Pozrieť náhľad")');
@@ -571,7 +571,7 @@ try {
   for (const [pole, hodnota, popis, zmizne, ostane] of [['email', 'predajna@stavebniny-test.sk', 'e-mail', 'kontakt-napiste', 'kontakt-zavolajte-480'],
     ['pevna', '037 111 22 33', 'pevná linka', 'kontakt-zavolajte', 'kontakt-napiste-480']]) {
     await s.goto(URL + 'sprava/');
-    await tuk('a.dlazdica:has-text("Telefón a e-mail")');
+    await tuk('a.dlazdica:has-text("Kontakt a firma")');
     await pis(`input[name=${pole}]`, hodnota);
     await tuk('button:has-text("Pozrieť náhľad")');
     await s.waitForSelector('h1:has-text("Náhľad zmeny")');
@@ -640,7 +640,7 @@ try {
   // ---------- 8i. balík so starým telefónom nahratý cez web, na ktorom majiteľ telefón zmenil ----------
   if (BALIK) {
     await s.goto(URL + 'sprava/');
-    await tuk('a.dlazdica:has-text("Telefón a e-mail")');
+    await tuk('a.dlazdica:has-text("Kontakt a firma")');
     await pis('input[name=mobil]', '0905 111 222');
     await tuk('button:has-text("Pozrieť náhľad")');
     await s.waitForSelector('h1:has-text("Náhľad zmeny")');
@@ -656,7 +656,7 @@ try {
     t('balík so starým telefónom: po obnovení nie je staré číslo ani v lište, päte a na tlačidlách', st === 0 && nv === Object.keys(BALIK).length, `staré na ${st}, nové na ${nv} stránkach`);
     await s.goto(URL + 'sprava/');
     t('balík so starým telefónom: upozornenie na Domove zmizlo, až keď je web v poriadku', (await s.locator('.hlaska.var:has-text("Web bol nahratý")').count()) === 0);
-    await tuk('a.dlazdica:has-text("Telefón a e-mail")');
+    await tuk('a.dlazdica:has-text("Kontakt a firma")');
     await pis('input[name=mobil]', '0905 622 223');
     await tuk('button:has-text("Pozrieť náhľad")');
     await s.waitForSelector('h1:has-text("Náhľad zmeny")');
@@ -981,6 +981,133 @@ try {
     t('Len karta na webe: karta s odkazom do katalógu a dátumom, bez vlastnej stránky', /<a class="deal" href="\.\.\/katalog\/stresne-okna\.html">[^]*?<h2 class="h3">Strešné okná Velux<\/h2>[^]*?<p>Akcia platí do 31\. 1\. 2031<\/p><span class="more">Okná v katalógu<\/span>/.test(ix)
       && (await verejna('akcie/stresne-okna-velux.html')).kod === 404); }
   await bezKoduSpravy(['akcie/index.html', 'doprava.html', 'index.html', 'o-nas.html']);
+
+  // ---------- 8n. fáza 2e až 2g: vety v katalógu a pri novinkách, staršie letáky a reklama, leták Schiedel, Kontakt a firma, texty pre Google ----------
+  await s.goto(URL + 'sprava/');
+  t('Domov: dlaždice Kontakt a firma, Texty pre Google a Ďalšie časti stránok', (await s.locator('a.dlazdica:has-text("Kontakt a firma")').count()) === 1
+    && (await s.locator('a.dlazdica:has-text("Texty pre Google")').count()) === 1 && (await s.locator('a.dlazdica:has-text("Ďalšie časti stránok")').count()) === 1);
+  // vety v katalógu: pri Strešných oknách zmizne stará veta o akcii Fakro so zľavou 20 %
+  t('katalóg na webe pred zmenou: veta o akcii Fakro 20 % je v oblasti kat-lede', /<!--s:kat-lede--><p class=lede>[^<]*Fakro so zľavou 20/.test(nh((await verejna('katalog/stresne-okna.html')).text)));
+  await tuk('a.dlazdica:has-text("Texty stránok")');
+  await tuk('a:has-text("Upraviť vety v katalógu")');
+  await s.waitForSelector('h1:has-text("Vety v katalógu")');
+  await obrazovka('katalog-vety');
+  await pis('label:has-text("Strešné okná") textarea', 'Strešné okná Velux, Fakro a RoofLITE. Poradíme vám s výberom.', TELEFON);
+  await tuk('button:has-text("Pozrieť náhľad")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+  t('vety v katalógu: náhľad pomenuje kategóriu a mení jednu stránku', nb(await s.locator('.zmeny').innerText()).includes('Veta v katalógu – Strešné okná: „Strešné okná Velux, Fakro a RoofLITE') && nb(await s.locator('main').innerText()).includes('Zmení sa 1 stránka'));
+  await zverejni('katalog-veta');
+  { const x = nh((await verejna('katalog/stresne-okna.html')).text);
+    t('katalóg na webe: nová veta, bez Fakro 20 %, rámček V akcii ostal', x.includes('<p class=lede>Strešné okná Velux, Fakro a RoofLITE. Poradíme vám s výberom.</p>') && !x.includes('so zľavou 20') && x.includes('<!--s:v-akcii-->')); }
+  // veta pod nadpisom Novinky na úvode: automaticky z názvov noviniek na úvode
+  await s.goto(URL + 'sprava/index.php?s=texty');
+  await s.locator('input[name=uvod_novinky_lede_auto]').check();
+  await obrazovka('texty-novinky');
+  await tuk('button:has-text("Pozrieť náhľad")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+  t('veta o novinkách: náhľad – zložená z názvov noviniek', nb(await s.locator('.zmeny').innerText()).includes('Úvod – veta pod nadpisom Novinky: zložená z názvov noviniek'));
+  await zverejni('novinky-veta');
+  { const x = nh((await verejna('index.html')).text), m = x.match(/<!--s:uvod-novinky-lede--><p class="lede">([^<]*)<\/p>/);
+    t('úvod na webe: veta pod Novinkami z názvov noviniek (nie ručná veta)', !!m && m[1].endsWith('.') && m[1].includes(' a ') && m[1].includes('Betónové výrobky') && !m[1].includes('plnivo Ekostyrén'), m ? m[1] : ''); }
+  // staršie letáky: letáky zo stránky Akcie na Akciovom letáku vypnúť; reklama: nový text a posun vyššie
+  t('Akciový leták pred zmenou: staršie letáky aj zo stránky Akcie', (await verejna('letak.html')).text.replace(/\r/g, '').includes('<!--s:letak-stare--><h2 class="sh rv"><span class="dr"><span>Staršie letáky</span></span></h2>\n<div class="pdfs rv"><a class="pdf" href="pdf/'));
+  await s.goto(URL + 'sprava/');
+  await tuk('a.dlazdica:has-text("Ďalšie časti stránok")');
+  await s.waitForSelector('h1:has-text("Ďalšie časti stránok")');
+  await obrazovka('casti');
+  await tuk('a.riadok:has-text("Akciový leták – Staršie letáky")');
+  await s.waitForSelector('h1:has-text("Akciový leták – Staršie letáky")');
+  await obrazovka('cast-letaky');
+  await tuk('button:has-text("Neukazovať ich na tejto stránke")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+  t('staršie letáky: náhľad – letáky zo stránky Akcie sa tu neukážu', nb(await s.locator('.zmeny').innerText()).includes('Akciový leták – Staršie letáky: letáky zo stránky Akcie sa tu neukážu'));
+  await zverejni('letaky-akcie');
+  { const l = (await verejna('letak.html')).text, a = (await verejna('akcie/index.html')).text;
+    t('Akciový leták na webe: bez letákov zo stránky Akcie, pôvodné staršie letáky ostali; na stránke Akcie ostali', !/<!--s:letak-stare-->[^]*?pdf\/63[13]\.pdf[^]*?<!--\/s:letak-stare-->/.test(l) && l.includes('pdf/386.pdf') && a.includes('pdf/631.pdf')); }
+  await s.goto(URL + 'sprava/index.php?s=casti');
+  await tuk('a.riadok:has-text("Akciový leták – Reklama")');
+  await s.waitForSelector('h1:has-text("Akciový leták – Reklama")');
+  await tuk('.pridat button:has-text("Text")');
+  await s.waitForSelector('textarea[name=text]');
+  await obrazovka('cast-blok-text');
+  await pis('textarea[name=text]', 'Reklamu pripravujeme aj do **Nitrianskych novín**.', TELEFON);
+  await tuk('button:has-text("Uložiť")');
+  await s.waitForSelector('h1:has-text("Akciový leták – Reklama")');
+  t('reklama: text uložený do rozpracovanej zmeny, späť na časti stránky', (await s.locator('.hlaska.ok').innerText()).includes('Uložené do rozpracovanej zmeny') && (await s.locator('ul.zoznam.bloky li').count()) === 3);
+  await tuk(s.locator('li:has(a.riadok b:text-is("Text")) button:has-text("↑")'));
+  await s.waitForSelector('h1:has-text("Akciový leták – Reklama")');
+  t('reklama: ↑ posunie text nad fotky', (await s.locator('ul.zoznam.bloky li a.riadok b').nth(1).innerText()) === 'Text');
+  await obrazovka('cast-reklama');
+  await tuk('a.stav.cak');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+  { const z = nb(await s.locator('.zmeny').innerText()); t('reklama: náhľad – pribudol text (veľké písmeno textu ostane)', z.includes('Akciový leták – Reklama: pribudlo text · Reklamu pripravujeme aj do Nitrianskych novín.'), z); }
+  await zverejni('reklama');
+  t('Akciový leták na webe: text v Reklame pred fotkami, tučné písmo', (await verejna('letak.html')).text.replace(/\r/g, '').includes('<span>Reklama</span></span></h2>\n<div class="txt rv"><p>Reklamu pripravujeme aj do <strong>Nitrianskych novín</strong>.</p></div>\n<div class="figs rv n2">'));
+  // leták Schiedel v katalógu: odstrániť obrázok
+  await s.goto(URL + 'sprava/index.php?s=casti');
+  await tuk('a.riadok:has-text("Komínové systémy – leták Schiedel")');
+  await s.waitForSelector('h1:has-text("Leták Schiedel")');
+  await obrazovka('schiedel');
+  await tuk('a:has-text("Odstrániť alebo nahradiť obrázok")');
+  await s.waitForSelector('input[name="f[r0][zmazat]"]');
+  await obrazovka('schiedel-obrazok');
+  await s.locator('input[name="f[r0][zmazat]"]').check();
+  await tuk('button:has-text("Uložiť")');
+  await s.waitForSelector('h1:has-text("Leták Schiedel")');
+  await tuk('a.stav.cak');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+  t('leták Schiedel: náhľad – obrázok odstránený', nb(await s.locator('.zmeny').innerText()).includes('Komínové systémy – leták Schiedel na karte značky: obrázok odstránený'));
+  await zverejni('schiedel');
+  { const x = (await verejna('katalog/kominove-systemy.html')).text;
+    t('Komínové systémy na webe: karta Schiedel len s logom, bez letáku', !x.includes('img/p/571.webp') && x.includes('<!--s:kat-obr-571--><div class="zm logo"><img class="lg" src="../img/p/53.webp"')); }
+  // Kontakt a firma: nová ulica a spôsob platby; adresa sa zmení všade, potom Vrátiť v Histórii
+  await s.goto(URL + 'sprava/');
+  await tuk('a.dlazdica:has-text("Kontakt a firma")');
+  await s.waitForSelector('h1:has-text("Kontakt a firma")');
+  await obrazovka('kontakt-firma');
+  await pis('input[name=ulica]', 'Novozámocká 70', TELEFON);
+  await pis('input[name="p[n0][nazov]"]', 'Platba mobilom');
+  await pis('input[name="p[n0][pozn]"]', 'Apple Pay a Google Pay');
+  await tuk('button:has-text("Pozrieť náhľad")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
+  { const zm = nb(await s.locator('.zmeny').innerText());
+    t('Kontakt a firma: náhľad – nová ulica, spôsoby platby, obrázky s adresou sa skryjú', zm.includes('Ulica a číslo: Novozámocká 62/68 → Novozámocká 70 (na všetkých stránkach)') && zm.includes('Spôsoby platby na Kontakte: Platba kartou (terminál VÚB banky), Nákup na splátky (Quatro), Platba mobilom (Apple Pay a Google Pay)')
+      && zm.includes('Z webu sa skryjú obrázky so starým údajom'), zm.slice(0, 400)); }
+  await zverejni('kontakt-firma');
+  { let stare = 0;
+    for (const c of ['index.html', 'kontakt.html', 'o-nas.html', 'katalog/dlazby.html', '404.html']) { const x = nh((await verejna(c)).text); if (x.includes('Novozámocká 62/68')) stare++; t(`Kontakt a firma: nová ulica na ${c}`, x.includes('Novozámocká 70')); }
+    const k = nh((await verejna('kontakt.html')).text);
+    t('Kontakt a firma: stará ulica nikde, nový spôsob platby a údaje pre Google, 3D vizitka v päte skrytá', stare === 0 && k.includes('<br>Platba mobilom (Apple Pay a Google Pay)<!--/s:kontakt-platby-->') && k.includes('"streetAddress": "Novozámocká 70"')
+      && (await vizitkyVPate()) === 0); }
+  await s.goto(URL + 'sprava/');
+  await tuk('a.dlazdica:has-text("História")');
+  t('História: zmena ulice', nb(await s.locator('.zmeny-h').first().innerText()).includes('Novozámocká 70'));
+  await tuk('button:has-text("Vrátiť")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
+  await zverejni('kontakt-firma-vratenie');
+  t('Kontakt a firma: po vrátení pôvodná ulica a spôsoby platby, 3D vizitka v päte späť', nh((await verejna('kontakt.html')).text).includes('Novozámocká 62/68') && !(await verejna('kontakt.html')).text.includes('Platba mobilom')
+    && (await vizitkyVPate()) === PATA_VIZ.length);
+  // texty pre Google: názov a popis stránky katalógu s počítadlom
+  await s.goto(URL + 'sprava/');
+  await tuk('a.dlazdica:has-text("Texty pre Google")');
+  await s.waitForSelector('h1:has-text("Texty pre Google")');
+  await obrazovka('google');
+  t('texty pre Google: hlavné stránky a katalóg', (await s.locator('main h2:has-text("Hlavné stránky")').count()) === 1 && (await s.locator('main h2:has-text("Katalóg")').count()) === 1 && (await s.locator('main a.riadok').count()) >= 50);
+  await tuk('a.riadok:has(b:text-is("Strešné okná"))');
+  await s.waitForSelector('input[name=titulok]');
+  await obrazovka('google-stranka');
+  await pis('input[name=titulok]', 'Strešné okná Velux a Fakro', TELEFON);
+  await tuk('button:has-text("Pozrieť náhľad")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+  t('texty pre Google: náhľad – jedna stránka', nb(await s.locator('.zmeny').innerText()).includes('Texty pre Google: Strešné okná') && nb(await s.locator('main').innerText()).includes('Zmení sa 1 stránka'));
+  await zverejni('google');
+  t('texty pre Google na webe: nový titulok s príponou', (await verejna('katalog/stresne-okna.html')).text.includes('<!--s:meta--><title>Strešné okná Velux a Fakro | Stavebniny Richtárik Nitra</title>'));
+  await s.goto(URL + 'sprava/index.php?s=google&p=katalog/stresne-okna.html');
+  await pis('input[name=titulok]', 'Strešné okná Velux, Fakro a RoofLITE v Nitre a okolí');
+  await tuk('button:has-text("Pozrieť náhľad")');
+  await s.waitForSelector('.hlaska.chyba');
+  t('texty pre Google: dlhý názov odmietnutý s vetou pre majiteľa', (await s.locator('.hlaska.chyba').innerText()).includes('Názov pre Google je dlhý (najviac 31 znakov).'));
+  await bezKoduSpravy(['katalog/stresne-okna.html', 'letak.html', 'katalog/kominove-systemy.html', 'kontakt.html', 'index.html']);
 
   // ---------- 9. ostatné obrazovky ----------
   for (const [odkaz, meno] of [['Nastavenia', 'nastavenia'], ['Pomoc', 'pomoc']]) {

@@ -94,12 +94,19 @@ def hodiny_ld(D):
     return von
 
 
+def psc_mesto(m):
+    """PSČ a obec z poľa „PSČ a mesto“ (firma.mesto, „949 05 Nitra, Horné Krškany“ → („949 05“, „Nitra“)); bez PSČ ('', m)."""
+    x = re.fullmatch(r'([0-9]{3} ?[0-9]{2}) +([^,]+?) *(?:,.*)?', m, re.S)
+    return (x.group(1), x.group(2)) if x else ('', m)
+
+
 def firma_ld(D):
     f, k = D['firma'], D['k']
-    d = {"@context": "https://schema.org", "@type": "HardwareStore", "@id": k['domena'] + "#predajna", "name": "Stavebniny Richtárik",
+    psc, obec = psc_mesto(f['mesto'])
+    d = {"@context": "https://schema.org", "@type": "HardwareStore", "@id": k['domena'] + "#predajna", "name": f.get('nazov', 'Stavebniny Richtárik'),
          "alternateName": f['majitel'], "telephone": [f['mobil_tel'], f['pevna_tel']], "email": f['email'],
          "foundingDate": "1997",
-         "address": {"@type": "PostalAddress", "streetAddress": f['ulica'], "addressLocality": "Nitra", "postalCode": "949 05", "addressCountry": "SK"},
+         "address": {"@type": "PostalAddress", "streetAddress": f['ulica'], "addressLocality": obec, **({"postalCode": psc} if psc else {}), "addressCountry": "SK"},
          "openingHoursSpecification": hodiny_ld(D),
          **({"specialOpeningHoursSpecification": [
              {"@type": "OpeningHoursSpecification", "validFrom": v['od'], "validThrough": v['do'],
@@ -231,15 +238,24 @@ def breadcrumb_ld(D, cesta, polozky):
 
 
 # ---------- SEO (meta) ----------
+def stranka_google(D, cesta):
+    """Texty pre Google stránky z data/texty.json (stranky: titulok, popis; pri úvode aj pripona: False), alebo None."""
+    s = (D['texty'].get('stranky') or {}).get(cesta)
+    return s if isinstance(s, dict) and isinstance(s.get('titulok'), str) else None
+
+
 def seo(D, cesta):
     """(titulok bez prípony, popis) stránky s oblasťou meta."""
-    if cesta == 'kontakt.html': return D['k']['stranky']['kontakt.html'], kontakt_popis(D)
+    st = stranka_google(D, cesta) or {}
+    if cesta == 'kontakt.html': return st.get('titulok', D['k']['stranky']['kontakt.html']), kontakt_popis(D)
     if cesta == 'akcie/index.html':
-        return D['k']['stranky']['akcie/index.html'], D['cennik']['akcie_popis'].replace('{datum}', cennik_aktualny(D)['datum'])
+        return st.get('titulok', D['k']['stranky']['akcie/index.html']), D['cennik']['akcie_popis'].replace('{datum}', cennik_aktualny(D)['datum'])
     if cesta == 'letak.html':
-        return D['k']['stranky']['letak.html'], D['cennik']['letak_popis'].replace('{datum}', cennik_aktualny(D)['datum'])
-    a = akcia(D, cesta) if cesta.startswith('akcie/') else novinka(D, cesta)
-    return a['seo']['titulok'], a['seo']['popis']
+        return st.get('titulok', D['k']['stranky']['letak.html']), D['cennik']['letak_popis'].replace('{datum}', cennik_aktualny(D)['datum'])
+    a = akcia(D, cesta) if cesta.startswith('akcie/') else (novinka(D, cesta) if cesta.startswith('novinky/') else None)
+    if a: return a['seo']['titulok'], a['seo']['popis']
+    if isinstance(st.get('popis'), str): return st['titulok'], st['popis']
+    raise KeyError(f'texty pre Google chýbajú: {cesta}')
 
 
 def kontakt_popis(D):
@@ -252,8 +268,11 @@ def kontakt_popis(D):
 def meta_vm(D, cesta):
     t, d = seo(D, cesta)
     a = akcia(D, cesta) if cesta.startswith('akcie/') else (novinka(D, cesta) if cesta.startswith('novinky/') else None)
-    return {'titulok': texty.opravy(t + texty.PRIPONA, velke=False), 'titulok_og': txt(t + texty.PRIPONA), 'popis': txt(d),
-            'farba': D['k']['farba'], 'noindex': bool(a and not a['viditelna'])}
+    st = stranka_google(D, cesta)
+    pr = '' if st and st.get('pripona', True) is False else D['k']['pripona']
+    # stránka 404 má riadok noindex za titulkom (build_404), akcia a novinka pred ním
+    return {'titulok': texty.opravy(t + pr, velke=False), 'titulok_og': txt(t + pr), 'popis': txt(d),
+            'farba': D['k']['farba'], 'noindex': bool(a and not a['viditelna']), 'noindex_po': cesta == '404.html'}
 
 
 # ---------- časté otázky ----------
@@ -349,10 +368,10 @@ def tucne(t):
 def blok_obrazok_vm(f, poz, cesta):
     if f.get('zdroj') == 'sprava':
         return {'lupa_a': True, 'lupa_cap': False, 'lupa_span': False, 'href': rel(cesta, f['velka']), 'poz': poz, 'cap': '',
-                'src': rel(cesta, f['src']), 'alt': f.get('popis') or '', 'w': f['w'], 'h': f['h']}
+                'src': rel(cesta, f['src']), 'alt': f.get('popis') or '', 'w': f['w'], 'h': f['h'], 'q': ''}
     l = f.get('lupa', 'span')
     return {'lupa_a': l == 'a', 'lupa_cap': l == 'cap', 'lupa_span': l not in ('a', 'cap'), 'href': rel(cesta, f['src']), 'poz': poz,
-            'cap': f.get('cap', ''), 'src': rel(cesta, f['src']), 'alt': f.get('alt', ''), 'w': f['w'], 'h': f['h']}
+            'cap': f.get('cap', ''), 'src': rel(cesta, f['src']), 'alt': f.get('alt', ''), 'w': f['w'], 'h': f['h'], 'q': '"' if f.get('uvodzovky') else ''}
 
 
 def blok_figura_vm(f, cesta):
@@ -521,8 +540,9 @@ def udaje_platia(D, kluce):
         if k == 'hodiny': ok = [[x['dni'], cas(x['od']), cas(x['do'])] for x in f['hodiny']] == o['hodiny']
         elif k in ('mobil', 'pevna'): ok = cislice(f[k]) == o[k]
         elif k == 'email': ok = f['email'].lower() == '@'.join(o['email'])
-        elif k in ('ulica', 'majitel'): ok = f[k].lower() == o[k].lower()
+        elif k in ('ulica', 'majitel'): ok = f[k].lower() == ((' ' if k == 'ulica' else ' - ').join(o[k]) if isinstance(o[k], list) else o[k]).lower()
         elif k == 'psc': ok = o['psc'] in f['mesto']
+        elif k == 'mesto': ok = o['mesto'].lower() in f['mesto'].lower()
         elif k == 'zlava':
             # veta o zľavách aj zoznam zliav (cennik.zlavy, pás faktov na úvode) musia mať čísla, aké sú na obrázku
             z = zlavy(D)
@@ -585,6 +605,62 @@ def doprava_akcie_vm(D, cesta):
     pol = lambda zoz: [{'nazov': x['nazov'], 'text': x['text'], 'href': rel(cesta, x['odkaz']) if x.get('odkaz') else None} for x in zoz if doprava_polozka_na_webe(D, x)]
     c = pol(da.get('cennik') or []); d = pol(da.get('dalsie') or [])
     return {'cennik': {'polozky': c} if c else None, 'dalsie': {'uvod': doprava_uvod(da.get('dalsie_uvod') or '', cesta), 'polozky': d} if d else None}
+
+
+# ---------- vety pod nadpisom (fáza 3): katalóg, novinky na úvode a v Novinkách ----------
+def kat_lede(D, cesta):
+    """Úvodná veta kategórie katalógu (texty.katalog_lede, oblasť kat-lede); prázdna = bez vety."""
+    return txt((D['texty'].get('katalog_lede') or {}).get(cesta) or '')
+
+
+def novinky_lede(D, uvod):
+    """Veta pod nadpisom Novinky (uvod_novinky_lede, novinky_lede): text od majiteľa, alebo (None) zložená z názvov
+    viditeľných noviniek – na úvode tých, ktoré sú na úvode (ako karty, najviac 4)."""
+    t = D['texty'].get('uvod_novinky_lede' if uvod else 'novinky_lede')
+    if isinstance(t, str): return txt(t)
+    n = novinky_viditelne(D)
+    if uvod: n = [x for x in n if x.get('na_uvode')][:4]
+    m = [x['nazov'] for x in n]
+    if not m: return ''
+    return txt((m[0] if len(m) == 1 else ', '.join(m[:-1]) + ' a ' + m[-1]) + '.')
+
+
+# ---------- ďalšie časti stránok (data/stranky.json): staršie letáky, reklama, leták Schiedel ----------
+def cast(D, cesta, oid):
+    c = ((D.get('stranky') or {}).get(cesta) or {}).get(oid)
+    return c if isinstance(c, dict) and isinstance(c.get('bloky'), list) else None
+
+
+def letak_stare_bloky(D, c):
+    """Letáky zo stránky Akcie (cennik.stare_letaky) na začiatku prvého bloku PDF, bez neho v novom bloku pod prvým nadpisom."""
+    bl = [dict(b) for b in c['bloky']]
+    l = [{'subor': x['pdf'], 'text': txt(x['text'])} for x in D['cennik'].get('stare_letaky') or []] if c.get('akcie_letaky', True) else []
+    if not l: return bl
+    for b in bl:
+        if b.get('typ') == 'pdf':
+            b['odkazy'] = l + list(b.get('odkazy') or [])
+            return bl
+    bl.insert(1 if bl and bl[0].get('typ') == 'nadpis' else 0, {'id': 'letaky', 'typ': 'pdf', 'odkazy': l})
+    return bl
+
+
+def cast_html(D, cesta, oid):
+    c = cast(D, cesta, oid)
+    if not c: return ''
+    return bloky_html(letak_stare_bloky(D, c) if oid == 'letak-stare' else c['bloky'], cesta)
+
+
+def kat_obr_vm(D, cesta):
+    c = cast(D, cesta, 'kat-obr-571') or {}
+    f = next((b['fotky'][0] for b in c.get('bloky') or [] if b.get('typ') == 'fotky' and b.get('fotky')), None)
+    l = c.get('logo')
+    return {'znacka': c.get('tvar') == 'znacka', 'logos': c.get('tvar') == 'logos',
+            'foto': {'src': rel(cesta, f['src']), 'alt': (f.get('popis') or '') if f.get('zdroj') == 'sprava' else (f.get('alt') or ''), 'w': f['w'], 'h': f['h']} if f else None,
+            'logo': {'src': rel(cesta, l['src']), 'alt': l['alt'], 'w': l['w'], 'h': l['h']} if isinstance(l, dict) else None}
+
+
+def platby_vm(D):
+    return {'platby': [{'nazov': txt(x['nazov']), 'pozn': txt(x['pozn']) if x.get('pozn') else None} for x in D['firma'].get('platby') or []]}
 
 
 ASISTENT_OTAZKY = ('asistent/znalosti/richtarik-otazky.json', 'assets/asistent-otazky.json')
@@ -718,6 +794,12 @@ def vykresli(oid, cesta, D):
     if oid == 'doprava-cennik-veta': return sablona('doprava-cennik-veta', {'datum': datum_html(cennik_aktualny(D)['datum'])})
     if oid == 'letak-lede': return sablona('lede', {'text': txt(f'Cenník akcií z {cennik_aktualny(D)["datum"]} a staršie akciové letáky na stiahnutie.')})
     if oid == 'letak-cennik': return sablona('letak-cennik', {'href': rel(cesta, cennik_aktualny(D)['pdf']), 'text': cennik_text(D, True), 'zlava': zlava(D)})
+    if oid == 'kat-lede': return sablona('lede-volitelna', {'text': kat_lede(D, cesta)})
+    if oid == 'novinky-lede': return sablona('lede-volitelna', {'text': novinky_lede(D, False)})
+    if oid == 'uvod-novinky-lede': return sablona('lede-uvod-volitelna', {'text': novinky_lede(D, True)})
+    if oid in ('letak-stare', 'letak-reklama'): return cast_html(D, cesta, oid)
+    if oid == 'kat-obr-571': return sablona('kat-obr', kat_obr_vm(D, cesta))
+    if oid == 'kontakt-platby': return sablona('kontakt-platby', platby_vm(D))
     raise KeyError(f'neznáma oblasť {oid}')
 
 

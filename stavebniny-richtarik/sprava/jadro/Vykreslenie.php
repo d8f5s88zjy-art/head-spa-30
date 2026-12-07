@@ -89,13 +89,21 @@ final class Vykreslenie
         return $von;
     }
 
+    /** PSČ a obec z poľa „PSČ a mesto“ (firma.mesto, napr. „949 05 Nitra, Horné Krškany“ → [„949 05“, „Nitra“]); bez PSČ
+     *  na začiatku ['', celé pole]. To isté ako psc_mesto v nastroje/vykreslenie.py. */
+    public static function psc_mesto(string $m): array
+    {
+        return preg_match('/^([0-9]{3} ?[0-9]{2}) +([^,]+?) *(?:,.*)?$/su', $m, $x) ? [$x[1], $x[2]] : ['', $m];
+    }
+
     public static function firma_ld(array $D): string
     {
         $f = $D['firma']; $k = $D['k'];
-        $d = ['@context' => 'https://schema.org', '@type' => 'HardwareStore', '@id' => $k['domena'] . '#predajna', 'name' => 'Stavebniny Richtárik',
+        [$psc, $obec] = self::psc_mesto($f['mesto']);
+        $d = ['@context' => 'https://schema.org', '@type' => 'HardwareStore', '@id' => $k['domena'] . '#predajna', 'name' => $f['nazov'] ?? 'Stavebniny Richtárik',
               'alternateName' => $f['majitel'], 'telephone' => [$f['mobil_tel'], $f['pevna_tel']], 'email' => $f['email'],
               'foundingDate' => '1997',
-              'address' => ['@type' => 'PostalAddress', 'streetAddress' => $f['ulica'], 'addressLocality' => 'Nitra', 'postalCode' => '949 05', 'addressCountry' => 'SK'],
+              'address' => ['@type' => 'PostalAddress', 'streetAddress' => $f['ulica'], 'addressLocality' => $obec] + ($psc !== '' ? ['postalCode' => $psc] : []) + ['addressCountry' => 'SK'],
               'openingHoursSpecification' => self::hodiny_ld($D)]
            + (!empty($f['vynimky']) ? ['specialOpeningHoursSpecification' => array_map(fn($v) => ['@type' => 'OpeningHoursSpecification', 'validFrom' => $v['od'], 'validThrough' => $v['do'],
                  'opens' => !empty($v['zatvorene']) ? '00:00' : $v['cas_od'], 'closes' => !empty($v['zatvorene']) ? '00:00' : $v['cas_do']], self::vynimkyZoradene($D))] : [])
@@ -243,13 +251,23 @@ final class Vykreslenie
     }
 
     // ---------- SEO ----------
+    /** Texty pre Google stránky z data/texty.json (stranky: titulok, popis; pri úvode aj pripona: false), alebo null. */
+    public static function stranka_google(array $D, string $cesta): ?array
+    {
+        $s = $D['texty']['stranky'][$cesta] ?? null;
+        return is_array($s) && is_string($s['titulok'] ?? null) ? $s : null;
+    }
+
     public static function seo(array $D, string $cesta): array
     {
-        if ($cesta === 'kontakt.html') return [$D['k']['stranky']['kontakt.html'], self::kontakt_popis($D)];
-        if ($cesta === 'akcie/index.html') return [$D['k']['stranky']['akcie/index.html'], str_replace('{datum}', self::cennik_aktualny($D)['datum'], $D['cennik']['akcie_popis'])];
-        if ($cesta === 'letak.html') return [$D['k']['stranky']['letak.html'], str_replace('{datum}', self::cennik_aktualny($D)['datum'], $D['cennik']['letak_popis'])];
-        $a = str_starts_with($cesta, 'akcie/') ? self::akcia($D, $cesta) : self::novinka($D, $cesta);
-        return [$a['seo']['titulok'], $a['seo']['popis']];
+        $st = self::stranka_google($D, $cesta);
+        if ($cesta === 'kontakt.html') return [$st['titulok'] ?? $D['k']['stranky']['kontakt.html'], self::kontakt_popis($D)];
+        if ($cesta === 'akcie/index.html') return [$st['titulok'] ?? $D['k']['stranky']['akcie/index.html'], str_replace('{datum}', self::cennik_aktualny($D)['datum'], $D['cennik']['akcie_popis'])];
+        if ($cesta === 'letak.html') return [$st['titulok'] ?? $D['k']['stranky']['letak.html'], str_replace('{datum}', self::cennik_aktualny($D)['datum'], $D['cennik']['letak_popis'])];
+        $a = str_starts_with($cesta, 'akcie/') ? self::akcia($D, $cesta) : (str_starts_with($cesta, 'novinky/') ? self::novinka($D, $cesta) : null);
+        if ($a) return [$a['seo']['titulok'], $a['seo']['popis']];
+        if ($st && is_string($st['popis'] ?? null)) return [$st['titulok'], $st['popis']];
+        throw new RuntimeException('texty pre Google chýbajú: ' . $cesta);
     }
 
     public static function kontakt_popis(array $D): string
@@ -263,9 +281,11 @@ final class Vykreslenie
     {
         [$t, $d] = self::seo($D, $cesta);
         $a = str_starts_with($cesta, 'akcie/') ? self::akcia($D, $cesta) : (str_starts_with($cesta, 'novinky/') ? self::novinka($D, $cesta) : null);
-        $pr = $D['k']['pripona'];
+        $st = self::stranka_google($D, $cesta);
+        $pr = $st && ($st['pripona'] ?? true) === false ? '' : $D['k']['pripona'];
+        // stránka 404 má riadok noindex za titulkom (build_404), akcia a novinka pred ním
         return ['titulok' => Typografia::opravy($t . $pr, false), 'titulok_og' => self::txt($t . $pr), 'popis' => self::txt($d),
-                'farba' => $D['k']['farba'], 'noindex' => (bool)($a && !$a['viditelna'])];
+                'farba' => $D['k']['farba'], 'noindex' => (bool)($a && !$a['viditelna']), 'noindex_po' => $cesta === '404.html'];
     }
 
     // ---------- časté otázky ----------
@@ -380,10 +400,10 @@ final class Vykreslenie
     {
         if (($f['zdroj'] ?? '') === 'sprava')
             return ['lupa_a' => true, 'lupa_cap' => false, 'lupa_span' => false, 'href' => self::rel($cesta, $f['velka']), 'poz' => $poz, 'cap' => '',
-                    'src' => self::rel($cesta, $f['src']), 'alt' => $f['popis'] ?? '', 'w' => $f['w'], 'h' => $f['h']];
+                    'src' => self::rel($cesta, $f['src']), 'alt' => $f['popis'] ?? '', 'w' => $f['w'], 'h' => $f['h'], 'q' => ''];
         $l = $f['lupa'] ?? 'span';
         return ['lupa_a' => $l === 'a', 'lupa_cap' => $l === 'cap', 'lupa_span' => $l !== 'a' && $l !== 'cap', 'href' => self::rel($cesta, $f['src']), 'poz' => $poz,
-                'cap' => $f['cap'] ?? '', 'src' => self::rel($cesta, $f['src']), 'alt' => $f['alt'] ?? '', 'w' => $f['w'], 'h' => $f['h']];
+                'cap' => $f['cap'] ?? '', 'src' => self::rel($cesta, $f['src']), 'alt' => $f['alt'] ?? '', 'w' => $f['w'], 'h' => $f['h'], 'q' => !empty($f['uvodzovky']) ? '"' : ''];
     }
 
     /** Fotka s popisom: pôvodná (figure s obalom obrázka) alebo nahratá v správe (ako fotky v novinka-doplnok). */
@@ -556,8 +576,9 @@ final class Vykreslenie
             if ($k === 'hodiny') $ok = array_map(fn($x) => [array_values($x['dni']), self::cas($x['od']), self::cas($x['do'])], array_values($f['hodiny'])) === $o['hodiny'];
             elseif ($k === 'mobil' || $k === 'pevna') $ok = self::cislice($f[$k]) === $o[$k];
             elseif ($k === 'email') $ok = mb_strtolower($f['email']) === implode('@', $o['email']);
-            elseif ($k === 'ulica' || $k === 'majitel') $ok = mb_strtolower($f[$k]) === mb_strtolower($o[$k]);
+            elseif ($k === 'ulica' || $k === 'majitel') $ok = mb_strtolower($f[$k]) === mb_strtolower(is_array($o[$k]) ? implode($k === 'ulica' ? ' ' : ' - ', $o[$k]) : $o[$k]);
             elseif ($k === 'psc') $ok = str_contains($f['mesto'], $o['psc']);
+            elseif ($k === 'mesto') $ok = str_contains(mb_strtolower($f['mesto']), mb_strtolower($o['mesto']));
             elseif ($k === 'zlava') {
                 // veta o zľavách aj zoznam zliav (cennik.zlavy, pás faktov na úvode) musia mať čísla, aké sú na obrázku
                 $z = self::zlavy($D);
@@ -657,6 +678,77 @@ final class Vykreslenie
                                                        array_filter($zoz, fn($x) => self::doprava_polozka_na_webe($D, $x))));
         $c = $pol($da['cennik'] ?? []); $d = $pol($da['dalsie'] ?? []);
         return ['cennik' => $c ? ['polozky' => $c] : null, 'dalsie' => $d ? ['uvod' => self::doprava_uvod((string)($da['dalsie_uvod'] ?? ''), $cesta), 'polozky' => $d] : null];
+    }
+
+    // ---------- vety pod nadpisom (fáza 3): katalóg, novinky na úvode a v Novinkách ----------
+    /** Úvodná veta kategórie katalógu (texty.katalog_lede, oblasť kat-lede); prázdna = bez vety. */
+    public static function kat_lede(array $D, string $cesta): string
+    {
+        return self::txt((string)($D['texty']['katalog_lede'][$cesta] ?? ''));
+    }
+
+    /** Veta pod nadpisom Novinky na úvode (uvod_novinky_lede) a na stránke Novinky (novinky_lede): text od majiteľa, alebo
+     *  (null) zložená z názvov viditeľných noviniek – na úvode tých, ktoré sú na úvode (ako karty, najviac 4). */
+    public static function novinky_lede(array $D, bool $uvod): string
+    {
+        $t = $D['texty'][$uvod ? 'uvod_novinky_lede' : 'novinky_lede'] ?? null;
+        if (is_string($t)) return self::txt($t);
+        $n = self::novinky_viditelne($D);
+        if ($uvod) $n = array_slice(array_values(array_filter($n, fn($x) => !empty($x['na_uvode']))), 0, 4);
+        $m = array_map(fn($x) => (string)$x['nazov'], $n);
+        if (!$m) return '';
+        return self::txt((count($m) === 1 ? $m[0] : implode(', ', array_slice($m, 0, -1)) . ' a ' . end($m)) . '.');
+    }
+
+    // ---------- ďalšie časti stránok (data/stranky.json): staršie letáky, reklama, leták Schiedel ----------
+    /** Časti stránok v stranky.json: oblasť => [stránka => názov pre majiteľa]. */
+    const CASTI = ['letak-stare' => ['letak.html' => 'Akciový leták – Staršie letáky'], 'letak-reklama' => ['letak.html' => 'Akciový leták – Reklama'],
+                   'kat-obr-571' => ['katalog/kominove-systemy.html' => 'Komínové systémy – leták Schiedel na karte značky', 'katalog/kominove-systemy/schiedel.html' => 'Schiedel – leták vedľa loga']];
+
+    /** Časť stránky z stranky.json (pole s blokmi) alebo null. */
+    public static function cast(array $D, string $cesta, string $oid): ?array
+    {
+        $c = $D['stranky'][$cesta][$oid] ?? null;
+        return is_array($c) && is_array($c['bloky'] ?? null) ? $c : null;
+    }
+
+    /** Bloky časti Staršie letáky: letáky zo stránky Akcie (cennik.stare_letaky, ten istý zoznam) idú na začiatok prvého
+     *  bloku PDF; bez neho do nového bloku pod prvý nadpis. akcie_letaky: false ich vypne. */
+    public static function letak_stare_bloky(array $D, array $c): array
+    {
+        $bl = array_values($c['bloky']);
+        $l = ($c['akcie_letaky'] ?? true) ? array_map(fn($x) => ['subor' => $x['pdf'], 'text' => self::txt($x['text'])], $D['cennik']['stare_letaky'] ?? []) : [];
+        if (!$l) return $bl;
+        foreach ($bl as $i => $b) if (($b['typ'] ?? '') === 'pdf') { $bl[$i]['odkazy'] = array_merge($l, array_values($b['odkazy'] ?? [])); return $bl; }
+        array_splice($bl, $bl && ($bl[0]['typ'] ?? '') === 'nadpis' ? 1 : 0, 0, [['id' => 'letaky', 'typ' => 'pdf', 'odkazy' => $l]]);
+        return $bl;
+    }
+
+    /** Časť stránky z blokov (letak-stare, letak-reklama); bez údajov prázdna. */
+    public static function cast_html(array $D, string $cesta, string $oid): string
+    {
+        $c = self::cast($D, $cesta, $oid);
+        if (!$c) return '';
+        return self::bloky_html($oid === 'letak-stare' ? self::letak_stare_bloky($D, $c) : $c['bloky'], $cesta);
+    }
+
+    /** Leták Schiedel (oblasť kat-obr-571): prvá fotka z bloku fotiek. Na karte značky (tvar znacka) s logom v odznaku,
+     *  bez fotky len logo; vedľa loga značky (tvar logos) bez fotky nič. */
+    public static function kat_obr_vm(array $D, string $cesta): array
+    {
+        $c = self::cast($D, $cesta, 'kat-obr-571') ?? [];
+        $f = null;
+        foreach ($c['bloky'] ?? [] as $b) if (($b['typ'] ?? '') === 'fotky' && !empty($b['fotky'])) { $f = array_values($b['fotky'])[0]; break; }
+        $l = $c['logo'] ?? null;
+        return ['znacka' => ($c['tvar'] ?? '') === 'znacka', 'logos' => ($c['tvar'] ?? '') === 'logos',
+                'foto' => $f ? ['src' => self::rel($cesta, $f['src']), 'alt' => ($f['zdroj'] ?? '') === 'sprava' ? (string)($f['popis'] ?? '') : (string)($f['alt'] ?? ''), 'w' => $f['w'], 'h' => $f['h']] : null,
+                'logo' => is_array($l) ? ['src' => self::rel($cesta, $l['src']), 'alt' => $l['alt'], 'w' => $l['w'], 'h' => $l['h']] : null];
+    }
+
+    // ---------- Kontakt: spôsoby platby (firma.platby, oblasť kontakt-platby) ----------
+    public static function platby_vm(array $D): array
+    {
+        return ['platby' => array_map(fn($x) => ['nazov' => self::txt($x['nazov']), 'pozn' => ($x['pozn'] ?? '') !== '' ? self::txt($x['pozn']) : null], array_values($D['firma']['platby'] ?? []))];
     }
 
     // ---------- znalosti asistenta (R-1, to isté ako nastroje/vykreslenie.py) ----------
@@ -798,6 +890,12 @@ final class Vykreslenie
             case 'doprava-cennik-veta': return $S('doprava-cennik-veta', ['datum' => self::datum_html(self::cennik_aktualny($D)['datum'])]);
             case 'letak-lede': return $S('lede', ['text' => self::txt('Cenník akcií z ' . self::cennik_aktualny($D)['datum'] . ' a staršie akciové letáky na stiahnutie.')]);
             case 'letak-cennik': return $S('letak-cennik', ['href' => self::rel($cesta, self::cennik_aktualny($D)['pdf']), 'text' => self::cennik_text($D, true), 'zlava' => self::zlava($D)]);
+            case 'kat-lede': return $S('lede-volitelna', ['text' => self::kat_lede($D, $cesta)]);
+            case 'novinky-lede': return $S('lede-volitelna', ['text' => self::novinky_lede($D, false)]);
+            case 'uvod-novinky-lede': return $S('lede-uvod-volitelna', ['text' => self::novinky_lede($D, true)]);
+            case 'letak-stare': case 'letak-reklama': return self::cast_html($D, $cesta, $oid);
+            case 'kat-obr-571': return $S('kat-obr', self::kat_obr_vm($D, $cesta));
+            case 'kontakt-platby': return $S('kontakt-platby', self::platby_vm($D));
         }
         throw new RuntimeException('neznáma oblasť ' . $oid);
     }

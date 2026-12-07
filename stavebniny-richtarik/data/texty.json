@@ -75,6 +75,24 @@
     ],
     "dalsie_uvod": "Pri ďalších akciách zo stránky [Akcie] (bez dátumu, platnosť potvrdí predajňa):"
   },
+  "katalog_lede": {
+    "katalog/dlazby.html": "Zámková dlažba, terasové platne, obrubníky, palisády a ploty. Pri väčšom odbere poskytujeme množstevné zľavy.",
+    "katalog/dvere-okna.html": "Interiérové, vchodové a bezpečnostné dvere Masonite v siedmich dekoroch. Bežné druhy máme priamo na sklade, ostatné na objednávku.",
+    "katalog/farby-laky.html": "Interiérové a fasádne farby, laky, lepidlá a riedidlá Het, Chemolak, Chemos a Elastik. Čo nie je na sklade, zabezpečíme na požiadanie.",
+    "katalog/fasadny-system.html": "Omietky a fasádne farby Baumit, Univerbau a Delap, zatepľovacie systémy. Spotrebu na vašu fasádu vám spočítame zadarmo.",
+    "katalog/hutny-material.html": "Betonárska oceľ, siete, plechy, profily, rúry, oceľové zárubne a garážové brány. Materiál vám dovezieme na miesto stavby, ktoré určíte.",
+    "katalog/izolacny-material.html": "Minerálna vlna, polystyrén, asfaltové pásy a izolácie proti vode a radónu. Spotrebu materiálu vám spočítame zadarmo.",
+    "katalog/kominove-systemy.html": "Certifikované komíny Stadreko a Schiedel so šamotovou alebo nerezovou vložkou. Komín Stadreko máme priamo na sklade, odber možný ihneď.",
+    "katalog/murovaci-material.html": "Tehly TermoBRIK, tvárnice Ytong a Porfix, preklady a stropné systémy. Spotrebu na celý dom vám spočítame zadarmo.",
+    "katalog/podhlady-pvc.html": "Zatrávňovacie dlažby, chodníky, plotovky, profily a palety z recyklovaného plastu. Sme výhradný predajca Transform Recykling pre Nitru a okolie.",
+    "katalog/sadrokartonovy-zateplovaci-system.html": "Sadrokartón, profily, polystyrén, sklotex, fólie a strešné doplnky. Polystyrén vám dovezieme domov zdarma.",
+    "katalog/stavebne-naradie-doplnky.html": "Náradie na stavbu, do dielne aj do záhrady, spojovací materiál, mriežky a poklopy. Náradie máme priamo na sklade.",
+    "katalog/stavebne-rezivo.html": "Dosky, hranoly, foršne, strešné laty, tatranský profil a krovy na mieru. Rezivo máme priamo na sklade, v ponuke je aj palivové drevo agát.",
+    "katalog/stresne-kritiny.html": "Pálené a betónové škridly, plechové krytiny, asfaltové pásy a príslušenstvo. Výpočet krytiny je zadarmo.",
+    "katalog/stresne-okna.html": "Strešné okná Velux, Fakro a RoofLITE, výlezy, svetlíky a podkrovné schody. Akcia: okná a schody Fakro so zľavou 20 %.",
+    "katalog/sypke-zmesy.html": "Cement, vápno, malty, omietky a lepidlá Baumit, Cemmac, Calmit a Holcim. Spotrebu materiálu vám spočítame zadarmo."
+  },
+  "novinky_lede": "Dekoračné kamene, ohybný kamenný obklad Delap, plnivo Ekostyrén, montované garáže, vinylové podlahy a výrobky z recyklovaného plastu.",
   "onas": [
     "Stavebniny Richtárik založil Zoltán Richtárik v roku 1997, aby rozšíril služby, ktoré dovtedy v stavebníctve ponúkal. Sme rodinná firma: predávame a sprostredkúvame stavebný materiál a majiteľ aj personál majú dlhoročné skúsenosti v stavebníctve.",
     "Zaškolený personál vám poradí s výberom z celého sortimentu materiálov a výrobkov a priebežne sa školí, pretože trh so stavebným materiálom sa stále mení.",
@@ -111,7 +129,215 @@
     ]
   ],
   "sluzby_uvod": "Od výberu materiálu po dopravu na stavbu: poradenstvo, výpočet spotreby a cenová ponuka sú u nás zadarmo.",
+  "stranky": {
+    "404.html": {
+      "popis": "Stránka sa nenašla. Pokračujte do katalógu, na akcie alebo nám zavolajte na 0905 622 223. Stavebniny Richtárik, Nitra – Horné Krškany.",
+      "titulok": "Stránka sa nenašla"
+    },
+    "caste-otazky.html": {
+      "popis": "Časté otázky o Stavebninách Richtárik v Nitre: doprava po Slovensku, zákaznícka karta a zľavy, platba kartou, splátky a cenová ponuka zadarmo.",
+      "titulok": "Časté otázky: doprava a zľavy"
+    },
+    "doprava.html": {
+      "popis": "Doprava stavebného materiálu po celom Slovensku vlastnými autami Avia 3,5 t a 8 t s mechanickou rukou. Dovezieme na miesto, ktoré určíte.",
+      "titulok": "Doprava stavebného materiálu"
+    },
+    "galeria/index.html": {
+      "popis": "Fotogaléria Stavebnín Richtárik: predajňa a sklad v Nitre – Horných Krškanoch a výstavy Domexpo, Agrokomplex a Gardenia, kde sme vystavovali.",
+      "titulok": "Fotogaléria predajne a skladu"
+    },
+    "index.html": {
+      "popis": "Rodinné stavebniny v Nitre – Horných Krškanoch od roku 1997: stavebný materiál v celom sortimente, doprava po celom Slovensku, cenová ponuka zadarmo.",
+      "pripona": false,
+      "titulok": "Stavebniny Richtárik Nitra – stavebný materiál a doprava"
+    },
+    "katalog/dlazby.html": {
+      "popis": "Dlažby a ploty v Nitre: zámková dlažba, terasové platne, obrubníky, palisády a ploty City Stone Design, Premac a Stadreko. Cenová ponuka zadarmo.",
+      "titulok": "Dlažba, obrubníky a ploty"
+    },
+    "katalog/dlazby/dlazby-in-vest.html": {
+      "popis": "Dlažby City Stone Design: zámkové dlažby Háčko, Dvojvlna, Top Zóna, Blok a Romana, palisády, obrubníky a plotový systém Casser. Nitra.",
+      "titulok": "Dlažby City Stone Design"
+    },
+    "katalog/dlazby/dlazby-in-vest/plotovy-system.html": {
+      "popis": "Plotový systém City Stone Design: štiepané plotové prvky Casser, zákrytové dosky a debniace betónové tvárnice. Cenová ponuka zadarmo.",
+      "titulok": "Plot City Stone Design"
+    },
+    "katalog/dlazby/dlazby-in-vest/prvky-pre-cestne-komunikacie.html": {
+      "popis": "Prvky pre cestné komunikácie City Stone Design: obrubník cestný, parkový a bariérový, prídlažba a žľabovka. Stavebniny Richtárik, Nitra.",
+      "titulok": "Prvky pre cestné komunikácie"
+    },
+    "katalog/dlazby/dlazby-in-vest/prvky-vonkajsej-architektury.html": {
+      "popis": "Prvky vonkajšej architektúry City Stone Design: zámkové dlažby Háčko, Dvojvlna, Top Zóna, Kyjak a Šesťhran a betónové platne. Nitra.",
+      "titulok": "Prvky vonkajšej architektúry"
+    },
+    "katalog/dlazby/dlazby-in-vest/prvky-zahradnej-architektury.html": {
+      "popis": "Prvky záhradnej architektúry City Stone Design: palisády Romana a guľa z vymývaného betónu. Poradíme vám a cenovú ponuku pripravíme zadarmo.",
+      "titulok": "Prvky záhradnej architektúry"
+    },
+    "katalog/dvere-okna.html": {
+      "popis": "Dvere a okná v Nitre: interiérové, vchodové a bezpečnostné dvere Masonite v siedmich dekoroch. Bežné druhy máme na sklade, ostatné na objednávku.",
+      "titulok": "Dvere Masonite a drevené okná"
+    },
+    "katalog/farby-laky.html": {
+      "popis": "Farby a laky v Nitre: interiérové a fasádne farby, laky, lepidlá a riedidlá Het, Chemolak, Chemos a Elastik. Poradíme vám s výberom zadarmo.",
+      "titulok": "Farby, laky a riedidlá"
+    },
+    "katalog/fasadny-system.html": {
+      "popis": "Fasádny systém v Nitre: silikónové, silikátové a mozaikové omietky, fasádne farby a zatepľovacie systémy Baumit, Univerbau a Delap. Poradíme vám.",
+      "titulok": "Fasádne omietky a zateplenie"
+    },
+    "katalog/hutny-material.html": {
+      "popis": "Hutný materiál v Nitre: betonárska oceľ, siete, plechy, profily, rúry, oceľové zárubne a garážové brány. Cenová ponuka zadarmo, doprava na stavbu.",
+      "titulok": "Hutný materiál, betonárska oceľ"
+    },
+    "katalog/index.html": {
+      "popis": "Katalóg stavebného materiálu v Nitre: 15 kategórií a viac ako 40 značiek od základov po strechu. Výpočet spotreby a cenová ponuka zadarmo.",
+      "titulok": "Katalóg stavebného materiálu"
+    },
+    "katalog/izolacny-material.html": {
+      "popis": "Izolačný materiál v Nitre: minerálna vlna, polystyrén, asfaltové pásy a izolácie proti vode a radónu. Výpočet spotreby a cenová ponuka zadarmo.",
+      "titulok": "Polystyrén a minerálna vlna"
+    },
+    "katalog/kominove-systemy.html": {
+      "popis": "Komínové systémy v Nitre: certifikované komíny Stadreko a Schiedel so šamotovou alebo nerezovou vložkou. Komín Stadreko máme priamo na sklade.",
+      "titulok": "Komíny Stadreko a Schiedel"
+    },
+    "katalog/kominove-systemy/qatro.html": {
+      "popis": "Komíny Stadreko, systém Qatro: šamotové vložky pre pevné, kvapalné a plynné palivá, nerezové pre kondenzačné kotly. Komín máme priamo na sklade.",
+      "titulok": "Komíny Stadreko (systém Qatro)"
+    },
+    "katalog/kominove-systemy/qatro/komin-nerezovy.html": {
+      "popis": "Komín Stadreko z tvaroviek K3 s nerezovými vložkami pre kondenzačné kotly: postup montáže. Komín Stadreko máme v Nitre priamo na sklade.",
+      "titulok": "Komín Stadreko nerezový"
+    },
+    "katalog/kominove-systemy/qatro/komin-samotovy.html": {
+      "popis": "Komín Stadreko so šamotovými vložkami pre pevné, kvapalné a plynné palivá: postup montáže. Komín Stadreko máme v Nitre priamo na sklade.",
+      "titulok": "Komín Stadreko šamotový"
+    },
+    "katalog/kominove-systemy/schiedel.html": {
+      "popis": "Komíny Schiedel: keramické systémy Absolut, Uni Plus, Solid a Multi, nerezové komíny ICS, Prima Plus a Technoflex a vetranie Aero Comfort.",
+      "titulok": "Komíny Schiedel"
+    },
+    "katalog/murovaci-material.html": {
+      "popis": "Murovací materiál v Nitre: tehly TermoBRIK, tvárnice Ytong a Porfix, preklady a stropné systémy. Výpočet spotreby a cenová ponuka zadarmo.",
+      "titulok": "Tehly, tvárnice Ytong a Porfix"
+    },
+    "katalog/murovaci-material/pezinske-tehelne.html": {
+      "popis": "Tehly TermoBRIK od Pezinských tehelní: TD 440 až TD 85 na obvodové murivo a priečky, keramické stropy a preklady. Stavebniny Richtárik, Nitra.",
+      "titulok": "Pezinské tehelne, TermoBRIK"
+    },
+    "katalog/murovaci-material/pezinske-tehelne/priecky.html": {
+      "popis": "Priečkové tehly TermoBRIK TD 175 PD a TD 130 PD od Pezinských tehelní na vnútorné priečky. Spotrebu spočítame a cenovú ponuku pripravíme zadarmo.",
+      "titulok": "Priečkové tehly TermoBRIK"
+    },
+    "katalog/murovaci-material/pezinske-tehelne/stropny-system.html": {
+      "popis": "Keramický stropný systém a preklady od Pezinských tehelní: stropné nosníky, vložky a keramické preklady. Cenová ponuka zadarmo, Nitra.",
+      "titulok": "Stropný systém a preklady"
+    },
+    "katalog/murovaci-material/porfix.html": {
+      "popis": "Porfix: pórobetónové tvárnice Plus, priečkovky, U profily, preklady a stropný systém v hrúbkach od 5 do 37,5 cm. Stavebniny Richtárik, Nitra.",
+      "titulok": "Porfix – pórobetónové tvárnice"
+    },
+    "katalog/murovaci-material/ytong.html": {
+      "popis": "Ytong: presné a tepelnoizolačné tvárnice, preklady, stropné a schodiskové dielce v hrúbkach od 5 do 37,5 cm. Stavebniny Richtárik, Nitra.",
+      "titulok": "Ytong – pórobetónové tvárnice"
+    },
+    "katalog/podhlady-pvc.html": {
+      "popis": "Podhľady a PVC v Nitre: zatrávňovacie dlažby, chodníky, plotovky, profily a palety z recyklovaného plastu. Výhradný predajca pre Nitru a okolie.",
+      "titulok": "Podhľady a výrobky z plastu"
+    },
+    "katalog/sadrokartonovy-zateplovaci-system.html": {
+      "popis": "Sadrokartón a zateplenie v Nitre: suchá výstavba, profily, polystyrén, sklotex, fólie a strešné doplnky Masterplast. Cenová ponuka zadarmo.",
+      "titulok": "Sadrokartón a zateplenie"
+    },
+    "katalog/stavebne-naradie-doplnky.html": {
+      "popis": "Náradie a doplnky v Nitre: stavebné, elektrické a záhradné náradie, spojovací materiál, mriežky a poklopy Slovakia Trend a DS Haco. Poradíme vám.",
+      "titulok": "Stavebné náradie a doplnky"
+    },
+    "katalog/stavebne-rezivo.html": {
+      "popis": "Stavebné rezivo v Nitre priamo na sklade: dosky, hranoly, foršne, strešné laty, tatranský profil a krovy na mieru. V ponuke aj palivové drevo agát.",
+      "titulok": "Stavebné rezivo, krovy na mieru"
+    },
+    "katalog/stresne-kritiny.html": {
+      "popis": "Strešné krytiny v Nitre: pálené a betónové škridly Tondach a Bramac, plechové krytiny a asfaltové pásy. Výpočet krytiny a cenová ponuka zadarmo.",
+      "titulok": "Strešné krytiny Tondach, Bramac"
+    },
+    "katalog/stresne-kritiny/blachotrapez.html": {
+      "popis": "Plechové krytiny Blachotrapez: škridle Diament Plus, Joker a Kingas a trapézové plechy na požadovanú dĺžku, aj klampiarske výrobky. Nitra.",
+      "titulok": "Blachotrapez – plechové krytiny"
+    },
+    "katalog/stresne-kritiny/blachotrapez/plech-trapezovy.html": {
+      "popis": "Trapézové plechy Blachotrapez T-8 až T-135 v rôznych farbách a povrchových úpravách, na požadovanú dĺžku. Stavebniny Richtárik, Nitra.",
+      "titulok": "Trapézový plech Blachotrapez"
+    },
+    "katalog/stresne-kritiny/blachotrapez/plech-vzor-skridla.html": {
+      "popis": "Plechová krytina vzor škridla Blachotrapez: Diament Plus, Kingas a Joker vo farebnej škále. Výpočet krytiny a cenová ponuka zadarmo.",
+      "titulok": "Plechová krytina vzor škridla"
+    },
+    "katalog/stresne-kritiny/icopal.html": {
+      "popis": "Icopal: asfaltové pásy SBS, modifikované pásy Elastobit a Polarbit, šindle JCP a strešný systém s fóliami. Stavebniny Richtárik, Nitra.",
+      "titulok": "Icopal – asfaltové pásy, šindle"
+    },
+    "katalog/stresne-kritiny/mediterran.html": {
+      "popis": "Betónová strešná krytina Mediterran Standard, Rundo, Danubia, Coppo a Zenit so všetkými tvarovkami a doplnkami. Stavebniny Richtárik, Nitra.",
+      "titulok": "Mediterran – betónová krytina"
+    },
+    "katalog/stresne-kritiny/onduline.html": {
+      "popis": "Onduline: ľahké asfaltové vlnovky, škridle Onduvilla, šindle Bardoline a Tegola a priehľadné krytiny Onduclair. Stavebniny Richtárik, Nitra.",
+      "titulok": "Onduline – asfaltové krytiny"
+    },
+    "katalog/stresne-kritiny/tondach.html": {
+      "popis": "Pálená strešná krytina Tondach: Bravura, Steinbrück, Figaro, bobrovky, viedenské škridly a keramické príslušenstvo. Stavebniny Richtárik, Nitra.",
+      "titulok": "Tondach: pálená strešná krytina"
+    },
+    "katalog/stresne-okna.html": {
+      "popis": "Strešné okná v Nitre: Velux, Fakro a RoofLITE, výlezy, svetlíky a podkrovné schody. Poradíme vám s výberom a cenovú ponuku pripravíme zadarmo.",
+      "titulok": "Strešné okná Velux, Fakro"
+    },
+    "katalog/stresne-okna/fakro.html": {
+      "popis": "Strešné okná Fakro z tlakovo impregnovanej borovice: kyvno-výklopné FPP, panoramatické FEL a plastové PPP, k nim markízy a rolety. Nitra.",
+      "titulok": "Strešné okná Fakro"
+    },
+    "katalog/stresne-okna/fakro/fakro-schody-vylezy.html": {
+      "popis": "Podkrovné sklápacie schody Fakro LWS Smart, LWK Komfort a zateplené LTK Thermo z borovicového dreva. Cenovú ponuku pripravíme zadarmo.",
+      "titulok": "Podkrovné schody Fakro"
+    },
+    "katalog/sypke-zmesy.html": {
+      "popis": "Sypké zmesi v Nitre: cement, vápno, malty, omietky a lepidlá Baumit, Cemmac, Calmit a Holcim. Výpočet spotreby a cenová ponuka zadarmo.",
+      "titulok": "Cement, vápno, malty a lepidlá"
+    },
+    "katalog/sypke-zmesy/baumit.html": {
+      "popis": "Baumit: ručné a strojové omietky, stierky, zatepľovacie systémy, sanačné systémy Sanova, potery, lepidlá Baumacol a murovacie malty. Nitra.",
+      "titulok": "Baumit: omietky, malty, lepidlá"
+    },
+    "katalog/sypke-zmesy/calmit.html": {
+      "popis": "Vápno Calmit: vápenný hydrát Spezikalk, nehasené vápno Feinkalk a mleté vápence Florakalk v 25 kg vreciach. Stavebniny Richtárik, Nitra.",
+      "titulok": "Calmit – vápenný hydrát a vápno"
+    },
+    "katalog/sypke-zmesy/cemmac.html": {
+      "popis": "Cement Cemmac: portlandský troskový, portlandský a zmesný cement CEM II/A-S 32,5 R, CEM II/B-S 32,5 R, CEM I 32,5 R a CEM I 42,5 R. Nitra.",
+      "titulok": "Cemmac – portlandský cement"
+    },
+    "katalog/sypke-zmesy/holcim.html": {
+      "popis": "Cement Holcim vo vreciach: Extracem 42,5 R a Multicem 32,5 R a cementové spojivo Profimalt na omietky a malty. Stavebniny Richtárik, Nitra.",
+      "titulok": "Holcim – cement vo vreciach"
+    },
+    "novinky/index.html": {
+      "popis": "Novinky v sortimente Stavebnín Richtárik v Nitre: dekoračné kamene, ohybný obklad Delap, kamenný koberec Bianka, garáže a výrobky z plastu.",
+      "titulok": "Novinky v sortimente"
+    },
+    "o-nas.html": {
+      "popis": "Stavebniny Richtárik sú rodinná firma z Nitry založená v roku 1997. Predávame stavebný materiál, poradenstvo a cenové ponuky sú u nás zadarmo.",
+      "titulok": "O nás – rodinná firma od 1997"
+    },
+    "sluzby.html": {
+      "popis": "Služby Stavebnín Richtárik v Nitre: bezplatný výpočet spotreby, poradenstvo a cenová ponuka, množstevné zľavy, doprava, platba kartou a splátky.",
+      "titulok": "Výpočet materiálu a poradenstvo"
+    }
+  },
   "uvod_lede": "Spotrebu spočítame a cenovú ponuku pripravíme zadarmo. Materiál dovezieme vlastnými autami po celom Slovensku, aj autom s mechanickou rukou.",
+  "uvod_novinky_lede": "Dekoračné kamene, ohybný kamenný obklad Delap, plnivo Ekostyrén a betónové výrobky.",
   "uvod_onas": [
     "Stavebniny Richtárik založil Zoltán Richtárik v roku 1997. Predávame a sprostredkúvame stavebný materiál, majiteľ aj personál majú dlhoročné skúsenosti v stavebníctve.",
     "Poradenstvo a cenové ponuky sú u nás zadarmo. Najdôležitejšia je pre nás vaša spokojnosť."

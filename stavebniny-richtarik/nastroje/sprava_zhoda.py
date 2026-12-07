@@ -277,6 +277,45 @@ def oblasti_varianty(D):
     for oid, c in [('akcia-telo', 'akcie/okna-schody-fakro.html'), ('akcia-telo', 'akcie/cement-325-r.html'), ('akcia-telo', 'akcie/stavebne-naradie.html'), ('akcia-telo', 'akcie/krytina-blachotrapez.html'),
                    ('akcie-index', 'akcie/index.html'), ('uvod-akcie', 'index.html'), ('doprava-akcie', 'doprava.html')]:
         von.append([oid, c, V.vykresli(oid, c, Q), Q])
+    # fáza 2e až 2g: vety v katalógu a pri novinkách (vlastné, prázdne, zložené z názvov), časti stránok zo stranky.json
+    # (staršie letáky s letákmi zo stránky Akcie aj bez nich, nový blok, nahratá fotka; leták Schiedel nahradený a odstránený),
+    # spôsoby platby, texty pre Google (titulok bez prípony na úvode, 404 s noindex za titulkom), adresa v ld-firma
+    if isinstance(D['texty'].get('stranky'), dict) and D['texty']['stranky']:
+        G = copy.deepcopy(dict(D, k=K)); G.pop('verzia', None)
+        G['texty']['katalog_lede']['katalog/stresne-okna.html'] = 'Strešné okná „Velux“ & Fakro, výlezy a 20 % zľava.'
+        G['texty']['katalog_lede']['katalog/dlazby.html'] = ''
+        G['texty']['uvod_novinky_lede'] = None; G['texty']['novinky_lede'] = 'Novinky „v sortimente“ & iné.'
+        G['texty']['stranky']['katalog/stresne-okna.html'] = {'titulok': 'Strešné okná „Velux“ & Fakro', 'popis': 'Popis pre Google so zľavou 20 % & „úvodzovkami“ a pomlčkou - v texte, dosť dlhý na kontrolu dĺžky textov pre Google.'}
+        G['texty']['stranky']['index.html'] = dict(G['texty']['stranky']['index.html'], titulok='Stavebniny „Richtárik“ & doprava')
+        G['texty']['stranky']['404.html'] = dict(G['texty']['stranky']['404.html'], popis='Stránka sa nenašla & „iná“. Zavolajte 0905 622 223.')
+        G['texty']['stranky']['kontakt.html'] = {'titulok': 'Kontakt „predajne“ & hodiny'}
+        G['cennik']['letak_popis'] = 'Letáky „akcií“ z {datum} & staršie.'
+        G['firma']['platby'] = [{'nazov': 'Platba kartou & „Apple Pay“', 'pozn': ''}, {'nazov': 'Hotovosť', 'pozn': 'aj eurá „v minciach“'}]
+        G['firma']['mesto'] = '949 01 Nitra - Chrenová'; G['firma']['nazov'] = 'Stavebniny „Richtárik“ & syn'
+        G['novinky']['novinky'][0]['viditelna'] = False
+        ls = G['stranky']['letak.html']['letak-stare']
+        ls['bloky'].insert(1, {'id': 'a0b1c2', 'typ': 'text', 'obal': 'div', 'odseky': ['Nový text **tučne** & „iné“.']})
+        ls['bloky'][-1]['fotky'].append({'zdroj': 'sprava', 'velka': 'img/s/2026/12/letak-1a2b3c4d-1200.webp', 'src': 'img/s/2026/12/letak-1a2b3c4d-600.webp', 'w': 600, 'h': 400,
+                                         'webp': [[600, 'img/s/2026/12/letak-1a2b3c4d-600.webp']], 'avif': [], 'popis': 'Nový leták „jeseň“ & iné'})
+        G['stranky']['katalog/kominove-systemy.html']['kat-obr-571']['bloky'][0]['fotky'] = [{'zdroj': 'sprava', 'velka': 'img/s/2026/12/schiedel-1a2b3c4d-1200.webp', 'src': 'img/s/2026/12/schiedel-1a2b3c4d-600.webp',
+                                                                                          'w': 600, 'h': 860, 'webp': [], 'avif': [], 'popis': 'Leták „Schiedel“ & jeseň'}]
+        G['stranky']['katalog/kominove-systemy/schiedel.html']['kat-obr-571']['bloky'][0]['fotky'] = []
+        for oid, c in [('kat-lede', 'katalog/stresne-okna.html'), ('kat-lede', 'katalog/dlazby.html'), ('uvod-novinky-lede', 'index.html'), ('novinky-lede', 'novinky/index.html'),
+                       ('meta', 'katalog/stresne-okna.html'), ('meta', 'index.html'), ('meta', '404.html'), ('meta', 'kontakt.html'), ('meta', 'letak.html'), ('meta', 'o-nas.html'),
+                       ('letak-stare', 'letak.html'), ('letak-reklama', 'letak.html'), ('kat-obr-571', 'katalog/kominove-systemy.html'), ('kat-obr-571', 'katalog/kominove-systemy/schiedel.html'),
+                       ('kontakt-platby', 'kontakt.html'), ('ld-firma', 'kontakt.html'), ('pata-grafika', 'index.html'), ('kontakt-tabula', 'kontakt.html')]:
+            von.append([oid, c, V.vykresli(oid, c, G), G])
+        G2 = copy.deepcopy(G)
+        G2['stranky']['letak.html']['letak-stare']['akcie_letaky'] = False; G2['stranky']['letak.html']['letak-reklama']['bloky'] = []
+        G2['stranky']['katalog/kominove-systemy.html']['kat-obr-571']['bloky'][0]['fotky'] = []
+        G2['texty']['novinky_lede'] = None; G2['firma']['platby'] = []; G2['firma']['mesto'] = 'Nitra'
+        for n in G2['novinky']['novinky']: n['viditelna'] = False
+        for oid, c in [('letak-stare', 'letak.html'), ('letak-reklama', 'letak.html'), ('kat-obr-571', 'katalog/kominove-systemy.html'), ('novinky-lede', 'novinky/index.html'),
+                       ('uvod-novinky-lede', 'index.html'), ('kontakt-platby', 'kontakt.html'), ('ld-firma', 'index.html')]:
+            von.append([oid, c, V.vykresli(oid, c, G2), G2])
+        G3 = copy.deepcopy(G)   # staršie letáky bez bloku PDF: letáky zo stránky Akcie v novom bloku pod nadpisom
+        G3['stranky']['letak.html']['letak-stare']['bloky'] = [b for b in G3['stranky']['letak.html']['letak-stare']['bloky'] if b['typ'] != 'pdf']
+        von.append(['letak-stare', 'letak.html', V.vykresli('letak-stare', 'letak.html', G3), G3])
     return [von, X]
 
 

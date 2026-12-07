@@ -35,9 +35,11 @@ function obrazovka_domov(): void
        . $dlazdica('hodiny', 'Otváracie hodiny a sviatky', $hod . ($ozn ? ' · ' . Ui::pocet($ozn, '%d oznam', '%d oznamy', '%d oznamov') : ''))
        . $dlazdica('novinky', 'Novinky', Ui::pocet($nov, '%d novinka na webe', '%d novinky na webe', '%d noviniek na webe'))
        . $dlazdica('galeria', 'Fotky v galérii', Ui::pocet($fot, '%d fotka a obrázok v galérii a letákoch', '%d fotky a obrázky v galérii a letákoch', '%d fotiek a obrázkov v galérii a letákoch'))
-       . $dlazdica('texty', 'Texty stránok', 'Úvod, Služby, O nás, Doprava')
+       . $dlazdica('texty', 'Texty stránok', 'Úvod, Služby, O nás, Doprava' . (is_array($D['texty']['katalog_lede'] ?? null) ? ', Katalóg' : ''))
        . $dlazdica('caste', 'Časté otázky', Ui::pocet(count($D['caste']['otazky']), '%d otázka', '%d otázky', '%d otázok'))
-       . $dlazdica('kontakt', 'Telefón a e-mail', $D['firma']['mobil'] . ', ' . $D['firma']['email'])
+       . $dlazdica('kontakt', 'Kontakt a firma', $D['firma']['mobil'] . ', ' . $D['firma']['email'] . ', ' . $D['firma']['ulica'])
+       . (array_filter(Obsah::strankyGoogle($D)) ? $dlazdica('google', 'Texty pre Google', 'Názov a popis stránok vo vyhľadávaní') : '')
+       . (Obsah::casti($D) ? $dlazdica('casti', 'Ďalšie časti stránok', 'Staršie letáky, reklama, leták Schiedel') : '')
        . $dlazdica('historia', 'História a Vrátiť späť', 'Čo sa kedy zmenilo')
        . $dlazdica('nastavenia', 'Nastavenia', 'Heslo, zapamätané zariadenia, záloha')
        . $dlazdica('pomoc', 'Pomoc', 'Návod krok za krokom') . '</nav>'
@@ -307,8 +309,17 @@ function obrazovka_pomoc(): void
 <p>Na tej istej obrazovke sú aj vaše letáky a bannery (stránka Akciový leták) a logá, tabule, vizitka a karta (album Logo a firemná grafika v Galérii). Opravený leták nahrajte cez „Nahradiť inou fotkou“, nepotrebný skryte. Obrázok, na ktorom je telefón, e-mail, adresa alebo otváracie hodiny (leták Prečo nakupovať u nás, leták so sortimentom, tabuľa s adresou, vizitka, zákaznícka karta), sa na webe ukazuje, len kým sú tieto údaje v správe rovnaké ako na ňom. Po zmene údajov sa sám skryje a v správe pri ňom uvidíte „nie je na webe“; keď nahráte nový obrázok so správnymi údajmi, bude na webe znova. Keď zmenu údajov vrátite v Histórii, starý obrázok sa vráti sám.</p>
 <h2>Texty stránok</h2>
 <p>Texty stránok → upravte vetu alebo odsek na Úvode, v Službách, O nás alebo v Doprave → Pozrieť náhľad → Zverejniť. Vzhľad stránky ostáva.</p>
-<h2>Telefón a e-mail</h2>
-<p>Telefón a e-mail → prepíšte číslo alebo e-mail → Pozrieť náhľad → Zverejniť. Zmení sa na všetkých stránkach naraz, aj na tlačidlách Zavolať a v údajoch pre Google. Obrázky s číslom alebo e-mailom v obrázku sa po zmene z webu skryjú a náhľad ich vymenuje: „Zavolajte nám“ a „Napíšte nám“ na Kontakte (nové pripraví programátor), vizitka, zákaznícka karta a tabuľa s adresou v Galérii a leták so sortimentom (nahradíte ich sami vo Fotkách v galérii).</p>
+<p>Veta pod nadpisom Novinky na Úvode a na stránke Novinky je tiež v Textoch stránok. Keď zaškrtnete Skladať automaticky, zložia sa názvy noviniek, ktoré sú na webe. Skrytá novinka z vety zmizne sama.</p>
+<h2>Vety v katalógu</h2>
+<ol><li>Texty stránok → Upraviť vety v katalógu.</li><li>Prepíšte vetu pod nadpisom kategórie (napríklad Strešné okná). Akciu sem nepíšte, akcie sa na stránke kategórie ukazujú samy.</li><li>Pozrieť náhľad → Zverejniť.</li></ol>
+<h2>Staršie letáky, reklama a leták Schiedel</h2>
+<p>Ďalšie časti stránok → ťuknite na časť. Na stránke Akciový leták sú Staršie letáky a Reklama: nadpis, text, PDF a fotky zmeníte, posuniete šípkami ↑ ↓, pridáte (+ Pridať) alebo odstránite. Letáky, ktoré pridáte v Cenník a letáky, sú na stránke Akcie aj na Akciovom letáku; tu ich môžete na Akciovom letáku vypnúť.</p>
+<p>Leták Schiedel v katalógu (Komínové systémy a stránka Schiedel): keď akcia neplatí, zaškrtnite Odstrániť fotku → Uložiť. Pri výmene zaškrtnite Odstrániť fotku a vyberte nový obrázok. Potom Pozrieť náhľad → Zverejniť.</p>
+<h2>Texty pre Google</h2>
+<ol><li>Texty pre Google → ťuknite na stránku.</li><li>Názov pre Google má najviac 60 znakov aj s dovetkom „| Stavebniny Richtárik Nitra“, popis 120 až 155 znakov. Počítadlo pod poľom ukazuje, koľko ešte môžete.</li><li>Pozrieť náhľad → Zverejniť.</li></ol>
+<p>Tieto texty zákazník na stránke nevidí, ukazuje ich Google vo výsledkoch hľadania. Google ich prevezme až pri ďalšej návšteve webu, niekedy o niekoľko dní. Akcie a novinky majú texty pre Google vo svojich Ďalších nastaveniach.</p>
+<h2>Telefón, e-mail, adresa a IČO</h2>
+<p>Kontakt a firma → prepíšte číslo alebo e-mail → Pozrieť náhľad → Zverejniť. Zmení sa na všetkých stránkach naraz, aj na tlačidlách Zavolať a v údajoch pre Google. Obrázky s číslom alebo e-mailom v obrázku sa po zmene z webu skryjú a náhľad ich vymenuje: „Zavolajte nám“ a „Napíšte nám“ na Kontakte (nové pripraví programátor), vizitka, zákaznícka karta a tabuľa s adresou v Galérii a leták so sortimentom (nahradíte ich sami vo Fotkách v galérii).</p>
 <h2>Pomýlil som sa</h2>
 <p>História a Vrátiť späť → pri zmene je napísané, čo sa zmenilo → ťuknite Vrátiť → Zverejniť. Vrátiť sa dá aj vrátenie. Nová akcia alebo novinka sa pri vrátení skryje (stránka ostane s vetou, že skončila); úplne ju zmaže programátor. Ak práve čaká nezverejnená zmena, najprv ju zverejnite alebo zahoďte.</p>
 <h2>Zverejnenie sa nepodarilo alebo sa prerušilo</h2>
@@ -319,8 +330,9 @@ function obrazovka_pomoc(): void
 <p>Odhlásiť zruší aj zapamätanie tohto zariadenia. Nabudúce sa prihlásite menom a heslom.</p>
 <h2>Zabudol som heslo</h2>
 <p>Na prihlásení ťuknite „Zabudli ste heslo?“. Správa zapíše na hosting súbor OBNOVA-KOD.txt; otvoríte ho rovnako ako pri prvom nastavení ({FTP}).</p>
+<p>Rovnako zmeníte názov firmy, ulicu, PSČ a mesto, IČO, DIČ a odkaz na mapu (tlačidlo Navigovať do predajne). Správa nahradí starú adresu všade, kde je napísaná celá. Ak je niekde v inom tvare, napríklad „na Novozámockej ulici“, prepíšte ju v Textoch stránok. Obrázky so starou adresou (vizitka, tabuľa, zákaznícka karta) sa z webu skryjú. Spôsoby platby na stránke Kontakt sú na tej istej obrazovke dole.</p>
 <h2>Čo sa tu nedá</h2>
-<p>Vzhľad webu, menu, katalóg a značky, adresu a IČO mení programátor. Pošlite mu, čo chcete zmeniť.</p>
+<p>Vzhľad webu, menu, texty o značkách a výrobkoch v katalógu mení programátor. Pošlite mu, čo chcete zmeniť.</p>
 </section>
 HTML;
     Ui::stranka('Pomoc', str_replace('{FTP}', Ui::e(Ui::hosting('ftp-kratko')), $h));

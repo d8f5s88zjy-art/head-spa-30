@@ -9,8 +9,12 @@ defined('SPRAVA') || exit;
 
 final class Nastavenie
 {
-    /** Súbory údajov webu (data/*.json); rovnaký zoznam má data_sprava.SUBORY a nasadenie/balik.sh (semeno). */
-    const DATA = ['firma', 'cennik', 'akcie', 'caste', 'novinky', 'galeria', 'texty', 'verzia'];
+    /** Súbory údajov webu (data/*.json); rovnaký zoznam má data_sprava.SUBORY, nasadenie/balik.sh (semeno)
+     *  a nastroje/sprava_import.py (POVOLENE). */
+    const DATA = ['firma', 'cennik', 'akcie', 'caste', 'novinky', 'galeria', 'texty', 'stranky', 'verzia'];
+    /** Súbory údajov, ktoré pribudli v novšej verzii správy a ktoré správa vie založiť prázdne (obsah), keď ich nemá ani
+     *  semeno: opravný balík nesie len sprava/ bez semena. Napĺňa ich príprava starých stránok (Migracia). */
+    const PRAZDNE = ['stranky' => "{}\n"];
 
     public static string $web = '';     // koreň webu (priečinok s index.html)
     public static string $data = '';    // priečinok dát správy
@@ -89,14 +93,17 @@ final class Nastavenie
     {
         $chyba = array_values(array_filter(self::DATA, fn($m) => !is_file(self::d("data/$m.json"))));
         if (!$chyba) return;
+        $chyba2 = fn() => array_filter(self::DATA, fn($m) => !is_file(self::d("data/$m.json")));
         foreach ([self::w('sprava/semeno'), self::w('data')] as $zdroj) {
             if (is_file($zdroj . '/akcie.json')) {
                 foreach ($chyba as $m) if (is_file("$zdroj/$m.json")) copy("$zdroj/$m.json", self::d("data/$m.json"));
-                if (array_filter(self::DATA, fn($m) => !is_file(self::d("data/$m.json")))) break;
-                return;
+                break;
             }
         }
-        throw new RuntimeException('Chýbajú údaje webu (sprava/semeno).');
+        // nový súbor, ktorý staršie semeno nemá (opravný balík bez semena na webe so staršou správou): prázdny, nech sa
+        // správa nezamkne; údaje doň zapíše príprava starých stránok. Zapisuje sa len, keď ostatné údaje už sú.
+        if (is_file(self::d('data/akcie.json'))) foreach (self::PRAZDNE as $m => $obsah) if (!is_file(self::d("data/$m.json"))) Ulozisko::zapis(self::d("data/$m.json"), $obsah);
+        if ($chyba2()) throw new RuntimeException('Chýbajú údaje webu (sprava/semeno).');
     }
 
     public static function dataWebu(): array

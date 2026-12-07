@@ -140,6 +140,58 @@ T1=$(tok "$C" '?s=akcia&id=dlazby')
 q -d "a=akcia&id=dlazby&verzia=$VD&stitok=Akciová cena" --data-urlencode 'nazov=Dlažba City Stone Design' --data-urlencode 'karta=Zľava 15 – 30 % z cenníkových cien.' --data-urlencode 'odkaz_ciel=../../sprava-data/ucty.json' --data-urlencode 'odkaz_text=Katalóg'
 t "karta akcie: odkaz mimo katalógu a noviniek odmietnutý" "$([ -n "$VD" ] && grep -q 'Vyberte, kam vedie karta' "$T/q.html" && [ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
 t "po skúškach fázy 2 nič rozpracované" "$([ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
+echo "8e. fáza 2e až 2g: vety v katalógu, časti stránok, Kontakt a firma, texty pre Google"
+t "stranky.json založený správou (semeno ho nemá), mimo webu" "$([ -f "$T/host/sprava-data/data/stranky.json" ] && [ ! -f "$T/host/www/sprava/semeno/stranky.json" ] && [ "$(kod $B/data/stranky.json)" != 200 ] && echo 1)"
+for a in katalog-lede google cast-letaky; do
+  t "$a bez tokenu → 403" "$([ "$(kod -b "$C" -d "a=$a&cast=letak--letak-stare&p=index.html" $B/sprava/index.php)" = 403 ] && echo 1)"
+  curl -s -L -b "$C3" -c "$C3" -o "$T/anon.html" -d "_t=$T3&a=$a&cast=letak--letak-stare&zap=0&verzia=0&p=index.html&titulok=Titulok&popis=Popis" "$B/sprava/index.php"
+  t "$a bez prihlásenia (s platným tokenom): prihlasovacia stránka, nič sa neuloží" "$(grep -q 'name="heslo"' "$T/anon.html" && [ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
+done
+for a in blok-ulozit blok-pridat blok-zmazat blok-vyssie blok-nizsie; do
+  t "$a v časti stránky bez tokenu → 403" "$([ "$(kod -b "$C" -d "a=$a&cast=letak--letak-reklama&b=abcdef" $B/sprava/index.php)" = 403 ] && echo 1)"
+done
+T1=$(tok "$C" '?s=katalog')
+q -d "a=katalog-lede" --data-urlencode 'l[0]=Dlažby <script>alert(1)</script>'
+t "vety v katalógu: značky odmietnuté vetou" "$(grep -q 'nepoužívajte znaky' "$T/q.html" && [ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
+q -d "a=katalog-lede" --data-urlencode 'l[../../x]=Podsunutá veta' --data-urlencode 'l[99]=Iná podsunutá veta'
+t "vety v katalógu: podsunutý kľúč sa do údajov nedostane" "$(! grep -qs 'Podsunutá' "$T/host/sprava-data/koncept/navrh.json" && echo 1)"
+T1=$(tok "$C" '?s=cast&cast=letak--letak-reklama')
+q -d "a=blok-pridat&cast=../../sprava-data&typ=text"
+t "časť stránky: podsunuté id časti odmietnuté" "$(grep -q 'neexistuje\|nedá upravovať' "$T/q.html" && [ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
+VR=$(curl -s -b "$C" -c "$C" "$B/sprava/index.php?s=blok&cast=letak--letak-reklama&b=nova&typ=text" | grep -o 'name="verzia" value="[0-9]*"' | head -1 | grep -o '[0-9]*')
+T1=$(tok "$C" '?s=blok&cast=letak--letak-reklama&b=nova&typ=text')
+q -d "a=blok-ulozit&_cely=1&cast=letak--letak-reklama&b=nova&typ=text&verzia=$VR" --data-urlencode 'text=Reklama " onmouseover=alert(1) x=" a **tučné** & iné.'
+curl -s -b "$C" -c "$C" -o /dev/null "$B/sprava/index.php?s=nahlad"
+curl -s -b "$C" -o "$T/nahlad-l.html" "$B/sprava/index.php?s=stranka&p=letak.html"
+t "časť stránky: úvodzovky v texte escapované, ** ako <strong>, & ako &amp;" "$([ -n "$VR" ] && grep -q 'Reklama &quot; onmouseover=alert(1) x=&quot; a <strong>tučné</strong> &amp; iné.' "$T/nahlad-l.html" && ! grep -q '" onmouseover' "$T/nahlad-l.html" && echo 1)"
+T1=$(tok "$C" '?s=nahlad'); curl -s -b "$C" -c "$C" -o /dev/null -d "_t=$T1&a=zahodit" "$B/sprava/index.php"
+BK=$(curl -s -b "$C" -c "$C" "$B/sprava/index.php?s=cast&cast=katalog-kominove-systemy--kat-obr-571" | grep -o 'b=[0-9a-f]\{6\}' | head -1 | cut -c3-)
+VK=$(curl -s -b "$C" -c "$C" "$B/sprava/index.php?s=blok&cast=katalog-kominove-systemy--kat-obr-571&b=$BK" | grep -o 'name="verzia" value="[0-9]*"' | head -1 | grep -o '[0-9]*')
+T1=$(tok "$C" "?s=blok&cast=katalog-kominove-systemy--kat-obr-571&b=$BK")
+q -d "a=blok-ulozit&_cely=1&cast=katalog-kominove-systemy--kat-obr-571&b=$BK&verzia=$VK" --data-urlencode 'poradie[]=r0' --data-urlencode 'f[r0][popis]=Leták' --data-urlencode 'f[r0][src]=../../sprava-data/ucty.json' --data-urlencode 'f[r0][zdroj]=sprava'
+t "leták Schiedel: cesta a zdroj obrázka z formulára sa ignorujú" "$([ -n "$BK" ] && [ -f "$T/host/sprava-data/koncept/navrh.json" ] && ! grep -q 'ucty.json' "$T/host/sprava-data/koncept/navrh.json" && grep -q 'img/p/571.webp' "$T/host/sprava-data/koncept/navrh.json" && echo 1)"
+T1=$(tok "$C" '?s=nahlad'); curl -s -b "$C" -c "$C" -o /dev/null -d "_t=$T1&a=zahodit" "$B/sprava/index.php"
+T1=$(tok "$C" '?s=kontakt')
+q -d "a=kontakt" --data-urlencode 'mobil=0905 622 223' --data-urlencode 'pevna=037 651 17 77' --data-urlencode 'email=info@stavebninyrichtarik.sk' --data-urlencode 'majitel=Ing. Mário Richtárik - Stavebniny' \
+  --data-urlencode 'ulica=Novozámocká 62/68' --data-urlencode 'mesto=949 05 Nitra, Horné Krškany' --data-urlencode 'ico=45959846' --data-urlencode 'dic=SK1083167855' --data-urlencode 'mapa=https://maps.google.com/?q=x" onclick="alert(1)'
+t "Kontakt a firma: odkaz na mapu s úvodzovkami odmietnutý" "$(grep -q 'Odkaz na mapu skopírujte' "$T/q.html" && [ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
+q -d "a=kontakt" --data-urlencode 'mobil=0905 622 223' --data-urlencode 'pevna=037 651 17 77' --data-urlencode 'email=info@stavebninyrichtarik.sk' --data-urlencode 'majitel=Ing. Mário Richtárik - Stavebniny' \
+  --data-urlencode 'ulica=Novozámocká <img src=x onerror=alert(1)>' --data-urlencode 'mesto=949 05 Nitra, Horné Krškany' --data-urlencode 'ico=45959846' --data-urlencode 'dic=SK1083167855' --data-urlencode 'mapa=https://www.google.com/maps/search/?api=1&query=Nitra'
+t "Kontakt a firma: značky v adrese odmietnuté" "$(grep -q 'nepoužívajte znaky' "$T/q.html" && [ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
+q -d "a=kontakt" --data-urlencode 'mobil=0905 622 223' --data-urlencode 'pevna=037 651 17 77' --data-urlencode 'email=info@stavebninyrichtarik.sk' --data-urlencode 'majitel=Ing. Mário Richtárik - Stavebniny' \
+  --data-urlencode 'ulica=Novozámocká 62/68' --data-urlencode 'mesto=949 05 Nitra, Horné Krškany' --data-urlencode 'ico=45959846' --data-urlencode 'dic=SK1083167855' --data-urlencode 'mapa=javascript:alert(1)'
+t "Kontakt a firma: odkaz javascript: odmietnutý" "$(grep -q 'Odkaz na mapu skopírujte' "$T/q.html" && [ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
+T1=$(tok "$C" '?s=google&p=katalog/dlazby.html')
+q -d "a=google" --data-urlencode 'p=../../sprava-data/ucty.json' --data-urlencode 'titulok=Titulok' --data-urlencode 'popis=Popis'
+t "texty pre Google: podsunutá stránka odmietnutá" "$([ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
+q -d "a=google&p=katalog/dlazby.html" --data-urlencode 'titulok=Dlažby </title><script>alert(1)</script>' --data-urlencode 'popis=Popis pre Google so značkami a dosť dlhý na to, aby prešiel kontrolou dĺžky textu pre vyhľadávače v Nitre a okolí, áno.'
+t "texty pre Google: značky v titulku odmietnuté" "$(grep -q 'nepoužívajte znaky' "$T/q.html" && [ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
+q -d "a=google&p=katalog/dlazby.html" --data-urlencode 'titulok=Dlažby " & „iné“ v Nitre' --data-urlencode 'popis=Zámková dlažba „Premium“ & obrubníky " onmouseover=x, terasové platne a ploty v Nitre. Pri väčšom odbere poskytujeme zľavy.'
+curl -s -b "$C" -c "$C" -o /dev/null "$B/sprava/index.php?s=nahlad"
+curl -s -b "$C" -o "$T/nahlad-g.html" "$B/sprava/index.php?s=stranka&p=katalog/dlazby.html"
+t "texty pre Google: úvodzovky a & v titulku a popise escapované" "$(grep -q '<meta name="description" content="Zámková dlažba „Premium“ &amp; obrubníky &quot; onmouseover=x' "$T/nahlad-g.html" && ! grep -q 'obrubníky " onmouseover' "$T/nahlad-g.html" && grep -q '<title>Dlažby &quot; &amp; „iné“ v' "$T/nahlad-g.html" && echo 1)"
+T1=$(tok "$C" '?s=nahlad'); curl -s -b "$C" -c "$C" -o /dev/null -d "_t=$T1&a=zahodit" "$B/sprava/index.php"
+t "po skúškach fázy 2e až 2g nič rozpracované" "$([ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
 echo "12. prechod cestou v náhľade"
 for p in '../../sprava-data/ucty.json' '%2e%2e%2fsprava-data%2fucty.json' '/etc/passwd' 'kontakt.html%00.html' '../index.php'; do
   t "náhľad p=$p → 404" "$([ "$(kod -b "$C" "$B/sprava/index.php?s=stranka&p=$p")" = 404 ] && echo 1)"

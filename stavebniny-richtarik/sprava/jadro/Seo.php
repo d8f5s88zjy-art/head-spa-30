@@ -56,13 +56,15 @@ final class Seo
         return preg_match_all('/\w+/u', $t);
     }
 
-    /** Chyby SEO jednej stránky (vety pre Mária); prázdne pole = v poriadku. */
-    public static function chyby(string $titulok, string $h1, string $popis): array
+    /** Chyby SEO jednej stránky (vety pre Mária); prázdne pole = v poriadku. $h1 null: stránka bez nadpisu v správe (Texty
+     *  pre Google); $pripona false: titulok bez „ | Stavebniny Richtárik Nitra“ (úvod). */
+    public static function chyby(string $titulok, ?string $h1, string $popis, bool $pripona = true): array
     {
         $ch = [];
-        if (mb_strlen($titulok . self::pripona()) > 60) $ch[] = 'Názov pre Google je dlhý (najviac ' . (60 - mb_strlen(self::pripona())) . ' znakov).';
-        $n = self::slova($h1);
-        if ($n < 2 || $n > 7 || mb_strlen($h1) > 45) $ch[] = 'Nadpis stránky musí mať 2 až 7 slov a najviac 45 znakov.';
+        $pr = $pripona ? self::pripona() : '';
+        if (mb_strlen($titulok . $pr) > 60) $ch[] = 'Názov pre Google je dlhý (najviac ' . (60 - mb_strlen($pr)) . ' znakov).';
+        $n = $h1 === null ? 2 : self::slova($h1);
+        if ($h1 !== null && ($n < 2 || $n > 7 || mb_strlen($h1) > 45)) $ch[] = 'Nadpis stránky musí mať 2 až 7 slov a najviac 45 znakov.';
         $l = mb_strlen($popis);
         if ($l < 120 || $l > 155 || preg_match('/(…|\.\.\.)$/u', $popis)) $ch[] = "Popis pre Google má $l znakov, potrebných je 120 až 155.";
         return $ch;

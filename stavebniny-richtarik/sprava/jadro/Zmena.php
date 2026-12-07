@@ -9,7 +9,7 @@ defined('SPRAVA') || exit;
 
 final class Zmena
 {
-    const MENA = ['firma', 'cennik', 'akcie', 'caste', 'novinky', 'galeria', 'texty'];
+    const MENA = ['firma', 'cennik', 'akcie', 'caste', 'novinky', 'galeria', 'texty', 'stranky'];
     const ID_ZALOHY = '/^\d{8}-\d{6}-[0-9a-f]{6}$/';
     const VETA_NAJPRV = 'Najprv zverejnite alebo zahoďte rozpracovanú zmenu.';
 
@@ -238,9 +238,10 @@ final class Zmena
     public static function navrat(?array $k): array
     {
         $n = $k['navrat'] ?? null;
-        $povolene = ['hodiny', 'akcia', 'akcie', 'cennik', 'novinka', 'novinky', 'blok', 'galeria', 'texty', 'kontakt', 'historia', 'caste', 'otazka', 'doprava'];
+        $povolene = ['hodiny', 'akcia', 'akcie', 'cennik', 'novinka', 'novinky', 'blok', 'galeria', 'texty', 'kontakt', 'historia', 'caste', 'otazka', 'doprava', 'katalog', 'google', 'casti', 'cast'];
         if (!is_array($n) || !in_array($n[0] ?? '', $povolene, true)) return ['', []];
-        $q = is_array($n[1] ?? null) ? array_filter($n[1], fn($v, $kl) => is_string($v) && (($kl === 'id' && preg_match('/^[a-z0-9-]{1,60}$/', $v)) || ($kl === 'b' && preg_match('/^[a-f0-9]{6}$/', $v))), ARRAY_FILTER_USE_BOTH) : [];
+        $q = is_array($n[1] ?? null) ? array_filter($n[1], fn($v, $kl) => is_string($v) && (($kl === 'id' && preg_match('/^[a-z0-9-]{1,60}$/', $v)) || ($kl === 'b' && preg_match('/^[a-f0-9]{6}$/', $v))
+                 || ($kl === 'cast' && preg_match('/^[a-z0-9-]{1,80}$/', $v)) || ($kl === 'p' && preg_match('#\A[a-z0-9][a-z0-9/-]*\.html\z#', $v))), ARRAY_FILTER_USE_BOTH) : [];
         return [$n[0], $q];
     }
 
@@ -384,11 +385,8 @@ final class Zmena
         $citaj = fn($p) => $vystup[$p] ?? (is_file(Nastavenie::w($p)) ? file_get_contents(Nastavenie::w($p)) : '');
         $domena = $DK['k']['domena'];
         $sm = Sitemap::nacitaj((string)@file_get_contents(Nastavenie::w('sitemap.xml')), $domena);
-        $stranky = [];
-        foreach ($sm as $p => $d) if (!self::spravovana($p)) $stranky[$p] = $d;
         $dnes = (new DateTime('now', new DateTimeZone('Europe/Bratislava')))->format('Y-m-d');
-        foreach ($D['akcie']['akcie'] as $a) if ($a['stranka'] && $a['viditelna']) $stranky[$a['stranka']] = $sm[$a['stranka']] ?? $dnes;
-        foreach ($D['novinky']['novinky'] as $n) if ($n['viditelna']) $stranky[$n['stranka']] = $sm[$n['stranka']] ?? $dnes;
+        $stranky = self::strankyWebu($D, $sm, $dnes);
         foreach (array_keys($vystup) as $p) if (isset($stranky[$p])) $stranky[$p] = $dnes;
         // index a sitemap sa skladajú celé: súbor, ktorý sa líši len koncami riadkov (CRLF po nahratí cez FTP), sa neprepíše;
         // zmenený si svoje konce riadkov nechá, takže sa v ňom zmení len to, čo sa naozaj zmenilo (napr. dátum jednej stránky)
@@ -420,6 +418,27 @@ final class Zmena
     private static function odtlacokKonceptu(array $k): string
     {
         return hash('sha256', json_encode([$k['data'], $k['popis'], $k['zaklad'] ?? null], JSON_UNESCAPED_UNICODE));
+    }
+
+    /** Stránky webu pre index hľadania a sitemap: cesta => dátum zo sitemap (nová stránka akcie či novinky dostane $dnes). */
+    private static function strankyWebu(array $D, array $sm, string $dnes): array
+    {
+        $stranky = [];
+        foreach ($sm as $p => $d) if (!self::spravovana($p)) $stranky[$p] = $d;
+        foreach ($D['akcie']['akcie'] as $a) if ($a['stranka'] && $a['viditelna']) $stranky[$a['stranka']] = $sm[$a['stranka']] ?? $dnes;
+        foreach ($D['novinky']['novinky'] as $n) if ($n['viditelna']) $stranky[$n['stranka']] = $sm[$n['stranka']] ?? $dnes;
+        return $stranky;
+    }
+
+    /** Index hľadania po príprave starých stránok ($citaj: nový obsah stránky podľa cesty), alebo null, keď je rovnaký
+     *  ako na webe (aj keď sa líši len koncami riadkov) alebo keď index na webe nie je. */
+    public static function indexPoPriprave(array $DK, callable $citaj): ?string
+    {
+        $zivy = @file_get_contents(Nastavenie::w('assets/index.json'));
+        if (!is_string($zivy)) return null;
+        $sm = Sitemap::nacitaj((string)@file_get_contents(Nastavenie::w('sitemap.xml')), $DK['k']['domena']);
+        $index = self::index(array_keys(self::strankyWebu($DK, $sm, '')), $citaj, $DK['k']);
+        return Pomocne::bezCr($index) === Pomocne::bezCr($zivy) ? null : Pomocne::konceAko($index, $zivy);
     }
 
     private static function index(array $stranky, callable $citaj, array $K): string

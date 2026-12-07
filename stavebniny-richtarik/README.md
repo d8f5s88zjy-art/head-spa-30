@@ -1350,16 +1350,60 @@ a `cennik_odkaz` (odkaz na cenník akcií; predvolene áno, do údajov sa ulož�
 Náhľad (`Sulad`): stará suma z akcie v Doprave pri akciách a v Častých otázkach (riadok s väzbou na akciu alebo
 s jej názvom) a staré percento zľavy vo vete, odpovediach, popisoch akcií pre Google a v obsahu noviniek, s tlačidlom
 „Nahradiť … aj tam“ (`nahradit-suvis`). Fáza 2 nepridáva súbor údajov (opravný balík bez semena nič nezamkne).
-Ostáva (P3): oblasť `faq-pata` (veta „Nenašli ste odpoveď?…“ pod otázkami) a ďalšie časti plánu (G8 až G18).
+
+**Fáza 2e až 2g: vety v katalógu a pri novinkách, staršie letáky, leták Schiedel, Kontakt a firma, texty pre Google**
+(príprava verzie 4; `Migracia.php` kroky `kat-lede`, `novinky-lede`, `letak-casti`, `kat-obr`, `kontakt-platby`, `meta`).
+Každý krok rozoberie živú stránku, overí, že vykreslenie údajov dá tie isté bajty (aj s CRLF), a obalí časť značkami;
+stránka, ktorá neprejde niektorým krokom, ostane celá bez zmeny (aj bez značiek ostatných krokov; `Migracia::beh` sa
+zopakuje bez nej) a je v Skontrolovať server. `kat-lede`: úvodná veta 15 kategórií katalógu (`<p class=lede>` v hlavičke)
+→ `texty.katalog_lede` (editor Texty stránok → Upraviť vety v katalógu, `?s=katalog`). `novinky-lede`: veta pod nadpisom
+Novinky na úvode a na stránke Novinky → `texty.uvod_novinky_lede`, `texty.novinky_lede` (reťazec, alebo `null` = zložená
+z názvov viditeľných noviniek, na úvode tých na úvode; Texty stránok, „Skladať z názvov noviniek automaticky“). Nový súbor
+údajov **`data/stranky.json`** (časti stránok v blokoch ako obsah novinky): `letak-casti` rozoberie na Akciovom letáku časť
+Staršie letáky (oblasť `letak-stare`) a Reklama (`letak-reklama`); pôvodné fotky majú rozmery s úvodzovkami
+(`uvodzovky: true` v bloku fotiek). Staršie letáky zo stránky Akcie (`cennik.stare_letaky`) sú odteraz aj na Akciovom
+letáku na začiatku zoznamu PDF – jediná viditeľná zmena prípravy, História a oznam ju povedia a v Ďalšie časti stránok
+sa dá vypnúť (`akcie_letaky`). `kat-obr`: leták Schiedel (`img/p/571.webp`) na karte značky v Komínových systémoch (bez
+neho len logo) a vedľa loga na stránke Schiedel → oblasť `kat-obr-571` s blokom fotiek (jeden obrázok, popis je jeho
+alternatívny text; odstrániť alebo nahradiť). Editor časti stránok: dlaždica **Ďalšie časti stránok** (`?s=casti`,
+`?s=cast&cast=<stránka>--<oblasť>`, obrazovka bloku `?s=blok&cast=…`; `Obsah::blokCasti`, verzia časti proti súbehu).
+`stranky.json` je v `Nastavenie::DATA`, `Zmena::MENA`, `data_sprava.SUBORY`, semene `balik.sh` a `sprava_import.py`
+(POVOLENE); keď ho údaje správy nemajú (opravný balík bez semena na webe so staršou správou), `Nastavenie::zabezpecData`
+ho založí ako `{}` (`Nastavenie::PRAZDNE`), takže sa správa nezamkne. `kontakt-platby`: spôsoby platby v karte Firemné
+údaje a platba na Kontakte → `firma.platby` [{`nazov`, `pozn`}]. Dlaždica **Kontakt a firma** (predtým Telefón a e-mail):
+aj názov firmy (`majitel`), ulica, PSČ a mesto, IČO, DIČ, odkaz na mapu a spôsoby platby; staré podoby sa nahradia vo
+všetkých verejných súboroch aj mimo oblastí tak ako telefón (`Kontakt::pary`: názov aj s dlhou pomlčkou, mesto aj
+„Nitra – Horné Krškany“ a bez PSČ, odkaz na mapu aj s `&amp;`; to isté `nastroje/kontakt.py`); `ld-firma` berie názov,
+PSČ a obec z údajov (`Vykreslenie::psc_mesto`); grafiky s adresou majú nový kľúč `mesto` v `udaje_platia` (ulica
+a meno sú v `GRAFIKA_UDAJE` rozdelené, aby ich nahradenie adresy neprepísalo). `meta`: titulok, popis, theme-color, og:title
+a og:description v hlavičke 51 stránok bez oblasti meta (úvod, O nás, Služby, Doprava, Časté otázky, Galéria, Novinky,
+katalóg, 404 s riadkom noindex za titulkom – `noindex_po` v `meta.html`) → `texty.stranky[stránka]` (`titulok` bez
+„ | Stavebniny Richtárik Nitra“, `popis`; úvod `pripona: false`); dlaždica **Texty pre Google** (`?s=google`, `?s=google&p=…`)
+s počítadlami a kontrolou dĺžky ako náhľad (titulok s príponou najviac 60, popis 120 až 155), pri Kontakte, Akciách a Letáku
+aj `firma.kontakt_popis`, `cennik.akcie_popis`, `cennik.letak_popis` so slovami „[otváracie hodiny]“, „[dátum cenníka]“.
+`build.py` vykreslí nové oblasti z údajov (stránka bez údajov ostane ako predtým, kým ju `nastroje/migracia_repo.php`
+nepripraví). Index hľadania `assets/index.json` príprava zostaví znova, keď sa zmenil viditeľný text (Akciový leták,
+riadok skrytej akcie na Doprave; `Zmena::indexPoPriprave`), vrátenie prípravy vráti aj ten; sitemap sa nemení.
+`odmigruj.php --faza2`: stav po príprave verzie 3 (bez krokov verzie 4, bez `stranky.json`, Akciový leták
+bez letákov zo stránky Akcie). Overené na replike živého webu s CRLF so starou správou 7c2e3cd6 aj e70c6d21 (zmeny
+starou správou, nová a skrytá novinka, skrytá akcia) aj po príprave fázy 2 (5713d2b5): opravný balík bez semena,
+založenie `stranky.json`, príprava (stránky mimo značiek bajtovo rovnaké, Akciový leták len o letáky zo stránky Akcie),
+druhý beh, Vrátiť a Pripraviť znova, letáky vypnuté, veta v katalógu, texty pre Google, nová adresa vo všetkých súboroch
+a jej vrátenie. Stará správa 7c2e3cd6 nechávala na webe s CRLF pred koncovou značkou oblasti osamotené CR
+(`</script>\r<!--/s:ld-firma-->`); nové vykreslenie oblasti ho už nedá (neviditeľné, porovnanie stránok ho ignoruje). Ostáva (P3): oblasť `faq-pata` (veta „Nenašli ste odpoveď?…“ pod otázkami) a ďalšie časti
+plánu (G11 zvyšok, G12 až G18).
 
 **Testy správy** (všetky na kópii v `/dev/shm`, nikdy na hostingu ani na repozitári – bez argumentov sa nespustia;
 jednotkové aj e2e testy musia prejsť na kópii balíka s koncami riadkov LF aj na kópii prevedenej na CRLF nástrojom
 `python3 -I sprava/testy/crlf.py <kópia balíka>`, ktorý urobí to isté čo FTP v textovom režime):
-`php sprava/testy/jednotky.php <kópia balíka> <vstupy>` (560 testov; časť „Migrácia na schému 2“ si stav živého webu
+`php sprava/testy/jednotky.php <kópia balíka> <vstupy>` (634 testov; časť „Migrácia na schému 2“ si stav živého webu
 pred prípravou vyrobí nástrojom `php sprava/testy/odmigruj.php <kópia>` (`--faza1`: web pripravený staršou správou,
 verzia 1) a skúša aj skutočné súbory zo živého webu `sprava/testy/zivy/vyrobky-z-plastu.html` a `zivy/index.html`
 s CRLF; časť „Fáza 2“ skúša prípravu zliav a dopravy (aj na webe verzie 1, pokazené stránky, skrytú akciu, vrátenie
-a staršiu zálohu, stránku nahratú znova zo staršieho balíka), časté otázky, zľavy, dopravu pri akciách, súlad textov, kartu bez stránky a nové tvary cien; časť „Úpravy obsahu novinky v blokoch“ skúša zmenu ceny s náhľadom
+a staršiu zálohu, stránku nahratú znova zo staršieho balíka), časté otázky, zľavy, dopravu pri akciách, súlad textov, kartu bez stránky a nové tvary cien;
+časť „Fáza 2e až 2g“ skúša založenie `stranky.json`, prípravu verzie 4 (z verzie 3 aj zo schémy 1, index hľadania,
+pokazené stránky, stránku nahratú znova, vrátenie, staršiu zálohu), vety v katalógu a pri novinkách, časti stránok,
+Kontakt a firma s nahradením adresy všade a vrátením, `Kontakt::pary` a texty pre Google; časť „Úpravy obsahu novinky v blokoch“ skúša zmenu ceny s náhľadom
 len stránky novinky, kartu „od …“, riadky, zlé a podsunuté vstupy, súbeh, všetky druhy blokov, kartu, text na úvode, texty
 pre Google, starú cenu v textoch, odpovede chatu a počet polí formulára; ďalej vstupy, šablóny, konce riadkov CRLF, kontrola
 servera na IIS, nahradenie stránky, ochrana priečinka údajov, fotky, PDF, zámky, zálohy,
@@ -1372,12 +1416,15 @@ všetkých PDF firmy a na vyrobených prípadoch – náhodné „/JS“ v obrá
 koncom stlačených dát), mená cez `#xx`, dodatok s `/OpenAction`, príloha z Distilleru, slovník schovaný v niečom, čo sa
 ako prúd len tvári, súbor so státisícmi falošných začiatkov prúdu –, otočenie fotky bez rozšírenia exif, priehľadné
 pozadie, veta pre HEIC, požiadavka nad limit servera, záloha TAR bez rozšírenia zip),
-`bash sprava/testy/e2e.sh <snímky>` (Playwright 390 × 844 aj 1440 × 900, 544 kontrol na šírku, na kópii v stave
+`bash sprava/testy/e2e.sh <snímky>` (Playwright 390 × 844 aj 1440 × 900, 658 kontrol na šírku, na kópii v stave
 živého webu pred aktualizáciou správy – `odmigruj.php`: oznam o príprave starých noviniek, cena v pôvodnej novinke cez
 Ceny na tejto stránke so zmenou ceny, novým a posunutým riadkom, náhľadom a „Nahradiť starú cenu aj tam“, karta
 „od …“, cenník v novinke pridanej v správe; fáza 2: časté otázky s tlačidlom „[telefón]“, poradím a novou témou,
 zľava 6 % s „Nahradiť staré percento aj tam“, vypnutá veta o zľavách pri Fakro, cena akcie s náhradou v Doprave, ďalšia
 tabuľka, text PDF, „Platí do“, nový riadok v Doprave pri akciách, skrytá akcia aj karta bez stránky a nová „Len karta“;
+fáza 2e až 2g: veta v katalógu, veta pod Novinkami skladaná z názvov noviniek, letáky zo stránky Akcie vypnuté
+na Akciovom letáku, text v Reklame posunutý vyššie, leták Schiedel odstránený, Kontakt a firma s novou adresou
+(vizitka a obrázky so starou adresou zmiznú) a jej vrátenie v Histórii, texty pre Google stránky katalógu a dlhý názov;
 celý postup majiteľa
 vrátane kontroly čerstvo nahratého webu, prvej malej zmeny s jednou stránkou v náhľade, náhľadu Úvodu bez zablokovaného
 skriptu, odkazu na web s číslom revízie, novinky, sviatku, fotky v galérii, textu, telefónu, e-mailu a pevnej linky a ich vrátenia, obrázka pridaného do

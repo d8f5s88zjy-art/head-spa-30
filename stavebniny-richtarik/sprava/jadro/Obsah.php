@@ -557,8 +557,206 @@ final class Obsah
             if (count($zoz) < 2) return [$D, 'V zozname „' . self::TEXTY[$k][0] . '“ musia ostať aspoň 2 body.'];
             $T[$k] = $zoz;
         }
+        // veta pod nadpisom Novinky (po príprave starých stránok): vlastný text alebo zložená z názvov noviniek (null)
+        foreach (self::NOVINKY_LEDE as $k => $n) {
+            if (!array_key_exists($k, $T)) continue;
+            if (!empty($post[$k . '_auto'])) { $T[$k] = null; continue; }
+            $v = Kontrola::text($post[$k] ?? '', 1000);
+            if ($v === '' && $T[$k] === null) { $T[$k] = null; continue; }   // pole zakázané pri automatickej vete: ostáva automatická
+            if ($e = Kontrola::chybaTextu($v, "„{$n}“", 0, 250)) return [$D, $e];
+            if (!is_string($T[$k]) || !Bloky::rovnake($v, $T[$k])) $T[$k] = $v;
+        }
         $D['texty'] = $T;
         return [$D, null];
+    }
+
+    const NOVINKY_LEDE = ['uvod_novinky_lede' => 'Úvod – veta pod nadpisom Novinky', 'novinky_lede' => 'Novinky – veta pod nadpisom'];
+
+    // ---------- katalóg: úvodné vety kategórií (texty.katalog_lede, oblasť kat-lede) ----------
+    /** Úvodné vety z formulára (pole l[<poradie>] v poradí kľúčov texty.katalog_lede). Prázdna veta = bez vety. */
+    public static function katalogLede(array $D, array $post): array
+    {
+        $kl = $D['texty']['katalog_lede'] ?? null;
+        if (!is_array($kl) || !$kl) return [$D, 'Úvodné vety katalógu sa zatiaľ nedajú upravovať (príprava starých stránok ešte neprebehla).'];
+        $K = Nastavenie::konstanty(); $l = is_array($post['l'] ?? null) ? $post['l'] : [];
+        $nove = $kl;
+        foreach (array_keys($kl) as $i => $p) {
+            if (!array_key_exists((string)$i, $l) && !array_key_exists($i, $l)) continue;
+            $v = Kontrola::text($l[$i] ?? '', 1000);
+            if ($e = Kontrola::chybaTextu($v, '„' . ($K['nazvy'][$p] ?? $p) . '“', 0, 250)) return [$D, $e];
+            if (!Bloky::rovnake($v, (string)$kl[$p])) $nove[$p] = $v;
+        }
+        if ($nove === $kl) return [$D, 'Vety sú rovnaké ako na webe, nie je čo zmeniť.'];
+        $D['texty']['katalog_lede'] = $nove;
+        return [$D, null];
+    }
+
+    // ---------- ďalšie časti stránok (data/stranky.json): staršie letáky, reklama, leták Schiedel ----------
+    /** Časti, ktoré sú v údajoch: id => [stránka, oblasť, názov]. Id je zo stránky a oblasti (do adresy a formulára). */
+    public static function casti(array $D): array
+    {
+        $von = [];
+        foreach (Vykreslenie::CASTI as $o => $str) foreach ($str as $p => $n)
+            if (Vykreslenie::cast($D, $p, $o)) $von[self::idCasti($p, $o)] = [$p, $o, $n];
+        return $von;
+    }
+
+    public static function idCasti(string $p, string $o): string
+    {
+        return str_replace('/', '-', substr($p, 0, -5)) . '--' . $o;
+    }
+
+    /** Druhy blokov, ktoré sa dajú v časti pridať (leták Schiedel má len jeden obrázok). */
+    public static function noveVCasti(string $o): array
+    {
+        return $o === 'kat-obr-571' ? [] : ['nadpis', 'text', 'zoznam', 'fotky', 'pdf'];
+    }
+
+    /** Časť stránky na úpravu: [stránka, oblasť, názov, časť, chyba]. Kontrola verzie časti (formulár zo staršej obrazovky). */
+    public static function castNaUpravu(array $D, string $id, $verzia = null): array
+    {
+        $c = self::casti($D)[$id] ?? null;
+        if (!$c) return [null, null, null, null, 'Táto časť stránky sa zatiaľ nedá upravovať.'];
+        [$p, $o, $n] = $c;
+        $x = Vykreslenie::cast($D, $p, $o);
+        if ($verzia !== null && (int)$verzia !== (int)($x['verzia'] ?? 0)) return [null, null, null, null, 'Medzitým túto časť stránky niekto zmenil. Otvorte ju znova.'];
+        return [$p, $o, $n, $x, null];
+    }
+
+    /** Blok v časti stránky z obrazovky bloku (ako Obsah::blok pri novinke). Leták Schiedel: len fotky, najviac jedna;
+     *  popis pôvodného obrázka je jeho alternatívny text. Vráti [$D, chyba, blok, id bloku]. */
+    public static function blokCasti(array $D, string $id, string $bid, array $post, array $files): array
+    {
+        [$p, $o, $n, $c, $e] = self::castNaUpravu($D, $id, $post['verzia'] ?? -1);
+        if ($e) return [$D, $e, null, $bid];
+        $bl = $c['bloky'];
+        if ($bid === 'nova') {
+            $typ = (string)($post['typ'] ?? '');
+            if (!in_array($typ, self::noveVCasti($o), true)) return [$D, 'Tento druh obsahu sa tu nedá pridať.', null, $bid];
+            if (count($bl) >= 40) return [$D, 'Časť stránky môže mať najviac 40 blokov.', null, $bid];
+            $j = null; $stary = ['typ' => $typ];
+        } else {
+            $j = self::indexBloku(['bloky' => $bl], $bid);
+            if ($j === null) return [$D, 'Blok neexistuje. Otvorte časť stránky znova.', null, $bid];
+            $stary = $o === 'kat-obr-571' ? self::altAkoPopis($bl[$j]) : $bl[$j];
+        }
+        [$nb, $e] = Bloky::zFormulara($stary, $post, $files, $o === 'kat-obr-571' ? 'Leták Schiedel' : 'Akciový leták', $o === 'kat-obr-571');
+        if ($e) return [$D, $e, $nb, $bid];
+        if ($o === 'kat-obr-571') {
+            if (count($nb['fotky'] ?? []) > 1) return [$D, 'Tu môže byť len jeden obrázok. Pri výmene zaškrtnite Odstrániť fotku pri starom obrázku a vyberte nový.', $nb, $bid];
+            foreach ($nb['fotky'] as &$f) if (($f['zdroj'] ?? '') !== 'sprava') { $f['alt'] = (string)($f['popis'] ?? $f['alt'] ?? ''); unset($f['popis']); }
+            unset($f);
+        }
+        $nb = ['id' => $j === null ? Bloky::noveId(array_column($bl, 'id')) : $stary['id']] + $nb;
+        if ($j === null) $bl[] = $nb; else $bl[$j] = $nb;
+        return [self::ulozCast($D, $p, $o, $c, $bl), null, $nb, $nb['id']];
+    }
+
+    /** Pôvodný obrázok letáku Schiedel na obrazovke bloku: pole popisu ukazuje jeho alternatívny text. */
+    public static function altAkoPopis(array $b): array
+    {
+        foreach ($b['fotky'] ?? [] as $i => $f) if (($f['zdroj'] ?? '') !== 'sprava') $b['fotky'][$i]['popis'] = (string)($f['alt'] ?? '');
+        return $b;
+    }
+
+    private static function ulozCast(array $D, string $p, string $o, array $c, array $bl): array
+    {
+        $c['bloky'] = array_values($bl);
+        $c['verzia'] = (int)($c['verzia'] ?? 0) + 1;
+        $D['stranky'][$p][$o] = $c;
+        return $D;
+    }
+
+    /** Odstráni blok z časti stránky (leták Schiedel: blok ostane, obrázok sa odstráni v ňom). Vráti [$D, chyba]. */
+    public static function blokCastiZmazat(array $D, string $id, string $bid, $verzia): array
+    {
+        [$p, $o, , $c, $e] = self::castNaUpravu($D, $id, $verzia);
+        if ($e) return [$D, $e];
+        if ($o === 'kat-obr-571') return [$D, 'Obrázok odstránite zaškrtnutím Odstrániť fotku a tlačidlom Uložiť.'];
+        $j = self::indexBloku(['bloky' => $c['bloky']], $bid);
+        if ($j === null) return [$D, 'Blok neexistuje. Otvorte časť stránky znova.'];
+        $bl = $c['bloky']; array_splice($bl, $j, 1);
+        return [self::ulozCast($D, $p, $o, $c, $bl), null];
+    }
+
+    /** Posunie blok v časti stránky o jedno miesto. Vráti [$D, chyba]. */
+    public static function blokCastiPosun(array $D, string $id, string $bid, int $smer, $verzia): array
+    {
+        [$p, $o, , $c, $e] = self::castNaUpravu($D, $id, $verzia);
+        if ($e) return [$D, $e];
+        $bl = $c['bloky'];
+        $j = self::indexBloku(['bloky' => $bl], $bid);
+        if ($j === null) return [$D, 'Blok neexistuje. Otvorte časť stránky znova.'];
+        $k = $j + $smer;
+        if ($k < 0 || $k >= count($bl)) return [$D, null];
+        $b = array_splice($bl, $j, 1)[0];
+        array_splice($bl, $k, 0, [$b]);
+        return [self::ulozCast($D, $p, $o, $c, $bl), null];
+    }
+
+    /** Staršie letáky: ukázať aj letáky zo stránky Akcie (akcie_letaky). Vráti [$D, chyba]. */
+    public static function castLetaky(array $D, string $id, bool $zap, $verzia): array
+    {
+        [$p, $o, , $c, $e] = self::castNaUpravu($D, $id, $verzia);
+        if ($e) return [$D, $e];
+        if ($o !== 'letak-stare') return [$D, 'Táto voľba tu nie je.'];
+        if (($c['akcie_letaky'] ?? true) === $zap) return [$D, 'Nastavenie je rovnaké ako na webe, nie je čo zmeniť.'];
+        $c['akcie_letaky'] = $zap;
+        return [self::ulozCast($D, $p, $o, $c, $c['bloky']), null];
+    }
+
+    // ---------- texty pre Google (texty.stranky; pri Kontakte, Akciách a Letáku popis z firma a cennik) ----------
+    /** Stránky s textami pre Google v správe: [stránka => názov], hlavné stránky a katalóg (akcie a novinky majú vlastné). */
+    public static function strankyGoogle(array $D): array
+    {
+        $K = Nastavenie::konstanty();
+        $hlavne = []; $kat = [];
+        foreach (array_keys($D['texty']['stranky'] ?? []) as $p) {
+            if (!is_string($p) || !preg_match('#\A[a-z0-9][a-z0-9/-]*\.html\z#', $p)) continue;
+            if (str_starts_with($p, 'katalog/')) $kat[$p] = $p === 'katalog/index.html' ? 'Katalóg' : ($K['nazvy'][$p] ?? $p);
+            else $hlavne[$p] = Kontrola::nazovStranky($p, Zmena::sKonstantami($D));
+        }
+        if ($hlavne || $kat) foreach (['kontakt.html', 'akcie/index.html', 'letak.html'] as $p) $hlavne[$p] = Kontrola::nazovStranky($p, Zmena::sKonstantami($D));
+        $poradie = ['index.html', 'akcie/index.html', 'letak.html', 'novinky/index.html', 'sluzby.html', 'doprava.html', 'o-nas.html', 'kontakt.html', 'caste-otazky.html', 'galeria/index.html', '404.html'];
+        uksort($hlavne, fn($a, $b) => (array_search($a, $poradie, true) === false ? 99 : array_search($a, $poradie, true)) <=> (array_search($b, $poradie, true) === false ? 99 : array_search($b, $poradie, true)) ?: strcmp($a, $b));
+        ksort($kat);
+        return ['Hlavné stránky' => $hlavne, 'Katalóg' => $kat];
+    }
+
+    /** Pole popisu pre Google stránky: kde je uložený (null = texty.stranky) a premenné, ktoré v ňom môžu byť. */
+    const POPIS_GOOGLE = ['kontakt.html' => ['firma', 'kontakt_popis', ['{hodiny_veta}' => '[otváracie hodiny]']],
+                          'akcie/index.html' => ['cennik', 'akcie_popis', ['{datum}' => '[dátum cenníka]']],
+                          'letak.html' => ['cennik', 'letak_popis', ['{datum}' => '[dátum cenníka]']]];
+
+    /** Titulok a popis pre Google stránky $p z formulára (titulok, popis). Overí dĺžky po doplnení premenných a typografii
+     *  (ako náhľad: titulok s „ | Stavebniny Richtárik Nitra“ najviac 60 znakov, popis 120 až 155). Vráti [$D, chyba]. */
+    public static function google(array $D, string $p, array $post): array
+    {
+        $vsetky = array_merge(...array_values(self::strankyGoogle($D)));
+        if (!isset($vsetky[$p])) return [$D, 'Táto stránka nemá texty pre Google v správe.'];
+        $st = Vykreslenie::stranka_google($D, $p) ?? [];
+        $t = Kontrola::text($post['titulok'] ?? '', 200);
+        if ($e = Kontrola::chybaTextu($t, '„Názov pre Google“', 5, 70)) return [$D, $e];
+        $pole = self::POPIS_GOOGLE[$p] ?? null;
+        $d = Kontrola::text($post['popis'] ?? '', 600);
+        if ($pole) $d = strtr($d, array_flip($pole[2]));
+        if ($e = Kontrola::chybaTextu(str_replace(array_keys($pole[2] ?? []), 'xxxxx', $d), '„Popis pre Google“', 50, 300)) return [$D, $e];
+        $X = $D;
+        [$t0] = Vykreslenie::seo(Zmena::sKonstantami($D), $p);
+        if (!Bloky::rovnake($t, $t0)) $X['texty']['stranky'][$p] = array_merge($st, ['titulok' => $t]);
+        if ($pole) {
+            if (!Bloky::rovnake($d, (string)$D[$pole[0]][$pole[1]])) {
+                $X[$pole[0]][$pole[1]] = $d;
+                if ($p === 'kontakt.html') unset($X['firma']['kontakt_popis_kratky']);   // vlastný popis: bez staršej kratšej náhrady
+            }
+        } elseif (!Bloky::rovnake($d, (string)($st['popis'] ?? ''))) $X['texty']['stranky'][$p] = array_merge($X['texty']['stranky'][$p] ?? $st, ['popis' => $d]);
+        if (Pomocne::rovnake($X, $D)) return [$D, 'Texty sú rovnaké ako na webe, nie je čo zmeniť.'];
+        // dĺžky ako pri akcii a novinke (Seo::chyby), z textov tak, ako budú na webe (premenné doplnené, typografia)
+        $XK = Zmena::sKonstantami($X);
+        [$tw, $dw] = Vykreslenie::seo($XK, $p);
+        $pr = ($X['texty']['stranky'][$p]['pripona'] ?? true) !== false;
+        if ($ch = Seo::chyby(Typografia::opravy($tw, false), null, Typografia::txt($dw), $pr)) return [$D, implode(' ', $ch)];
+        return [$X, null];
     }
 
     // ---------- doprava pri akciách (texty.doprava_akcie, oblasť doprava-akcie na stránke Doprava) ----------
@@ -641,6 +839,57 @@ final class Obsah
         return [$zobr, '+421' . substr($c, 1)];
     }
 
+    /** Údaje firmy z formulára Kontakt a firma: [pole => [hodnota, chyba]]. */
+    const FIRMA = ['majitel' => 'Názov firmy', 'ulica' => 'Ulica a číslo', 'mesto' => 'PSČ a mesto', 'ico' => 'IČO', 'dic' => 'DIČ', 'mapa' => 'Odkaz na mapu'];
+
+    public static function firmaPole(string $k, string $v): array
+    {
+        $v = trim(preg_replace('/[ \x{a0}]+/u', ' ', Kontrola::text($v, 400)));
+        switch ($k) {
+            case 'majitel': case 'ulica':
+                return [$v, Kontrola::chybaTextu($v, '„' . self::FIRMA[$k] . '“', 3, 80)];
+            case 'mesto':
+                if (!preg_match('/^([0-9]{3}) ?([0-9]{2}) +(\S.*)$/u', $v, $m)) return [$v, 'PSČ a mesto napíšte napríklad 949 05 Nitra, Horné Krškany.'];
+                $v = "$m[1] $m[2] $m[3]";
+                return [$v, Kontrola::chybaTextu($v, '„PSČ a mesto“', 8, 80)];
+            case 'ico':
+                $c = str_replace(' ', '', $v);
+                return preg_match('/^[0-9]{6,8}$/', $c) ? [$c, null] : [$v, 'IČO napíšte ako 8 číslic, napríklad 45959846.'];
+            case 'dic':
+                $c = strtoupper(str_replace(' ', '', $v));
+                return preg_match('/^(SK)?[0-9]{10}$/', $c) ? [$c, null] : [$v, 'DIČ napíšte ako 10 číslic, s SK na začiatku, ak ho tak máte (napríklad SK1083167855).'];
+            case 'mapa':
+                return preg_match('#^https://[a-z0-9.-]+\.[a-z]{2,}(/[A-Za-z0-9._~:/?\#@!$&()*+,;=%-]*)?$#', $v) && strlen($v) <= 300 ? [$v, null] : [$v, 'Odkaz na mapu skopírujte z Google Máp (tlačidlo Zdieľať). Musí sa začínať https://.'];
+        }
+        return [$v, 'Neznáme pole.'];
+    }
+
+    const PLATBY = 8;
+
+    /** Spôsoby platby z formulára (riadky p[<kľúč>][nazov|pozn|zmazat], poradie_p[]). Vráti [platby, chyba]. */
+    public static function platby(array $stare, array $post): array
+    {
+        $riadky = is_array($post['p'] ?? null) ? $post['p'] : [];
+        $von = []; $videne = [];
+        foreach ((array)($post['poradie_p'] ?? []) as $k) {
+            if (!is_string($k) || !preg_match('/^[rn]\d{1,2}$/', $k) || isset($videne[$k])) continue;
+            $videne[$k] = 1;
+            $r = is_array($riadky[$k] ?? null) ? $riadky[$k] : [];
+            $s = $k[0] === 'r' ? ($stare[(int)substr($k, 1)] ?? null) : null;
+            if (($k[0] === 'r' && $s === null) || !empty($r['zmazat'])) continue;
+            $nv = Kontrola::text($r['nazov'] ?? '', 300); $pv = Kontrola::text($r['pozn'] ?? '', 300);
+            if ($s === null && $nv === '' && $pv === '') continue;
+            [$n, $e] = Bloky::pole($nv, $s['nazov'] ?? null, 'Spôsob platby', 3, 60);
+            if ($e) return [null, $e];
+            [$z, $e] = Bloky::pole($pv, $s['pozn'] ?? null, "Poznámka pri „{$n}“", 0, 60);
+            if ($e) return [null, $e];
+            if (preg_match('/[()]/', $n . $z)) return [null, 'Spôsob platby a poznámku napíšte bez zátvoriek, poznámka bude na webe v zátvorke sama.'];
+            $von[] = ['nazov' => $n, 'pozn' => $z];
+        }
+        if (count($von) > self::PLATBY) return [null, 'Spôsobov platby môže byť najviac ' . self::PLATBY . '.'];
+        return [$von, null];
+    }
+
     public static function kontakt(array $D, array $post): array
     {
         $m = self::telefon((string)($post['mobil'] ?? ''), true);
@@ -651,12 +900,30 @@ final class Obsah
         if (!preg_match('/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/', $email)) return [$D, 'E-mail nie je v správnom tvare.'];
         $nova = array_merge($D['firma'], ['mobil' => $m[0], 'mobil_tel' => $m[1], 'pevna' => $p[0], 'pevna_tel' => $p[1], 'email' => $email]);
         if ($nova['mobil'] === $nova['pevna']) return [$D, 'Mobil a pevná linka nemôžu byť rovnaké.'];
+        // údaje firmy (adresa, IČO, DIČ, odkaz na mapu): len polia, ktoré formulár poslal; nezmenené ostanú do bajtu
+        foreach (self::FIRMA as $k => $n) {
+            if (!isset($post[$k]) || !is_string($post[$k])) continue;
+            if (Bloky::rovnake((string)$post[$k], (string)($D['firma'][$k] ?? ''))) continue;
+            [$v, $e] = self::firmaPole($k, $post[$k]);
+            if ($e) return [$D, $e];
+            $nova[$k] = $v;
+        }
+        $platby = $D['firma']['platby'] ?? null;
+        if (is_array($platby) && isset($post['poradie_p'])) {
+            [$pl, $e] = self::platby($platby, $post);
+            if ($e) return [$D, $e];
+            if (!Pomocne::rovnake($pl, $platby)) $platby = $pl;
+        }
         $pary = Kontakt::pary($D['firma'], $nova);
-        if (!$pary) return [$D, 'Kontakt je rovnaký ako na webe, nie je čo zmeniť.'];
-        // všetky texty v údajoch (popis Kontaktu, časté otázky, texty stránok…) s novým kontaktom
-        $nove = Kontakt::nahradVDatach(array_intersect_key($D, array_flip(Zmena::MENA)), $pary);
-        foreach (Zmena::MENA as $k) $D[$k] = $nove[$k];
-        $D['firma'] = array_merge($D['firma'], array_intersect_key($nova, array_flip(['mobil', 'mobil_tel', 'pevna', 'pevna_tel', 'email'])));
+        $inePlatby = is_array($platby) && !Pomocne::rovnake($platby, $D['firma']['platby'] ?? null);
+        if (!$pary && !$inePlatby) return [$D, 'Kontakt a údaje firmy sú rovnaké ako na webe, nie je čo zmeniť.'];
+        // všetky texty v údajoch (popis Kontaktu, časté otázky, texty stránok a pre Google…) s novým kontaktom a adresou
+        if ($pary) {
+            $nove = Kontakt::nahradVDatach(array_intersect_key($D, array_flip(Zmena::MENA)), $pary);
+            foreach (Zmena::MENA as $k) $D[$k] = $nove[$k];
+        }
+        $D['firma'] = array_merge($D['firma'], array_intersect_key($nova, array_flip(array_merge(['mobil', 'mobil_tel', 'pevna', 'pevna_tel', 'email'], array_keys(self::FIRMA)))));
+        if ($inePlatby) $D['firma']['platby'] = $platby;
         return [$D, null];
     }
 }

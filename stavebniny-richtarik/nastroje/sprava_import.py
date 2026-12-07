@@ -15,7 +15,7 @@
 import hashlib, json, os, re, shutil, subprocess, sys, tarfile, tempfile, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-POVOLENE = re.compile(r'^(data/(firma|cennik|akcie|caste|novinky|galeria|texty|verzia)\.json|img/s/\d{4}/\d{2}/[a-z0-9-]+\.(webp|avif)|pdf/s/\d{4}/\d{2}/[a-z0-9-]+\.pdf|odtlacky\.json|profil\.json|verzia\.json)$')
+POVOLENE = re.compile(r'^(data/(firma|cennik|akcie|caste|novinky|galeria|texty|stranky|verzia)\.json|img/s/\d{4}/\d{2}/[a-z0-9-]+\.(webp|avif)|pdf/s/\d{4}/\d{2}/[a-z0-9-]+\.pdf|odtlacky\.json|profil\.json|verzia\.json)$')
 HLAVICKY = {'.webp': lambda b: b[:4] == b'RIFF' and b[8:12] == b'WEBP', '.avif': lambda b: b[4:12] in (b'ftypavif', b'ftypavis'), '.pdf': lambda b: b[:5] == b'%PDF-'}
 
 

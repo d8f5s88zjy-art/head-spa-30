@@ -104,7 +104,7 @@ try:
     DATA = data_sprava.nacitaj(ROOT)
 except data_sprava.ChybaDat as _e:
     raise SystemExit(f'build.py: {_e}')
-FIRMA = {k: v for k, v in DATA['firma'].items() if k not in ('hodiny', 'kontakt_popis', 'kontakt_popis_kratky', 'vynimky')}
+FIRMA = {k: v for k, v in DATA['firma'].items() if k not in ('hodiny', 'kontakt_popis', 'kontakt_popis_kratky', 'vynimky', 'platby')}
 # Prehliadka predajne priamo na stránke (majiteľ 9. 11. 2026: panoramatický pohľad z Googlu „keby sa dal použiť aj v našej
 # stránke“; Lajo 10. 11. 2026: „urob to podľa fotiek, ktoré som poslal, a zachovaj to, čo Google, že sa tam vieš pohybovať“;
 # nikoho neposielame von na Google). Komponent .pp (prehliadka_blok, site.css, site.js, zdroj/prechadzka.js) má dve záložky:
@@ -888,7 +888,9 @@ def page(path, title, body, crumbs=None, extra_head='', head=None, home=False, h
     if akcia: band = oblast('hlavicka', band)
     crumb = band
     titul = html.escape(texty.titulok(path, title))
-    m0, m1 = (('<!--s:meta-->', '<!--/s:meta-->') if path in META_OBLAST or akcia else ('', ''))
+    # texty pre Google každej stránky sú v data/texty.json (stranky), majiteľ ich mení v správe (Texty pre Google): oblasť meta;
+    # stránka bez nich (nová v repozitári) má titulok a popis z texty.py, kým ich nastroje/migracia_repo.php neprenesie do dát
+    m0, m1 = (('<!--s:meta-->', '<!--/s:meta-->') if path in META_OBLAST or akcia or V.stranka_google(VD, path) else ('', ''))
     if akcia and path not in AKCIE_VIDITELNE | NOVINKY_VIDITELNE: m0 += '<meta name="robots" content="noindex">\n'
     omrvinky = breadcrumb_ld(path, crumbs)
     if akcia: omrvinky = oblast('ld-omrvinky', omrvinky[:-1]) + '\n'
@@ -1108,12 +1110,14 @@ def build_katalog_page(slug):
     for i, p in enumerate(parts):
         acc += '__' + p
         crumbs.append((PAGES[acc], nice_title(SRC[acc]['title']) if i else KAT[p][1]) if acc != slug else (None, title))
-    cont = content(slug, path)
+    cont = obr_v_katalogu(path, content(slug, path))
     ch = children(slug)
     subs = ''
     if ch:
         subs = '<div class="subs"><h2>Podrobnejšie</h2><div class="sub-grid">' + ''.join(f'<a class="sub rv" href="{rel(path, PAGES[c])}"><b>{html.escape(n)}</b> <span>{html.escape(t)}</span></a>' for c in ch for n, t in [karta_podstranky(c)]) + '</div></div>'
     lede = HOOKY.get(parts[0], cat[2]) if len(parts) == 1 else None
+    # úvodnú vetu kategórie mení majiteľ v správe (Texty stránok → Katalóg; data/texty.json katalog_lede, oblasť kat-lede)
+    if len(parts) == 1 and path in (VD['texty'].get('katalog_lede') or {}): lede = oblast('kat-lede', V.vykresli('kat-lede', path, VD))
     if len(parts) == 1 and cont.strip():
         cont = '<h2 class="sh rv"><span>Značky, ktoré máme v ponuke</span></h2>' + cont
     if len(parts) == 1 and parts[0] in PONUKA_UVOD:
@@ -1157,6 +1161,17 @@ def stranka_akcie(p, a):
     return page(p, h + ' v akcii', body, [('index.html', 'Úvod'), ('akcie/index.html', 'Akcie'), (None, h)], head=('Akcia', h, lede), head_img=None, druh='akcia')
 
 
+def obr_v_katalogu(path, cont):
+    """Leták Schiedel (img/p/571.webp, jarná akcia) na karte značky v Komínových systémoch a vedľa loga na stránke Schiedel je
+    oblasť správy kat-obr-571 z data/stranky.json (blok fotiek): majiteľ ho v Ďalšie časti stránok odstráni alebo nahradí."""
+    if not V.cast(VD, path, 'kat-obr-571'): return cont
+    rx = (r'<div class="zm [a-z]+"><img src="(?:\.\./)*img/p/571\.webp"[^<>]*><div class="badge"><img class="lg" [^<>]*></div></div>'
+          if V.cast(VD, path, 'kat-obr-571').get('tvar') == 'znacka' else r'<span class=""><img src="(?:\.\./)*img/p/571\.webp"[^<>]*></span>')
+    n = len(re.findall(rx, cont))
+    if n != 1: raise SystemExit(f'build.py: {path}: leták Schiedel (oblasť kat-obr-571) je na stránke {n}×')
+    return re.sub(rx, lambda m: oblast('kat-obr-571', m.group(0)), cont)
+
+
 def build_novinky():
     """Novinky z data/novinky.json: prehľad (oblasť novinky-index) a stránka každej novinky (aj skrytej s vetou, že už nie je
     v ponuke, a novej zo správy). Obsah stránky novinky je oblasť novinka-obsah z blokov v údajoch (aj pôvodný obsah
@@ -1166,7 +1181,9 @@ def build_novinky():
     body = f'''<section class="sec"><div class="wrap">
 {oblast('novinky-index', V.vykresli('novinky-index', path, VD))}
 </div></section>'''
-    write(path, page(path, 'Novinky', body, [('index.html', 'Úvod'), (None, 'Novinky')], head=('Novinky', 'Novinky v sortimente', 'Dekoračné kamene, ohybný kamenný obklad Delap, plnivo Ekostyrén, montované garáže, vinylové podlahy a výrobky z recyklovaného plastu.'), head_img=None))
+    lede = 'Dekoračné kamene, ohybný kamenný obklad Delap, plnivo Ekostyrén, montované garáže, vinylové podlahy a výrobky z recyklovaného plastu.'
+    if 'novinky_lede' in VD['texty']: lede = oblast('novinky-lede', V.vykresli('novinky-lede', path, VD))   # veta z data/texty.json (správa)
+    write(path, page(path, 'Novinky', body, [('index.html', 'Úvod'), (None, 'Novinky')], head=('Novinky', 'Novinky v sortimente', lede), head_img=None))
     for n in NOVINKY:
         # pôvodná novinka bez blokov by stratila celý obsah: najprv php nastroje/migracia_repo.php . (README, Správa webu)
         if n['zdroj'] != 'sprava' and 'bloky' not in n:
@@ -1314,15 +1331,20 @@ def build_letak():
         return f'<figure class="fig"><a href="{href or rel(p, f"img/p/{i}.webp")}" data-lb="1" data-cap="{html.escape(cap)}"><img src="{rel(p, f"img/p/{i}.webp")}" alt="{html.escape(cap)}" loading="lazy" width="{w}" height="{h}"></a><figcaption>{html.escape(cap)}</figcaption></figure>'
     def pdf(f, t):
         return f'<a class="pdf" href="{rel(p, f)}" target="_blank" rel="noopener"><span>{html.escape(t)}</span></a>'
+    stare = f'''<h2 class="sh rv"><span>Staršie letáky</span></h2>
+<div class="pdfs rv">{pdf('pdf/386.pdf', 'Akciový leták 1 (PDF, 27. 4. 2012)')}{pdf('pdf/385.pdf', 'Akciový leták 2 (PDF, 10. 4. 2012)')}{pdf('pdf/197.pdf', 'Leták Stavebniny Richtárik (PDF, 30. 11. 2009)')}</div>
+<div class="figs rv n2">{fig('886', 'Akciový leták 1')}{fig('887', 'Akciový leták 2')}</div>'''
+    reklama = f'''<h2 class="sh rv"><span>Reklama</span></h2>
+<div class="figs rv n2">{fig('360', 'Reklama Spravodaj Nitra 2010')}{fig('361', 'Reklamná tabuľa na plote')}</div>'''
+    # staršie letáky (aj tie zo stránky Akcie, cennik.stare_letaky) a reklama sú bloky v data/stranky.json (správa: Ďalšie časti stránok)
+    if V.cast(VD, p, 'letak-stare'): stare = oblast('letak-stare', V.vykresli('letak-stare', p, VD))
+    if V.cast(VD, p, 'letak-reklama'): reklama = oblast('letak-reklama', V.vykresli('letak-reklama', p, VD))
     body = f'''<section class="sec"><div class="wrap narrow">
 <div class="content">
 {oblast('letak-cennik', V.vykresli('letak-cennik', p, VD))}
-<h2 class="sh rv"><span>Staršie letáky</span></h2>
-<div class="pdfs rv">{pdf('pdf/386.pdf', 'Akciový leták 1 (PDF, 27. 4. 2012)')}{pdf('pdf/385.pdf', 'Akciový leták 2 (PDF, 10. 4. 2012)')}{pdf('pdf/197.pdf', 'Leták Stavebniny Richtárik (PDF, 30. 11. 2009)')}</div>
-<div class="figs rv n2">{fig('886', 'Akciový leták 1')}{fig('887', 'Akciový leták 2')}</div>
+{stare}
 {oblast('galeria-letaky', V.vykresli('galeria-letaky', p, VD))}
-<h2 class="sh rv"><span>Reklama</span></h2>
-<div class="figs rv n2">{fig('360', 'Reklama Spravodaj Nitra 2010')}{fig('361', 'Reklamná tabuľa na plote')}</div>
+{reklama}
 </div>
 </div></section>'''
     write(p, page(p, 'Akciový leták', body, [('index.html', 'Úvod'), (None, 'Akciové letáky')],
@@ -1341,7 +1363,7 @@ def build_404():
 </div></section>'''
     t = page(p, 'Stránka sa nenašla', body)   # svetlá stránka bez tmavej hlavičky
     t = re.sub(r'<link rel="canonical"[^>]*>\n|<meta property="og:url"[^>]*>\n', '', t)
-    t = t.replace('<meta name="description"', '<meta name="robots" content="noindex">\n<meta name="description"', 1)
+    t = t.replace('<meta name="description"', '<meta name="robots" content="noindex">\n<meta name="description"', 1)   # v oblasti meta ho vykreslí šablóna (noindex_po)
     # relatívne adresy na adresy od koreňa domény – aj každá adresa v srcset (logo v lište: na vnorenej adrese, napr.
     # /katalog/nic/zle.html, by relatívny srcset načítal /katalog/nic/img/… a logo by bolo rozbité; skeptik M5 D1)
     t = re.sub(r'(\s(?:href|src)=")(?!https?:|/|#|mailto:|tel:|data:)([^"]+)"', r'\1/\2"', t)
@@ -1374,9 +1396,11 @@ KONTAKT_OBR = {'zavolajte': {'mobil': '0905622223', 'pevna': '0376511777'}, 'nap
 # ulica, PSČ, meno majiteľa a zľava „hotovosť 5 % | karta 3,3 %“ (kontrolujú sa celé spojenia vety o zľave, aby obrázok
 # zmizol aj pri zmene jediného čísla; druhé „5 %“ vo vete o cenníku nestačí). Telefónne čísla sú len ako číslice bez medzier a e-mail
 # rozdelený pri @ (v komentároch ich nepíšeme): zmena kontaktu v správe ani nastroje/kontakt.py ich tak nenahradí.
+# Ulica a meno majiteľa sú rozdelené (ulica spojená medzerou, meno pomlčkou s medzerami), mesto je len obec: zmena adresy
+# v správe (Kontakt a firma) ani nastroje/kontakt.py ich tak nenahradí.
 GRAFIKA_UDAJE = {'hodiny': [[[1, 2, 3, 4, 5], '7:00', '16:00'], [[6], '7:00', '12:00']], 'mobil': '0905622223', 'pevna': '0376511777',
-                 'email': ['info', 'stavebninyrichtarik.sk'], 'ulica': 'Novozámocká 62/68', 'psc': '949 05',
-                 'majitel': 'Ing. Mário Richtárik - Stavebniny',
+                 'email': ['info', 'stavebninyrichtarik.sk'], 'ulica': ['Novozámocká', '62/68'], 'psc': '949 05', 'mesto': 'Nitra',
+                 'majitel': ['Ing. Mário Richtárik', 'Stavebniny'],
                  'zlava': ['5 % pri platbe v hotovosti', '3,3 % pri platbe platobnou kartou']}
 # Pokyny majiteľa zo 17. 11. 2026 (e-mail, IMG_0347–0348): 3D zákaznícka karta (výrez „karta“ z IMG_0312, img/ilu/karta-3d-*)
 # namiesto plochej karty img/karta-nova-* na úvode (oblasť uvod-karta) a na Službách (oblasť sluzby-zlavy) a vysoká tabuľa
@@ -1384,10 +1408,10 @@ GRAFIKA_UDAJE = {'hodiny': [[[1, 2, 3, 4, 5], '7:00', '16:00'], [[6], '7:00', '1
 # telefóny a e-mail, tabuľa aj otváraciu dobu, preto sa ukážu len pri zhode s data/firma.json (udaje_platia; kľúče ako
 # plati_pri tých istých obrázkov v data/galeria.json). Inak je na úvode a na Službách náhradou doterajšia plochá karta
 # (Mário ju poslal 8. 11. 2026; má tie isté údaje – nová adresa či číslo znamená novú kartu od majiteľa), na Kontakte nič.
-GRAFIKA_PRI = {'karta': ['ulica', 'psc', 'pevna', 'mobil', 'email'], 'tabula': ['ulica', 'psc', 'pevna', 'mobil', 'email', 'hodiny'],
+GRAFIKA_PRI = {'karta': ['ulica', 'psc', 'mesto', 'pevna', 'mobil', 'email'], 'tabula': ['ulica', 'psc', 'mesto', 'pevna', 'mobil', 'email', 'hodiny'],
                # 3D vizitka v päte každej stránky (Mário 18. 11. 2026: „celkom dole moju vizitku dať v 3D prevedení“): meno,
                # adresa, telefóny a e-mail ako plati_pri položky vizitka v data/galeria.json; oblasť pata-grafika
-               'vizitka': ['majitel', 'ulica', 'psc', 'pevna', 'mobil', 'email']}
+               'vizitka': ['majitel', 'ulica', 'psc', 'mesto', 'pevna', 'mobil', 'email']}
 # Služby: 3D piktogramy pri službách (oblasť sluzby-polozky; img/ilu, nastroje/grafika_maria.sh, rámik 4 : 3). Služby mení
 # správa (nadpis, poradie, nové aj zmazané), preto sa obrázok priraďuje podľa slova v nadpise (malými písmenami), každý
 # najviac raz – premenovaná služba bez toho slova je bez obrázka, nikdy s cudzím. Ikona zliav má v obrázku „hotovosť 5 % |
@@ -1410,6 +1434,8 @@ SLUZBY_OBR = [_sluzba_obr('sluzba-sortiment', 360, ['sortiment'], texty.OBR_ALT[
 
 def build_kontakt():
     p = 'kontakt.html'
+    # spôsoby platby v karte Firemné údaje a platba: firma.platby (správa: Kontakt a firma), oblasť kontakt-platby
+    platby = oblast('kontakt-platby', V.vykresli('kontakt-platby', p, VD)) if 'platby' in DATA['firma'] else '<br>Platba kartou (terminál VÚB banky)<br>Nákup na splátky (Quatro)'
     # nadpisy .kbox sú priamo <h2 class="h3">: nad nimi sú h2 kariet kontakt-karty, takže nadpisy() by ich nechala ako h3
     # pod „Napíšte nám“ (kontrola regresií R-1, 16. 11. 2026)
     # tabuľa s adresou, telefónmi, e-mailom a otváracou dobou (Mário 17. 11. 2026: „naše tabule 3D“) vpravo v karte Predajňa
@@ -1420,7 +1446,7 @@ def build_kontakt():
 <div class="kgrid">
   <div class="kbox kpred"><h2 class="h3">Predajňa a sklad</h2><address>{FIRMA['majitel']}<br>{FIRMA['ulica']}<br>{FIRMA['mesto']}</address><a class="btn ghost small" href="{FIRMA['mapa']}" target="_blank" rel="noopener">Navigovať do predajne</a>{oblast('kontakt-tabula', V.vykresli('kontakt-tabula', p, VD))}</div>
   <div class="kbox khod"><h2 class="h3">Otváracie hodiny</h2>{oblast('hodiny-kontakt', V.vykresli('hodiny-kontakt', p, VD))}</div>
-  <div class="kbox kfir"><h2 class="h3">Firemné údaje a platba</h2><address>IČO {FIRMA['ico']}<br>DIČ {FIRMA['dic']}<br>Platba kartou (terminál VÚB banky)<br>Nákup na splátky (Quatro)</address></div>
+  <div class="kbox kfir"><h2 class="h3">Firemné údaje a platba</h2><address>IČO {FIRMA['ico']}<br>DIČ {FIRMA['dic']}{platby}</address></div>
   <figure class="kdvor">{predajna_picture('', '02-tvarnice-obloha', '(max-width:700px) calc(100vw - 36px), (max-width:900px) 600px, 1200px')}<figcaption><span>Novozámocká 62/68, Nitra, Horné Krškany</span><span class="cta"><a class="btn ghost small" href="#prehliadka">{PP_ODKAZ}</a></span></figcaption></figure>
 </div>
 {prehliadka_sekcia('')}

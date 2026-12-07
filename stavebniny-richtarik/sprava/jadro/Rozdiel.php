@@ -179,6 +179,56 @@ final class Rozdiel
         return $v;
     }
 
+    private static function maly(string $t): string
+    {
+        return mb_strtolower(mb_substr($t, 0, 1)) . mb_substr($t, 1);
+    }
+
+    /** Fáza 2e až 2g: vety v katalógu a pri novinkách, časti stránok (stranky.json), texty pre Google, spôsoby platby. */
+    private static function faza3Vety(array $A, array $B): array
+    {
+        $v = []; $BK = Zmena::sKonstantami($B);
+        $ka = $A['texty']['katalog_lede'] ?? []; $kb = $B['texty']['katalog_lede'] ?? [];
+        foreach (is_array($kb) ? $kb : [] as $p => $x) if (array_key_exists($p, is_array($ka) ? $ka : []) && $ka[$p] !== $x)
+            $v[] = 'Veta v katalógu – ' . Kontrola::nazovStranky($p, $BK) . ': ' . ($x === '' ? 'bez vety' : '„' . self::kratko($x, 60) . '“');
+        foreach (Obsah::NOVINKY_LEDE as $k => $n) {
+            if (!array_key_exists($k, $A['texty']) || !array_key_exists($k, $B['texty']) || $A['texty'][$k] === $B['texty'][$k]) continue;
+            $v[] = "$n: " . ($B['texty'][$k] === null ? 'zložená z názvov noviniek („' . self::kratko(Vykreslenie::novinky_lede($BK, $k === 'uvod_novinky_lede'), 60) . '“)' : ($B['texty'][$k] === '' ? 'bez vety' : '„' . self::kratko($B['texty'][$k], 60) . '“'));
+        }
+        // texty pre Google
+        $ga = $A['texty']['stranky'] ?? []; $gb = $B['texty']['stranky'] ?? [];
+        $google = [];
+        foreach (is_array($gb) ? $gb : [] as $p => $x) if (!Pomocne::rovnake($x, $ga[$p] ?? null)) $google[] = Kontrola::nazovStranky($p, $BK);
+        foreach (Obsah::POPIS_GOOGLE as $p => [$m, $k]) if (($A[$m][$k] ?? null) !== ($B[$m][$k] ?? null) && !in_array(Kontrola::nazovStranky($p, $BK), $google, true)) $google[] = Kontrola::nazovStranky($p, $BK);
+        if ($google) $v[] = 'Texty pre Google: ' . implode(', ', array_unique($google));
+        // spôsoby platby (Kontakt)
+        $pa = $A['firma']['platby'] ?? null; $pb = $B['firma']['platby'] ?? null;
+        if (is_array($pa) && is_array($pb) && !Pomocne::rovnake($pa, $pb))
+            $v[] = 'Spôsoby platby na Kontakte: ' . ($pb ? implode(', ', array_map(fn($x) => $x['nazov'] . ($x['pozn'] !== '' ? ' (' . $x['pozn'] . ')' : ''), $pb)) : 'žiadne');
+        // časti stránok (staršie letáky, reklama, leták Schiedel)
+        foreach (Vykreslenie::CASTI as $o => $str) foreach ($str as $p => $n) {
+            $ca = Vykreslenie::cast($A, $p, $o); $cb = Vykreslenie::cast($B, $p, $o);
+            if (!$ca || !$cb || Pomocne::rovnake($ca, $cb)) continue;
+            if (($ca['akcie_letaky'] ?? true) !== ($cb['akcie_letaky'] ?? true)) $v[] = "$n: letáky zo stránky Akcie sa tu " . (($cb['akcie_letaky'] ?? true) ? 'ukážu' : 'neukážu');
+            if ($o === 'kat-obr-571') {
+                $fa = $ca['bloky'][0]['fotky'][0] ?? null; $fb = $cb['bloky'][0]['fotky'][0] ?? null;
+                $v[] = "$n: " . (!$fb ? 'obrázok odstránený' : (!$fa ? 'nový obrázok' : ($fa['src'] !== $fb['src'] ? 'iný obrázok' : 'popis obrázka')));
+                continue;
+            }
+            if (Pomocne::rovnake($ca['bloky'], $cb['bloky'])) continue;
+            $ia = array_column($ca['bloky'], 'id'); $ib = array_column($cb['bloky'], 'id');
+            $sa = []; foreach ($ca['bloky'] as $b) $sa[$b['id']] = $b;
+            foreach ($cb['bloky'] as $b) {
+                if (!isset(Bloky::NAZVY[$b['typ'] ?? ''])) continue;
+                if (!isset($sa[$b['id']])) $v[] = "$n: pribudlo " . self::maly(Bloky::suhrn($b));
+                elseif (!Pomocne::rovnake($sa[$b['id']], $b)) $v[] = "$n: zmenené " . self::maly(Bloky::suhrn($b));
+            }
+            foreach ($ca['bloky'] as $b) if (!in_array($b['id'], $ib, true) && isset(Bloky::NAZVY[$b['typ'] ?? ''])) $v[] = "$n: odstránené " . self::maly(Bloky::suhrn($b));
+            if (array_values(array_intersect($ia, $ib)) !== array_values(array_intersect($ib, $ia))) $v[] = "$n: iné poradie";
+        }
+        return $v;
+    }
+
     /** Vety o zmene z údajov $A (teraz na webe) na $B (koncept). */
     public static function vety(array $A, array $B): array
     {
@@ -191,8 +241,9 @@ final class Rozdiel
         $vb = array_map([Vykreslenie::class, 'vynimka_text'], $B['firma']['vynimky'] ?? []);
         foreach (array_diff($vb, $va) as $x) $v[] = 'Nový oznam pri hodinách: ' . $x;
         foreach (array_diff($va, $vb) as $x) $v[] = 'Odstránený oznam: ' . $x;
-        foreach (['mobil' => 'Mobil', 'pevna' => 'Pevná linka', 'email' => 'E-mail'] as $k => $n)
-            if ($A['firma'][$k] !== $B['firma'][$k]) $v[] = "$n: {$A['firma'][$k]} → {$B['firma'][$k]} (na všetkých stránkach)";
+        foreach (['mobil' => 'Mobil', 'pevna' => 'Pevná linka', 'email' => 'E-mail'] + Obsah::FIRMA as $k => $n)
+            if (($A['firma'][$k] ?? null) !== ($B['firma'][$k] ?? null) && isset($B['firma'][$k]))
+                $v[] = $k === 'mapa' ? 'Odkaz na mapu (Navigovať do predajne): nový' : "$n: " . ($A['firma'][$k] ?? '') . " → {$B['firma'][$k]} (na všetkých stránkach)";
         array_push($v, ...self::obrazkyVety($A, $B));
         // akcie
         $aa = self::podlaId($A['akcie']['akcie']); $ab = self::podlaId($B['akcie']['akcie']);
@@ -266,7 +317,7 @@ final class Rozdiel
         // texty
         foreach (Obsah::TEXTY as $k => [$n]) if (($A['texty'][$k] ?? null) !== ($B['texty'][$k] ?? null))
             $v[] = is_string($B['texty'][$k]) ? "$n: „" . self::kratko($A['texty'][$k], 40) . '“ → „' . self::kratko($B['texty'][$k], 60) . '“' : "$n (zmenený text)";
-        array_push($v, ...self::zlavyVety($A, $B), ...self::casteVety($A, $B), ...self::dopravaVety($A, $B));
+        array_push($v, ...self::zlavyVety($A, $B), ...self::casteVety($A, $B), ...self::dopravaVety($A, $B), ...self::faza3Vety($A, $B));
         if (count($v) > 30) $v = array_merge(array_slice($v, 0, 29), ['… a ďalšie zmeny (' . (count($v) - 29) . ')']);
         return $v;
     }

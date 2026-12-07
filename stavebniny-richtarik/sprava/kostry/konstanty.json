@@ -15,6 +15,7 @@
   "karta": [
    "ulica",
    "psc",
+   "mesto",
    "pevna",
    "mobil",
    "email"
@@ -22,6 +23,7 @@
   "tabula": [
    "ulica",
    "psc",
+   "mesto",
    "pevna",
    "mobil",
    "email",
@@ -31,6 +33,7 @@
    "majitel",
    "ulica",
    "psc",
+   "mesto",
    "pevna",
    "mobil",
    "email"
@@ -61,11 +64,18 @@
     "12:00"
    ]
   ],
-  "majitel": "Ing. Mário Richtárik - Stavebniny",
+  "majitel": [
+   "Ing. Mário Richtárik",
+   "Stavebniny"
+  ],
+  "mesto": "Nitra",
   "mobil": "0905622223",
   "pevna": "0376511777",
   "psc": "949 05",
-  "ulica": "Novozámocká 62/68",
+  "ulica": [
+   "Novozámocká",
+   "62/68"
+  ],
   "zlava": [
    "5 % pri platbe v hotovosti",
    "3,3 % pri platbe platobnou kartou"

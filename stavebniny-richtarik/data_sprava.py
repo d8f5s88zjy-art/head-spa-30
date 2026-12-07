@@ -12,7 +12,7 @@ Texty v dátach sú bez typografie (nezlomiteľné medzery, pomlčky); doplní i
 """
 import json, os, re
 
-SUBORY = ('firma', 'cennik', 'akcie', 'caste', 'novinky', 'galeria', 'texty', 'verzia')
+SUBORY = ('firma', 'cennik', 'akcie', 'caste', 'novinky', 'galeria', 'texty', 'stranky', 'verzia')   # Nastavenie::DATA
 ID = re.compile(r'^[a-z0-9-]{1,60}$')
 
 
@@ -66,9 +66,10 @@ DLZKY = {'nadpis': 150, 'odsek': 2000, 'polozka': 300, 'cena': 60, 'parameter': 
 CESTA_SUBORU = re.compile(r'(img|pdf)/[a-z0-9/_-]+\.(webp|avif|pdf)')
 
 
-def over_bloky(nid, bloky):
-    """Bloky jednej novinky: typy, polia, dĺžky, cesty k súborom, jedinečné id (6 šestnástkových znakov)."""
-    def chyba(t): raise ChybaDat(f'data/novinky.json: novinka {nid}, bloky: {t}')
+def over_bloky(nid, bloky, kde=None):
+    """Bloky jednej novinky (alebo časti stránky v data/stranky.json, kde): typy, polia, dĺžky, cesty k súborom, jedinečné
+    id (6 šestnástkových znakov)."""
+    def chyba(t): raise ChybaDat(f'{kde or "data/novinky.json: novinka " + str(nid)}, bloky: {t}')
     def text(x, druh, prazdny=True):
         if not isinstance(x, str) or len(x) > DLZKY[druh] or (not prazdny and not x): chyba(f'text „{str(x)[:40]}“ ({druh})')
         if x.count('**') % 2: chyba(f'nespárované ** v „{x[:40]}“')
@@ -86,6 +87,7 @@ def over_bloky(nid, bloky):
             text(f.get('popis') or '', 'polozka')
         else:
             if f.get('lupa') not in ('a', 'cap', 'span'): chyba(f'fotka {f.get("src")}: lupa')
+            if 'uvodzovky' in f and f['uvodzovky'] is not True: chyba(f'fotka {f.get("src")}: uvodzovky')
             text(f.get('alt', ''), 'polozka')
             for k in ('cap', 'popis'):
                 if k in f: text(f[k], 'polozka')
@@ -197,12 +199,59 @@ def over_faza2(D):
             raise ChybaDat(f'data/caste.json: otázka {o["id"]}, väzba')
 
 
+CESTA_STRANKY = re.compile(r'[a-z0-9][a-z0-9/-]*\.html')
+OBLASTI_CASTI = {'letak-stare': ('letak.html',), 'letak-reklama': ('letak.html',), 'kat-obr-571': ('katalog/kominove-systemy.html', 'katalog/kominove-systemy/schiedel.html')}
+
+
+def over_faza3(D):
+    """Fáza 2e až 2g (príprava verzie 4): vety v katalógu a pri novinkách (texty.katalog_lede, uvod_novinky_lede,
+    novinky_lede), texty pre Google stránok (texty.stranky), spôsoby platby (firma.platby) a časti stránok v data/stranky.json
+    (staršie letáky a reklama na Akciovom letáku, leták Schiedel; bloky ako v novinke)."""
+    T = D['texty']
+    kl = T.get('katalog_lede')
+    if kl is not None:
+        if not isinstance(kl, dict) or any(not re.fullmatch(r'katalog/[a-z0-9-]+\.html', p) or not isinstance(x, str) or len(x) > 250 for p, x in kl.items()):
+            raise ChybaDat('data/texty.json: katalog_lede')
+    for k in ('uvod_novinky_lede', 'novinky_lede'):
+        if k in T and T[k] is not None and (not isinstance(T[k], str) or len(T[k]) > 250): raise ChybaDat(f'data/texty.json: {k}')
+    st = T.get('stranky')
+    if st is not None:
+        if not isinstance(st, (dict, list)) or (isinstance(st, list) and st): raise ChybaDat('data/texty.json: stranky')
+        for p, s in (st.items() if isinstance(st, dict) else []):
+            if not CESTA_STRANKY.fullmatch(p) or '..' in p or not isinstance(s, dict) or not isinstance(s.get('titulok'), str) or not s['titulok'] or len(s['titulok']) > 70 \
+               or ('popis' in s and (not isinstance(s['popis'], str) or not 50 <= len(s['popis']) <= 300)) or s.get('pripona', False) not in (False,) or any(k not in ('titulok', 'popis', 'pripona') for k in s):
+                raise ChybaDat(f'data/texty.json: stranky {p}')
+    pl = D['firma'].get('platby')
+    if pl is not None:
+        if not isinstance(pl, list) or len(pl) > 8: raise ChybaDat('data/firma.json: platby')
+        for x in pl:
+            if not isinstance(x, dict) or not isinstance(x.get('nazov'), str) or not x['nazov'] or not isinstance(x.get('pozn'), str) or len(x['nazov']) > 60 or len(x['pozn']) > 60 or set(x) != {'nazov', 'pozn'}:
+                raise ChybaDat('data/firma.json: platby, položka')
+    S = D.get('stranky', {})
+    if not isinstance(S, (dict, list)) or (isinstance(S, list) and S): raise ChybaDat('data/stranky.json: nie je objekt')
+    for p, casti in (S.items() if isinstance(S, dict) else []):
+        if not isinstance(casti, dict): raise ChybaDat(f'data/stranky.json: {p}')
+        for o, c in casti.items():
+            kde = f'data/stranky.json: {p} {o}'
+            if p not in OBLASTI_CASTI.get(o, ()) or not isinstance(c, dict) or not isinstance(c.get('verzia', 0), int): raise ChybaDat(kde)
+            over_bloky(None, c.get('bloky'), kde)
+            if 'akcie_letaky' in c and (o != 'letak-stare' or not isinstance(c['akcie_letaky'], bool)): raise ChybaDat(f'{kde}: akcie_letaky')
+            if o == 'kat-obr-571':
+                if c.get('tvar') not in ('znacka', 'logos') or any(b.get('typ') != 'fotky' for b in c['bloky']) or sum(len(b.get('fotky') or []) for b in c['bloky']) > 1: raise ChybaDat(f'{kde}: leták')
+                l = c.get('logo')
+                if l is not None and (not isinstance(l, dict) or not CESTA_SUBORU.fullmatch(str(l.get('src'))) or not isinstance(l.get('w'), int) or not isinstance(l.get('h'), int) or not isinstance(l.get('alt'), str)):
+                    raise ChybaDat(f'{kde}: logo')
+
+
 def over(D):
     """Základná kontrola tvaru dát (podrobné kontroly robí správa pred zverejnením)."""
     over_texty(D)
     f = D['firma']
     for k in ('majitel', 'ulica', 'mesto', 'mobil', 'mobil_tel', 'pevna', 'pevna_tel', 'email', 'ico', 'dic', 'mapa', 'kontakt_popis'):
         if not isinstance(f.get(k), str) or not f[k]: raise ChybaDat(f'data/firma.json: chýba {k}')
+    # údaje firmy sa nahrádzajú aj v HTML mimo oblastí (Kontakt::pary): odkaz na mapu len bez úvodzoviek a zátvoriek < >
+    if not re.fullmatch(r'https://[a-z0-9.-]+\.[a-z]{2,}(/[A-Za-z0-9._~:/?#@!$&()*+,;=%-]*)?', f['mapa']): raise ChybaDat('data/firma.json: mapa')
+    if not re.fullmatch(r'[0-9]{3} [0-9]{2} \S.*', f['mesto']) or not re.fullmatch(r'[0-9]{6,8}', f['ico']) or not re.fullmatch(r'(SK)?[0-9]{10}', f['dic']): raise ChybaDat('data/firma.json: PSČ a mesto, IČO alebo DIČ')
     if not f.get('hodiny'): raise ChybaDat('data/firma.json: chýbajú otváracie hodiny')
     for s in f['hodiny']:
         d = s.get('dni') or []
@@ -232,12 +281,13 @@ def over(D):
         if n.get('stranka') != f'novinky/{n["id"]}.html' or not n.get('seo') or not n.get('karta'): raise ChybaDat(f'data/novinky.json: novinka {n["id"]}')
     over_schema2(D)
     over_faza2(D)
+    over_faza3(D)
     for kat, zoz in D['novinky'].get('kategorie', {}).items():
         if not re.fullmatch(r'katalog/[a-z0-9-]+\.html', kat) or any(i not in ids for i in zoz): raise ChybaDat(f'data/novinky.json: kategória {kat}')
     for a in D['galeria'].get('albumy', []):
         if a.get('id') not in ('predajna', 'letaky', 'grafika'): raise ChybaDat(f'data/galeria.json: album {a.get("id")}')
         for f in a.get('fotky', []):   # údaje v obrázku (Máriove grafiky): len známe kľúče (vykreslenie.udaje_platia)
-            if any(k not in ('hodiny', 'mobil', 'pevna', 'email', 'ulica', 'psc', 'majitel', 'zlava') for k in f.get('plati_pri') or []):
+            if any(k not in ('hodiny', 'mobil', 'pevna', 'email', 'ulica', 'psc', 'mesto', 'majitel', 'zlava') for k in f.get('plati_pri') or []):
                 raise ChybaDat(f'data/galeria.json: fotka {f.get("id")}, plati_pri {f.get("plati_pri")}')
     cesta = re.compile(r'(img|pdf)/[a-z0-9/_-]+\.(webp|avif|pdf)')
     for meno in ('novinky', 'galeria', 'akcie'):
