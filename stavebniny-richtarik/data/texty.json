@@ -17,6 +17,64 @@
       "Oboje dohodneme na {telefon}, spolu s cenovou ponukou na materiál, ktorá je zadarmo."
     ]
   ],
+  "doprava_akcie": {
+    "cennik": [
+      {
+        "akcia": "pezinska-tehla-termobrik",
+        "nazov": "Pezinská tehla TermoBRIK",
+        "odkaz": "akcie/pezinska-tehla-termobrik.html",
+        "text": "doprava zdarma až na stavbu, vykládka za poplatok."
+      },
+      {
+        "akcia": "krytina-blachotrapez",
+        "nazov": "Krytina Blachotrapez",
+        "odkaz": "akcie/krytina-blachotrapez.html",
+        "text": "doprava nad 50 m² 17 € s DPH po celom Slovensku, do 50 m² + ochranná fólia 0,55 €/m², podlimitná objednávka do 30 m² + 1,20 €/m², vykládka tovaru 40 € s DPH."
+      },
+      {
+        "nazov": "Strešné krytiny",
+        "odkaz": "katalog/stresne-kritiny.html",
+        "text": "výpočet krytiny zdarma, doprava zdarma."
+      },
+      {
+        "nazov": "Pieskový biely",
+        "odkaz": null,
+        "text": "pri celom kamióne doprava zdarma až na stavbu."
+      },
+      {
+        "nazov": "Plastové výrobky",
+        "odkaz": "novinky/vyrobky-z-plastu.html",
+        "text": "k cene sa pripočíta doprava od výrobcu."
+      }
+    ],
+    "dalsie": [
+      {
+        "akcia": "porfix",
+        "nazov": "Porfix",
+        "odkaz": "akcie/porfix.html",
+        "text": "pri celom kamióne doprava až domov zdarma."
+      },
+      {
+        "akcia": "ytong",
+        "nazov": "Ytong",
+        "odkaz": "akcie/ytong.html",
+        "text": "pri celom kamióne doprava zdarma až na stavbu."
+      },
+      {
+        "akcia": "sadrokartonovy-zateplovaci-system",
+        "nazov": "Zatepľovací a sadrokartónový systém",
+        "odkaz": "akcie/sadrokartonovy-zateplovaci-system.html",
+        "text": "polystyrén dovezieme priamo domov zdarma."
+      },
+      {
+        "akcia": "garaze-zahradne-domceky",
+        "nazov": "Garáže a záhradné domčeky",
+        "odkaz": "novinky/garaze-zahradne-domceky.html",
+        "text": "doprava aj montáž po celom Slovensku zdarma."
+      }
+    ],
+    "dalsie_uvod": "Pri ďalších akciách zo stránky [Akcie] (bez dátumu, platnosť potvrdí predajňa):"
+  },
   "onas": [
     "Stavebniny Richtárik založil Zoltán Richtárik v roku 1997, aby rozšíril služby, ktoré dovtedy v stavebníctve ponúkal. Sme rodinná firma: predávame a sprostredkúvame stavebný materiál a majiteľ aj personál majú dlhoročné skúsenosti v stavebníctve.",
     "Zaškolený personál vám poradí s výberom z celého sortimentu materiálov a výrobkov a priebežne sa školí, pretože trh so stavebným materiálom sa stále mení.",

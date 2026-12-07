@@ -155,6 +155,7 @@
   "doprava-polozky",
   "doprava-cennik-odkaz",
   "doprava-cennik-veta",
+  "doprava-akcie",
   "hodiny-pata",
   "pata-grafika"
  ],
@@ -169,6 +170,7 @@
   "hodiny-uvod-info",
   "uvod-lede",
   "uvod-karta-mini",
+  "karta-zlavy",
   "uvod-cennik-veta",
   "uvod-akcie",
   "uvod-karta",
@@ -503,6 +505,7 @@
  ],
  "o-nas.html": [
   "onas-text",
+  "karta-zlavy",
   "hodiny-pata",
   "pata-grafika"
  ],

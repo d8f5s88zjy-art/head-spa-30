@@ -561,6 +561,74 @@ final class Obsah
         return [$D, null];
     }
 
+    // ---------- doprava pri akciách (texty.doprava_akcie, oblasť doprava-akcie na stránke Doprava) ----------
+    const DOPRAVA_ZOZNAMY = ['c' => 'cennik', 'd' => 'dalsie'];
+    const DOPRAVA_RIADKOV = 20;
+
+    /** Možnosti odkazu riadka: hodnota v zozname => [odkaz, akcia, popis pre majiteľa]. */
+    public static function dopravaOdkazy(array $D): array
+    {
+        $K = Nastavenie::konstanty();
+        $m = ['' => [null, null, 'Bez odkazu']];
+        foreach ($D['akcie']['akcie'] as $a) {
+            $ciel = $a['stranka'] ?: ($a['odkaz']['stranka'] ?? null);
+            if ($ciel) $m['akcia:' . $a['id']] = [$ciel, $a['id'], 'Akcia: ' . $a['nazov'] . ($a['stranka'] ? '' : ' (len karta)') . ($a['viditelna'] ? '' : ' – skrytá')];
+        }
+        foreach ($D['novinky']['novinky'] as $n) $m['novinka:' . $n['id']] = [$n['stranka'], null, 'Novinka: ' . $n['nazov'] . ($n['viditelna'] ? '' : ' – skrytá')];
+        foreach ($K['nazvy'] as $p => $nz) $m['katalog:' . $p] = [$p, null, 'Katalóg: ' . $nz];
+        return $m;
+    }
+
+    /** Hodnota v zozname odkazov pre uložený riadok (alebo 'ponechat', keď odkaz nie je medzi možnosťami). */
+    public static function dopravaVyber(array $D, array $x): string
+    {
+        foreach (self::dopravaOdkazy($D) as $k => [$o, $a]) if ($o === ($x['odkaz'] ?? null) && $a === ($x['akcia'] ?? null)) return $k;
+        return 'ponechat';
+    }
+
+    /** Doprava pri akciách z formulára. Riadky v poradí poradie_c[] / poradie_d[] (kľúče r<i> uložené, n<k> nové), odkaz len
+     *  z možností (dopravaOdkazy), nezmenený riadok ostane do bajtu. Vráti [$D, chyba]. */
+    public static function dopravaAkcie(array $D, array $post): array
+    {
+        $st = $D['texty']['doprava_akcie'] ?? null;
+        if (!is_array($st)) return [$D, 'Doprava pri akciách sa zatiaľ nedá upravovať (príprava starých stránok ešte neprebehla).'];
+        $mozn = self::dopravaOdkazy($D);
+        $nove = $st;
+        foreach (self::DOPRAVA_ZOZNAMY as $z => $kl) {
+            $stare = array_values($st[$kl] ?? []);
+            $riadky = is_array($post[$z] ?? null) ? $post[$z] : [];
+            $von = []; $videne = [];
+            foreach ((array)($post['poradie_' . $z] ?? []) as $k) {
+                if (!is_string($k) || !preg_match('/^[rn]\d{1,3}$/', $k) || isset($videne[$k])) continue;
+                $videne[$k] = 1;
+                $r = is_array($riadky[$k] ?? null) ? $riadky[$k] : [];
+                $s = $k[0] === 'r' ? ($stare[(int)substr($k, 1)] ?? null) : null;
+                if ($k[0] === 'r' && $s === null) continue;
+                if (!empty($r['zmazat'])) continue;
+                $nazovV = Kontrola::text($r['nazov'] ?? '', 500); $textV = Kontrola::text($r['text'] ?? '', 1000);
+                if ($s === null && $nazovV === '' && $textV === '') continue;   // prázdny nový riadok
+                [$nazov, $e] = Bloky::pole($nazovV, $s['nazov'] ?? null, 'Tovar', 2, 60);
+                if ($e) return [$D, $e];
+                [$text, $e] = Bloky::pole($textV, $s['text'] ?? null, "Podmienky dopravy pri „{$nazov}“", 5, 300);
+                if ($e) return [$D, $e];
+                $o = (string)($r['odkaz'] ?? '');
+                if ($o === 'ponechat' && $s !== null) { $odkaz = $s['odkaz'] ?? null; $akcia = $s['akcia'] ?? null; }
+                elseif (isset($mozn[$o])) [$odkaz, $akcia] = $mozn[$o];
+                else return [$D, "Vyberte, kam vedie odkaz pri „{$nazov}“."];
+                $x = ['nazov' => $nazov, 'odkaz' => $odkaz, 'text' => $text] + ($akcia !== null ? ['akcia' => $akcia] : []);
+                $von[] = $s !== null && Pomocne::rovnake($x, $s) ? $s : $x;
+            }
+            if (count($von) > self::DOPRAVA_RIADKOV) return [$D, 'Zoznam môže mať najviac ' . self::DOPRAVA_RIADKOV . ' riadkov.'];
+            $nove[$kl] = $von;
+        }
+        [$uvod, $e] = Bloky::pole($post['dalsie_uvod'] ?? '', $st['dalsie_uvod'] ?? null, 'Veta nad ďalšími akciami', 10, 200);
+        if ($e) return [$D, $e];
+        $nove['dalsie_uvod'] = $uvod;
+        if (Pomocne::rovnake($nove, $st)) return [$D, 'Doprava pri akciách je rovnaká ako na webe, nie je čo zmeniť.'];
+        $D['texty']['doprava_akcie'] = $nove;
+        return [$D, null];
+    }
+
     // ---------- kontakt ----------
     /** Telefón do tvaru webu: mobil 0905 622 223, pevná linka 037 651 17 77; vráti [zobrazenie, tel] alebo null. */
     public static function telefon(string $v, bool $mobil): ?array

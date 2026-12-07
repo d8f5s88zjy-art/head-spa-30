@@ -1324,12 +1324,42 @@ cene na karte alebo odpovedi chatu, s tlačidlom „Nahradiť starú cenu aj tam
 `Obsah::stareCeny`, `nahradCenyNovinky`). Texty pre Google pôvodných noviniek sú ručné (`seo.rucne`) a správa ich
 sama nemení; zložené sa skladajú znova pri zmene názvu alebo popisu, jednoslovný názov („Stone“) si nechá nadpis.
 
+**Fáza 2: časté otázky, zľavy, doprava pri akciách, akcie** (príprava verzie 3; `Caste.php`, `Sulad.php`,
+`Migracia.php` kroky `zlavy-fakty` a `doprava-akcie`). Web, ktorý pripravila staršia správa (verzia 1), po aktualizácii
+spustí kroky znova: hotové stránky a údaje kroky preskočia, pripravia sa len nové (každý krok zvýši
+`Migracia::VERZIA`, jeho oblasť je v `NOVE_OBLASTI` a jeho údaje v `doplnStare`). Krok `zlavy-fakty` rozoberie zoznam
+zliav v páse Zákaznícka karta na úvode a v O nás (`ul.f-zlavy` → oblasť `karta-zlavy`, šablóna `karta-zlavy.html`) do
+`cennik.zlavy` (`hotovost`, `karta`, `firmy_nadpis`, `firmy`); percentá vo vete o zľavách (`cennik.zlava`: `{hotovost}`,
+`{karta}`) a v odpovediach častých otázok `zlava-karta`, `platba-karta`, `zlava-cennik` (`{zlava_hotovost}`,
+`{zlava_karta}`) sa zmenia na premenné len tam, kde dosadenie dá do znaku ten istý text. Premenná znamená číslo aj
+s „ %“ („5 %“). Ručný úvod `index.html` dostane značky od `nastroje/migracia_repo.php` (ostatné stránky vyrába
+`build.py`). Krok `doprava-akcie` rozoberie dva zoznamy na stránke Doprava za vetou o cenníku do `texty.doprava_akcie`
+(`cennik`, `dalsie_uvod` s odkazom `[Akcie]`, `dalsie`; riadok `nazov`, `odkaz`, `text`, `akcia`); riadok skrytej akcie
+alebo novinky sa nevykreslí (`Vykreslenie::doprava_polozka_na_webe`) – to je jediná viditeľná zmena prípravy, len keď
+je akcia skrytá, a História ju pomenuje. Vrátenie prípravy verzie 3 vráti len stránky a údaje fázy 2 (schéma ostane
+ako pred ňou). Editory: dlaždica **Časté otázky** (`?s=caste`, `?s=otazka`; témy s premenovaním a poradím, ↑ ↓,
+premenné ako slová v hranatých zátvorkách „[otváracie hodiny]“, „[telefón]“, „[zľava v hotovosti]“ s tlačidlami
+`data-vloz`, väzba odpovede na ceny akcie s náhradnou vetou – po úprave odpovede sa ceny väzby vezmú z akcie znova),
+**Cenník a letáky → Zľavy so zákazníckou kartou** (`Ulohy::zlavy`, popis novej akcie pre Google z percent
+`Seo::akciaDoplnok`), **Texty stránok → Doprava pri akciách** (`?s=doprava`, `Obsah::dopravaAkcie`; odkaz len zo
+zoznamu akcií, noviniek a katalógu). Akcie: kartu bez vlastnej stránky možno skryť, zmeniť jej cieľ (katalóg alebo
+novinka) a text odkazu a pridať novú („Len karta“); „Platí do“ je na webe („Akcia platí do …“ pri akcii a na karte);
+ceny v tabuľke akcie ako v cenníku novinky (`Bloky::cena`: „od“, rozpätie, %, dovetok v zátvorke, „na dopyt“); + Ďalšia
+tabuľka a Odstrániť celú tabuľku; prepínače `zlava_veta` (veta o zľavách, napr. vypnúť pri Fakro so Zľavou 20 %)
+a `cennik_odkaz` (odkaz na cenník akcií; predvolene áno, do údajov sa uloží len zmena); vlastný text odkazu na PDF.
+Náhľad (`Sulad`): stará suma z akcie v Doprave pri akciách a v Častých otázkach (riadok s väzbou na akciu alebo
+s jej názvom) a staré percento zľavy vo vete, odpovediach, popisoch akcií pre Google a v obsahu noviniek, s tlačidlom
+„Nahradiť … aj tam“ (`nahradit-suvis`). Fáza 2 nepridáva súbor údajov (opravný balík bez semena nič nezamkne).
+Ostáva (P3): oblasť `faq-pata` (veta „Nenašli ste odpoveď?…“ pod otázkami) a ďalšie časti plánu (G8 až G18).
+
 **Testy správy** (všetky na kópii v `/dev/shm`, nikdy na hostingu ani na repozitári – bez argumentov sa nespustia;
 jednotkové aj e2e testy musia prejsť na kópii balíka s koncami riadkov LF aj na kópii prevedenej na CRLF nástrojom
 `python3 -I sprava/testy/crlf.py <kópia balíka>`, ktorý urobí to isté čo FTP v textovom režime):
-`php sprava/testy/jednotky.php <kópia balíka> <vstupy>` (483 testov; časť „Migrácia na schému 2“ si stav živého webu
-pred prípravou vyrobí nástrojom `php sprava/testy/odmigruj.php <kópia>` a skúša aj skutočný súbor zo živého webu
-`sprava/testy/zivy/vyrobky-z-plastu.html` s CRLF; časť „Úpravy obsahu novinky v blokoch“ skúša zmenu ceny s náhľadom
+`php sprava/testy/jednotky.php <kópia balíka> <vstupy>` (560 testov; časť „Migrácia na schému 2“ si stav živého webu
+pred prípravou vyrobí nástrojom `php sprava/testy/odmigruj.php <kópia>` (`--faza1`: web pripravený staršou správou,
+verzia 1) a skúša aj skutočné súbory zo živého webu `sprava/testy/zivy/vyrobky-z-plastu.html` a `zivy/index.html`
+s CRLF; časť „Fáza 2“ skúša prípravu zliav a dopravy (aj na webe verzie 1, pokazené stránky, skrytú akciu, vrátenie
+a staršiu zálohu, stránku nahratú znova zo staršieho balíka), časté otázky, zľavy, dopravu pri akciách, súlad textov, kartu bez stránky a nové tvary cien; časť „Úpravy obsahu novinky v blokoch“ skúša zmenu ceny s náhľadom
 len stránky novinky, kartu „od …“, riadky, zlé a podsunuté vstupy, súbeh, všetky druhy blokov, kartu, text na úvode, texty
 pre Google, starú cenu v textoch, odpovede chatu a počet polí formulára; ďalej vstupy, šablóny, konce riadkov CRLF, kontrola
 servera na IIS, nahradenie stránky, ochrana priečinka údajov, fotky, PDF, zámky, zálohy,
@@ -1342,10 +1372,13 @@ všetkých PDF firmy a na vyrobených prípadoch – náhodné „/JS“ v obrá
 koncom stlačených dát), mená cez `#xx`, dodatok s `/OpenAction`, príloha z Distilleru, slovník schovaný v niečom, čo sa
 ako prúd len tvári, súbor so státisícmi falošných začiatkov prúdu –, otočenie fotky bez rozšírenia exif, priehľadné
 pozadie, veta pre HEIC, požiadavka nad limit servera, záloha TAR bez rozšírenia zip),
-`bash sprava/testy/e2e.sh <snímky>` (Playwright 390 × 844 aj 1440 × 900, 433 kontrol na šírku, na kópii v stave
+`bash sprava/testy/e2e.sh <snímky>` (Playwright 390 × 844 aj 1440 × 900, 544 kontrol na šírku, na kópii v stave
 živého webu pred aktualizáciou správy – `odmigruj.php`: oznam o príprave starých noviniek, cena v pôvodnej novinke cez
 Ceny na tejto stránke so zmenou ceny, novým a posunutým riadkom, náhľadom a „Nahradiť starú cenu aj tam“, karta
-„od …“, cenník v novinke pridanej v správe; celý postup majiteľa
+„od …“, cenník v novinke pridanej v správe; fáza 2: časté otázky s tlačidlom „[telefón]“, poradím a novou témou,
+zľava 6 % s „Nahradiť staré percento aj tam“, vypnutá veta o zľavách pri Fakro, cena akcie s náhradou v Doprave, ďalšia
+tabuľka, text PDF, „Platí do“, nový riadok v Doprave pri akciách, skrytá akcia aj karta bez stránky a nová „Len karta“;
+celý postup majiteľa
 vrátane kontroly čerstvo nahratého webu, prvej malej zmeny s jednou stránkou v náhľade, náhľadu Úvodu bez zablokovaného
 skriptu, odkazu na web s číslom revízie, novinky, sviatku, fotky v galérii, textu, telefónu, e-mailu a pevnej linky a ich vrátenia, obrázka pridaného do
 albumu grafiky a skrytia všetkých letákov, Vrátiť pri rozpracovanej zmene, dvoch zariadení naraz (druhé okno prehliadača), troch stránok

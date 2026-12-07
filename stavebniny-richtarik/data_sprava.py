@@ -35,7 +35,7 @@ def nacitaj(koren):
 
 
 ZNACKY = re.compile(r'[<>{}\\]')                      # tie isté znaky odmieta správa (Kontrola::chybaTextu)
-PREMENNE = re.compile(r'\{(hodiny_veta|Hodiny_veta|cennik_datum|datum|telefon)\}')   # premenné v textoch, ktoré dopĺňa vykreslenie
+PREMENNE = re.compile(r'\{(hodiny_veta|Hodiny_veta|cennik_datum|datum|telefon|hotovost|karta|zlava_hotovost|zlava_karta)\}')   # premenné v textoch, ktoré dopĺňa vykreslenie
 DATUM = re.compile(r'\d{1,2}\. \d{1,2}\. \d{4}')                 # Kontrola::datum (napr. 28. 1. 2026)
 
 
@@ -154,6 +154,49 @@ def over_schema2(D):
             raise ChybaDat(f'data/novinky.json: novinka {n["id"]}, asistent')
 
 
+def over_faza2(D):
+    """Fáza 2: zľavy so zákazníckou kartou (cennik.zlavy a premenné percent vo vete a v častých otázkach), doprava pri
+    akciách (texty.doprava_akcie), prepínače akcie (zlava_veta, cennik_odkaz) a časté otázky (témy, id, väzba)."""
+    c = D['cennik']; z = c.get('zlavy')
+    if z is not None:
+        if not isinstance(z, dict) or any(not re.fullmatch(r'\d{1,2}(,\d{1,2})?', str(z.get(k, ''))) for k in ('hotovost', 'karta')) \
+           or any(not isinstance(z.get(k, ''), str) or len(z.get(k, '')) > 80 for k in ('firmy_nadpis', 'firmy')):
+            raise ChybaDat('data/cennik.json: zlavy')
+    premenne = re.compile(r'\{(hotovost|karta|zlava_hotovost|zlava_karta)\}')
+    if z is None and (premenne.search(c['zlava']) or any(premenne.search(o.get('odpoved', '')) for o in D['caste'].get('otazky', []))):
+        raise ChybaDat('data/cennik.json: premenné zliav bez cennik.zlavy')
+    if re.search(r'\{(zlava_hotovost|zlava_karta)\}', c['zlava']) or any(re.search(r'\{(hotovost|karta)\}', o.get('odpoved', '')) for o in D['caste'].get('otazky', [])):
+        raise ChybaDat('data/caste.json: premenná zľavy na nesprávnom mieste')
+    da = D['texty'].get('doprava_akcie')
+    if da is not None:
+        if not isinstance(da, dict) or not isinstance(da.get('dalsie_uvod'), str): raise ChybaDat('data/texty.json: doprava_akcie')
+        for k in ('cennik', 'dalsie'):
+            zoz = da.get(k)
+            if not isinstance(zoz, list) or len(zoz) > 40: raise ChybaDat(f'data/texty.json: doprava_akcie.{k}')
+            for x in zoz:
+                if not isinstance(x, dict) or not isinstance(x.get('nazov'), str) or not x['nazov'] or not isinstance(x.get('text'), str) or not x['text']:
+                    raise ChybaDat(f'data/texty.json: doprava_akcie.{k}: položka')
+                o = x.get('odkaz')
+                if o is not None and (not isinstance(o, str) or not re.fullmatch(r'[a-z0-9][a-z0-9/-]*\.html', o) or '..' in o): raise ChybaDat(f'data/texty.json: doprava_akcie.{k}: odkaz {o}')
+                if x.get('akcia') is not None and not ID.match(str(x['akcia'])): raise ChybaDat(f'data/texty.json: doprava_akcie.{k}: akcia')
+    for a in D['akcie'].get('akcie', []):
+        for k in ('zlava_veta', 'cennik_odkaz'):
+            if k in a and not isinstance(a[k], bool): raise ChybaDat(f'data/akcie.json: akcia {a["id"]}, {k}')
+        if a.get('plati_do') is not None and not re.fullmatch(r'\d{4}-\d{2}-\d{2}', str(a['plati_do'])): raise ChybaDat(f'data/akcie.json: akcia {a["id"]}, plati_do')
+        if not a.get('stranka'):
+            o = a.get('odkaz') or {}
+            if not isinstance(o.get('text'), str) or not o['text'] or not re.fullmatch(r'(katalog|novinky)/[a-z0-9/-]+\.html', str(o.get('stranka', ''))): raise ChybaDat(f'data/akcie.json: akcia {a["id"]}, odkaz')
+    C = D['caste']; temy = [t[0] for t in C.get('temy', [])]
+    if len(set(temy)) != len(temy) or any(not ID.match(t) for t in temy): raise ChybaDat('data/caste.json: témy')
+    ids = set()
+    for o in C.get('otazky', []):
+        if not ID.match(o.get('id', '')) or o['id'] in ids or o.get('tema') not in temy: raise ChybaDat(f'data/caste.json: otázka {o.get("id")}')
+        ids.add(o['id'])
+        v = o.get('vazba')
+        if v is not None and (not isinstance(v, dict) or not isinstance(v.get('ceny'), list) or not isinstance(v.get('nahrada'), str) or not v['nahrada']):
+            raise ChybaDat(f'data/caste.json: otázka {o["id"]}, väzba')
+
+
 def over(D):
     """Základná kontrola tvaru dát (podrobné kontroly robí správa pred zverejnením)."""
     over_texty(D)
@@ -188,6 +231,7 @@ def over(D):
         ids.add(n['id'])
         if n.get('stranka') != f'novinky/{n["id"]}.html' or not n.get('seo') or not n.get('karta'): raise ChybaDat(f'data/novinky.json: novinka {n["id"]}')
     over_schema2(D)
+    over_faza2(D)
     for kat, zoz in D['novinky'].get('kategorie', {}).items():
         if not re.fullmatch(r'katalog/[a-z0-9-]+\.html', kat) or any(i not in ids for i in zoz): raise ChybaDat(f'data/novinky.json: kategória {kat}')
     for a in D['galeria'].get('albumy', []):

@@ -120,6 +120,65 @@ final class Rozdiel
         return $v;
     }
 
+    /** Zľavy so zákazníckou kartou: percentá, text pre firmy, veta o zľavách. */
+    private static function zlavyVety(array $A, array $B): array
+    {
+        $v = []; $za = Vykreslenie::zlavy($A); $zb = Vykreslenie::zlavy($B);
+        if ($za && $zb) {
+            if ($za['hotovost'] !== $zb['hotovost']) $v[] = "Zľava so zákazníckou kartou v hotovosti: {$za['hotovost']} % → {$zb['hotovost']} % (úvod, O nás, akcie, Služby, Časté otázky)";
+            if ($za['karta'] !== $zb['karta']) $v[] = "Zľava so zákazníckou kartou pri platbe kartou: {$za['karta']} % → {$zb['karta']} %";
+            if (($za['firmy_nadpis'] ?? '') !== ($zb['firmy_nadpis'] ?? '') || ($za['firmy'] ?? '') !== ($zb['firmy'] ?? '')) $v[] = 'Zľavy pre firmy: „' . self::kratko(trim(($zb['firmy_nadpis'] ?? '') . ' ' . ($zb['firmy'] ?? '')) ?: 'bez textu') . '“';
+        }
+        if ($A['cennik']['zlava'] !== $B['cennik']['zlava']) $v[] = 'Veta o zľavách: „' . self::kratko(Vykreslenie::zlava(Zmena::sKonstantami($B)), 80) . '“';
+        return $v;
+    }
+
+    /** Časté otázky: nové, odstránené a zmenené otázky, témy a poradie. */
+    private static function casteVety(array $A, array $B): array
+    {
+        $v = []; $c = 'Časté otázky';
+        $qa = self::podlaId($A['caste']['otazky']); $qb = self::podlaId($B['caste']['otazky']);
+        $ta = []; foreach ($A['caste']['temy'] as [$t, $n]) $ta[$t] = $n;
+        $tb = []; foreach ($B['caste']['temy'] as [$t, $n]) $tb[$t] = $n;
+        foreach ($qb as $id => $o) {
+            $s = $qa[$id] ?? null; $q = '„' . self::kratko($o['otazka'], 60) . '“';
+            if (!$s) { $v[] = "$c: nová otázka $q"; continue; }
+            if ($s['otazka'] !== $o['otazka']) $v[] = "$c: otázka „" . self::kratko($s['otazka'], 50) . "“ → $q";
+            if ($s['odpoved'] !== $o['odpoved']) $v[] = "$c: odpoveď na $q";
+            if (Caste::skupina($s['tema']) !== Caste::skupina($o['tema'])) $v[] = "$c: $q v téme „" . ($tb[Caste::skupina($o['tema'])] ?? $o['tema']) . '“';
+            if (($s['vazba']['nahrada'] ?? null) !== ($o['vazba']['nahrada'] ?? null)) $v[] = "$c: veta namiesto odpovede pri $q";
+        }
+        foreach ($qa as $id => $s) if (!isset($qb[$id])) $v[] = "$c: odstránená otázka „" . self::kratko($s['otazka'], 60) . '“';
+        $spol = fn(array $x, array $y) => array_values(array_filter(array_column($x, 'id'), fn($i) => isset($y[$i])));
+        if ($spol($A['caste']['otazky'], $qb) !== $spol($B['caste']['otazky'], $qa)) $v[] = "$c: iné poradie otázok";
+        foreach ($tb as $t => $n) if (isset($ta[$t]) && $ta[$t] !== $n && $n !== null) $v[] = "$c: téma „{$ta[$t]}“ → „{$n}“";
+        foreach ($tb as $t => $n) if (!isset($ta[$t]) && $n !== null) $v[] = "$c: nová téma „{$n}“";
+        $spt = fn(array $x, array $y) => array_values(array_filter(array_keys($x), fn($t) => isset($y[$t]) && $x[$t] !== null));
+        if ($spt($ta, $tb) !== $spt($tb, $ta)) $v[] = "$c: iné poradie tém";
+        return $v;
+    }
+
+    /** Doprava pri akciách (stránka Doprava). */
+    private static function dopravaVety(array $A, array $B): array
+    {
+        $da = $A['texty']['doprava_akcie'] ?? null; $db = $B['texty']['doprava_akcie'] ?? null;
+        if (!is_array($da) || !is_array($db) || Pomocne::rovnake($da, $db)) return [];
+        $v = []; $c = 'Doprava pri akciách';
+        foreach (['cennik', 'dalsie'] as $kl) {
+            $ra = []; foreach ($da[$kl] ?? [] as $x) $ra[$x['nazov']] = $x;
+            $rb = []; foreach ($db[$kl] ?? [] as $x) $rb[$x['nazov']] = $x;
+            foreach ($rb as $n => $x) {
+                if (!isset($ra[$n])) { $v[] = "$c: nový riadok „{$n}“"; continue; }
+                if ($ra[$n]['text'] !== $x['text']) $v[] = "$c – $n: „" . self::kratko($x['text'], 60) . '“';
+                if (($ra[$n]['odkaz'] ?? null) !== ($x['odkaz'] ?? null)) $v[] = "$c – $n: " . (($x['odkaz'] ?? null) ? 'odkaz na ' . Kontrola::nazovStranky((string)$x['odkaz'], Zmena::sKonstantami($B)) : 'bez odkazu');
+            }
+            foreach ($ra as $n => $x) if (!isset($rb[$n])) $v[] = "$c: odstránený riadok „{$n}“";
+            if (array_values(array_filter(array_keys($ra), fn($n) => isset($rb[$n]))) !== array_values(array_filter(array_keys($rb), fn($n) => isset($ra[$n])))) $v[] = "$c: iné poradie riadkov";
+        }
+        if (($da['dalsie_uvod'] ?? '') !== ($db['dalsie_uvod'] ?? '')) $v[] = "$c: veta „" . self::kratko($db['dalsie_uvod'], 60) . '“';
+        return $v;
+    }
+
     /** Vety o zmene z údajov $A (teraz na webe) na $B (koncept). */
     public static function vety(array $A, array $B): array
     {
@@ -156,12 +215,18 @@ final class Rozdiel
             }
             if (($a['letak']['src'] ?? null) !== ($b['letak']['src'] ?? null)) $v[] = "Akcia $n: " . ($b['letak'] ? 'nová fotka letáku' : 'bez fotky letáku');
             if (count($a['pdf']) !== count($b['pdf'])) $v[] = "Akcia $n: letákov PDF " . count($a['pdf']) . ' → ' . count($b['pdf']);
+            else foreach ($b['pdf'] as $j => $p) if (Vykreslenie::pdf_text($a, $a['pdf'][$j]) !== Vykreslenie::pdf_text($b, $p) && $a['nazov'] === $b['nazov']) $v[] = "Akcia $n: text odkazu na PDF „" . self::kratko(Vykreslenie::pdf_text($b, $p), 60) . '“';
+            // fáza 2: veta o zľavách, odkaz na cenník, karta bez stránky (kam vedie, text odkazu)
+            if (($a['zlava_veta'] ?? true) !== ($b['zlava_veta'] ?? true)) $v[] = "Akcia $n: " . (($b['zlava_veta'] ?? true) ? 'znova s vetou o zľavách so zákazníckou kartou' : 'bez vety o zľavách so zákazníckou kartou');
+            if (($a['cennik_odkaz'] ?? true) !== ($b['cennik_odkaz'] ?? true)) $v[] = "Akcia $n: " . (($b['cennik_odkaz'] ?? true) ? 'znova s odkazom na cenník akcií' : 'bez odkazu na cenník akcií');
+            if (!$b['stranka'] && ($a['odkaz']['stranka'] ?? null) !== ($b['odkaz']['stranka'] ?? null)) $v[] = "Karta $n vedie na " . Kontrola::nazovStranky((string)$b['odkaz']['stranka'], Zmena::sKonstantami($B));
+            if (!$b['stranka'] && ($a['odkaz']['text'] ?? null) !== ($b['odkaz']['text'] ?? null)) $v[] = "Karta $n: text odkazu „{$b['odkaz']['text']}“";
             // obrázok na karte: fotka tovaru nahratá alebo odstránená (miniatúru letáku hlási veta o fotke letáku)
             if (($a['nahlad']['src'] ?? null) !== ($b['nahlad']['src'] ?? null) && (!empty($a['nahlad']['foto']) || !empty($b['nahlad']['foto'])))
                 $v[] = "Akcia $n: " . (!empty($b['nahlad']['foto']) ? 'nový obrázok na karte' : (!empty($b['nahlad']) ? 'na karte bude znova leták' : 'bez obrázka na karte'));
             if (($a['hlavicka'] ?? null) !== ($b['hlavicka'] ?? null)) $v[] = "Akcia $n: iná fotka v hlavičke";
             if (!Pomocne::rovnake($a['seo'] ?? null, $b['seo'] ?? null) && $a['nazov'] === $b['nazov']) $v[] = "Akcia $n: texty pre Google";
-            // dátum „Platí do“ na webe nie je (správa podľa neho pripomenie skrytie akcie), zmena sa týka len údajov
+            // dátum „Platí do“ je na stránke akcie a na karte („Akcia platí do …“); správa podľa neho pripomenie skrytie akcie
             if (($a['plati_do'] ?? null) !== ($b['plati_do'] ?? null))
                 $v[] = "Akcia $n: " . (!empty($b['plati_do']) ? 'platí do ' . (Kontrola::datum((string)$b['plati_do']) ?? $b['plati_do']) : 'bez dátumu „Platí do“');
         }
@@ -201,6 +266,7 @@ final class Rozdiel
         // texty
         foreach (Obsah::TEXTY as $k => [$n]) if (($A['texty'][$k] ?? null) !== ($B['texty'][$k] ?? null))
             $v[] = is_string($B['texty'][$k]) ? "$n: „" . self::kratko($A['texty'][$k], 40) . '“ → „' . self::kratko($B['texty'][$k], 60) . '“' : "$n (zmenený text)";
+        array_push($v, ...self::zlavyVety($A, $B), ...self::casteVety($A, $B), ...self::dopravaVety($A, $B));
         if (count($v) > 30) $v = array_merge(array_slice($v, 0, 29), ['… a ďalšie zmeny (' . (count($v) - 29) . ')']);
         return $v;
     }

@@ -69,7 +69,7 @@ $post = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
 // majiteľ dostane vetu o veľkosti súborov na obrazovke, z ktorej odosielal – nie „Formulár vypršal“, ktorý by skúšal dookola
 if ($post && Prostredie::privelkaPoziadavka()) {
     $q = [];
-    foreach (['id' => '/^[a-z0-9-]{1,80}$/', 'b' => '/^([a-f0-9]{6}|nova)$/', 'typ' => '/^[a-z]{1,12}$/'] as $k => $vz) if (is_string($_GET[$k] ?? null) && preg_match($vz, $_GET[$k])) $q[$k] = $_GET[$k];
+    foreach (['id' => '/^[a-z0-9-]{1,80}$/', 'b' => '/^([a-f0-9]{6}|nova)$/', 'typ' => '/^[a-z]{1,12}$/', 'druh' => '/^karta$/'] as $k => $vz) if (is_string($_GET[$k] ?? null) && preg_match($vz, $_GET[$k])) $q[$k] = $_GET[$k];
     Ui::presmeruj($s, $q, Prostredie::vetaPrivelke(), 'chyba');
 }
 if ($post && !Pristup::overPost()) { http_response_code(403); Ui::chyba('Formulár vypršal. Otvorte stránku znova a skúste to ešte raz.', 403); }
@@ -111,6 +111,10 @@ if ($post) {
         case 'vratit': akcia_vratit();
         case 'heslo': case 'zariadenie-odhlasit': case 'zariadenia-vsetky': case 'obnovit-web': case 'export': akcia_nastavenia($a);
         case 'migracia-znova': akcia_migracia();
+        case 'otazka': case 'otazka-zmazat': case 'otazka-vyssie': case 'otazka-nizsie': case 'tema': case 'tema-vyssie': case 'tema-nizsie': akcia_caste($a);
+        case 'zlavy': akcia_zlavy();
+        case 'doprava-akcie': akcia_doprava_akcie();
+        case 'nahradit-suvis': akcia_nahradit_suvis();
     }
     Ui::chyba('Neznámy úkon.');
 }
@@ -134,5 +138,8 @@ switch ($s) {
     case 'nastavenia': obrazovka_nastavenia();
     case 'kontrola': obrazovka_kontrola();
     case 'pomoc': obrazovka_pomoc();
+    case 'caste': obrazovka_caste();
+    case 'otazka': obrazovka_otazka();
+    case 'doprava': obrazovka_doprava();
     default: obrazovka_domov();
 }

@@ -115,6 +115,13 @@ def asistent_varianty(D):
         if not os.path.exists(f): continue
         t = open(f, encoding='utf-8').read()
         von.append([c, t, V.asistent_otazky(N, t), N])
+    # fáza 2: zmenené percentá zliav so zákazníckou kartou – odpovede chatu o zľavách (časté otázky s premennými) ich prevezmú
+    if V.zlavy(D):
+        Z = copy.deepcopy(dict(D, k=K)); Z.pop('verzia', None)
+        Z['cennik']['zlavy'] = dict(Z['cennik']['zlavy'], hotovost='6', karta='3')
+        for c in V.ASISTENT_OTAZKY:
+            f = os.path.join(ROOT, c)
+            if os.path.exists(f): t = open(f, encoding='utf-8').read(); von.append([c, t, V.asistent_otazky(Z, t), Z])
     return [von, X]
 
 
@@ -227,6 +234,49 @@ def oblasti_varianty(D):
     for oid, c in [('novinka-obsah', 'novinky/dekoracne-kamene.html'), ('novinka-obsah', 'novinky/ekostyren.html'), ('novinka-obsah', 'novinky/blokova-novinka.html'),
                    ('novinky-index', 'novinky/index.html'), ('uvod-novinky', 'index.html'), ('hlavicka', 'novinky/ekostyren.html')]:
         von.append([oid, c, V.vykresli(oid, c, B), B])
+    # fáza 2: zmenené zľavy so zákazníckou kartou (zoznam na úvode a v O nás, veta, časté otázky, obrázok zliav), zoznam bez
+    # textu pre firmy, veta bez premenných; doprava pri akciách so skrytou akciou, skrytou novinkou, skrytou kartou a zmenenými
+    # riadkami; akcia bez vety o zľavách, bez odkazu na cenník, s dátumom Platí do a s textom odkazu na PDF; skrytá karta bez
+    # stránky; časté otázky s novými premennými ({telefon}, {zlava_*}) a novou témou
+    if V.zlavy(D):
+        Z2 = copy.deepcopy(dict(D, k=K)); Z2.pop('verzia', None)
+        Z2['cennik']['zlavy'] = dict(Z2['cennik']['zlavy'], hotovost='7', karta='2,5', firmy='pre firmy & „živnostníkov“')
+        Z2['caste']['otazky'].append({'id': 'otazka-nova', 'tema': 'nova-tema', 'otazka': 'Nová „otázka“ & iné?', 'odpoved': 'Zavolajte na {telefon}, zľava {zlava_hotovost} a {zlava_karta}, cenník {cennik_datum}.'})
+        Z2['caste']['temy'].append(['nova-tema', 'Nová téma & „iné“'])
+        for oid, c in [('karta-zlavy', 'index.html'), ('karta-zlavy', 'o-nas.html'), ('zlava-lede', 'akcie/index.html'), ('sluzby-zlavy', 'sluzby.html'), ('letak-cennik', 'letak.html'),
+                       ('faq', 'caste-otazky.html'), ('faq-ld', 'caste-otazky.html'), ('uvod-karta', 'index.html'), ('akcia-telo', 'akcie/cement-325-r.html')]:
+            von.append([oid, c, V.vykresli(oid, c, Z2), Z2])
+        Z3 = copy.deepcopy(dict(D, k=K)); Z3.pop('verzia', None)
+        Z3['cennik']['zlavy'] = dict(Z3['cennik']['zlavy'], firmy_nadpis='', firmy='')
+        Z3['cennik']['zlava'] = 'Zľava so zákazníckou kartou: 6 % v hotovosti ({datum}).'
+        for oid, c in [('karta-zlavy', 'o-nas.html'), ('sluzby-zlavy', 'sluzby.html'), ('zlava-lede', 'akcie/index.html')]:
+            von.append([oid, c, V.vykresli(oid, c, Z3), Z3])
+    if isinstance(D['texty'].get('doprava_akcie'), dict):
+        P = copy.deepcopy(dict(D, k=K)); P.pop('verzia', None)
+        for a in P['akcie']['akcie']:
+            if a['id'] in ('krytina-blachotrapez', 'garaze-zahradne-domceky'): a['viditelna'] = False
+        for n in P['novinky']['novinky']:
+            if n['id'] == 'vyrobky-z-plastu': n['viditelna'] = False
+        da = P['texty']['doprava_akcie']
+        da['cennik'].append({'nazov': 'Nový tovar & „iný“', 'odkaz': None, 'text': 'doprava 19 € s DPH, vykládka 45 €.'})
+        da['dalsie_uvod'] = 'Ďalšie akcie zo stránky [Akcie] & „iné“:'
+        for oid, c in [('doprava-akcie', 'doprava.html')]:
+            von.append([oid, c, V.vykresli(oid, c, P), P])
+        P2 = copy.deepcopy(P); P2['texty']['doprava_akcie']['dalsie'] = []; P2['texty']['doprava_akcie']['cennik'] = P2['texty']['doprava_akcie']['cennik'][:1]
+        von.append(['doprava-akcie', 'doprava.html', V.vykresli('doprava-akcie', 'doprava.html', P2), P2])
+        P3 = copy.deepcopy(P); P3['texty']['doprava_akcie']['cennik'] = []
+        von.append(['doprava-akcie', 'doprava.html', V.vykresli('doprava-akcie', 'doprava.html', P3), P3])
+    Q = copy.deepcopy(dict(D, k=K)); Q.pop('verzia', None)
+    for a in Q['akcie']['akcie']:
+        if a['id'] == 'okna-schody-fakro': a['zlava_veta'] = False; a['plati_do'] = '2026-12-31'
+        if a['id'] == 'cement-325-r': a['cennik_odkaz'] = False; a['pdf'][0]['text'] = 'Leták „cement“ & iné (PDF)'
+        if a['id'] == 'stavebne-naradie': a['cennik_odkaz'] = False; a['pdf'] = []; a['zlava_veta'] = False
+        if a['id'] == 'dlazby': a['viditelna'] = False
+        if a['id'] == 'garaze-zahradne-domceky': a['plati_do'] = '2027-01-15'; a['odkaz'] = {'stranka': 'katalog/dlazby.html', 'text': 'Dlažby „v katalógu“'}
+        if a['id'] == 'krytina-blachotrapez': a['ceny'][0]['riadky'][0][1] = 'od 9,22 – 12,36 €/m²'; a['ceny_zadane'] = '7. 12. 2026'; a['plati_do'] = '2026-12-24'
+    for oid, c in [('akcia-telo', 'akcie/okna-schody-fakro.html'), ('akcia-telo', 'akcie/cement-325-r.html'), ('akcia-telo', 'akcie/stavebne-naradie.html'), ('akcia-telo', 'akcie/krytina-blachotrapez.html'),
+                   ('akcie-index', 'akcie/index.html'), ('uvod-akcie', 'index.html'), ('doprava-akcie', 'doprava.html')]:
+        von.append([oid, c, V.vykresli(oid, c, Q), Q])
     return [von, X]
 
 

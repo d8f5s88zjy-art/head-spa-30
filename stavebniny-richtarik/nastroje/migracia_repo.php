@@ -1,9 +1,11 @@
 <?php
 // Príprava starých stránok v repozitári – to isté, čo urobí správa na živom webe (sprava/jadro/Migracia.php):
 //   php nastroje/migracia_repo.php <koreň webu v repozitári>
-// Rozoberie pôvodný obsah stránok noviniek tým istým krokom a rozborom (KrokNovinkyObsah, Bloky), overí ho tými istými
-// kontrolami a zapíše do data/novinky.json bloky (a karta.auto, seo.rucne, asistent) a do data/verzia.json schému 2
-// so správou o príprave. Stránky nemení – vyrobí ich build.py z údajov (potom: python3 build.py). Keď sa niektorá
+// Rozoberie statické časti stránok tými istými krokmi a rozborom (Migracia::kroky: obsah noviniek, zľavy v páse faktov,
+// doprava pri akciách), overí ich tými istými kontrolami a zapíše údaje (data/novinky.json bloky, karta.auto, seo.rucne,
+// asistent; data/cennik.json zlavy a premenné vo vete o zľavách; data/caste.json premenné zliav v odpovediach;
+// data/texty.json doprava_akcie) a do data/verzia.json schému 2 so správou o príprave. Stránky, ktoré vyrába build.py,
+// nemení (potom: python3 build.py); ručne udržiavaný úvod (index.html) dostane značky oblastí tu. Keď sa niektorá
 // stránka nedá pripraviť, nezapíše nič a skončí s chybou. Druhé spustenie nič nemení.
 // Bežný postup: najprv import zálohy zo živej správy (nastroje/sprava_import.py), aby boli údaje v repozitári ako na webe.
 const SPRAVA = 1;
@@ -24,11 +26,12 @@ $D = [];
 foreach (Nastavenie::DATA as $m) $D[$m] = json_decode(file_get_contents("$R/data/$m.json"), true, 512, JSON_THROW_ON_ERROR);
 $DK = Zmena::sKonstantami($D);
 $povodne = $DK;
-$kroky = []; $zle = []; $stare = 0;
+$kroky = []; $zle = []; $stare = 0; $stranky = [];
+const RUCNE = ['index.html'];   // stránky, ktoré build.py negeneruje (úvod): značky oblastí zapíše tento nástroj
 foreach (Migracia::kroky() as $k) {
     $r = ['ok' => [], 'zle' => []];
     foreach ($k->stranky($DK) as $p) {
-        $text = is_file("$R/$p") ? file_get_contents("$R/$p") : null;
+        $text = $stranky[$p] ?? (is_file("$R/$p") ? file_get_contents("$R/$p") : null);
         [$novy, $zmena, $dovod, $i] = $k->stranka($p, $text, $DK);
         if ($dovod === null && $novy !== null) {
             $X = $DK;
@@ -37,6 +40,7 @@ foreach (Migracia::kroky() as $k) {
         }
         if ($dovod !== null) { $r['zle'][] = ['stranka' => $p, 'dovod' => $dovod]; $zle[] = "$p: $dovod"; continue; }
         if ($zmena) $zmena($DK);
+        if ($novy !== null) $stranky[$p] = $novy;
         $r['ok'][] = $p;
         if (!empty($i['stare'])) $stare++;
         foreach ($i['chybajuce'] ?? [] as $s) echo "POZOR: $p odkazuje na chýbajúci súbor $s\n";
@@ -45,6 +49,7 @@ foreach (Migracia::kroky() as $k) {
 }
 if ($zle) { fwrite(STDERR, "Príprava sa nepodarila, nič sa nezapísalo:\n  " . implode("\n  ", $zle) . "\n"); exit(1); }
 $zapisane = [];
+foreach ($stranky as $p => $t) if (in_array($p, RUCNE, true)) { file_put_contents("$R/$p", $t); $zapisane[] = $p; }
 foreach (Zmena::MENA as $m) if ($DK[$m] !== $povodne[$m]) { file_put_contents("$R/data/$m.json", json_repo($DK[$m])); $zapisane[] = "data/$m.json"; }
 $V = $D['verzia'];
 $bez = fn($x) => is_array($x) ? array_diff_key($x, ['cas' => 1, 'ucet' => 1]) : $x;

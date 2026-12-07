@@ -47,21 +47,23 @@ final class Ulohy
         return null;
     }
 
+    /** Cena v tabuľke akcie: číslo s jednotkou (4,42 €/vrece, 1 250 €), aj „od 10,45 €/m²“, rozpätie „9,22 – 12,36 €/m²“,
+     *  „20 %“, dovetok v zátvorke „(25 kg)“ a „na dopyt“ (Bloky::cena, ako cenník novinky). Ceny, ktoré už sú v údajoch,
+     *  prejdú bez zmeny. null = neplatná. */
     public static function normalizujCenu(string $c): ?string
     {
-        $c = Kontrola::text($c, 40);
+        $c = Kontrola::text($c, 60);
         if ($c === '') return null;
-        // tisícky oddelené medzerou alebo pevnou medzerou („1 250“, „1 250,50 €“, aj skopírované z cenníka): číslo sa uloží bez nej
-        $c = preg_replace_callback('/^\d{1,3}(?:[ \x{a0}\x{202f}]\d{3})+(?!\d)/u', fn($m) => preg_replace('/\D/u', '', $m[0]), $c);
-        $c = trim(str_replace(["\u{a0}", "\u{202f}"], ' ', $c));
-        $c = preg_replace('/(\d)\.(\d)/', '$1,$2', $c);
-        $c = preg_replace('/\s*(eur|EUR|Eur)\b/u', ' €', $c);
-        if (preg_match('/^\d{1,6}(,\d{1,2})?$/', $c)) $c .= ' €';
-        $c = preg_replace('/(\d)\s*€/u', '$1 €', $c);
-        $c = preg_replace('/€\s*\/\s*/u', '€/', $c);
-        if (!preg_match('/\d/', $c)) return mb_strlen($c) <= 30 ? $c : null;   // „na dopyt“
-        if (!preg_match('/^\d{1,6}(,\d{1,2})? €(\/[\p{L}²³0-9 .]{1,20})?( \+ [\p{L} ]{1,30})?$/u', $c)) return null;
-        return $c;
+        return Bloky::cena($c);
+    }
+
+    /** Kam môže viesť karta akcie bez vlastnej stránky: stránky katalógu a novinky. [cesta => popis] */
+    public static function cieleKarty(array $D): array
+    {
+        $m = [];
+        foreach (Nastavenie::konstanty()['nazvy'] as $p => $n) $m[$p] = 'Katalóg: ' . $n;
+        foreach ($D['novinky']['novinky'] as $n) $m[$n['stranka']] = 'Novinka: ' . $n['nazov'] . ($n['viditelna'] ? '' : ' – skrytá');
+        return $m;
     }
 
     /** Obrázok na karte akcie (Mário 18. 11. 2026: „akcie tovaru treba vymeniť obrázky“): celá fotka tovaru zmenšená na šírku
@@ -104,13 +106,30 @@ final class Ulohy
                         'na_uvode' => false, 'seo' => null, 'hlavicka' => null, 'letak' => null, 'nahlad' => null, 'pdf' => [], 'ceny' => [],
                         'cennik' => null, 'katalog' => [], 'katalog_poradie' => null, 'stitok' => '', 'nazov' => '', 'karta' => ''];
         if ($stara && (int)($post['verzia'] ?? -1) !== (int)$stara['verzia']) return [$D, 'Medzitým túto akciu niekto zmenil. Otvorte ju znova.', [], $id];
-        if ($stara && !$stara['stranka']) {   // karta bez vlastnej stránky (vedie do katalógu alebo noviniek)
-            $nazov = Kontrola::text($post['nazov'] ?? '', 500); $stitok = Kontrola::text($post['stitok'] === 'vlastny' ? ($post['stitok_vlastny'] ?? '') : ($post['stitok'] ?? ''), 200); $karta = Kontrola::text($post['karta'] ?? '', 2000);
+        // karta bez vlastnej stránky (vedie do katalógu alebo na novinku): aj nová („Len karta“ pri + Pridať akciu)
+        if (($stara && !$stara['stranka']) || ($stara === null && ($post['druh'] ?? '') === 'karta')) {
+            $nazov = Kontrola::text($post['nazov'] ?? '', 500); $stitok = Kontrola::text(($post['stitok'] ?? '') === 'vlastny' ? ($post['stitok_vlastny'] ?? '') : ($post['stitok'] ?? ''), 200); $karta = Kontrola::text($post['karta'] ?? '', 2000);
             foreach ([[$nazov, 'Názov', 3, 45], [$stitok, 'Štítok', 2, 18], [$karta, 'Text akcie', 10, 220]] as [$v, $n, $mi, $ma]) if ($e = Kontrola::chybaTextu($v, $n, $mi, $ma)) return [$D, $e, [], $id];
-            $k = self::kartaFoto($stara, $post, $files, $nazov);   // obrázok na karte aj pri karte bez stránky (Garáže)
+            // odkaz karty: text a stránka z výberu (katalóg alebo novinka); nezmenený ostane, ako je
+            $ciele = self::cieleKarty($D);
+            $ciel = (string)($post['odkaz_ciel'] ?? ($a['odkaz']['stranka'] ?? ''));
+            if (!isset($ciele[$ciel])) return [$D, 'Vyberte, kam vedie karta (stránka v katalógu alebo novinka).', [], $id];
+            [$otext, $e] = Bloky::pole($post['odkaz_text'] ?? ($a['odkaz']['text'] ?? ''), $a['odkaz']['text'] ?? null, 'Text odkazu na karte', 2, 40);
+            if ($e) return [$D, $e, [], $id];
+            $odkaz = ['stranka' => $ciel, 'text' => $otext];
+            if ($a['odkaz'] && Pomocne::rovnake($odkaz, $a['odkaz'])) $odkaz = $a['odkaz'];
+            $plati = trim((string)($post['plati_do'] ?? ($a['plati_do'] ?? '')));
+            if ($plati !== '' && Kontrola::datum($plati) === null) return [$D, 'Dátum „Platí do“ nie je platný.', [], $id];
+            $k = self::kartaFoto($a, $post, $files, $nazov);   // obrázok na karte aj pri karte bez stránky (Garáže)
             if (is_string($k)) return [$D, $k, [], $id];
-            $D['akcie']['akcie'][$i] = array_merge($k, ['nazov' => $nazov, 'stitok' => $stitok, 'karta' => $karta, 'verzia' => $stara['verzia'] + 1]);
-            return [$D, null, [], $id];
+            $nova = array_merge($k, ['nazov' => $nazov, 'stitok' => $stitok, 'karta' => $karta, 'odkaz' => $odkaz, 'plati_do' => $plati !== '' ? $plati : null, 'verzia' => $a['verzia'] + 1]);
+            if ($stara === null) {
+                $zaklad = Kontrola::slug($nazov); $slug = $zaklad; $n = 2;
+                while (self::index($D, $slug) !== null) $slug = $zaklad . '-' . $n++;
+                $nova['id'] = $slug;
+                array_unshift($D['akcie']['akcie'], $nova);   // nová akcia je prvá v zozname
+            } else $D['akcie']['akcie'][$i] = $nova;
+            return [$D, null, [], $nova['id']];
         }
         $nazov = Kontrola::text($post['nazov'] ?? '', 500);
         if ($e = Kontrola::chybaTextu($nazov, 'Názov', 3, 45)) return [$D, $e, [], $id];
@@ -122,8 +141,9 @@ final class Ulohy
         if ($e = Kontrola::chybaTextu($karta, 'Text akcie', 30, 220)) return [$D, $e, [], $id];
         // ceny
         $tab = [];
-        foreach (array_slice((array)($post['ceny'] ?? []), 0, 6) as $t) {
+        foreach (array_slice((array)($post['ceny'] ?? []), 0, 7) as $t) {
             if (!is_array($t)) continue;   // pole namiesto reťazca a naopak (podvrhnutý formulár) sa ticho vynechá
+            if (!empty($t['zmazat'])) continue;   // „Odstrániť tabuľku“
             $riadky = [];
             foreach (array_slice(is_array($t['r'] ?? null) ? $t['r'] : [], 0, 50) as $r) {
                 if (!is_array($r)) continue;
@@ -131,7 +151,7 @@ final class Ulohy
                 if ($pol === '' && trim($cena) === '') continue;
                 if ($e = Kontrola::chybaTextu($pol, 'Výrobok', 2, 100)) return [$D, $e, [], $id];
                 $c = self::normalizujCenu($cena);
-                if ($c === null) return [$D, 'Cenu pri „' . $pol . '“ napíšte len ako číslo a jednotku, napríklad 4,42 €/vrece alebo 1 250 €. Slová ako „od“ alebo „s DPH“ napíšte do poznámky pod tabuľkou.', [], $id];
+                if ($c === null) return [$D, 'Cenu pri „' . $pol . '“ napíšte napríklad 4,42 €/vrece, 1 250 €, od 10,45 €/m² alebo 9,22 – 12,36 €/m². Slová ako „s DPH“ napíšte do poznámky pod tabuľkou.', [], $id];
                 $riadky[] = [$pol, $c];
             }
             $nadpis = Kontrola::text($t['nadpis'] ?? '', 120);
@@ -141,6 +161,7 @@ final class Ulohy
             if ($pozn !== '' && ($e = Kontrola::chybaTextu($pozn, 'Poznámka', 2, 300))) return [$D, $e, [], $id];
             $tab[] = ['nadpis' => $nadpis !== '' ? $nadpis : 'Ceny akcie', 'riadky' => $riadky, 'poznamka' => $pozn];
         }
+        if (count($tab) > 6) return [$D, 'Akcia môže mať najviac 6 tabuliek cien.', [], $id];
         // Zmenili sa ceny? Porovnáva sa obsah tabuliek (nadpis, riadky, poznámka), nie poradie kľúčov: údaje z balíka ich majú
         // v abecednom poradí, formulár nie, a json_encode by preto hlásil zmenu pri každom uložení akcie (tabuľka by dostala
         // „zadané dnes“ namiesto dátumu cenníka a nový cenník by jej ceny už neskryl).
@@ -192,7 +213,7 @@ final class Ulohy
             $h1 = $seo_h1 ?: (mb_strlen($nazov . ' v akcii') <= 45 && Seo::slova($nazov . ' v akcii') <= 7 ? $nazov . ' v akcii' : $nazov);
             $lim = 60 - mb_strlen(Seo::pripona());
             $t = $seo_t ?: (mb_strlen($nazov . ' v akcii') <= $lim ? $nazov . ' v akcii' : $nazov);
-            $p = $seo_p ?: Seo::popis($nazov, 'akcia', $karta);
+            $p = $seo_p ?: Seo::popis($nazov, 'akcia', $karta, Vykreslenie::zlavy($D));
             $seo = ['h1' => $h1, 'titulok' => $t, 'popis' => $p];
         } else $seo = ['h1' => $seo_h1, 'titulok' => $seo_t, 'popis' => $seo_p];
         foreach (['h1' => 'Nadpis', 'titulok' => 'Názov pre Google', 'popis' => 'Popis pre Google'] as $k => $n) if ($e = Kontrola::chybaTextu($seo[$k], $n, 2, 160)) return [$D, $e, [], $id];
@@ -213,9 +234,20 @@ final class Ulohy
         }
         $a = self::kartaFoto($a, $post, $files, $nazov);
         if (is_string($a)) return [$D, $a, [], $id];
-        // PDF letáky
+        // PDF letáky: odstránenie a text odkazu (prázdny text = predvolený „Leták akcie: názov (PDF, dátum)“)
         $pdf = [];
-        foreach ($a['pdf'] as $j => $p) if (empty($post['pdf_zmazat'][$j])) $pdf[] = $p;
+        foreach ($a['pdf'] as $j => $p) {
+            if (!empty($post['pdf_zmazat'][$j])) continue;
+            if (isset($post['pdf_text'][$j]) && is_string($post['pdf_text'][$j])) {
+                $t = Kontrola::text($post['pdf_text'][$j], 500);
+                if ($t === '' || Bloky::rovnake($t, Vykreslenie::pdf_text($a, $p))) { if ($t === '' && isset($p['text'])) unset($p['text']); }
+                elseif (!Bloky::rovnake($t, (string)($p['text'] ?? ''))) {
+                    if ($e = Kontrola::chybaTextu($t, 'Text odkazu na PDF', 5, 120)) return [$D, $e, [], $id];
+                    $p['text'] = Typografia::txt($t);
+                }
+            }
+            $pdf[] = $p;
+        }
         if (!empty($files['pdf_novy']['name'])) {
             $f = Subory::pdf($files['pdf_novy'], $nazov);
             if (is_string($f)) return [$D, $f, [], $id];
@@ -225,6 +257,8 @@ final class Ulohy
         if (count($pdf) > 12) return [$D, 'Akcia môže mať najviac 12 letákov PDF.', [], $id];
         $a = array_merge($a, ['nazov' => $nazov, 'stitok' => $stitok, 'karta' => $karta, 'ceny' => $tab, 'katalog' => $kat, 'na_uvode' => $na_uvode,
                               'hlavicka' => $hl, 'plati_do' => $plati !== '' ? $plati : null, 'pdf' => $pdf, 'seo' => $seo, 'verzia' => $a['verzia'] + 1]);
+        // veta o zľavách so zákazníckou kartou a odkaz na cenník akcií (predvolene áno; uloží sa len zmena, inak údaje ostanú)
+        foreach (['zlava_veta', 'cennik_odkaz'] as $k) if (!empty($post[$k . '_pole']) && !empty($post[$k]) !== (bool)($a[$k] ?? true)) $a[$k] = !empty($post[$k]);
         // S1: ceny zadané alebo zmenené v správe nemajú nad tabuľkou dátum cenníka, ale dátum zadania
         if ($tab && $ceny_zmenene) { $a['cennik'] = null; $a['ceny_zadane'] = date('j. n. Y'); unset($a['skryt_ceny']); }
         elseif ($tab && !empty($post['ceny_potvrdit'])) {
@@ -272,7 +306,7 @@ final class Ulohy
     public static function viditelnost(array $D, string $id, bool $vid): array
     {
         $i = self::index($D, $id);
-        if ($i === null || !$D['akcie']['akcie'][$i]['stranka']) return [$D, 'Akcia neexistuje.', []];
+        if ($i === null) return [$D, 'Akcia neexistuje.', []];   // aj karta bez vlastnej stránky (zmizne zo stránky Akcie)
         $var = [];
         $bolaNaUvode = $D['akcie']['akcie'][$i]['viditelna'] && $D['akcie']['akcie'][$i]['na_uvode'];
         $D['akcie']['akcie'][$i]['viditelna'] = $vid;
@@ -323,6 +357,48 @@ final class Ulohy
             foreach ($D['akcie']['akcie'] as &$a) if ($a['ceny'] && $a['cennik'] === $stary) { $a['cennik'] = $id; $a['verzia']++; }
         unset($a);
         return [$D, null];
+    }
+
+    // ---------- zľavy so zákazníckou kartou (cennik.zlavy a veta cennik.zlava) ----------
+    /** Premenná vo vete o zľavách => slovo, ktoré vidí majiteľ. */
+    const SLOVA_ZLAVY = ['{datum}' => '[dátum cenníka]', '{hotovost}' => '[zľava v hotovosti]', '{karta}' => '[zľava kartou]'];
+
+    /** Percento zľavy z formulára („5“, „3.3 %“) → „5“, „3,3“; null = neplatné. */
+    public static function percento($v): ?string
+    {
+        $c = str_replace(['.', ' ', "\u{a0}", '%'], [',', '', '', ''], Kontrola::text($v, 20));
+        if (!preg_match('/^(\d{1,2})(?:,(\d{1,2}))?$/', $c, $m)) return null;
+        $c = $m[1] . (isset($m[2]) && rtrim($m[2], '0') !== '' ? ',' . rtrim($m[2], '0') : '');
+        return (float)str_replace(',', '.', $c) > 0 && (float)str_replace(',', '.', $c) <= 50 ? $c : null;
+    }
+
+    /** Zľavy so zákazníckou kartou z obrazovky Cenník a letáky: percentá a text pre firmy (zoznam zliav na úvode a v O nás,
+     *  len keď sú v údajoch – po príprave starých stránok) a veta o zľavách (akcie, Služby, Leták). Vráti [$D, chyba, varovania]. */
+    public static function zlavy(array $D, array $post): array
+    {
+        $C = $D['cennik']; $z = Vykreslenie::zlavy($D); $var = [];
+        if ($z) {
+            $h = self::percento($post['hotovost'] ?? ''); $k = self::percento($post['karta'] ?? '');
+            if ($h === null || $k === null) return [$D, 'Zľavu napíšte ako číslo od 0,1 do 50, napríklad 5 alebo 3,3.', []];
+            [$fn, $e] = Bloky::pole($post['firmy_nadpis'] ?? '', $z['firmy_nadpis'] ?? '', 'Nadpis pre firmy', 0, 40);
+            if ($e) return [$D, $e, []];
+            [$ft, $e] = Bloky::pole($post['firmy'] ?? '', $z['firmy'] ?? '', 'Text pre firmy', 0, 80);
+            if ($e) return [$D, $e, []];
+            if ($fn === '') $ft = '';
+            $nz = array_merge($z, ['hotovost' => $h, 'karta' => $k, 'firmy_nadpis' => $fn, 'firmy' => $ft]);
+            if ($nz !== $z) $C['zlavy'] = $nz;
+        }
+        $veta = Kontrola::text(str_replace(["\r\n", "\r", "\n"], ' ', (string)($post['veta'] ?? '')), 900);
+        if ($e = Kontrola::chybaTextu($veta, 'Veta o zľavách', 20, 400)) return [$D, $e, []];
+        $veta = strtr($veta, array_flip(self::SLOVA_ZLAVY));
+        if (!$z && (str_contains($veta, '{hotovost}') || str_contains($veta, '{karta}'))) return [$D, 'Slová [zľava v hotovosti] a [zľava kartou] sa dajú použiť až po príprave starých stránok. Napíšte percentá číslom.', []];
+        if (!Bloky::rovnake($veta, $C['zlava'])) {
+            $C['zlava'] = $veta;
+            if ($z && !str_contains($veta, '{hotovost}') && !str_contains($veta, '{karta}')) $var[] = 'Veta o zľavách nemá slová [zľava v hotovosti] ani [zľava kartou]: pri zmene percent sa sama nezmení.';
+        }
+        if ($C === $D['cennik']) return [$D, 'Zľavy sú rovnaké ako na webe, nie je čo zmeniť.', []];
+        $D['cennik'] = $C;
+        return [$D, null, $var];
     }
 
     public static function letakPridat(array $D, array $post, array $files): array

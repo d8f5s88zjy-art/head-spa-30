@@ -688,18 +688,23 @@ try {
   t('nevrátený web: keď prekážka zmizne, upozornenie odíde', (await s.locator('.hlaska.chyba').count()) === 0 && (await s.locator('.stav.ok').count()) === 1);
 
   // ---------- 8k. akcie a ceny: zmena len v údajoch, tabuľka cien z cenníka, zoznam zmien, rovnaký názov, veľké písmená ----------
-  // dátum „Platí do“ sa na webe neukazuje: zmena sa dá uložiť vlastným tlačidlom a zoznam „Čo sa zmení“ ju pomenuje
-  await s.goto(URL + 'sprava/index.php?s=akcia&id=ytong');
+  // dátum „Platí do“ skrytej akcie sa na webe neukazuje (stránka má len vetu, že akcia skončila; dátum viditeľnej akcie je od
+  // fázy 2 na webe): zmena sa dá uložiť vlastným tlačidlom a zoznam „Čo sa zmení“ ju pomenuje
+  await s.goto(URL + 'sprava/index.php?s=akcia&id=stavebne-naradie');
+  await tuk('button:has-text("Skryť akciu z webu")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+  await zverejni('skryta-naradie');
+  await s.goto(URL + 'sprava/index.php?s=akcia&id=stavebne-naradie');
   await s.locator('input[name=plati_do]').fill('2031-12-31');
   await tuk('button:has-text("Pozrieť náhľad")');
   await s.waitForSelector('h1:has-text("Náhľad zmeny")');
   { const zm = (await s.locator('.zmeny').count()) ? nb(await s.locator('.zmeny').innerText()) : '', hl = (await s.locator('.hlaska.ok').allInnerTexts()).join(' ');
-    t('len dátum Platí do: zoznam „Čo sa zmení“ ho pomenuje a nič iné (žiadne texty pre Google)', zm.trim() === 'Akcia „Ytong“: platí do 31. 12. 2031', zm);
+    t('len dátum Platí do: zoznam „Čo sa zmení“ ho pomenuje a nič iné (žiadne texty pre Google)', zm.trim() === 'Akcia „Stavebné náradie“: platí do 31. 12. 2031', zm);
     t('len dátum Platí do: náhľad povie, že stránky webu sa nezmenia, a ponúkne Uložiť zmenu', hl.includes('Stránky webu sa nezmenia') && (await s.locator('button:has-text("Uložiť zmenu")').count()) === 1 && (await s.locator('button:has-text("Zverejniť na webe")').count()) === 0, hl); }
   await obrazovka('nahlad-len-udaje');
   if (await s.locator('button:has-text("Uložiť zmenu")').count()) { await tuk('button:has-text("Uložiť zmenu")'); await s.waitForLoadState('domcontentloaded'); }
   t('len dátum Platí do: uložené, nič nezostalo rozpracované', (await s.locator('.hlaska.ok').allInnerTexts()).join(' ').includes('Zmena je uložená') && (await s.locator('.stav.ok').count()) === 1, (await s.locator('.hlaska').allInnerTexts()).join(' | ').slice(0, 200));
-  await s.goto(URL + 'sprava/index.php?s=akcia&id=ytong');
+  await s.goto(URL + 'sprava/index.php?s=akcia&id=stavebne-naradie');
   t('len dátum Platí do: formulár akcie ho po uložení ukazuje', (await s.locator('input[name=plati_do]').inputValue()) === '2031-12-31');
   if (await s.locator('.stav.cak').count()) { await s.goto(URL + 'sprava/index.php?s=nahlad'); await tuk('button:has-text("Zahodiť zmenu")'); await s.waitForSelector('.dlazdice'); }
   // úprava textu akcie s cenami z cenníka: nad tabuľkou ostáva odkaz na cenník (nie „zadané dnes“); text s veľkými písmenami ostáva
@@ -828,6 +833,154 @@ try {
     await s.goto(URL + 'sprava/');
     t('po skúškach nahrávania nič nezostalo rozpracované', (await s.locator('.stav.ok').count()) === 1);
   }
+
+  // ---------- 8m. fáza 2: časté otázky, zľavy so zákazníckou kartou, doprava pri akciách, karta akcie, Platí do ----------
+  const nh = (x) => nb(x.replace(/&nbsp;/g, ' '));
+  // časté otázky: odpoveď s tlačidlom [telefón], posun, nová otázka v novej téme
+  await s.goto(URL + 'sprava/');
+  t('Domov: dlaždica Časté otázky s počtom otázok', /Časté otázky\s*15 otázok/.test(nb(await s.locator('a.dlazdica:has-text("Časté otázky")').innerText())));
+  await tuk('a.dlazdica:has-text("Časté otázky")');
+  await obrazovka('caste');
+  t('časté otázky: zoznam po témach so slovami namiesto premenných', (await s.locator('main h2:has-text("Zľavy a platba")').count()) === 1 && !(await s.locator('main').innerText()).includes('{') && (await s.locator('main').innerText()).includes('[zľava v hotovosti]'));
+  await tuk('a.riadok:has-text("Aký je váš e-mail?")');
+  await s.waitForSelector('textarea#odpoved');
+  await obrazovka('otazka');
+  await pis('textarea#odpoved', 'Napíšte nám na info@stavebninyrichtarik.sk alebo zavolajte na');
+  await s.locator('textarea#odpoved').evaluate((p) => p.setSelectionRange(p.value.length, p.value.length));
+  await tuk('button[data-vloz="[telefón]"]');
+  t('otázka: tlačidlo vloží slovo [telefón] na koniec odpovede', (await s.locator('textarea#odpoved').inputValue()) === 'Napíšte nám na info@stavebninyrichtarik.sk alebo zavolajte na [telefón]', await s.locator('textarea#odpoved').inputValue());
+  await tuk('button:has-text("Uložiť")');
+  await s.waitForSelector('h1:has-text("Časté otázky")');
+  t('otázka: uložená do rozpracovanej zmeny, späť na zozname', (await s.locator('.hlaska.ok').innerText()).includes('Uložené do rozpracovanej zmeny') && (await s.locator('.stav.cak').count()) === 1);
+  await tuk(s.locator('li:has(a.riadok:has-text("Aký je váš e-mail?")) button:has-text("↑")'));
+  await s.waitForSelector('h1:has-text("Časté otázky")');
+  t('otázka: ↑ posunie otázku v téme', (await s.locator('main ul.zoznam').first().locator('a.riadok b').first().innerText()) === 'Aký je váš e-mail?');
+  await tuk('a:has-text("+ Pridať otázku")');
+  await s.waitForSelector('textarea#odpoved');
+  await pis('input[name=otazka]', 'Dá sa tovar vrátiť?');
+  await pis('textarea#odpoved', 'Áno, nepoškodený tovar vrátime s dokladom o kúpe. Podrobnosti na ');
+  await tuk('button[data-vloz="[telefón]"]');
+  await s.selectOption('select[name=tema]', 'nova');
+  await pis('input[name=tema_nova]', 'Reklamácie a vrátenie');
+  await tuk('button:has-text("Uložiť")');
+  await s.waitForSelector('h1:has-text("Časté otázky")');
+  t('nová otázka v novej téme je v zozname', (await s.locator('main h2:has-text("Reklamácie a vrátenie")').count()) === 1 && (await s.locator('a.riadok:has-text("Dá sa tovar vrátiť?")').count()) === 1);
+  await s.goto(URL + 'sprava/index.php?s=nahlad');
+  { const zm = nb(await s.locator('.zmeny').innerText());
+    t('časté otázky: náhľad – nová otázka, nová téma, zmenená odpoveď a poradie', zm.includes('Časté otázky: nová otázka „Dá sa tovar vrátiť?“') && zm.includes('Časté otázky: nová téma „Reklamácie a vrátenie“')
+      && zm.includes('Časté otázky: odpoveď na „Aký je váš e-mail?“') && zm.includes('Časté otázky: iné poradie otázok'), zm.slice(0, 400)); }
+  await zverejni('caste');
+  { const x = nh((await verejna('caste-otazky.html')).text);
+    t('časté otázky na webe: nová téma a otázka, telefón s odkazom, údaje pre Google', x.includes('<span>Reklamácie a vrátenie</span>') && x.includes('<h3>Dá sa tovar vrátiť?</h3>') && /zavolajte na <a href="tel:\+421\d+">[\d ]+<\/a><\/p>/.test(x)
+      && x.includes('"name": "Dá sa tovar vrátiť?"') && x.indexOf('id="kontakt-email"') < x.indexOf('id="kontakt-telefon"'), (x.match(/id="kontakt-email"[^]*?<\/p>/) || [''])[0]); }
+  await bezKoduSpravy(['caste-otazky.html']);
+
+  // zľavy so zákazníckou kartou: 5 % → 6 % v hotovosti, staré percento v popisoch pre Google jedným ťuknutím
+  await s.goto(URL + 'sprava/');
+  await tuk('a.dlazdica:has-text("Cenník a letáky")');
+  await s.locator('#zlavy').scrollIntoViewIfNeeded();
+  await obrazovka('cennik-zlavy');
+  await pis('input[name=hotovost]', '6', TELEFON);
+  await tuk('form:has(input[name=a][value=zlavy]) button:has-text("Pozrieť náhľad")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
+  { const zm = nb(await s.locator('.zmeny').innerText()), hv = nb((await s.locator('.hlaska.var').allInnerTexts()).join(' '));
+    t('zľavy: náhľad – 5 % → 6 %, obrázok zliav sa skryje, staré percento v popise pre Google', zm.includes('Zľava so zákazníckou kartou v hotovosti: 5 % → 6 %') && zm.includes('ikona zliav (Služby)')
+      && hv.includes('Zľavy so zákazníckou kartou (5 % → 6 %)') && hv.includes('popis pre Google pri akcii „Betónové tvárnice“'), zm.slice(0, 300) + ' | ' + hv.slice(0, 300)); }
+  await tuk('button:has-text("Nahradiť staré percento aj tam")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
+  t('zľavy: staré percento nahradené jedným ťuknutím', nb((await s.locator('.hlaska.var').allInnerTexts()).join(' ')).includes('Staré percento zľavy je nahradené') && (await s.locator('button:has-text("Nahradiť staré percento aj tam")').count()) === 0);
+  await zverejni('zlavy');
+  { const uv = nh((await verejna('index.html')).text), on = nh((await verejna('o-nas.html')).text), fq = nh((await verejna('caste-otazky.html')).text), ak = nh((await verejna('akcie/okna-schody-fakro.html')).text), bt = nh((await verejna('akcie/betonove-tvarnice.html')).text);
+    t('zľavy na webe: úvod a O nás 6 %, veta pri akcii, časté otázky, popis pre Google', uv.includes('<li><b><i>6</i> %</b><span>pri platbe v hotovosti</span>') && on.includes('<li><b><i>6</i> %</b>')
+      && ak.includes('6 % pri platbe v hotovosti') && fq.includes('zľavu z cien: 6 % pri platbe v hotovosti') && bt.includes('zľava z cien 6 % v hotovosti') && !uv.includes('<i>5</i> %'), (uv.match(/<ul class="f-zlavy">.{0,80}/) || [''])[0]); }
+  // akcia s vlastnou zľavou (Fakro, Zľava 20 %): veta o zľavách so zákazníckou kartou sa vypne
+  await s.goto(URL + 'sprava/index.php?s=akcia&id=okna-schody-fakro');
+  await s.locator('input[name=zlava_veta]').uncheck();
+  await tuk('button:has-text("Pozrieť náhľad")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+  t('akcia: náhľad – bez vety o zľavách', nb(await s.locator('.zmeny').innerText()).includes('Akcia „Okná a schody Fakro“: bez vety o zľavách so zákazníckou kartou'));
+  await zverejni('fakro-bez-vety');
+  t('akcia Fakro na webe: štítok Zľava 20 % bez vety o 6 % zľave', /<div class="akcia-tag"><span class="tag">Zľava 20 %<\/span><\/div>/.test(nh((await verejna('akcie/okna-schody-fakro.html')).text)));
+
+  // akcia: zmenená vykládka (40 € → 45 €) v texte a poznámke, ďalšia tabuľka s cenou „od“, text odkazu na PDF, Platí do;
+  // stará suma v Doprave pri akciách a v Častých otázkach sa nahradí jedným ťuknutím
+  await s.goto(URL + 'sprava/index.php?s=akcia&id=krytina-blachotrapez');
+  await s.locator('textarea[name=karta]').fill((await s.locator('textarea[name=karta]').inputValue()).replace('Vykládka 40 €', 'Vykládka 45 €'));
+  await s.locator('input[name="ceny[0][poznamka]"]').fill((await s.locator('input[name="ceny[0][poznamka]"]').inputValue()).replace('Vykládka tovaru 40 €', 'Vykládka tovaru 45 €'));
+  await tuk('details.nova-tabulka > summary');
+  await pis('input[name="ceny[1][nadpis]"]', 'Strešné doplnky');
+  await pis('input[name="ceny[1][r][0][polozka]"]', 'Hrebenáč');
+  await pis('input[name="ceny[1][r][0][cena]"]', 'od 8,50 €/ks');
+  await pis('input[name="pdf_text[0]"]', 'Leták krytiny Blachotrapez (PDF)');
+  await s.locator('input[name=plati_do]').fill('2031-06-30');
+  await obrazovka('akcia-tabulky');
+  await tuk('button:has-text("Pozrieť náhľad")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
+  { const hv = nb((await s.locator('.hlaska.var').allInnerTexts()).join(' '));
+    t('súlad: stará suma 40 € je ešte v Doprave pri akciách a v Častých otázkach', hv.includes('Stará suma 40 € je ešte v: doprava pri akciách (Krytina Blachotrapez), časté otázky („Máte auto s hydraulickou rukou?“). Nová je 45 €.'), hv.slice(0, 400)); }
+  await tuk('button:has-text("Nahradiť starú sumu aj tam")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
+  t('súlad: stará suma nahradená jedným ťuknutím', nb((await s.locator('.hlaska.var').allInnerTexts()).join(' ')).includes('Stará suma je nahradená novou aj v doprave pri akciách a v častých otázkach'));
+  await zverejni('akcia-blachotrapez');
+  { const a = nh((await verejna('akcie/krytina-blachotrapez.html')).text), d = nh((await verejna('doprava.html')).text), q = nh((await verejna('caste-otazky.html')).text), ix = nh((await verejna('akcie/index.html')).text);
+    t('akcia na webe: druhá tabuľka s cenou „od“, text odkazu na PDF, Platí do na stránke aj na karte', a.includes('<caption>Strešné doplnky</caption>') && a.includes('<td>od 8,50 €/ks</td>') && a.includes('<span>Leták krytiny Blachotrapez (PDF)</span>')
+      && a.includes('<span>Akcia platí do 30. 6. 2031.</span>') && ix.includes('<p>Akcia platí do 30. 6. 2031</p>'));
+    t('súlad na webe: vykládka 45 € v Doprave pri akciách aj v Častých otázkach', d.includes('vykládka tovaru 45 € s DPH') && !d.includes('vykládka tovaru 40 €') && q.includes('Blachotrapez 45 € s DPH')); }
+
+  // doprava pri akciách: nový riadok s odkazom na akciu; skrytá akcia z Dopravy zmizne
+  await s.goto(URL + 'sprava/');
+  await tuk('a.dlazdica:has-text("Texty stránok")');
+  await tuk('a:has-text("Upraviť dopravu pri akciách")');
+  await s.waitForSelector('h1:has-text("Doprava pri akciách")');
+  await obrazovka('doprava');
+  await pis('input[name="c[n0][nazov]"]', 'Betónové tvárnice');
+  await s.selectOption('select[name="c[n0][odkaz]"]', 'akcia:betonove-tvarnice');
+  await pis('textarea[name="c[n0][text]"]', 'pri odbere nad dve palety doprava zdarma.');
+  await tuk('[data-riadok]:has(input[name="poradie_c[]"][value="n0"]) button[data-hore]');
+  await tuk('button:has-text("Pozrieť náhľad")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+  t('doprava: náhľad – nový riadok', nb(await s.locator('.zmeny').innerText()).includes('Doprava pri akciách: nový riadok „Betónové tvárnice“'));
+  await zverejni('doprava');
+  { const d = nh((await verejna('doprava.html')).text);
+    t('doprava na webe: nový riadok s odkazom pred posledným riadkom', d.includes('<li><strong><a href="akcie/betonove-tvarnice.html">Betónové tvárnice</a>:</strong> pri odbere nad dve palety doprava zdarma.</li><li><strong><a href="novinky/vyrobky-z-plastu.html">')); }
+  await s.goto(URL + 'sprava/index.php?s=akcia&id=porfix');
+  await tuk('button:has-text("Skryť akciu z webu")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+  await zverejni('skryty-porfix');
+  t('skrytá akcia zmizla z Dopravy pri akciách, ostatné riadky ostali', !(await verejna('doprava.html')).text.includes('akcie/porfix.html') && (await verejna('doprava.html')).text.includes('akcie/ytong.html">Ytong</a>'));
+  await s.goto(URL + 'sprava/index.php?s=doprava');
+  t('doprava: pri riadku skrytej akcie je poznámka', (await s.locator('[data-riadok]:has(input[value="Porfix"]) .pomocka').innerText()).includes('neukazuje'));
+
+  // karta bez vlastnej stránky: text odkazu, skrytie; nová „Len karta“ s odkazom do katalógu a dátumom
+  await s.goto(URL + 'sprava/index.php?s=akcia&id=dlazby');
+  await obrazovka('akcia-karta');
+  await pis('input[name=odkaz_text]', 'Dlažby v katalógu');
+  await tuk('button:has-text("Pozrieť náhľad")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+  await zverejni('karta-odkaz');
+  t('karta bez stránky: nový text odkazu na stránke Akcie', (await verejna('akcie/index.html')).text.includes('<span class="more">Dlažby v katalógu</span>'));
+  await s.goto(URL + 'sprava/index.php?s=akcia&id=dlazby');
+  await tuk('button:has-text("Skryť kartu z webu")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+  await zverejni('karta-skryta');
+  t('skrytá karta bez stránky zmizla zo stránky Akcie', !(await verejna('akcie/index.html')).text.includes('City Stone Design'));
+  await s.goto(URL + 'sprava/index.php?s=akcia&id=nova');
+  await tuk('a.cip:has-text("Len karta")');
+  await s.waitForSelector('select[name=odkaz_ciel]');
+  await obrazovka('akcia-len-karta');
+  await pis('input[name=nazov]', 'Strešné okná Velux');
+  await pis('textarea[name=karta]', 'Strešné okná Velux so zľavou do konca sezóny, viac v katalógu.');
+  await s.selectOption('select[name=odkaz_ciel]', 'katalog/stresne-okna.html');
+  await pis('input[name=odkaz_text]', 'Okná v katalógu');
+  await s.locator('input[name=plati_do]').fill('2031-01-31');
+  await tuk('button:has-text("Pozrieť náhľad")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+  t('Len karta: náhľad bez novej stránky', nb(await s.locator('.zmeny').innerText()).includes('Nová akcia „Strešné okná Velux“') && !(await s.locator('main').innerText()).includes('nová stránka'));
+  await zverejni('len-karta');
+  { const ix = nh((await verejna('akcie/index.html')).text);
+    t('Len karta na webe: karta s odkazom do katalógu a dátumom, bez vlastnej stránky', /<a class="deal" href="\.\.\/katalog\/stresne-okna\.html">[^]*?<h2 class="h3">Strešné okná Velux<\/h2>[^]*?<p>Akcia platí do 31\. 1\. 2031<\/p><span class="more">Okná v katalógu<\/span>/.test(ix)
+      && (await verejna('akcie/stresne-okna-velux.html')).kod === 404); }
+  await bezKoduSpravy(['akcie/index.html', 'doprava.html', 'index.html', 'o-nas.html']);
 
   // ---------- 9. ostatné obrazovky ----------
   for (const [odkaz, meno] of [['Nastavenia', 'nastavenia'], ['Pomoc', 'pomoc']]) {

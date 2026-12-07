@@ -1,7 +1,13 @@
 {
   "migracia": {
-    "cas": 1796643774,
+    "cas": 1796651812,
     "kroky": {
+      "doprava-akcie": {
+        "ok": [
+          "doprava.html"
+        ],
+        "zle": []
+      },
       "novinky-obsah": {
         "ok": [
           "novinky/betonove-vyrobky.html",
@@ -14,11 +20,18 @@
           "novinky/vyrobky-z-plastu.html"
         ],
         "zle": []
+      },
+      "zlavy-fakty": {
+        "ok": [
+          "index.html",
+          "o-nas.html"
+        ],
+        "zle": []
       }
     },
     "stav": "hotova",
     "ucet": "repozitár",
-    "verzia": 1
+    "verzia": 3
   },
   "revizia": 1,
   "schema": 2

@@ -50,19 +50,19 @@
     },
     {
       "id": "zlava-karta",
-      "odpoved": "So zákazníckou kartou máte zľavu z cien: 5 % pri platbe v hotovosti a 3,3 % pri platbe platobnou kartou. Stavebné firmy a živnostníci majú špeciálne zľavy. Kartu si vyzdvihnete v predajni.",
+      "odpoved": "So zákazníckou kartou máte zľavu z cien: {zlava_hotovost} pri platbe v hotovosti a {zlava_karta} pri platbe platobnou kartou. Stavebné firmy a živnostníci majú špeciálne zľavy. Kartu si vyzdvihnete v predajni.",
       "otazka": "Aké zľavy máte so zákazníckou kartou?",
       "tema": "zlavy"
     },
     {
       "id": "zlava-cennik",
-      "odpoved": "Áno. Ceny v cenníku akcií ({cennik_datum}) platia pri platbe v hotovosti, z ceny je už odrátaná 5 % zľava.",
+      "odpoved": "Áno. Ceny v cenníku akcií ({cennik_datum}) platia pri platbe v hotovosti, z ceny je už odrátaná {zlava_hotovost} zľava.",
       "otazka": "Sú ceny v cenníku akcií už so zľavou?",
       "tema": "zlavy"
     },
     {
       "id": "platba-karta",
-      "odpoved": "Áno, v predajni je platobný terminál (VÚB banka). Platiť môžete aj v hotovosti; so zákazníckou kartou je zľava z cien 5 % v hotovosti a 3,3 % kartou.",
+      "odpoved": "Áno, v predajni je platobný terminál (VÚB banka). Platiť môžete aj v hotovosti; so zákazníckou kartou je zľava z cien {zlava_hotovost} v hotovosti a {zlava_karta} kartou.",
       "otazka": "Môžem platiť kartou?",
       "tema": "zlavy"
     },

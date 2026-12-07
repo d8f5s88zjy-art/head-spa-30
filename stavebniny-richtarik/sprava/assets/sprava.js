@@ -132,6 +132,20 @@
     var c = e.target;
     if (c.hasAttribute && c.hasAttribute('data-zmazat')) { var r = c.closest('[data-riadok]'); if (r) r.classList.toggle('zmazany', c.checked); }
   });
+  // tlačidlá so slovom v hranatých zátvorkách ([otváracie hodiny], [zľava kartou] …): vložia ho do textu na miesto kurzora
+  d.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-vloz]');
+    if (!b) return;
+    var p = d.getElementById(b.getAttribute('data-pole')), s = b.getAttribute('data-vloz');
+    if (!p) return;
+    var z = typeof p.selectionStart === 'number' ? p.selectionStart : p.value.length, k = typeof p.selectionEnd === 'number' ? p.selectionEnd : z;
+    var pred = p.value.slice(0, z), medzera = pred && !/\s$/.test(pred) ? ' ' : '';
+    p.value = pred + medzera + s + p.value.slice(k);
+    var n = z + medzera.length + s.length;
+    p.focus();
+    if (p.setSelectionRange) p.setSelectionRange(n, n);
+    p.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   // úprava, ktorá sa neuložila: zmenené polia späť do toho istého formulára (rovnaký úkon a rovnaká akcia, album či fotka)
   (function () {
     var ob = d.body.getAttribute('data-obnovit');

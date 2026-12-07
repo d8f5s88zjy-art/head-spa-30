@@ -121,8 +121,31 @@ def cennik_text(D, dlhy=False):
     return txt(f'Cenník akcií z {c["datum"]} (PDF, {strany(c["strany"])})' if dlhy else f'Cenník akcií z {c["datum"]} (PDF)')
 
 
+def zlavy(D):
+    """Zľavy so zákazníckou kartou (cennik.zlavy, schéma 2: hotovost, karta, firmy_nadpis, firmy) alebo None."""
+    z = D['cennik'].get('zlavy')
+    return z if isinstance(z, dict) and isinstance(z.get('hotovost'), str) and isinstance(z.get('karta'), str) else None
+
+
+def zlava_surova(D):
+    """Veta o zľavách s doplnenými percentami ({hotovost} → „5 %“, {karta} → „3,3 %“), dátum cenníka ({datum}) ešte nie."""
+    z = zlavy(D); t = D['cennik']['zlava']
+    return t.replace('{hotovost}', z['hotovost'] + ' %').replace('{karta}', z['karta'] + ' %') if z else t
+
+
 def zlava(D):
-    return txt(D['cennik']['zlava'].replace('{datum}', cennik_aktualny(D)['datum']))
+    return txt(zlava_surova(D).replace('{datum}', cennik_aktualny(D)['datum']))
+
+
+def karta_zlavy_vm(z):
+    """Zoznam zliav v páse faktov (úvod, O nás; oblasť karta-zlavy). Texty sú konečné (typografia pri uložení v správe)."""
+    return {'hotovost': z['hotovost'], 'karta': z['karta'],
+            'firmy': {'nadpis': z['firmy_nadpis'], 'text': z.get('firmy') or ''} if z.get('firmy_nadpis') else None}
+
+
+def plati_do(a):
+    """Dátum „Platí do“ akcie (ISO) na webe: „31.&nbsp;12.&nbsp;2026“, bez dátumu None."""
+    return datum_html(datum_sk(a['plati_do'])) if a.get('plati_do') else None
 
 
 def akcie_so_strankou(D):
@@ -143,7 +166,7 @@ def karta_akcie(D, a, cesta, uvod=False):
     # obrázok na karte: miniatúra letáku, alebo fotka tovaru (foto: celá, bez orezu – Mário 18. 11. 2026); aj pri karte bez
     # vlastnej stránky (Garáže vedú na novinku)
     n = a.get('nahlad')
-    return {'href': href, 'stitok': txt(a['stitok']), 'nazov': txt(a['nazov']), 'karta': txt(a['karta']), 'viac': txt(viac),
+    return {'href': href, 'stitok': txt(a['stitok']), 'nazov': txt(a['nazov']), 'karta': txt(a['karta']), 'viac': txt(viac), 'plati_do': plati_do(a),
             'nahlad': {'src': rel(cesta, n['src']), 'w': n['w'], 'h': n['h'], 'foto': bool(n.get('foto')), 'srcset': nahlad_srcset(n, cesta)} if n else None}
 
 
@@ -161,7 +184,9 @@ def pdf_text(a, p):
 
 def akcia_vm(D, cesta):
     a = akcia(D, cesta); f = D['firma']; c = cennik_aktualny(D)
-    vm = {'id': a['id'], 'stitok': txt(a['stitok']), 'zlava': zlava(D), 'cennik_href': rel(cesta, c['pdf']),
+    # veta o zľavách so zákazníckou kartou a odkaz na cenník akcií sa pri akcii dajú vypnúť (zlava_veta, cennik_odkaz)
+    vm = {'id': a['id'], 'stitok': txt(a['stitok']), 'zlava': zlava(D) if a.get('zlava_veta', True) else None, 'plati_do': plati_do(a),
+          'cennik_odkaz': bool(a.get('cennik_odkaz', True)), 'cennik_href': rel(cesta, c['pdf']),
           'cennik_text': cennik_text(D), 'mobil': f['mobil'], 'mobil_tel': f['mobil_tel'], 'email': f['email'],
           'predmet': quote('Akcia ' + a['nazov']), 'skoncila': not a['viditelna'], 'akcie_href': rel(cesta, 'akcie/index.html')}
     vm['katalog'] = {'odkazy': [{'href': rel(cesta, k), 'text': txt(D['k']['nazvy'].get(k, k))} for k in a['katalog']]} if a['katalog'] else None
@@ -182,6 +207,7 @@ def akcia_vm(D, cesta):
                        'avif': ', '.join(f'{rel(cesta, s)} {w}w' for w, s in l['avif']) if l.get('avif') else ''}
     else: vm['letak'] = None
     vm['pdf'] = [{'href': rel(cesta, p['subor']), 'text': pdf_text(a, p)} for p in a['pdf']]
+    vm['pdfs'] = bool(vm['pdf']) or vm['cennik_odkaz']
     return vm
 
 
@@ -234,10 +260,11 @@ def meta_vm(D, cesta):
 def caste_odpovede(D):
     """(id, téma, otázka, odpoveď) s dosadenými hodinami a dátumom cenníka; odpoveď s cenou akcie, ktorá sa zmenila
     alebo je skrytá, sa nahradí vetou bez čísla."""
-    von = []
+    von = []; z = zlavy(D)
     for o in D['caste']['otazky']:
         a = o['odpoved'].replace('{hodiny_veta}', hodiny_veta(D)).replace('{Hodiny_veta}', hodiny_veta(D, True))
-        a = a.replace('{cennik_datum}', cennik_aktualny(D)['datum'])
+        a = a.replace('{cennik_datum}', cennik_aktualny(D)['datum']).replace('{telefon}', D['firma']['mobil'])
+        if z: a = a.replace('{zlava_hotovost}', z['hotovost'] + ' %').replace('{zlava_karta}', z['karta'] + ' %')
         v = o.get('vazba')
         if v:
             ak = next((x for x in D['akcie']['akcie'] if x['id'] == v['akcia']), None)
@@ -497,8 +524,10 @@ def udaje_platia(D, kluce):
         elif k in ('ulica', 'majitel'): ok = f[k].lower() == o[k].lower()
         elif k == 'psc': ok = o['psc'] in f['mesto']
         elif k == 'zlava':
-            t = D['cennik']['zlava'].replace('\u00a0', ' ')
-            ok = all(re.search(r'(?<![0-9,])' + re.escape(x), t) for x in o['zlava'])
+            # veta o zľavách aj zoznam zliav (cennik.zlavy, pás faktov na úvode) musia mať čísla, aké sú na obrázku
+            z = zlavy(D)
+            tx = [zlava_surova(D).replace('\u00a0', ' ')] + ([f"{z['hotovost']} % pri platbe v hotovosti, {z['karta']} % pri platbe platobnou kartou"] if z else [])
+            ok = all(re.search(r'(?<![0-9,])' + re.escape(x), t) for t in tx for x in o['zlava'])
         else: ok = False
         if not ok: return False
     return True
@@ -530,6 +559,34 @@ def sluzby_kontakt_vm(D):
 # ---------- znalosti asistenta (R-1) ----------
 # Odpovede asistenta na otázky, ktoré sú aj na stránke Časté otázky, a riadok s otváracími hodinami v znalostiach sa
 # skladajú z tých istých dát ako web; správa ich na hostingu prepíše spolu so stránkami (ak tam asistent je).
+# ---------- doprava pri akciách (doprava.html, oblasť doprava-akcie) ----------
+def doprava_polozka_na_webe(D, x):
+    """Položka sa na webe ukáže, len kým akcia (akcia, alebo stránka akcie v odkaze) a novinka v odkaze sú viditeľné."""
+    o = x.get('odkaz') or ''
+    for a in D['akcie']['akcie']:
+        if (x.get('akcia') is not None and a['id'] == x['akcia']) or (a['stranka'] and a['stranka'] == o):
+            if not a['viditelna']: return False
+    if x.get('akcia') is not None and x['akcia'] not in [a['id'] for a in D['akcie']['akcie']]: return False
+    if o.startswith('akcie/') and o != 'akcie/index.html' and o not in [a['stranka'] for a in D['akcie']['akcie']]: return False
+    if o.startswith('novinky/') and o != 'novinky/index.html':
+        n = novinka(D, o)
+        if not n or not n['viditelna']: return False
+    return True
+
+
+def doprava_uvod(t, cesta):
+    """Úvodná veta ďalších akcií: [Akcie] je odkaz na stránku Akcie."""
+    return html.escape(t).replace('[Akcie]', f'<a href="{rel(cesta, "akcie/index.html")}">Akcie</a>')
+
+
+def doprava_akcie_vm(D, cesta):
+    da = D['texty'].get('doprava_akcie')
+    if not isinstance(da, dict): return {'cennik': None, 'dalsie': None}
+    pol = lambda zoz: [{'nazov': x['nazov'], 'text': x['text'], 'href': rel(cesta, x['odkaz']) if x.get('odkaz') else None} for x in zoz if doprava_polozka_na_webe(D, x)]
+    c = pol(da.get('cennik') or []); d = pol(da.get('dalsie') or [])
+    return {'cennik': {'polozky': c} if c else None, 'dalsie': {'uvod': doprava_uvod(da.get('dalsie_uvod') or '', cesta), 'polozky': d} if d else None}
+
+
 ASISTENT_OTAZKY = ('asistent/znalosti/richtarik-otazky.json', 'assets/asistent-otazky.json')
 ASISTENT_ZNALOSTI = 'asistent/znalosti/richtarik.md'
 ZNALOSTI_HODINY = re.compile(r'^(- Otváracie hodiny: )[^\n(]*?( \(v odpovedi)', re.M)
@@ -607,6 +664,8 @@ def vykresli(oid, cesta, D):
     if oid == 'faq-ld': return sablona('ld', {'json': faq_ld(D)})
     if oid == 'meta': return sablona('meta', meta_vm(D, cesta))
     if oid == 'zlava-lede': return sablona('lede', {'text': zlava(D)})
+    if oid == 'karta-zlavy': return sablona('karta-zlavy', karta_zlavy_vm(zlavy(D))) if zlavy(D) else ''
+    if oid == 'doprava-akcie': return sablona('doprava-akcie', doprava_akcie_vm(D, cesta))
     if oid == 'akcie-index':
         return sablona('akcie-index', {'cennik_href': rel(cesta, cennik_aktualny(D)['pdf']), 'cennik_text': cennik_text(D), 'letak_href': rel(cesta, 'letak.html'),
                                        'karty': [karta_akcie(D, a, cesta) for a in viditelne(D)],

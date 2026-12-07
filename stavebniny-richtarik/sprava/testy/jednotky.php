@@ -534,11 +534,20 @@ t('grafiky: zľava bez 3,3 % – Množstevné zľavy bez ikony zliav, karta zlia
   && str_contains($sz, 'karta-3d-480') && str_contains(str_replace("\u{a0}", ' ', $sz), '3 % pri platbe kartou') && str_contains($sz, 'href="akcie/index.html"'));
 $Z['cennik']['zlava'] = 'Zľava so zákazníckou kartou: 15 % pri platbe v hotovosti, 3,3 % pri platbe kartou.';
 t('grafiky: 15 % nie je 5 % (obrázok zliav sa neukáže)', !str_contains($obl('sluzby-polozky', 'sluzby.html', Zmena::sKonstantami($Z)), 'zlavy-'));
-$Z['cennik']['zlava'] = str_replace('5 % pri platbe v hotovosti', '7 % pri platbe v hotovosti', $D['cennik']['zlava']);
-t('grafiky: zmena jediného čísla zľavy (hotovosť 7 %, „odrátaná 5 % zľava“ ostane) obrázok zliav skryje', $Z['cennik']['zlava'] !== $D['cennik']['zlava'] && str_contains($Z['cennik']['zlava'], '5 %')
+// (veta o zľavách v údajoch schémy 2 má percentá ako premenné {hotovost}, {karta}: skúša sa veta s dosadenými percentami)
+$zs = Vykreslenie::zlava_surova(Zmena::sKonstantami($D));
+$Z['cennik']['zlava'] = str_replace('5 % pri platbe v hotovosti', '7 % pri platbe v hotovosti', $zs);
+t('grafiky: zmena jediného čísla zľavy (hotovosť 7 %, „odrátaná 5 % zľava“ ostane) obrázok zliav skryje', $Z['cennik']['zlava'] !== $zs && str_contains($Z['cennik']['zlava'], '5 %')
   && !str_contains($obl('sluzby-polozky', 'sluzby.html', Zmena::sKonstantami($Z)), 'zlavy-'));
-$Z['cennik']['zlava'] = str_replace('odrátaná 5 % zľava', 'odrátaná 4 % zľava', $D['cennik']['zlava']);
-t('grafiky: zmena vety o cenníku bez zmeny zliav obrázok nechá', $Z['cennik']['zlava'] !== $D['cennik']['zlava'] && str_contains($obl('sluzby-polozky', 'sluzby.html', Zmena::sKonstantami($Z)), 'zlavy-480'));
+$Z['cennik']['zlava'] = str_replace('odrátaná 5 % zľava', 'odrátaná 4 % zľava', $zs);
+t('grafiky: zmena vety o cenníku bez zmeny zliav obrázok nechá', $Z['cennik']['zlava'] !== $zs && str_contains($obl('sluzby-polozky', 'sluzby.html', Zmena::sKonstantami($Z)), 'zlavy-480'));
+if (Vykreslenie::zlavy($D)) {
+    $Z = $D; $Z['cennik']['zlavy']['hotovost'] = '7';
+    t('grafiky: zľava v hotovosti 7 % v správe (zoznam aj veta s premennou) obrázok zliav skryje, 5 % ho vráti', !str_contains($obl('sluzby-polozky', 'sluzby.html', Zmena::sKonstantami($Z)), 'zlavy-')
+      && str_contains($obl('sluzby-polozky', 'sluzby.html', Zmena::sKonstantami($D)), 'zlavy-480'));
+    $Z = $D; $Z['cennik']['zlavy']['karta'] = '3'; $Z['cennik']['zlava'] = $zs;
+    t('grafiky: iná zľava kartou v zozname zliav obrázok skryje, aj keď veta má staré číslo napísané', !str_contains($obl('sluzby-polozky', 'sluzby.html', Zmena::sKonstantami($Z)), 'zlavy-'));
+}
 // PSČ je na tabuli, vizitke aj zákazníckej karte: pri inom PSČ zmiznú všetky tri, široká tabuľa bez adresy ostane
 $Pm = $D; $Pm['firma']['mesto'] = '949 01 Nitra'; $gg = $obl('galeria-grafika', 'galeria/index.html', Zmena::sKonstantami($Pm));
 t('grafiky: iné PSČ skryje tabuľu s adresou, vizitku aj kartu', !str_contains($gg, 'tabula-vysoka') && !str_contains($gg, 'vizitka') && !str_contains($gg, 'karta-n') && str_contains($gg, 'tabula-siroka') && substr_count($gg, '<figure') === 4);
@@ -691,7 +700,9 @@ t('ZA-1: „Ceny platia aj podľa nového cenníka“ dá tabuľke dátum novéh
 [, $e, $var] = Ulohy::akcia($D, 'komin-qatro', ['nazov' => 'Komín Stadreko nový'] + $formular($ak), []);
 t('CK-4: po zmene názvu akcie z balíka príde upozornenie na časť „Ďalšie nastavenia“', $e === null && (bool)array_filter($var, fn($x) => str_contains($x, 'Zmenili ste názov akcie') && str_contains($x, '„Ďalšie nastavenia“')), (string)$e . implode(' | ', $var));
 
-// ZA-2: zmena, ktorá mení len údaje (dátum „Platí do“ sa na webe neukazuje), sa dá uložiť a zoznam zmien ju pomenuje
+// ZA-2: zmena, ktorá mení len údaje (dátum „Platí do“ skrytej akcie: jej stránka má len vetu, že akcia skončila, a na kartách
+// nie je), sa dá uložiť a zoznam zmien ju pomenuje (dátum viditeľnej akcie je od fázy 2 na webe, „Akcia platí do …“)
+[$X] = Ulohy::viditelnost($D, 'ytong', false); Zmena::ulozKoncept($X, 'Skrytie akcie'); Zmena::priprav(); Zmena::zverejni(); $D = Zmena::zive();
 $iy = Ulohy::index($D, 'ytong'); $ay = $D['akcie']['akcie'][$iy]; $do = ((int)date('Y') + 1) . '-12-15';
 [$X, $e] = Ulohy::akcia($D, 'ytong', ['plati_do' => $do] + $formular($ay), []);
 $veta = 'Akcia „' . $ay['nazov'] . '“: platí do 15. 12. ' . ((int)date('Y') + 1);
@@ -706,6 +717,7 @@ t('ZA-2: uloženie prejde, dátum je v údajoch, web sa nezmenil a História má
 t('ZA-2: zmena len v údajoch sa dá v Histórii vrátiť', Zmena::vratit($zal[0]['id']) === null && Zmena::priprav()['zmenene'] === [] && method_exists('Zmena', 'menaUdaje') && Zmena::menaUdaje(Zmena::koncept())
   && Rozdiel::vety(Zmena::zive(), Zmena::koncept()['data']) === ['Akcia „' . $ay['nazov'] . '“: bez dátumu „Platí do“'] && Zmena::zverejni() === null && Zmena::zive()['akcie']['akcie'][$iy]['plati_do'] === null);
 if (Zmena::koncept()) Zmena::zahodKoncept();
+[$X] = Ulohy::viditelnost(Zmena::zive(), 'ytong', true); Zmena::ulozKoncept($X, 'Zobrazenie akcie'); Zmena::priprav(); Zmena::zverejni();
 $D = Zmena::zive(); $ay = $D['akcie']['akcie'][$iy];
 
 // ZA-7: obrázok na karte akcie je v zozname zmien (nahratie aj odstránenie), texty pre Google len keď sa zmenili
@@ -751,8 +763,8 @@ t('CK-4: dve nové novinky s rovnakým názvom – chyba pri prvom náhľade s r
 t('OD-10: cena s medzerou medzi tisíckami sa prijme („1 250“, „1 250,50 €“, „12 500 €/t“)', Ulohy::normalizujCenu('1 250') === '1250 €' && Ulohy::normalizujCenu('1 250 €') === '1250 €' && Ulohy::normalizujCenu('1 250,50 €') === '1250,50 €'
   && Ulohy::normalizujCenu('12 500 €/t') === '12500 €/t' && Ulohy::normalizujCenu('1 250.5 eur') === '1250,5 €', json_encode(Ulohy::normalizujCenu('1 250,50 €')));
 t('OD-10: cena s pevnou medzerou (skopírovaná z cenníka) sa prijme', Ulohy::normalizujCenu("1\u{a0}250\u{a0}€") === '1250 €' && Ulohy::normalizujCenu("1\u{202f}250,50\u{a0}€/paleta") === '1250,50 €/paleta' && Ulohy::normalizujCenu("4,42\u{a0}€/vrece") === '4,42 €/vrece');
-t('OD-10: čo nie je cena, ostáva odmietnuté („1 25 €“, „12 3456“, „12,50 € s DPH“, „od 12 €“, sedemmiestne číslo)', Ulohy::normalizujCenu('1 25 €') === null && Ulohy::normalizujCenu('12 3456') === null && Ulohy::normalizujCenu('12,50 € s DPH') === null
-  && Ulohy::normalizujCenu('od 12 €') === null && Ulohy::normalizujCenu('1 250 000 €') === null && Ulohy::normalizujCenu('1250') === '1250 €');
+t('OD-10: čo nie je cena, ostáva odmietnuté („1 25 €“, „12 3456“, „12,50 € s DPH“, sedemmiestne číslo; „od 12 €“ je od fázy 2 cena)', Ulohy::normalizujCenu('1 25 €') === null && Ulohy::normalizujCenu('12 3456') === null && Ulohy::normalizujCenu('12,50 € s DPH') === null
+  && Ulohy::normalizujCenu('od 12 €') === 'od 12 €' && Ulohy::normalizujCenu('1 250 000 €') === null && Ulohy::normalizujCenu('1250') === '1250 €');
 $r = Ulohy::akcia($D, 'ytong', ['ceny' => [['nadpis' => 'Ytong', 'poznamka' => '', 'r' => [['polozka' => 'Paleta tvárnic Ytong', 'cena' => "1\u{a0}250,50 €"], ['polozka' => 'Preklad Ytong', 'cena' => '12 €/ks']]]]] + $formular($ay), []);
 t('OD-10: tabuľka cien s cenou „1 250,50 €“ sa uloží', $r[1] === null && $r[0]['akcie']['akcie'][$iy]['ceny'][0]['riadky'] === [['Paleta tvárnic Ytong', '1250,50 €'], ['Preklad Ytong', '12 €/ks']], (string)$r[1]);
 $r = Ulohy::akcia($D, 'ytong', ['ceny' => [['nadpis' => 'Ytong', 'poznamka' => '', 'r' => [['polozka' => 'Paleta tvárnic Ytong', 'cena' => 'od 12 € s DPH']]]]] + $formular($ay), []);
@@ -1355,7 +1367,7 @@ t('migrácia: pri rozpracovanej zmene sa žiadna stránka ani údaje noviniek ne
 t('migrácia: Domov pri rozpracovanej zmene povie, čo urobiť', Migracia::stav()['treba'] && str_contains((string)file_get_contents("$WEB/sprava/obrazovky/web.php"), 'Zmena::koncept() && Migracia::stav()[\'treba\']') && str_contains(Migracia::VETA_CAKA, 'najprv zverejnite alebo zahoďte'));
 t('migrácia: kontrola servera pri rozpracovanej zmene', str_contains(Migracia::riadokKontroly()[1], Zmena::VETA_NAJPRV));
 Zmena::zahodKoncept();
-$s0 = $stavM();
+$s0 = $stavM(); $uvodPred = (string)file_get_contents($wM('index.html'));
 Migracia::automaticky();
 $poM = $strankyNov();
 t('migrácia: 8 pôvodných stránok noviniek má oblasť novinka-obsah', count(array_filter($stare8, fn($p) => $obal((string)$poM[$p]))) === 8);
@@ -1367,7 +1379,8 @@ t('migrácia: web zodpovedá údajom, žiadne chýbajúce značky', !$st['rozdie
 t('migrácia: schéma 2, stav hotová', Migracia::stav()['schema'] === 2 && Migracia::stav()['stav'] === 'hotova' && !Migracia::stav()['treba']);
 $zM = Zmena::zalohy()[0];
 t('migrácia: záznam v Histórii druhu migracia s vetou o noviniek', ($zM['druh'] ?? '') === 'migracia' && $zM['popis'] === [Migracia::POPIS] && str_contains(implode(' ', $zM['zmeny']), 'Staré novinky sa dajú upravovať celé: ') && str_contains(implode(' ', $zM['zmeny']), 'Dekoračné kamene'));
-t('migrácia: mapa webu, index hľadania a úvod sa nezmenili', $stavM()['w:sitemap.xml'] === $s0['w:sitemap.xml'] && $stavM()['w:assets/index.json'] === $s0['w:assets/index.json'] && $stavM()['w:index.html'] === $s0['w:index.html']);
+t('migrácia: mapa webu a index hľadania sa nezmenili, úvod len o dve značky (zoznam zliav, oblasť karta-zlavy)', $stavM()['w:sitemap.xml'] === $s0['w:sitemap.xml'] && $stavM()['w:assets/index.json'] === $s0['w:assets/index.json']
+  && str_replace(['<!--s:karta-zlavy-->', '<!--/s:karta-zlavy-->'], '', (string)file_get_contents($wM('index.html'))) === $uvodPred && substr_count((string)file_get_contents($wM('index.html')), '<!--s:karta-zlavy-->') === 1);
 $kam = $novM('dekoracne-kamene');
 t('migrácia: údaje majú bloky, ručné texty pre Google a kartu s najnižšou cenou z cenníka', !array_filter($stare8, fn($p) => empty(Vykreslenie::novinka(Zmena::zive(), $p)['bloky']))
   && $kam['karta']['auto'] === true && $novM('betonove-vyrobky')['karta']['auto'] === false && $kam['seo']['rucne'] === true && count($kam['bloky']) === 1 && $kam['bloky'][0]['typ'] === 'cennik'
@@ -1804,5 +1817,342 @@ t("najväčší formulár bloku odošle menej ako 300 polí ($max, $kde)", $max 
 $fh = formular_bloku($novM($kid), $novM($kid)['bloky'][0], $bidK, null);
 t('formulár cenníka: riadky r0… s poradím, vzor nového riadka, posledné pole _cely, žiadne cesty k súborom', str_contains($fh, 'name="poradie[]" value="r0"') && str_contains($fh, 'name="r[n0][cena]"') && str_contains($fh, '<template data-kluc="__N__">')
   && strrpos($fh, 'name="_cely"') > strrpos($fh, 'name="r[') && !preg_match('/name="[^"]*(src|subor|velka)/', $fh));
+echo "Fáza 2: zľavy so zákazníckou kartou, doprava pri akciách, časté otázky, akcie (Migracia, Caste, Ulohy, Obsah, Sulad)\n";
+// Stav živého webu pred aktualizáciou vyrobí odmigruj() (aj bez zoznamu zliav a dopravy pri akciách); --faza1 (odmigruj(…, true))
+// je živý web, ktorý už pripravila správa z predošlej opravy (verzia 1: novinky v blokoch), bez krokov fázy 2.
+if (Zmena::koncept()) Zmena::zahodKoncept();
+Ulozisko::$zlyhajPri = 0;
+$naMig1 = fn() => odmigruj($WEB, [Nastavenie::d('data')], true);
+$F2 = ['index.html' => 'karta-zlavy', 'o-nas.html' => 'karta-zlavy', 'doprava.html' => 'doprava-akcie'];
+$str2 = function () use ($F2, $wM): array { $o = []; foreach ($F2 as $p => $id) $o[$p] = (string)file_get_contents($wM($p)); return $o; };
+$bezZn2 = fn(string $p, string $x) => str_replace(['<!--s:' . $F2[$p] . '-->', '<!--/s:' . $F2[$p] . '-->'], '', $x);
+$akc = function (array $D, string $id): array { foreach ($D['akcie']['akcie'] as $a) if ($a['id'] === $id) return $a; throw new RuntimeException("akcia $id"); };
+$otq = function (array $D, string $id): array { foreach ($D['caste']['otazky'] as $o) if ($o['id'] === $id) return $o; throw new RuntimeException("otázka $id"); };
+$DKz = fn(array $D) => Zmena::sKonstantami($D);
+$hasA = fn() => array_map(fn($p) => is_file($wM($p)) ? hash_file('sha256', $wM($p)) : '', Vykreslenie::ASISTENT_OTAZKY);
+// novinky pridané v správe s blokmi z predošlých testov: živý web pred aktualizáciou bloky mať nemôže (odmigruj by z nich
+// urobil obsah, aký pôvodné stránky nemali) – v tejto časti sú bez blokov, ako novinka zo starej kostry
+$X = Zmena::zive();
+foreach ($X['novinky']['novinky'] as &$x) if (($x['zdroj'] ?? '') === 'sprava' && !empty($x['bloky'])) { $x['bloky'] = []; $x['verzia']++; }
+unset($x);
+if (!Pomocne::rovnake($X['novinky'], Zmena::zive()['novinky'])) { [$e] = $zverejniM(Obsah::kartaAuto($X), 'Novinky bez blokov'); t('fáza 2: príprava – novinky zo správy bez blokov', $e === null, (string)$e); }
+
+// A. web pred aktualizáciou (schéma 1): všetky kroky; mimo značiek každý bajt rovnaký, údaje so zľavami a dopravou
+$naMig();
+$p0 = $str2(); $a0 = $hasA(); $s0 = $stavM();
+$Dpred = Zmena::zive();
+t('fáza 2 pred prípravou: zoznamy zliav a dopravy bez značiek, údaje bez zliav a dopravy, web = údaje', !Vykreslenie::zlavy($Dpred) && !isset($Dpred['texty']['doprava_akcie']) && !str_contains($p0['index.html'], 'karta-zlavy')
+  && !str_contains($p0['doprava.html'], 'doprava-akcie') && !Zmena::stavWebu()['rozdielne'] && !Zmena::stavWebu()['chybajuce'] && str_contains($Dpred['cennik']['zlava'], '5 % pri platbe v hotovosti'));
+Migracia::automaticky();
+$p1 = $str2(); $D1 = Zmena::zive();
+t('fáza 2: úvod, O nás a Doprava majú nové oblasti práve raz, mimo dvoch značiek každý bajt rovnaký (aj konce riadkov)', !array_filter(array_keys($F2), fn($p) => substr_count($p1[$p], '<!--s:' . $F2[$p] . '-->') !== 1 || $bezZn2($p, $p1[$p]) !== $p0[$p]));
+t('fáza 2: zľavy v údajoch (5 %, 3,3 %, text pre firmy), veta o zľavách a tri odpovede s premennými, text bez zmeny', Vykreslenie::zlavy($D1) === ['hotovost' => '5', 'karta' => '3,3', 'firmy_nadpis' => 'Špeciálne zľavy', 'firmy' => 'pre stavebné firmy a živnostníkov']
+  && substr_count($D1['cennik']['zlava'], '{hotovost}') === 2 && substr_count($D1['cennik']['zlava'], '{karta}') === 1 && Vykreslenie::zlava_surova($D1) === $Dpred['cennik']['zlava']
+  && count(array_filter($D1['caste']['otazky'], fn($o) => str_contains($o['odpoved'], '{zlava_'))) === 3 && Vykreslenie::caste_odpovede($DKz($D1)) === Vykreslenie::caste_odpovede($DKz($Dpred)), json_encode($D1['cennik']['zlavy'] ?? null, JSON_UNESCAPED_UNICODE));
+$da1 = $D1['texty']['doprava_akcie'] ?? [];
+t('fáza 2: doprava pri akciách v údajoch (5 + 4 riadky, väzba na akcie, [Akcie] v úvodnej vete)', count($da1['cennik'] ?? []) === 5 && count($da1['dalsie'] ?? []) === 4 && ($da1['cennik'][1]['akcia'] ?? '') === 'krytina-blachotrapez'
+  && ($da1['dalsie'][3]['akcia'] ?? '') === 'garaze-zahradne-domceky' && $da1['cennik'][3]['odkaz'] === null && str_contains($da1['dalsie_uvod'], '[Akcie]') && str_contains($da1['cennik'][1]['text'], "40\u{a0}€"));
+t('fáza 2: web = údaje, schéma 2, verzia prípravy ' . Migracia::VERZIA . ', odpovede chatu a mapa webu bez zmeny', !Zmena::stavWebu()['rozdielne'] && !Zmena::stavWebu()['chybajuce'] && Migracia::stav()['migracia']['verzia'] === 3
+  && Migracia::stav()['schema'] === 2 && $hasA() === $a0 && $stavM()['w:sitemap.xml'] === $s0['w:sitemap.xml'] && $stavM()['w:assets/index.json'] === $s0['w:assets/index.json']
+  && count(Migracia::stav()['migracia']['kroky']['zlavy-fakty']['ok']) === 2 && Migracia::stav()['migracia']['kroky']['doprava-akcie']['ok'] === ['doprava.html']);
+$zv = implode(' · ', Zmena::zalohy()[0]['zmeny']);
+t('fáza 2: veta v Histórii a oznam spomenú zľavy, dopravu pri akciách a časté otázky', str_contains($zv, 'Zľavy so zákazníckou kartou na úvode a v O nás sa dajú upravovať') && str_contains($zv, 'Doprava pri akciách na stránke Doprava sa dá upravovať')
+  && str_contains((string)(Zmena::oznam()[1] ?? ''), 'Teraz zmeníte aj zľavy so zákazníckou kartou (Cenník a letáky), dopravu pri akciách (Texty stránok) a časté otázky'), $zv);
+$rk = Migracia::riadokKontroly();
+t('fáza 2: kontrola servera „Hotovo: N z N stránok“ (8 noviniek, úvod, O nás, Doprava a novinky zo správy)', $rk[0] === 'ok' && (bool)preg_match('/^Hotovo: (\d+) z \1 stránok/u', $rk[1]) && (int)substr($rk[1], 8) >= 11, $rk[1]);
+$r = Migracia::spusti(false);
+t('fáza 2: druhé spustenie nič nezapíše', $r['stav'] === 'bez-zmeny' && $str2() === $p1);
+Zmena::ulozKoncept(Zmena::zive(), 'Skúška bez zmeny'); $r = Zmena::priprav(); Zmena::zahodKoncept();
+t('fáza 2: náhľad zmeny bez zmeny údajov po príprave nič nemení (zľavy a doprava sa vykreslia do bajtu)', !$r['chyby'] && !$r['zmenene'], implode(' | ', array_merge($r['chyby'], $r['zmenene'])));
+// stránka nahratá znova zo staršieho balíka (bez oblasti, so starými hodinami): pri ďalšom otvorení sa pripraví znova len o
+// značky; zvyšok vráti „Vrátiť na web moje zmeny“ (koncept z údajov a zverejnenie)
+$den = []; foreach ([1, 2, 3, 4, 5] as $d) $den[$d] = ['otvorene' => 1, 'od' => '07:00', 'do' => '16:00']; $den[6] = ['otvorene' => 1, 'od' => '07:00', 'do' => '11:30'];
+[$H] = Ulohy::hodiny(Zmena::zive(), ['den' => $den]); [$e] = $zverejniM($H, 'Hodiny pred nahratím starej stránky');
+file_put_contents($wM('index.html'), $p0['index.html']);
+t('stará stránka bez oblasti zliav: príprava sa má spustiť znova', $e === null && Migracia::stav()['treba'] && Migracia::stratenaOblast(Migracia::stav()['migracia']) === 'index.html');
+$h0 = count(Zmena::zalohy()); Migracia::automaticky();
+$tu = (string)file_get_contents($wM('index.html'));
+t('stará stránka sa pripravila znova len o dve značky (staré hodiny v nej ostali), História a oznam to povedia', $bezZn2('index.html', $tu) === $p0['index.html'] && count(Zmena::zalohy()) === $h0 + 1
+  && str_contains(implode(' ', Zmena::zalohy()[0]['zmeny']), 'Stránky nahraté zo staršej verzie webu sú znova pripravené: Stránka Úvod') && str_contains((string)(Zmena::oznam()[1] ?? ''), 'Niekto nahral na web stránky zo staršej verzie')
+  && in_array('index.html', Zmena::stavWebu()['rozdielne'], true) && !Migracia::stav()['treba']);
+Zmena::ulozKoncept(Zmena::zive(), 'Obnovenie webu podľa uložených údajov'); $r = Zmena::priprav(); $e = $r['chyby'] ? 'náhľad' : Zmena::zverejni();
+t('Vrátiť na web moje zmeny: úvod má zoznam zliav v oblasti aj nové hodiny, web = údaje', $e === null && in_array('index.html', $r['zmenene'], true) && !Zmena::stavWebu()['rozdielne']
+  && str_contains((string)file_get_contents($wM('index.html')), '<!--s:karta-zlavy--><ul class="f-zlavy">'), (string)$e . implode(' | ', $r['chyby']));
+$p1 = $str2();   // stránky po príprave s novými hodinami (porovnanie v B)
+
+// B. web pripravený predošlou opravou (verzia 1): pripravia sa len zľavy a doprava, novinky ostanú
+$naMig1();
+$pf = $str2(); $nf = $strankyNov();
+t('verzia 1 pred aktualizáciou: príprava sa má spustiť (schéma 2, verzia 1), novinky majú oblasť, zľavy nie', Migracia::stav()['treba'] && Migracia::stav()['schema'] === 2 && ($nf['novinky/dekoracne-kamene.html'] ?? '') !== '' && $obal((string)$nf['novinky/dekoracne-kamene.html'])
+  && !str_contains($pf['index.html'], 'karta-zlavy') && !Zmena::stavWebu()['rozdielne'] && !Zmena::stavWebu()['chybajuce']);
+$h0 = count(Zmena::zalohy());
+Migracia::automaticky();
+$zm = Zmena::zalohy()[0];
+t('verzia 1 → ' . Migracia::VERZIA . ': stránky noviniek bez zmeny, zľavy a doprava pripravené, v Histórii len vety fázy 2', $strankyNov() === $nf && $str2() === $p1 && count(Zmena::zalohy()) === $h0 + 1 && ($zm['druh'] ?? '') === 'migracia'
+  && !str_contains(implode(' ', $zm['zmeny']), 'Staré novinky') && str_contains(implode(' ', $zm['zmeny']), 'Zľavy so zákazníckou kartou') && !array_filter(array_keys($zm['subory']), fn($k) => str_contains($k, 'novinky/'))
+  && isset(Migracia::stav()['migracia']['kroky']['novinky-obsah']) && Migracia::stav()['migracia']['verzia'] === Migracia::VERZIA, implode(', ', array_keys($zm['subory'])));
+// vrátenie prípravy fázy 2: stránky a údaje ako pred ňou, schéma ostane 2 (novinky ostanú pripravené)
+$e = Zmena::vratit($zm['id']);
+t('vrátenie prípravy fázy 2: úvod, O nás, Doprava a údaje ako pred ňou, schéma 2, stav vrátená', $e === null && $str2() === $pf && !Vykreslenie::zlavy(Zmena::zive()) && !isset(Zmena::zive()['texty']['doprava_akcie'])
+  && Migracia::stav()['schema'] === 2 && Migracia::stav()['stav'] === 'vratena' && $strankyNov() === $nf, (string)$e);
+$rk = Migracia::riadokKontroly();
+t('vrátenie prípravy fázy 2: kontrola servera povie, čo sa nedá upravovať, a ponúkne Pripraviť znova', str_contains($rk[1], 'zľavy na úvode a v O nás') && str_contains($rk[1], 'doprava pri akciách') && !str_contains($rk[1], 'staré novinky') && $rk[2] === 'Pripraviť znova', $rk[1]);
+Migracia::automaticky();
+t('vrátená príprava sa sama nespustí', $str2() === $pf);
+$r = Migracia::spusti(true);
+t('Pripraviť znova: zľavy a doprava sú znova pripravené', $r['stav'] === 'hotova' && $str2() === $p1 && Vykreslenie::zlavy(Zmena::zive()) !== null, json_encode($r, JSON_UNESCAPED_UNICODE));
+
+// C. staršia záloha spred fázy 2 (zmena hodín na webe verzie 1): po vrátení zľavy a doprava ostanú (doplnStare)
+$naMig1();
+$D0 = Zmena::zive(); $den = []; foreach ([1, 2, 3, 4, 5] as $d) $den[$d] = ['otvorene' => 1, 'od' => '07:00', 'do' => '16:00']; $den[6] = ['otvorene' => 1, 'od' => '07:00', 'do' => '11:30'];
+[$H] = Ulohy::hodiny($D0, ['den' => $den]);
+[$e] = $zverejniM($H, 'Hodiny pred fázou 2');
+$idH = Zmena::zalohy()[0]['id'];
+Migracia::automaticky();
+$zl = Vykreslenie::zlavy(Zmena::zive()); $dpa = Zmena::zive()['texty']['doprava_akcie'] ?? null;
+$e2 = Zmena::vratit($idH); $r = Zmena::priprav();
+t('vrátenie zálohy spred fázy 2: zľavy a doprava pri akciách ostanú, náhľad bez chýb', $e === null && $e2 === null && !$r['chyby'] && Vykreslenie::zlavy(Zmena::koncept()['data']) === $zl && (Zmena::koncept()['data']['texty']['doprava_akcie'] ?? null) === $dpa
+  && str_contains((string)(Zmena::stagingSubor('index.html') ?? file_get_contents($wM('index.html'))), '<!--s:karta-zlavy--><ul class="f-zlavy"><li>'), implode(' | ', $r['chyby']));
+$e = Zmena::zverejni();
+t('vrátenie zálohy spred fázy 2: na webe zoznam zliav aj doprava pri akciách', $e === null && str_contains((string)file_get_contents($wM('index.html')), '<!--s:karta-zlavy--><ul class="f-zlavy"><li><b><i>5</i> %') && str_contains((string)file_get_contents($wM('doprava.html')), '<!--s:doprava-akcie--><ul class="ticks"><li>') && !Zmena::stavWebu()['rozdielne'], (string)$e);
+
+// D. pokazený zoznam dopravy a iné zľavy na O nás: tie stránky ostanú, ostatné sa pripravia; zmena telefónu prejde
+$naMig();
+$td = (string)file_get_contents($wM('doprava.html')); $to = (string)file_get_contents($wM('o-nas.html'));
+$zd = str_replace('<strong>Pieskový biely:</strong>', '<strong><em>Pieskový</em> biely:</strong>', $td);
+$zo = str_replace('<li><b><i>3,3</i> %</b>', '<li><b><i>3</i> %</b>', $to);
+file_put_contents($wM('doprava.html'), $zd); file_put_contents($wM('o-nas.html'), $zo);
+Migracia::automaticky();
+$rk = Migracia::riadokKontroly();
+t('pokazený zoznam dopravy a iná zľava v O nás: obe stránky bajtovo ostali, úvod sa pripravil', file_get_contents($wM('doprava.html')) === $zd && file_get_contents($wM('o-nas.html')) === $zo && str_contains((string)file_get_contents($wM('index.html')), '<!--s:karta-zlavy-->'));
+t('kontrola servera pomenuje stránky Doprava a O nás s dôvodom', $rk[0] === 'upozornenie' && str_contains($rk[1], 'Stránka Doprava (doprava.html)') && str_contains($rk[1], 'Stránka O nás (o-nas.html)') && str_contains($rk[1], 'líšia od zliav na inej stránke') && $rk[2] === 'Skúsiť znova', $rk[1]);
+$Dk = Zmena::zive();
+[$X] = Obsah::kontakt($Dk, ['mobil' => '0905 111 333', 'pevna' => $Dk['firma']['pevna'], 'email' => $Dk['firma']['email']]);
+[$e, $r] = $zverejniM($X, 'Telefón pri nepripravenej Doprave');
+t('zmena telefónu sa zverejní aj s nepripravenou Dopravou a O nás', $e === null && !$r['chyby'] && in_array('doprava.html', $r['zmenene'], true), (string)$e . implode(' | ', $r['chyby']));
+[$X] = Obsah::kontakt(Zmena::zive(), ['mobil' => $Dk['firma']['mobil'], 'pevna' => $Dk['firma']['pevna'], 'email' => $Dk['firma']['email']]);
+$zverejniM($X, 'Telefón späť');
+$c1 = (string)file_get_contents($wM('doprava.html')); $c2 = (string)file_get_contents($wM('o-nas.html'));
+file_put_contents($wM('doprava.html'), str_replace('<strong><em>Pieskový</em> biely:</strong>', '<strong>Pieskový biely:</strong>', $c1));
+file_put_contents($wM('o-nas.html'), str_replace('<li><b><i>3</i> %</b>', '<li><b><i>3,3</i> %</b>', $c2));
+$r = Migracia::spusti(true);
+t('Skúsiť znova: opravené stránky sa pripravia', $r['stav'] === 'hotova' && Migracia::riadokKontroly()[0] === 'ok' && str_contains((string)file_get_contents($wM('doprava.html')), '<!--s:doprava-akcie-->') && !Zmena::stavWebu()['rozdielne'], json_encode($r['zle'], JSON_UNESCAPED_UNICODE));
+
+// E. skrytá akcia pred prípravou (stará správa skryla Krytinu Blachotrapez): jej riadok v Doprave zmizne, údaje ho majú
+$naMig();
+[$X] = Ulohy::viditelnost(Zmena::zive(), 'krytina-blachotrapez', false);
+$zverejniM($X, 'Skrytie Blachotrapezu starou správou');
+$td = (string)file_get_contents($wM('doprava.html'));
+Migracia::automaticky();
+$td2 = (string)file_get_contents($wM('doprava.html'));
+t('skrytá akcia: riadok v Doprave zmizol, inak stránka bez zmeny, údaje riadok majú', str_contains($td, 'Krytina Blachotrapez</a>:') && !str_contains($td2, 'Krytina Blachotrapez</a>:') && str_contains($td2, '<!--s:doprava-akcie-->')
+  && count(Zmena::zive()['texty']['doprava_akcie']['cennik']) === 5 && !Zmena::stavWebu()['rozdielne']);
+t('skrytá akcia: veta v Histórii', str_contains(implode(' ', Zmena::zalohy()[0]['zmeny']), 'Z dopravy pri akciách zmizli skryté akcie: Krytina Blachotrapez'));
+[$X] = Ulohy::viditelnost(Zmena::zive(), 'krytina-blachotrapez', true);
+[$e, $r] = $zverejniM($X, 'Zobrazenie Blachotrapezu');
+t('znova zobrazená akcia má riadok v Doprave späť', $e === null && in_array('doprava.html', $r['zmenene'], true) && str_contains((string)file_get_contents($wM('doprava.html')), 'Krytina Blachotrapez</a>:</strong> doprava nad 50'), (string)$e);
+
+// F. skutočný úvod zo živého webu (CRLF, bez data-asistent a odkazu Ochrana údajov): pripraví sa len o dve značky
+$naMig();
+$fixU = (string)file_get_contents(__DIR__ . '/zivy/index.html');
+$fixUS = Vykreslenie::prepis($fixU, 'index.html', $DKz(Zmena::zive()));
+file_put_contents($wM('index.html'), $fixUS);
+Migracia::automaticky();
+$tu = (string)file_get_contents($wM('index.html'));
+t('živý úvod (CRLF, bez data-asistent): pripravil sa, mimo dvoch značiek každý bajt rovnaký', substr_count($fixU, "\r\n") === substr_count($fixU, "\n") && !str_contains($fixU, 'data-asistent') && !str_contains($fixU, 'karta-zlavy')
+  && $bezZn2('index.html', $tu) === $fixUS && substr_count($tu, '<!--s:karta-zlavy-->') === 1 && in_array('index.html', Migracia::stav()['migracia']['kroky']['zlavy-fakty']['ok'] ?? [], true));
+$D = Zmena::zive();
+
+// G. časté otázky (Caste): slová v hranatých zátvorkách, nová otázka a téma, poradie, väzba na cenu akcie
+t('časté otázky: premenné ↔ slová v hranatých zátvorkách bez straty', !array_filter($D['caste']['otazky'], fn($o) => Caste::zoSlov(Caste::naSlova($o['odpoved'])) !== $o['odpoved'])
+  && Caste::naSlova('{telefon} {zlava_hotovost}') === '[telefón] [zľava v hotovosti]');
+$ok0 = $otq($D, 'kontakt-email');
+[$X, $e] = Caste::otazka($D, 'kontakt-email', ['otazka' => $ok0['otazka'], 'odpoved' => 'Napíšte nám na info@stavebninyrichtarik.sk alebo zavolajte na [telefón]. Otvorené: [otváracie hodiny].', 'tema' => 'kontakt']);
+$fq = Vykreslenie::vykresli('faq', 'caste-otazky.html', $DKz($X));
+t('časté otázky: [telefón] a [otváracie hodiny] sa uložia ako premenné a na webe je číslo s odkazom a hodiny', $e === null && $otq($X, 'kontakt-email')['odpoved'] === 'Napíšte nám na info@stavebninyrichtarik.sk alebo zavolajte na {telefon}. Otvorené: {hodiny_veta}.'
+  && str_contains($nb($fq), 'zavolajte na <a href="tel:' . $D['firma']['mobil_tel'] . '">' . $D['firma']['mobil'] . '</a>') && !str_contains($fq, '{telefon}') && !str_contains($fq, '[telefón]'), (string)$e);
+$oj2 = json_encode(['otazky' => [['id' => 'kontakt-email', 'a' => 'stará'], ['id' => 'zlava-karta', 'a' => 'stará']]], JSON_UNESCAPED_UNICODE);
+$A2 = json_decode(Vykreslenie::asistent_otazky($DKz($X), $oj2), true)['otazky'];
+t('časté otázky: odpoveď chatu je tá istá (číslo, hodiny, percentá)', str_contains($A2[0]['a'], 'zavolajte na ' . $D['firma']['mobil']) && str_contains($A2[1]['a'], '5 % pri platbe v hotovosti a 3,3 % pri platbe platobnou kartou'), json_encode($A2, JSON_UNESCAPED_UNICODE));
+[$X, $e, , $nq] = Caste::otazka($D, null, ['otazka' => 'Dá sa tovar vrátiť?', 'odpoved' => 'Áno, nepoškodený tovar vrátime do 14 dní s dokladom. Podrobnosti na [telefón].', 'tema' => 'nova', 'tema_nova' => 'Reklamácie a vrátenie']);
+$fq = Vykreslenie::vykresli('faq', 'caste-otazky.html', $DKz($X)); $ld = Vykreslenie::vykresli('faq-ld', 'caste-otazky.html', $DKz($X));
+t('časté otázky: nová otázka v novej téme je na webe pod novým nadpisom aj v údajoch pre Google', $e === null && $nq === 'otazka-da-sa-tovar-vratit' && str_contains($nb($fq), '<span>Reklamácie a vrátenie</span>') && str_contains($fq, 'id="otazka-da-sa-tovar-vratit"')
+  && json_decode(preg_replace('#^<script type="application/ld\+json">|</script>$#', '', $ld)) !== null && str_contains($ld, 'Dá sa tovar vrátiť?') && in_array(['reklamacie-a-vratenie', 'Reklamácie a vrátenie'], $X['caste']['temy'], true), (string)$e);
+t('časté otázky: Rozdiel pomenuje novú otázku a tému', in_array('Časté otázky: nová otázka „Dá sa tovar vrátiť?“', Rozdiel::vety($D, $X), true) && in_array('Časté otázky: nová téma „Reklamácie a vrátenie“', Rozdiel::vety($D, $X), true), implode(' | ', Rozdiel::vety($D, $X)));
+[$Y, $e] = Caste::zmazat($X, $nq);
+t('časté otázky: odstránená jediná otázka témy odstráni aj tému', $e === null && Caste::index($Y, $nq) === null && !in_array('reklamacie-a-vratenie', array_column($Y['caste']['temy'], 0), true));
+$zleQ = [];
+foreach ([['otazka' => 'Test <script>?', 'odpoved' => 'Odpoveď dosť dlhá na kontrolu.'], ['otazka' => 'Otázka {{x}}?', 'odpoved' => 'Odpoveď dosť dlhá na kontrolu.'], ['otazka' => 'Krátka?', 'odpoved' => 'Krátka'],
+          ['otazka' => 'Dlhá odpoveď?', 'odpoved' => str_repeat('slovo ', 250)], ['otazka' => 'Bez témy?', 'odpoved' => 'Odpoveď dosť dlhá na kontrolu.', 'tema' => 'neexistuje'],
+          ['otazka' => $otq($D, 'hodiny')['otazka'], 'odpoved' => 'Rovnaká otázka už je v zozname.']] as $pq) {
+    [, $e] = Caste::otazka($D, null, $pq + ['tema' => 'kontakt']);
+    if ($e === null) $zleQ[] = $pq['otazka'];
+}
+t('časté otázky: značky, šablóny, krátky a dlhý text, neznáma téma a rovnaká otázka sú odmietnuté vetou', !$zleQ, implode(', ', $zleQ));
+$Xm = $D; while (count($Xm['caste']['otazky']) < Caste::OTAZOK) $Xm['caste']['otazky'][] = ['id' => 'x-' . count($Xm['caste']['otazky']), 'tema' => 'kontakt', 'otazka' => 'Otázka ' . count($Xm['caste']['otazky']) . '?', 'odpoved' => 'Odpoveď.'];
+[, $e] = Caste::otazka($Xm, null, ['otazka' => 'Ďalšia otázka?', 'odpoved' => 'Odpoveď dosť dlhá na kontrolu.', 'tema' => 'kontakt']);
+t('časté otázky: najviac ' . Caste::OTAZOK . ' otázok', is_string($e) && str_contains($e, 'najviac'));
+$oh = $otq($D, 'hodiny');
+[$X, $e] = Caste::otazka($D, 'hodiny', ['otazka' => $oh['otazka'], 'odpoved' => Caste::naSlova($oh['odpoved']), 'tema' => 'kontakt']);
+t('časté otázky: otázka o hodinách uložená bez zmeny ostane v téme hodiny a údaje sa nezmenia', $e === null && Pomocne::rovnake($X['caste'], $D['caste']), (string)$e);
+[$X, $e] = Caste::posun($D, 'kontakt-email', -1);
+$poradie = array_column(array_values(array_filter($X['caste']['otazky'], fn($o) => in_array($o['tema'], ['kontakt', 'hodiny'], true))), 'id');
+t('časté otázky: ↑ posunie otázku v jej téme', $e === null && array_slice($poradie, 0, 2) === ['kontakt-email', 'kontakt-telefon'] && in_array('Časté otázky: iné poradie otázok', Rozdiel::vety($D, $X), true));
+[$X, $e] = Caste::temaUloz($D, 'doprava', 'Doprava a vykládka');
+[$X, $e2] = Caste::temaPosun($X, 'doprava', -1);
+$tm = array_keys(Caste::temy($X));
+t('časté otázky: premenovaná a posunutá téma', $e === null && $e2 === null && Caste::temy($X)['doprava'] === 'Doprava a vykládka' && array_search('doprava', $tm, true) < array_search('sluzby', $tm, true)
+  && str_contains($nb(Vykreslenie::vykresli('faq', 'caste-otazky.html', $DKz($X))), '<span>Doprava a vykládka</span>'), (string)$e . (string)$e2);
+// väzba na ceny akcie: nová cena cementu → náhradná veta; odpoveď s novou cenou sa znova ukáže
+$ic = Ulohy::index($D, 'cement-325-r');
+$X = $D; $X['akcie']['akcie'][$ic]['ceny'][0]['riadky'][0][1] = '4,59 €/vrece'; $X['akcie']['akcie'][$ic]['ceny_zadane'] = '7. 12. 2026'; $X['akcie']['akcie'][$ic]['cennik'] = null;
+$cc = $otq($X, 'cena-cement');
+t('väzba: nová cena v akcii → na webe náhradná veta', Caste::nahradena($X, $cc) && str_contains(Vykreslenie::vykresli('faq', 'caste-otazky.html', $DKz($X)), 'Aktuálnu cenu cementu nájdete'));
+[$Y, $e] = Caste::otazka($X, 'cena-cement', ['otazka' => $cc['otazka'], 'odpoved' => str_replace('4,42', '4,59', Caste::naSlova($cc['odpoved'])), 'tema' => 'akcie', 'nahrada' => Caste::naSlova($cc['vazba']['nahrada'])]);
+t('väzba: odpoveď s novou cenou vezme ceny z akcie a ukáže sa znova', $e === null && $otq($Y, 'cena-cement')['vazba']['ceny'] === ['4,59 €/vrece', '5,18 €/vrece'] && !Caste::nahradena($Y, $otq($Y, 'cena-cement'))
+  && str_contains(Vykreslenie::vykresli('faq', 'caste-otazky.html', $DKz($Y)), '4,59'), (string)$e);
+$Xs = $D; unset($Xs['cennik']['zlavy']);
+[, $e] = Caste::otazka($Xs, 'zlava-karta', ['otazka' => 'Zľavy?', 'odpoved' => 'Zľava je [zľava v hotovosti] v hotovosti.', 'tema' => 'zlavy']);
+t('časté otázky: slová so zľavami pred prípravou zliav odmietnuté vetou', is_string($e) && str_contains($e, 'zľavy so zákazníckou kartou ešte nie sú'), (string)$e);
+
+// H. zľavy so zákazníckou kartou (Ulohy::zlavy): percentá všade, obrázok zliav, popis akcie pre Google, súlad textov
+$zf = fn(array $D, array $z) => $z + ['hotovost' => $D['cennik']['zlavy']['hotovost'], 'karta' => $D['cennik']['zlavy']['karta'], 'firmy_nadpis' => $D['cennik']['zlavy']['firmy_nadpis'], 'firmy' => $D['cennik']['zlavy']['firmy'], 'veta' => strtr($D['cennik']['zlava'], Ulohy::SLOVA_ZLAVY)];
+[$X, $e] = Ulohy::zlavy($D, $zf($D, ['hotovost' => '6 %']));
+$XK = $DKz($X);
+t('zľavy: 6 % v zozname na úvode aj v O nás, vo vete pri akcii, na Službách a v odpovediach', $e === null && $X['cennik']['zlavy']['hotovost'] === '6' && str_contains(Vykreslenie::vykresli('karta-zlavy', 'index.html', $XK), '<li><b><i>6</i> %</b><span>pri platbe v hotovosti')
+  && str_contains($nb(Vykreslenie::vykresli('akcia-telo', 'akcie/cement-325-r.html', $XK)), '6 % pri platbe v hotovosti') && str_contains($nb(Vykreslenie::vykresli('akcia-telo', 'akcie/cement-325-r.html', $XK)), 'odrátaná 6 % zľava')
+  && str_contains($nb(Vykreslenie::vykresli('faq', 'caste-otazky.html', $XK)), 'zľavu z cien: 6 % pri platbe v hotovosti') && !str_contains(Vykreslenie::vykresli('sluzby-polozky', 'sluzby.html', $XK), 'zlavy-'), (string)$e);
+t('zľavy: Rozdiel „5 % → 6 %“', in_array('Zľava so zákazníckou kartou v hotovosti: 5 % → 6 % (úvod, O nás, akcie, Služby, Časté otázky)', Rozdiel::vety($D, $X), true), implode(' | ', Rozdiel::vety($D, $X)));
+$sz = Sulad::zlavy($D, $X);
+$maN = (bool)preg_match('/(?<![\d,])5[ \x{a0}]%.*hotovos|hotovos.*(?<![\d,])5[ \x{a0}]%/u', json_encode($nD($D, 'dekoracne-kamene')['bloky'], JSON_UNESCAPED_UNICODE));   // poznámka cenníka kameňov
+t('zľavy: náhľad nájde staré percento v popisoch pre Google pri akciách (a v novinke Dekoračné kamene, ak ho má)', count($sz) === 1 && $sz[0]['pary'] === ['5' => '6'] && (bool)preg_grep('/^Popis pre Google pri akcii/u', $sz[0]['kde']) && in_array('Novinka „Dekoračné kamene“ (obsah stránky)', $sz[0]['kde'], true) === $maN, json_encode($sz, JSON_UNESCAPED_UNICODE));
+[$Y, $e, $n] = Sulad::nahrad($D, $X, 'zlavy');
+$betAk = $akc($Y, 'betonove-tvarnice');
+t('zľavy: Nahradiť aj tam zmení staré percento v popise pre Google a v cenníku novinky, nič iné', $e === null && $n > 0 && str_contains($nb($betAk['seo']['popis']), 'zľava z cien 6 % v hotovosti') && (!$maN || !preg_match('/(?<![\d,])5[ \x{a0}]%/u', json_encode($nD($Y, 'dekoracne-kamene')['bloky'], JSON_UNESCAPED_UNICODE)))
+  && !Sulad::zlavy($D, $Y) && $Y['firma'] === $X['firma'] && $akc($Y, 'okna-schody-fakro')['stitok'] === 'Zľava 20 %', (string)$e);
+[$X2, $e] = Ulohy::zlavy($D, $zf($D, ['firmy_nadpis' => '']));
+t('zľavy: bez nadpisu pre firmy zoznam bez riadka pre firmy', $e === null && !str_contains(Vykreslenie::vykresli('karta-zlavy', 'o-nas.html', $DKz($X2)), 'f-firmy') && $X2['cennik']['zlavy']['firmy'] === '');
+$zleZ = [];
+foreach ([['hotovost' => 'päť'], ['karta' => '60'], ['karta' => '0'], ['veta' => 'Krátka'], ['veta' => 'Veta o zľavách <b>tučná</b> a dosť dlhá na kontrolu.'], ['firmy' => str_repeat('x', 90)]] as $pz) { [, $e] = Ulohy::zlavy($D, $zf($D, $pz)); if ($e === null) $zleZ[] = json_encode($pz, JSON_UNESCAPED_UNICODE); }
+[, $e0] = Ulohy::zlavy($D, $zf($D, []));
+t('zľavy: zlé percentá a texty odmietnuté vetou, nezmenený formulár „nie je čo zmeniť“', !$zleZ && is_string($e0) && str_contains($e0, 'nie je čo zmeniť'), implode(', ', $zleZ));
+[$X3, $e] = Ulohy::zlavy($D, $zf($D, ['veta' => 'Zľava so zákazníckou kartou: [zľava v hotovosti] v hotovosti, [zľava kartou] kartou. Cenník akcií z [dátum cenníka].']));
+t('zľavy: veta so slovami sa uloží s premennými a na webe má čísla a dátum', $e === null && $X3['cennik']['zlava'] === 'Zľava so zákazníckou kartou: {hotovost} v hotovosti, {karta} kartou. Cenník akcií z {datum}.'
+  && $nb(Vykreslenie::zlava($DKz($X3))) === 'Zľava so zákazníckou kartou: 5 % v hotovosti, 3,3 % kartou. Cenník akcií z ' . $nb(Vykreslenie::cennik_aktualny($D)['datum']) . '.', (string)$e);
+t('zľavy: popis novej akcie pre Google z percent v správe', str_contains(Seo::popis('Test', 'akcia', 'Krátky text.', ['hotovost' => '6', 'karta' => '2']), 'zľava z cien 6 % v hotovosti alebo 2 % kartou') && Seo::akciaDoplnok(null) === Seo::AKCIA_DOPLNOK);
+// veta o zľavách pri akcii (Fakro: Zľava 20 %) a odkaz na cenník
+$af = $akc($D, 'okna-schody-fakro');
+[$X, $e] = Ulohy::akcia($D, 'okna-schody-fakro', ['zlava_veta_pole' => '1', 'cennik_odkaz_pole' => '1', 'cennik_odkaz' => '1'] + $formular($af), []);
+$tf = Vykreslenie::vykresli('akcia-telo', 'akcie/okna-schody-fakro.html', $DKz($X));
+t('akcia Fakro: veta o zľavách vypnutá, štítok Zľava 20 % ostal, Rozdiel to povie', $e === null && $akc($X, 'okna-schody-fakro')['zlava_veta'] === false && !array_key_exists('cennik_odkaz', $akc($X, 'okna-schody-fakro'))
+  && str_contains($nb($tf), '<div class="akcia-tag"><span class="tag">Zľava 20 %</span></div>') && in_array('Akcia „Okná a schody Fakro“: bez vety o zľavách so zákazníckou kartou', Rozdiel::vety($D, $X), true), (string)$e);
+[$X, $e] = Ulohy::akcia($D, 'okna-schody-fakro', ['zlava_veta_pole' => '1', 'zlava_veta' => '1', 'cennik_odkaz_pole' => '1', 'cennik_odkaz' => '1'] + $formular($af), []);
+t('akcia: zapnuté prepínače (predvolené) údaje akcie nezmenia', $e === null && !array_key_exists('zlava_veta', $akc($X, 'okna-schody-fakro')) && Rozdiel::vety($D, $X) === [], implode(' | ', Rozdiel::vety($D, $X)));
+$an = $akc($D, 'stavebne-naradie');
+[$X, $e] = Ulohy::akcia($D, 'stavebne-naradie', ['zlava_veta_pole' => '1', 'zlava_veta' => '1', 'cennik_odkaz_pole' => '1', 'pdf_zmazat' => [0 => '1']] + $formular($an), []);
+$tn = Vykreslenie::vykresli('akcia-telo', 'akcie/stavebne-naradie.html', $DKz($X));
+t('akcia bez PDF a bez odkazu na cenník: na stránke nie je prázdny zoznam PDF', $e === null && !str_contains($tn, 'class="pdfs') && !str_contains($tn, 'pdf/662.pdf') && str_contains($tn, 'kat-cta'), (string)$e);
+
+// I. akcie: text odkazu na PDF, dátum Platí do na webe, ceny v rozšírenom tvare, ďalšia a odstránená tabuľka
+$ab = $akc($D, 'krytina-blachotrapez');
+[$X, $e] = Ulohy::akcia($D, 'krytina-blachotrapez', ['pdf_text' => [0 => 'Leták Blachotrapez 2025 (PDF)']] + $formular($ab), []);
+t('akcia: vlastný text odkazu na PDF je na stránke, prázdny vráti predvolený', $e === null && ($akc($X, 'krytina-blachotrapez')['pdf'][0]['text'] ?? '') === 'Leták Blachotrapez 2025 (PDF)'
+  && str_contains(Vykreslenie::vykresli('akcia-telo', 'akcie/krytina-blachotrapez.html', $DKz($X)), '<span>Leták Blachotrapez 2025 (PDF)</span>')
+  && !isset(Ulohy::akcia($X, 'krytina-blachotrapez', ['pdf_text' => [0 => '']] + $formular($akc($X, 'krytina-blachotrapez')), [])[0]['akcie']['akcie'][Ulohy::index($X, 'krytina-blachotrapez')]['pdf'][0]['text']), (string)$e);
+[$X, $e] = Ulohy::akcia($D, 'krytina-blachotrapez', ['pdf_text' => [0 => Vykreslenie::pdf_text($ab, $ab['pdf'][0])]] + $formular($ab), []);
+t('akcia: nezmenený predvolený text PDF sa do údajov neuloží', $e === null && !isset($akc($X, 'krytina-blachotrapez')['pdf'][0]['text']));
+$do2 = ((int)date('Y') + 1) . '-03-31';
+[$X, $e] = Ulohy::akcia($D, 'krytina-blachotrapez', ['plati_do' => $do2] + $formular($ab), []);
+$XK = $DKz($X);
+t('akcia: Platí do je na stránke akcie, na karte v Akciách aj na úvode', $e === null && str_contains(Vykreslenie::vykresli('akcia-telo', 'akcie/krytina-blachotrapez.html', $XK), '<span>Akcia platí do 31.&nbsp;3.&nbsp;' . ((int)date('Y') + 1) . '.</span>')
+  && str_contains(Vykreslenie::vykresli('akcie-index', 'akcie/index.html', $XK), '<p>Akcia platí do 31.&nbsp;3.&nbsp;' . ((int)date('Y') + 1) . '</p>') && str_contains(Vykreslenie::vykresli('uvod-akcie', 'index.html', $XK), 'Akcia platí do 31.&nbsp;3.'), (string)$e);
+$ceny2 = ['od 10,45 €/m²' => 'od 10,45 €/m²', '9,22 – 12,36 €/m²' => '9,22 – 12,36 €/m²', '9.22-12.36 €/m2' => '9,22 – 12,36 €/m2', '20 %' => '20 %', '4,42 € (25 kg)' => '4,42 € (25 kg)', 'na dopyt' => 'na dopyt'];
+$zleC = [];
+foreach ($ceny2 as $vst => $ocak) { [$X, $e] = Ulohy::akcia($D, 'krytina-blachotrapez', ['ceny' => [['nadpis' => 'Krytiny', 'poznamka' => '', 'r' => [['polozka' => 'Tovar', 'cena' => $vst]]]]] + $formular($ab), []); if ($e !== null || $akc($X, 'krytina-blachotrapez')['ceny'][0]['riadky'][0][1] !== $ocak) $zleC[] = "$vst: " . ($e ?? $akc($X, 'krytina-blachotrapez')['ceny'][0]['riadky'][0][1]); }
+t('akcia: cena „od“, rozpätie, percentá, dovetok v zátvorke a „na dopyt“ sa prijmú', !$zleC, implode(' | ', $zleC));
+$f2 = $formular($ab); $f2['ceny'][] = ['nadpis' => 'Strešné doplnky', 'poznamka' => '', 'r' => [['polozka' => 'Hrebenáč', 'cena' => '8,50 €/ks']]];
+[$X, $e] = Ulohy::akcia($D, 'krytina-blachotrapez', $f2, []);
+t('akcia: + Ďalšia tabuľka pridá druhú tabuľku', $e === null && count($akc($X, 'krytina-blachotrapez')['ceny']) === 2 && str_contains(Vykreslenie::vykresli('akcia-telo', 'akcie/krytina-blachotrapez.html', $DKz($X)), '<caption>Strešné doplnky</caption>'), (string)$e);
+$f3 = $formular($akc($X, 'krytina-blachotrapez')); $f3['ceny'][0]['zmazat'] = '1';
+[$Y, $e] = Ulohy::akcia($X, 'krytina-blachotrapez', $f3, []);
+t('akcia: Odstrániť celú tabuľku', $e === null && count($akc($Y, 'krytina-blachotrapez')['ceny']) === 1 && $akc($Y, 'krytina-blachotrapez')['ceny'][0]['nadpis'] === 'Strešné doplnky', (string)$e);
+
+// J. karta bez vlastnej stránky: skrytie, kam vedie, text odkazu, nová „Len karta“
+$adl = $akc($D, 'dlazby');
+[$X, $e, $var] = Ulohy::viditelnost($D, 'dlazby', false);
+t('karta bez stránky sa dá skryť: zmizne zo stránky Akcie', $e === null && !str_contains(Vykreslenie::vykresli('akcie-index', 'akcie/index.html', $DKz($X)), 'City Stone Design') && str_contains(Vykreslenie::vykresli('akcie-index', 'akcie/index.html', $DKz($D)), 'City Stone Design')
+  && in_array('Skrytá akcia „Dlažba City Stone Design“', Rozdiel::vety($D, $X), true), (string)$e);
+$fk = ['nazov' => $adl['nazov'], 'stitok' => 'vlastny', 'stitok_vlastny' => $adl['stitok'], 'karta' => $adl['karta'], 'verzia' => $adl['verzia']];
+[$X, $e] = Ulohy::akcia($D, 'dlazby', $fk + ['odkaz_ciel' => 'novinky/betonove-vyrobky.html', 'odkaz_text' => 'Betónové výrobky'], []);
+$ix = Vykreslenie::vykresli('akcie-index', 'akcie/index.html', $DKz($X));
+t('karta bez stránky: kam vedie a text odkazu sa zmenia na webe', $e === null && $akc($X, 'dlazby')['odkaz'] === ['stranka' => 'novinky/betonove-vyrobky.html', 'text' => 'Betónové výrobky'] && str_contains($ix, 'href="../novinky/betonove-vyrobky.html"') && str_contains($ix, '<span class="more">Betónové výrobky</span>')
+  && in_array('Karta „Dlažba City Stone Design“ vedie na novinky „Betónové výrobky“', Rozdiel::vety($D, $X), true), (string)$e . implode(' | ', Rozdiel::vety($D, $X)));
+[$X, $e] = Ulohy::akcia($D, 'dlazby', $fk, []);
+t('karta bez stránky: formulár bez poľa odkazu nechá odkaz do bajtu', $e === null && $akc($X, 'dlazby')['odkaz'] === $adl['odkaz'], (string)$e);
+[, $e] = Ulohy::akcia($D, 'dlazby', $fk + ['odkaz_ciel' => '../sprava/index.php', 'odkaz_text' => 'X y'], []);
+[, $e2] = Ulohy::akcia($D, 'dlazby', $fk + ['odkaz_ciel' => 'akcie/porfix.html', 'odkaz_text' => 'Porfix'], []);
+t('karta bez stránky: odkaz mimo katalógu a noviniek odmietnutý', is_string($e) && is_string($e2) && str_contains($e, 'Vyberte, kam vedie karta'));
+[$X, $e, , $nid] = Ulohy::akcia($D, null, ['druh' => 'karta', 'nazov' => 'Strešné okná Velux', 'stitok' => 'Zľava 15 %', 'karta' => 'Strešné okná Velux so zľavou 15 % do konca roka.', 'odkaz_ciel' => 'katalog/stresne-okna.html', 'odkaz_text' => 'Okná v katalógu', 'plati_do' => ((int)date('Y') + 1) . '-01-31'], []);
+$nk = $e === null ? $akc($X, $nid) : [];
+$ix = Vykreslenie::vykresli('akcie-index', 'akcie/index.html', $DKz($X));
+t('nová akcia „Len karta“: bez vlastnej stránky, prvá na stránke Akcie, s odkazom do katalógu a dátumom', $e === null && $nid === 'stresne-okna-velux' && $nk['stranka'] === null && $X['akcie']['akcie'][0]['id'] === $nid && $nk['odkaz']['stranka'] === 'katalog/stresne-okna.html'
+  && strpos($ix, 'Strešné okná Velux') < strpos($ix, $D['akcie']['akcie'][0]['nazov']) && str_contains($ix, 'href="../katalog/stresne-okna.html"') && str_contains($ix, 'Akcia platí do 31.&nbsp;1.') && !in_array("akcie/$nid.html", Zmena::subory($X), true), (string)$e);
+Zmena::ulozKoncept($X, 'Nová karta'); $r = Zmena::priprav();
+t('nová akcia „Len karta“: náhľad bez chýb, žiadna nová stránka', !$r['chyby'] && !$r['nove'] && in_array('akcie/index.html', $r['zmenene'], true), implode(' | ', $r['chyby']));
+Zmena::zahodKoncept();
+
+// K. doprava pri akciách (Obsah::dopravaAkcie): riadky, odkazy len zo zoznamu, skrytá akcia, súlad s akciou
+$da = $D['texty']['doprava_akcie'];
+$fd = function (array $D, ?callable $zmen = null): array {
+    $da = $D['texty']['doprava_akcie']; $p = ['dalsie_uvod' => $da['dalsie_uvod']];
+    foreach (Obsah::DOPRAVA_ZOZNAMY as $z => $kl) foreach ($da[$kl] as $i => $x) { $p['poradie_' . $z][] = "r$i"; $p[$z]["r$i"] = ['nazov' => $x['nazov'], 'odkaz' => Obsah::dopravaVyber($D, $x), 'text' => $x['text']]; }
+    if ($zmen) $zmen($p);
+    return $p;
+};
+[, $e] = Obsah::dopravaAkcie($D, $fd($D));
+t('doprava: nezmenený formulár „nie je čo zmeniť“ (riadky do bajtu, aj s pevnými medzerami)', is_string($e) && str_contains($e, 'nie je čo zmeniť'), (string)$e);
+[$X, $e] = Obsah::dopravaAkcie($D, $fd($D, function (array &$p) {
+    $p['c']['r1']['text'] = 'doprava nad 50 m² 19 € s DPH po celom Slovensku, vykládka tovaru 45 € s DPH.';
+    $p['poradie_c'][] = 'n1'; $p['c']['n1'] = ['nazov' => 'Cement', 'odkaz' => 'akcia:cement-325-r', 'text' => 'pri odbere nad 1 paletu doprava zdarma.'];
+    $p['c']['r2']['zmazat'] = '1';
+    $p['poradie_d'] = array_reverse($p['poradie_d']);
+}));
+$dx = $X['texty']['doprava_akcie'] ?? [];
+$hd = Vykreslenie::vykresli('doprava-akcie', 'doprava.html', $DKz($X));
+t('doprava: zmenený text s typografiou, nový riadok s odkazom na akciu, odstránený riadok, iné poradie', $e === null && count($dx['cennik']) === 5 && $dx['cennik'][1]['text'] === Typografia::txt('doprava nad 50 m² 19 € s DPH po celom Slovensku, vykládka tovaru 45 € s DPH.')
+  && $dx['cennik'][4] === ['nazov' => 'Cement', 'odkaz' => 'akcie/cement-325-r.html', 'text' => Typografia::txt('pri odbere nad 1 paletu doprava zdarma.'), 'akcia' => 'cement-325-r'] && $dx['cennik'][0] === $da['cennik'][0]
+  && !str_contains($hd, 'Strešné krytiny') && strpos($nb($hd), 'Garáže a záhradné') < strpos($hd, '>Porfix<') && str_contains($hd, '<a href="akcie/cement-325-r.html">Cement</a>:</strong> pri odbere'), (string)$e);
+$rv = Rozdiel::vety($D, $X);
+t('doprava: Rozdiel pomenuje zmenu, nový a odstránený riadok a poradie', (bool)preg_grep('/^Doprava pri akciách – Krytina Blachotrapez: „doprava nad 50/u', $rv) && in_array('Doprava pri akciách: nový riadok „Cement“', $rv, true)
+  && in_array('Doprava pri akciách: odstránený riadok „Strešné krytiny“', $rv, true) && in_array('Doprava pri akciách: iné poradie riadkov', $rv, true), implode(' | ', $rv));
+$zleD = [];
+foreach ([fn(array &$p) => $p['c']['r0']['odkaz'] = 'katalog:../../sprava/index.php', fn(array &$p) => $p['c']['r0']['odkaz'] = 'javascript:alert(1)', fn(array &$p) => $p['c']['r0']['text'] = 'doprava <script>alert(1)</script>',
+          fn(array &$p) => $p['c']['r0']['nazov'] = '', fn(array &$p) => $p['c']['n1'] = ['nazov' => 'X', 'odkaz' => '', 'text' => 'krátke'] + ($p['poradie_c'][] = 'n1' ? [] : [])] as $i => $zm) {
+    [, $e] = Obsah::dopravaAkcie($D, $fd($D, $zm)); if ($e === null) $zleD[] = $i;
+}
+[$X, $e] = Obsah::dopravaAkcie($D, $fd($D, function (array &$p) { $p['poradie_c'] = ['../../x', 'r0', 'r0', 'r9']; $p['c']['../../x'] = ['nazov' => 'Cudzí', 'odkaz' => '', 'text' => 'cudzí riadok dosť dlhý']; }));
+t('doprava: odkaz mimo zoznamu, značky, prázdny tovar a krátky text odmietnuté; kľúče riadkov s cestou a dvojité sa vynechajú', !$zleD && $e === null && count($X['texty']['doprava_akcie']['cennik']) === 1 && $X['texty']['doprava_akcie']['cennik'][0] === $da['cennik'][0], json_encode($zleD) . (string)$e);
+[$X] = Ulohy::viditelnost($D, 'porfix', false);
+Zmena::ulozKoncept($X, 'Skrytie Porfixu'); $r = Zmena::priprav();
+t('doprava: skrytá akcia zmizne z Dopravy (náhľad zmení aj stránku Doprava)', !$r['chyby'] && in_array('doprava.html', $r['zmenene'], true) && !str_contains((string)Zmena::stagingSubor('doprava.html'), 'akcie/porfix.html">Porfix'), implode(' | ', $r['chyby']));
+Zmena::zahodKoncept();
+// súlad: suma v poznámke Blachotrapezu (vykládka 40 € → 45 €) je aj v Doprave a v Častých otázkach
+$X = $D; $ib = Ulohy::index($D, 'krytina-blachotrapez');
+$X['akcie']['akcie'][$ib]['ceny'][0]['poznamka'] = str_replace('Vykládka tovaru 40 €', 'Vykládka tovaru 45 €', $ab['ceny'][0]['poznamka']);
+$X['akcie']['akcie'][$ib]['karta'] = str_replace('Vykládka 40 €', 'Vykládka 45 €', $ab['karta']);
+$su = Sulad::akcie($D, $X);
+t('súlad: stará suma 40 € je v Doprave pri akciách a v Častých otázkach, nová 45 €', count($su) === 1 && $su[0]['stara'] === '40' && $su[0]['nova'] === '45' && in_array('Doprava pri akciách (Krytina Blachotrapez)', $su[0]['kde'], true)
+  && in_array('Časté otázky („Máte auto s hydraulickou rukou?“)', $su[0]['kde'], true), json_encode($su, JSON_UNESCAPED_UNICODE));
+[$Y, $e, $n] = Sulad::nahrad($D, $X, 'krytina-blachotrapez');
+t('súlad: Nahradiť starú sumu aj tam (Doprava aj Časté otázky), potom už nič', $e === null && $n === 2 && str_contains($nb($Y['texty']['doprava_akcie']['cennik'][1]['text']), 'vykládka tovaru 45 €') && str_contains($nb($otq($Y, 'doprava-ruka')['odpoved']), 'Blachotrapez 45 €')
+  && !Sulad::akcie($D, $Y) && str_contains($nb($Y['texty']['doprava_akcie']['cennik'][1]['text']), '17 €'), (string)$e);
+$X = $D; $X['akcie']['akcie'][$ic]['ceny'][0]['riadky'][0][1] = '4,59 €/vrece'; $X['akcie']['akcie'][$ic]['ceny_zadane'] = '7. 12. 2026'; $X['akcie']['akcie'][$ic]['cennik'] = null;
+$X['akcie']['akcie'][$ic]['karta'] = str_replace('4,42', '4,59', $X['akcie']['akcie'][$ic]['karta']); $X['akcie']['akcie'][$ic]['stitok'] = str_replace('4,42', '4,59', $X['akcie']['akcie'][$ic]['stitok']);
+[$Y, $e, $n] = Sulad::nahrad($D, $X, 'cement-325-r');
+t('súlad: nová cena cementu nahradená v odpovedi s väzbou, väzba má nové ceny a odpoveď je na webe', $e === null && $n === 1 && str_contains($otq($Y, 'cena-cement')['odpoved'], '4,59 €') && $otq($Y, 'cena-cement')['vazba']['ceny'] === ['4,59 €/vrece', '5,18 €/vrece']
+  && !Caste::nahradena($Y, $otq($Y, 'cena-cement')), (string)$e);
+
+// L. údaje fázy 2 sú v súboroch, ktoré prenáša záloha pre programátora (bez nového súboru údajov)
+t('fáza 2 nepridáva súbor údajov (opravný balík bez semena nič nezamkne)', Nastavenie::DATA === ['firma', 'cennik', 'akcie', 'caste', 'novinky', 'galeria', 'texty', 'verzia']);
 echo "\nSpolu: $ok v poriadku, $zle zlých\n";
 exit($zle ? 1 : 0);

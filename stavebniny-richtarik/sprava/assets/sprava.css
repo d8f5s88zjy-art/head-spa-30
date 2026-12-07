@@ -143,3 +143,10 @@ details.vyrobok>summary{overflow-wrap:anywhere}
  .dole.dva{grid-template-columns:1fr 1fr}
  main{padding-top:24px}
 }
+/* fáza 2: výber druhu novej akcie (odkazy ako čipy), tlačidlá na vloženie slova do textu, + Ďalšia tabuľka */
+a.cip{text-decoration:none;color:inherit}
+.cip.vybrany{border-color:var(--tehla);background:#fdf0ee;font-weight:600}
+.cipy.vloz{margin:6px 0 14px}
+.cipy.vloz .tl{min-height:48px}
+details.nova-tabulka,details.tema{margin:10px 0;padding:0 12px 10px}
+details.nova-tabulka>summary,details.tema>summary{min-height:48px;display:flex;align-items:center;font-weight:600;cursor:pointer}

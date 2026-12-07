@@ -107,6 +107,39 @@ SRC1=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["data"]; n=[x
 t "fotky: cesty a zdroj z formulára sa ignorujú, uloží sa len popis" "$([ -n "$BF" ] && [ "$SRC1" = "$SRC0 - Nový popis" ] && ! grep -q 'ucty.json\|index.php' "$T/host/sprava-data/koncept/navrh.json" && echo 1)" "$SRC1"
 T1=$(tok "$C" '?s=nahlad'); curl -s -b "$C" -c "$C" -o /dev/null -d "_t=$T1&a=zahodit" "$B/sprava/index.php"
 t "po skúškach nič rozpracované" "$([ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
+echo "8d. fáza 2: časté otázky, zľavy, doprava pri akciách, karta akcie, súlad textov"
+for a in otazka otazka-zmazat otazka-vyssie otazka-nizsie tema tema-vyssie tema-nizsie zlavy doprava-akcie nahradit-suvis; do
+  t "$a bez tokenu → 403" "$([ "$(kod -b "$C" -d "a=$a&id=cena-cement&tema=kontakt" $B/sprava/index.php)" = 403 ] && echo 1)"
+  curl -s -L -b "$C3" -c "$C3" -o "$T/anon.html" -d "_t=$T3&a=$a&id=cena-cement&tema=kontakt&hotovost=9&karta=1&veta=Veta%20o%20zľavách%20dosť%20dlhá%20na%20kontrolu." "$B/sprava/index.php"
+  t "$a bez prihlásenia (s platným tokenom): prihlasovacia stránka, nič sa neuloží" "$(grep -q 'name="heslo"' "$T/anon.html" && [ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
+done
+T1=$(tok "$C" '?s=otazka&id=cena-cement')
+q() { curl -s -L -b "$C" -c "$C" -o "$T/q.html" -d "_t=$T1" "$@" "$B/sprava/index.php"; }
+q -d "a=otazka&id=../../sprava-data/ucty&tema=kontakt" --data-urlencode 'otazka=Podsunutá otázka?' --data-urlencode 'odpoved=Odpoveď dosť dlhá na kontrolu dĺžky.'
+t "otázka: podsunuté id odmietnuté, nič sa neuložilo" "$(grep -q 'neexistuje' "$T/q.html" && [ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
+q -d "a=otazka&id=nova&tema=kontakt" --data-urlencode 'otazka=Otázka <script>alert(1)</script>?' --data-urlencode 'odpoved=Odpoveď dosť dlhá na kontrolu dĺžky.'
+t "otázka: značky v texte odmietnuté vetou" "$(grep -q 'nepoužívajte znaky' "$T/q.html" && [ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
+q -d "a=otazka&id=nova&tema=kontakt" --data-urlencode 'otazka=Otázka {{#x}}?' --data-urlencode 'odpoved=Odpoveď {hodiny_veta} dosť dlhá na kontrolu.'
+t "otázka: šablónové značky a premenné v zložených zátvorkách odmietnuté" "$(grep -q 'nepoužívajte znaky' "$T/q.html" && [ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
+q -d "a=otazka&id=nova&tema=kontakt" --data-urlencode 'otazka=Otázka " onmouseover=alert(1) x="?' --data-urlencode 'odpoved=Odpoveď & „úvodzovky“ a [telefón] dosť dlhá.'
+curl -s -b "$C" -c "$C" -o /dev/null "$B/sprava/index.php?s=nahlad"
+curl -s -b "$C" -o "$T/nahlad-q.html" "$B/sprava/index.php?s=stranka&p=caste-otazky.html"
+t "otázka: úvodzovky escapované (na stránke aj v údajoch pre Google), [telefón] je číslo s odkazom" "$(grep -q 'Otázka &quot; onmouseover=alert(1) x=&quot;?' "$T/nahlad-q.html" && ! grep -q 'Otázka " onmouseover' "$T/nahlad-q.html" && grep -q 'Otázka \\" onmouseover' "$T/nahlad-q.html" && grep -qP 'Odpoveď &amp; „úvodzovky“ a(?: |\xc2\xa0)<a href="tel:' "$T/nahlad-q.html" && echo 1)"
+T1=$(tok "$C" '?s=nahlad'); curl -s -b "$C" -c "$C" -o /dev/null -d "_t=$T1&a=zahodit" "$B/sprava/index.php"
+T1=$(tok "$C" '?s=cennik')
+q -d "a=zlavy&karta=3,3&firmy_nadpis=Špeciálne%20zľavy" --data-urlencode 'hotovost=<script>' --data-urlencode 'veta=Zľava z cien so zákazníckou kartou dosť dlhá.'
+t "zľavy: percento so značkami odmietnuté" "$(grep -q 'Zľavu napíšte ako číslo' "$T/q.html" && [ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
+T1=$(tok "$C" '?s=doprava')
+q -d "a=doprava-akcie" --data-urlencode 'poradie_c[]=r0' --data-urlencode 'c[r0][nazov]=Tovar' --data-urlencode 'c[r0][text]=doprava zdarma až na stavbu.' --data-urlencode 'c[r0][odkaz]=katalog:../../sprava-data/ucty.json' --data-urlencode 'dalsie_uvod=Pri ďalších akciách zo stránky [Akcie]:'
+t "doprava: odkaz mimo zoznamu odmietnutý" "$(grep -q 'kam vedie odkaz' "$T/q.html" && [ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
+q -d "a=doprava-akcie" --data-urlencode 'poradie_c[]=../x' --data-urlencode 'c[../x][nazov]=Cudzí riadok' --data-urlencode 'c[../x][text]=cudzí text dosť dlhý' --data-urlencode 'c[../x][odkaz]=' --data-urlencode 'dalsie_uvod=Pri ďalších akciách zo stránky [Akcie]:'
+t "doprava: kľúč riadka s cestou sa vynechá (do údajov sa nedostane)" "$(! grep -q 'Cudzí riadok' "$T/host/sprava-data/koncept/navrh.json" 2>/dev/null && echo 1)"
+T1=$(tok "$C" '?s=nahlad'); curl -s -b "$C" -c "$C" -o /dev/null -d "_t=$T1&a=zahodit" "$B/sprava/index.php"
+VD=$(curl -s -b "$C" -c "$C" "$B/sprava/index.php?s=akcia&id=dlazby" | grep -o 'name="verzia" value="[0-9]*"' | head -1 | grep -o '[0-9]*')
+T1=$(tok "$C" '?s=akcia&id=dlazby')
+q -d "a=akcia&id=dlazby&verzia=$VD&stitok=Akciová cena" --data-urlencode 'nazov=Dlažba City Stone Design' --data-urlencode 'karta=Zľava 15 – 30 % z cenníkových cien.' --data-urlencode 'odkaz_ciel=../../sprava-data/ucty.json' --data-urlencode 'odkaz_text=Katalóg'
+t "karta akcie: odkaz mimo katalógu a noviniek odmietnutý" "$([ -n "$VD" ] && grep -q 'Vyberte, kam vedie karta' "$T/q.html" && [ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
+t "po skúškach fázy 2 nič rozpracované" "$([ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
 echo "12. prechod cestou v náhľade"
 for p in '../../sprava-data/ucty.json' '%2e%2e%2fsprava-data%2fucty.json' '/etc/passwd' 'kontakt.html%00.html' '../index.php'; do
   t "náhľad p=$p → 404" "$([ "$(kod -b "$C" "$B/sprava/index.php?s=stranka&p=$p")" = 404 ] && echo 1)"

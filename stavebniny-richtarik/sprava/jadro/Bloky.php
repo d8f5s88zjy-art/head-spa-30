@@ -69,6 +69,7 @@ final class Bloky
         $N = '\d{1,3}(?: \d{3})+(?:[.,]\d{1,2})?(?!\d)|\d{1,6}(?:[.,]\d{1,2})?(?!\d)';
         if (!preg_match('/^(' . $N . ')(?:\s*[-–]\s*(' . $N . '))?\s*(€|eur\b|%)?\s*(?:\/\s*([\p{L}²³0-9 .]{1,20}?))?\s*(?:\+\s*([\p{L} ]{1,30}))?$/iu', $c, $m, PREG_UNMATCHED_AS_NULL)) return null;
         $cislo = fn(string $x) => str_replace([' ', '.'], ['', ','], $x);
+        foreach ([$m[1], $m[2]] as $x) if ($x !== null && strlen(explode(',', $cislo($x))[0]) > 6) return null;   // najviac šesťmiestne číslo
         $pct = $m[3] === '%';
         if ($pct && $m[4] !== null) return null;
         return $od . $cislo($m[1]) . ($m[2] !== null ? ' – ' . $cislo($m[2]) : '') . ($pct ? ' %' : ' €') . ($m[4] !== null ? '/' . trim($m[4]) : '')

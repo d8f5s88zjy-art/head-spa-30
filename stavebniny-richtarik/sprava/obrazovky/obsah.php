@@ -114,7 +114,10 @@ function obrazovka_akcia(): void
     $nova = $id === 'nova';
     $i = $nova ? null : Ulohy::index($D, $id);
     if (!$nova && $i === null) Ui::chyba('Akcia neexistuje.', 404);
-    $a = $nova ? ['nazov' => '', 'stitok' => 'Akciová cena', 'karta' => '', 'ceny' => [], 'katalog' => [], 'na_uvode' => false, 'hlavicka' => '', 'plati_do' => '', 'pdf' => [], 'letak' => null, 'seo' => null, 'stranka' => 'x', 'viditelna' => true, 'verzia' => 0, 'cennik' => null, 'skryt_ceny' => false]
+    // nová akcia: s vlastnou stránkou (leták, ceny), alebo len karta na stránke Akcie s odkazom do katalógu či na novinku
+    $lenKarta = $nova && ($_GET['druh'] ?? '') === 'karta';
+    $a = $nova ? ['nazov' => '', 'stitok' => 'Akciová cena', 'karta' => '', 'ceny' => [], 'katalog' => [], 'na_uvode' => false, 'hlavicka' => '', 'plati_do' => '', 'pdf' => [], 'letak' => null, 'seo' => null,
+                  'stranka' => $lenKarta ? null : 'x', 'odkaz' => null, 'viditelna' => true, 'verzia' => 0, 'cennik' => null, 'skryt_ceny' => false]
                : $D['akcie']['akcie'][$i];
     $f = $_SESSION['formular'] ?? null; unset($_SESSION['formular']);
     $v = fn($k, $d) => $f[$k] ?? $d;
@@ -123,22 +126,36 @@ function obrazovka_akcia(): void
     if (!$nova && $a['stranka']) {
         $h .= '<p class="odkazy"><a href="' . Ui::e(Ui::web($a['stranka'])) . '" target="_blank" rel="noopener">Otvoriť stránku akcie na webe ↗</a></p>';
         if (!$a['viditelna']) $h .= '<div class="hlaska var">Akcia je skrytá. Na webe je len stránka s vetou, že akcia skončila.</div>';
-    }
-    $h .= '<form method="post" action="index.php?s=akcia&amp;id=' . Ui::e($id) . '" enctype="multipart/form-data" class="akcia">' . Ui::csrf()
-        . '<input type="hidden" name="a" value="akcia"><input type="hidden" name="id" value="' . Ui::e($id) . '"><input type="hidden" name="verzia" value="' . (int)$a['verzia'] . '">'
+    } elseif (!$nova && !$a['viditelna']) $h .= '<div class="hlaska var">Karta je skrytá. Na stránke Akcie nie je.</div>';
+    if ($nova) $h .= '<fieldset class="pole"><legend>Druh akcie</legend><div class="cipy">'
+        . '<a class="cip' . ($lenKarta ? '' : ' vybrany') . '" href="' . Ui::e(Ui::url('akcia', ['id' => 'nova'])) . '"' . ($lenKarta ? '' : ' aria-current="true"') . '>Akcia s vlastnou stránkou (leták, ceny)</a>'
+        . '<a class="cip' . ($lenKarta ? ' vybrany' : '') . '" href="' . Ui::e(Ui::url('akcia', ['id' => 'nova', 'druh' => 'karta'])) . '"' . ($lenKarta ? ' aria-current="true"' : '') . '>Len karta (odkaz do katalógu alebo na novinku)</a></div></fieldset>';
+    $h .= '<form method="post" action="index.php?s=akcia&amp;id=' . Ui::e($id) . ($lenKarta ? '&amp;druh=karta' : '') . '" enctype="multipart/form-data" class="akcia">' . Ui::csrf()
+        . '<input type="hidden" name="a" value="akcia"><input type="hidden" name="id" value="' . Ui::e($id) . '"><input type="hidden" name="verzia" value="' . (int)$a['verzia'] . '">' . ($lenKarta ? '<input type="hidden" name="druh" value="karta">' : '')
         . '<h2>1. Názov a štítok</h2>'
         . '<label class="pole"><span>Názov akcie</span><input name="nazov" required value="' . Ui::e($v('nazov', $a['nazov'])) . '" data-pocitadlo data-max="45" placeholder="napr. Cement 325 R a 425 R"><small>2 až 7 slov, najviac 45 znakov.</small></label>'
         . '<fieldset class="pole"><legend>Štítok na karte</legend>' . moznosti_stitku($v('stitok', $a['stitok']) === 'vlastny' ? $v('stitok_vlastny', '') : $v('stitok', $a['stitok'])) . '</fieldset>'
         . '<h2>2. Text akcie</h2>'
         . '<label class="pole"><span>Čo je v akcii a za akých podmienok</span><textarea name="karta" required rows="4" data-pocitadlo data-max="220" placeholder="Napíšte, čo je v akcii a za akých podmienok. Ceny píšte s DPH.">' . Ui::e($v('karta', $a['karta'])) . '</textarea><small>30 až 220 znakov. Zobrazí sa na karte akcie a pod nadpisom stránky.</small></label>';
     if (!$a['stranka']) {
-        $h .= '<p class="vela">Táto karta vedie na stránku ' . Ui::e($a['odkaz']['text'] ?? '') . ' a nemá vlastnú stránku akcie.</p>' . pole_karta_foto($a);
+        // karta bez vlastnej stránky: kam vedie a text odkazu, dátum Platí do, obrázok na karte
+        $ciele = Ulohy::cieleKarty($D);
+        $ciel = $v('odkaz_ciel', $a['odkaz']['stranka'] ?? '');
+        $h .= '<h2>3. Kam vedie karta</h2><p class="pomocka">Karta na stránke Akcie nemá vlastnú stránku akcie. Ťuknutie na ňu otvorí stránku, ktorú vyberiete.</p>'
+            . '<label class="pole"><span>Stránka</span><select name="odkaz_ciel" required><option value="">Vyberte stránku</option>';
+        foreach ($ciele as $p => $nz) $h .= '<option value="' . Ui::e($p) . '"' . ($p === $ciel ? ' selected' : '') . '>' . Ui::e($nz) . '</option>';
+        $h .= '</select></label><label class="pole"><span>Text odkazu na karte</span><input name="odkaz_text" required value="' . Ui::e($v('odkaz_text', $a['odkaz']['text'] ?? '')) . '" data-pocitadlo data-max="40" placeholder="napr. City Stone Design v katalógu"></label>'
+            . '<label class="pole"><span>Platí do (nepovinné)</span><input type="date" name="plati_do" value="' . Ui::e($v('plati_do', $a['plati_do'] ?? '')) . '"><small>Dátum sa ukáže na karte. Po tomto dni vám správa pripomenie, aby ste kartu skryli.</small></label>'
+            . pole_karta_foto($a);
     } else {
         $h .= '<h2>3. Leták</h2>';
         if ($a['letak']) $h .= '<figure class="nahlad-letaku"><img src="../' . Ui::e($a['letak']['src']) . '" alt="Súčasný leták" width="160"><figcaption>Súčasná fotka letáku</figcaption></figure><label class="prepinac"><input type="checkbox" name="letak_zmazat" value="1"> <span>Odstrániť fotku letáku</span></label>';
         $h .= '<label class="pole subor"><span>' . ($a['letak'] ? 'Nová fotka letáku' : 'Fotka letáku') . '</span><input type="file" name="letak_foto" accept="image/jpeg,image/png,image/webp,image/heic,image/*" data-fotka><small>Odfoťte leták alebo vyberte fotku. Telefón ju pred odoslaním zmenší.</small></label>'
             . '<div class="pdf-zoznam">';
-        foreach ($a['pdf'] as $j => $p) $h .= '<label class="prepinac"><input type="checkbox" name="pdf_zmazat[' . $j . ']" value="1"> <span>Odstrániť: ' . Ui::e(Vykreslenie::pdf_text($a, $p)) . '</span></label>';
+        foreach ($a['pdf'] as $j => $p) $h .= '<div class="blok-riadok"><label class="pole"><span>Text odkazu na PDF</span><input name="pdf_text[' . $j . ']" value="' . Ui::e(is_string($f['pdf_text'][$j] ?? null) ? $f['pdf_text'][$j] : Vykreslenie::pdf_text($a, $p)) . '" data-pocitadlo data-max="120"></label>'
+            . '<p class="odkazy"><a href="../' . Ui::e($p['subor']) . '" target="_blank" rel="noopener">Otvoriť PDF ↗</a></p>'
+            . '<label class="prepinac"><input type="checkbox" name="pdf_zmazat[' . $j . ']" value="1"> <span>Odstrániť toto PDF</span></label></div>';
+        if ($a['pdf']) $h .= '<p class="pomocka">Text odkazu prepíšte, ak chcete iný. Keď ho vymažete, bude znova „Leták akcie: názov (PDF, dátum)“.</p>';
         $h .= '</div><label class="pole subor"><span>Pridať leták v PDF</span><input type="file" name="pdf_novy" accept="application/pdf,.pdf"><small>' . Ui::maxPdf() . '</small></label>'
             . '<label class="pole"><span>Dátum letáku v PDF</span><input type="date" name="pdf_datum" value="' . Ui::e(date('Y-m-d')) . '"></label>'
             . pole_karta_foto($a);
@@ -151,14 +168,20 @@ function obrazovka_akcia(): void
         unset($t);
         $tab = $tab ?? array_map(fn($t) => ['nadpis' => $t['nadpis'], 'poznamka' => $t['poznamka'], 'r' => array_map(fn($r) => ['polozka' => $r[0], 'cena' => $r[1]], $t['riadky'])], $a['ceny']);
         if (!$tab) $tab = [['nadpis' => '', 'poznamka' => '', 'r' => []]];
-        foreach ($tab as $ti => $t) {
+        // tabuľka cien; posledná prázdna je v časti „+ Ďalšia tabuľka“ (rozbalí sa ťuknutím, funguje aj bez JavaScriptu)
+        $tabulka = function (int $ti, array $t, bool $zmazat) use ($tab): string {
             $rows = $t['r'] ?? [];
             $rows[] = ['polozka' => '', 'cena' => ''];
-            $h .= '<fieldset class="tabulka" data-tabulka="' . $ti . '"><legend>Tabuľka ' . ($ti + 1) . '</legend><label class="pole"><span>Nadpis tabuľky</span><input name="ceny[' . $ti . '][nadpis]" maxlength="100" value="' . Ui::e($t['nadpis'] ?? '') . '" placeholder="napr. Cement (s. 3)"></label><div class="riadky">';
+            $h = '<fieldset class="tabulka" data-tabulka="' . $ti . '"><legend>Tabuľka ' . ($ti + 1) . '</legend><label class="pole"><span>Nadpis tabuľky</span><input name="ceny[' . $ti . '][nadpis]" maxlength="100" value="' . Ui::e($t['nadpis'] ?? '') . '" placeholder="napr. Cement (s. 3)"></label><div class="riadky">';
             foreach ($rows as $ri => $r) $h .= '<div class="cena-riadok"><input name="ceny[' . $ti . '][r][' . $ri . '][polozka]" maxlength="100" value="' . Ui::e($r['polozka'] ?? '') . '" placeholder="Výrobok" aria-label="Výrobok">'
-                . '<input name="ceny[' . $ti . '][r][' . $ri . '][cena]" maxlength="40" value="' . Ui::e($r['cena'] ?? '') . '" placeholder="Cena, napr. 4,42 €/vrece" aria-label="Cena" inputmode="text"></div>';
-            $h .= '</div><button type="button" class="tl maly" data-pridaj-riadok>+ Ďalší riadok</button><label class="pole"><span>Poznámka pod tabuľkou</span><input name="ceny[' . $ti . '][poznamka]" maxlength="300" value="' . Ui::e($t['poznamka'] ?? '') . '"></label></fieldset>';
-        }
+                . '<input name="ceny[' . $ti . '][r][' . $ri . '][cena]" maxlength="60" value="' . Ui::e($r['cena'] ?? '') . '" placeholder="Cena, napr. 4,42 €/vrece" aria-label="Cena" inputmode="text"></div>';
+            $h .= '</div><button type="button" class="tl maly" data-pridaj-riadok>+ Ďalší riadok</button><label class="pole"><span>Poznámka pod tabuľkou</span><input name="ceny[' . $ti . '][poznamka]" maxlength="300" value="' . Ui::e($t['poznamka'] ?? '') . '"></label>';
+            if ($ti < count($tab) && (count($tab) > 1 || ($t['r'] ?? []))) $h .= '<label class="prepinac"><input type="checkbox" name="ceny[' . $ti . '][zmazat]" value="1"' . ($zmazat ? ' checked' : '') . '> <span>Odstrániť celú tabuľku</span></label>';
+            return $h . '</fieldset>';
+        };
+        foreach ($tab as $ti => $t) $h .= $tabulka($ti, $t, !empty($t['zmazat']));
+        if (count($tab) < 6 && ($tab[count($tab) - 1]['r'] ?? [])) $h .= '<details class="nova-tabulka"><summary>+ Ďalšia tabuľka</summary>' . $tabulka(count($tab), ['nadpis' => '', 'poznamka' => '', 'r' => []], false) . '</details>';
+        $h .= '<p class="pomocka">Cenu napíšte napríklad 4,42 €/vrece, od 10,45 €/m², 9,22 – 12,36 €/m² alebo 20 %.</p>';
         // kde sa zobrazí
         $h .= '<h2>5. Kde sa zobrazí</h2><label class="prepinac"><input type="checkbox" name="na_uvode" value="1"' . ($v('na_uvode', $a['na_uvode']) ? ' checked' : '') . '> <span>Ukázať na úvode (najviac 6 akcií)</span></label>'
             . '<details class="kat"><summary>Súvisí s tovarom v katalógu (' . count($a['katalog']) . ')</summary><div class="stlpce">';
@@ -168,7 +191,13 @@ function obrazovka_akcia(): void
         // S5: fotka v hlavičke stránky je v hlavnom formulári; nová akcia bez výberu dostane fotku podľa tovaru v katalógu alebo žiadnu
         $akth = $v('hlavicka', $a['hlavicka'] ?: '');
         $h .= '<fieldset class="pole"><legend>Fotka v hlavičke stránky akcie</legend>' . vyber_hlavicky($nova && $akth === '' ? '-' : (string)$akth) . '<small>Vyberte fotku s tým istým tovarom, alebo „Bez fotky“.</small></fieldset>';
-        $h .= '<label class="pole"><span>Platí do (nepovinné)</span><input type="date" name="plati_do" value="' . Ui::e($v('plati_do', $a['plati_do'] ?? '')) . '"><small>Po tomto dni vám správa pripomenie, aby ste akciu skryli.</small></label>'
+        // veta o zľavách so zákazníckou kartou (pri akcii s vlastnou zľavou, napr. Zľava 20 %, môže miasť) a odkaz na cenník akcií
+        $zap = fn($k) => $f ? !empty($f[$k]) : (bool)($a[$k] ?? true);
+        $h .= '<input type="hidden" name="zlava_veta_pole" value="1"><input type="hidden" name="cennik_odkaz_pole" value="1">'
+            . '<label class="prepinac"><input type="checkbox" name="zlava_veta" value="1"' . ($zap('zlava_veta') ? ' checked' : '') . '> <span>Ukázať vetu o zľavách so zákazníckou kartou</span></label>'
+            . '<p class="pomocka">Vypnite pri akcii, ktorá má vlastnú zľavu (napríklad Zľava 20 %), aby sa zľavy na stránke neplietli.</p>'
+            . '<label class="prepinac"><input type="checkbox" name="cennik_odkaz" value="1"' . ($zap('cennik_odkaz') ? ' checked' : '') . '> <span>Ukázať odkaz na cenník akcií (PDF)</span></label>';
+        $h .= '<label class="pole"><span>Platí do (nepovinné)</span><input type="date" name="plati_do" value="' . Ui::e($v('plati_do', $a['plati_do'] ?? '')) . '"><small>Na webe bude „Akcia platí do …“. Po tomto dni vám správa pripomenie, aby ste akciu skryli.</small></label>'
             . '<details class="dalsie-nast"' . (!empty($_SESSION['otvor_dalsie']) ? ' open' : '') . '><summary>Ďalšie nastavenia: nadpis a texty pre Google</summary>';
         unset($_SESSION['otvor_dalsie']);
         $seo = $a['seo'] ?? ['h1' => '', 'titulok' => '', 'popis' => ''];
@@ -178,12 +207,12 @@ function obrazovka_akcia(): void
             . '<label class="pole"><span>Popis pre Google</span><textarea name="seo_popis" rows="3" data-pocitadlo data-max="155">' . Ui::e($v('seo_popis', $nova ? '' : $seo['popis'])) . '</textarea><small>120 až 155 znakov.</small></label></details>';
     }
     $h .= '<div class="dole"><button class="tl hlavne siroke" type="submit">Pozrieť náhľad</button></div></form>';
-    if (!$nova && $a['stranka']) {
+    if (!$nova) {
         $h .= '<div class="skryt">' . ($a['viditelna']
-            ? Ui::tlacidlo('skryt', 'Skryť akciu z webu', 'nebezpecne', ['id' => $a['id']], 'akcie', 'Akcia zmizne zo zoznamu, z úvodu, z katalógu a z hľadania. Stránka ostane s vetou, že akcia skončila. Pokračovať?')
-            : Ui::tlacidlo('zobrazit', 'Znova zobraziť akciu', 'druhe', ['id' => $a['id']], 'akcie')) . '</div>';
+            ? Ui::tlacidlo('skryt', $a['stranka'] ? 'Skryť akciu z webu' : 'Skryť kartu z webu', 'nebezpecne', ['id' => $a['id']], 'akcie', $a['stranka'] ? 'Akcia zmizne zo zoznamu, z úvodu, z katalógu a z hľadania. Stránka ostane s vetou, že akcia skončila. Pokračovať?' : 'Karta zmizne zo stránky Akcie. Pokračovať?')
+            : Ui::tlacidlo('zobrazit', $a['stranka'] ? 'Znova zobraziť akciu' : 'Znova zobraziť kartu', 'druhe', ['id' => $a['id']], 'akcie')) . '</div>';
     }
-    Ui::stranka($nova ? 'Nová akcia' : $a['nazov'], $h, 'akcie');
+    Ui::stranka($nova ? ($lenKarta ? 'Nová karta akcie' : 'Nová akcia') : $a['nazov'], $h, 'akcie');
 }
 
 /** Obrázok na karte akcie (Akcie, úvod): celá fotka tovaru namiesto miniatúry letáku; leták na stránke akcie ostáva. */
@@ -204,7 +233,7 @@ function akcia_akcia(): void
     [$D, $e, $var, $nid] = Ulohy::akcia(Zmena::pracovne(), $nova ? null : $id, $_POST, $_FILES);
     if ($e) unset($_SESSION['nahrady']);
     $i = Ulohy::index($D, (string)$nid);
-    uloz_a_nahlad($D, $e, ($nova ? 'Nová akcia: ' : 'Akcia: ') . ($i !== null ? $D['akcie']['akcie'][$i]['nazov'] : ''), 'akcia', ['id' => $nova && !$e ? $nid : $id], $var);
+    uloz_a_nahlad($D, $e, ($nova ? 'Nová akcia: ' : 'Akcia: ') . ($i !== null ? $D['akcie']['akcie'][$i]['nazov'] : ''), 'akcia', ['id' => $nova && !$e ? $nid : $id] + ($nova && $e && ($_POST['druh'] ?? '') === 'karta' ? ['druh' => 'karta'] : []), $var);
 }
 
 /** S2: „Nahradiť starú cenu všade“ z náhľadu. */
@@ -236,6 +265,7 @@ function obrazovka_cennik(): void
        . '<label class="prepinac"><input type="radio" name="tabulky" value="skryt" checked> <span><b>Zatiaľ ich skryť</b> – na webe bude namiesto tabuľky odkaz na nový cenník. Ceny potom potvrdíte pri každej akcii.</span></label>'
        . '<label class="prepinac"><input type="radio" name="tabulky" value="platia"> <span><b>Ceny ostávajú rovnaké</b> – tabuľky sa ukážu s dátumom nového cenníka.</span></label></fieldset>')
        . '<div class="dole"><button class="tl hlavne siroke" type="submit">Pozrieť náhľad</button></div></form>';
+    $h .= zlavy_formular($D);
     $h .= '<h2>Letáky na stránke Akcie</h2><ul class="zoznam">';
     foreach ($D['cennik']['stare_letaky'] as $i => $l)
         $h .= '<li><a class="riadok" href="../' . Ui::e($l['pdf']) . '" target="_blank" rel="noopener">' . Ui::e($l['text']) . '</a><div class="posun">' . Ui::tlacidlo('letak-zmazat', 'Odstrániť', 'maly', ['i' => $i], 'cennik', 'Leták zmizne zo stránky Akcie (súbor ostane na hostingu). Pokračovať?') . '</div></li>';
@@ -245,6 +275,35 @@ function obrazovka_cennik(): void
         . '<label class="pole"><span>Dátum letáku</span><input type="date" name="datum" value="' . Ui::e(date('Y-m-d')) . '"></label>'
         . '<button class="tl druhe siroke" type="submit">Pridať leták a pozrieť náhľad</button></form>';
     Ui::stranka('Cenník a letáky', $h);
+}
+
+/** Zľavy so zákazníckou kartou na obrazovke Cenník a letáky: percentá, text pre firmy a veta o zľavách. */
+function zlavy_formular(array $D): string
+{
+    $z = Vykreslenie::zlavy($D);
+    $f = $_SESSION['formular'] ?? null;
+    $f = is_array($f) && ($f['a'] ?? '') === 'zlavy' ? $f : null;
+    if ($f) unset($_SESSION['formular']);
+    $v = fn($k, $d) => is_string($f[$k] ?? null) ? $f[$k] : $d;
+    $h = '<h2 id="zlavy">Zľavy so zákazníckou kartou</h2><form method="post" action="index.php?s=cennik#zlavy">' . Ui::csrf() . '<input type="hidden" name="a" value="zlavy">';
+    if ($z) $h .= '<p class="pomocka">Percentá sú na úvode a v O nás (pás Zákaznícka karta), vo vete pri akciách, na Službách a v Častých otázkach.</p>'
+        . '<div class="dva-stlpce"><label class="pole"><span>% v hotovosti</span><input name="hotovost" inputmode="decimal" required value="' . Ui::e($v('hotovost', $z['hotovost'])) . '"></label>'
+        . '<label class="pole"><span>% kartou</span><input name="karta" inputmode="decimal" required value="' . Ui::e($v('karta', $z['karta'])) . '"></label></div>'
+        . '<label class="pole"><span>Nadpis pre firmy (nepovinné)</span><input name="firmy_nadpis" value="' . Ui::e($v('firmy_nadpis', $z['firmy_nadpis'] ?? '')) . '" data-pocitadlo data-max="40" placeholder="napr. Špeciálne zľavy"></label>'
+        . '<label class="pole"><span>Text pre firmy</span><input name="firmy" value="' . Ui::e($v('firmy', $z['firmy'] ?? '')) . '" data-pocitadlo data-max="80" placeholder="napr. pre stavebné firmy a živnostníkov"></label>';
+    else $h .= '<p class="pomocka">Percentá v páse Zákaznícka karta na úvode a v O nás sa dajú meniť po príprave starých stránok (spustí sa sama pri otvorení správy).</p>';
+    $slova = $z ? array_values(Ulohy::SLOVA_ZLAVY) : ['[dátum cenníka]'];
+    $h .= '<label class="pole"><span>Veta o zľavách (pri každej akcii, na Službách a na Letáku)</span><textarea id="veta-zlavy" name="veta" rows="7" data-pocitadlo data-max="400">' . Ui::e($v('veta', strtr($D['cennik']['zlava'], Ulohy::SLOVA_ZLAVY))) . '</textarea></label>'
+        . '<p class="pomocka">Slová v hranatých zátvorkách web doplní sám (napríklad [zľava v hotovosti] = ' . Ui::e($z ? $z['hotovost'] . ' %' : '5 %') . '). Vložíte ich ťuknutím:</p>' . cipy_vlozit('veta-zlavy', $slova)
+        . '<p class="pomocka">Pri akcii, ktorá má vlastnú zľavu (napríklad Zľava 20 %), môžete vetu vypnúť v akcii: „Ukázať vetu o zľavách so zákazníckou kartou“.</p>'
+        . '<div class="dole"><button class="tl hlavne siroke" type="submit">Pozrieť náhľad</button></div></form>';
+    return $h;
+}
+
+function akcia_zlavy(): void
+{
+    [$D, $e, $var] = Ulohy::zlavy(Zmena::pracovne(), $_POST);   // pri chybe uloz_a_nahlad vráti odoslaný formulár (pole a = zlavy)
+    uloz_a_nahlad($D, $e, 'Zľavy so zákazníckou kartou', 'cennik', [], $var);
 }
 
 function akcia_cennik(string $a): void

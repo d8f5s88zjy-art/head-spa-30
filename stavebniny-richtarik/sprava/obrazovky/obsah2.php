@@ -230,7 +230,62 @@ function obrazovka_texty(): void
         $h .= '<p class="pomocka">Bod odstránite tak, že vymažete jeho nadpis aj text.</p>';
     }
     $h .= '<div class="dole"><button class="tl hlavne siroke" type="submit">Pozrieť náhľad</button></div></form>';
+    // podmienky dopravy pri akciách majú vlastnú obrazovku (riadky s odkazom na akciu; po príprave starých stránok)
+    if (is_array($T['doprava_akcie'] ?? null)) $h .= '<h2>Doprava pri akciách</h2><p class="pomocka">Podmienky dopravy pri jednotlivých akciách na stránke Doprava.</p><p><a class="tl druhe siroke" href="' . Ui::e(Ui::url('doprava')) . '">Upraviť dopravu pri akciách</a></p>';
     Ui::stranka('Texty stránok', $h);
+}
+
+// ---------- doprava pri akciách (Texty stránok → Doprava pri akciách) ----------
+/** Riadok zoznamu dopravy pri akciách: Tovar, Odkaz (výber), Podmienky dopravy, ↑ ↓ Odstrániť. */
+function doprava_riadok(string $z, string $k, array $mozn, string $nazov, string $vyber, string $text, bool $zmazat, ?string $terajsi = null, string $pozn = ''): string
+{
+    $sel = '';
+    if ($terajsi !== null) $sel .= '<option value="ponechat"' . ($vyber === 'ponechat' ? ' selected' : '') . '>Terajší odkaz: ' . Ui::e($terajsi) . '</option>';
+    foreach ($mozn as $val => [, , $popis]) $sel .= '<option value="' . Ui::e($val) . '"' . ($val === $vyber ? ' selected' : '') . '>' . Ui::e($popis) . '</option>';
+    return '<div class="blok-riadok' . ($zmazat ? ' zmazany' : '') . '" data-riadok><input type="hidden" name="poradie_' . $z . '[]" value="' . Ui::e($k) . '">'
+         . ($pozn !== '' ? '<p class="pomocka">' . Ui::e($pozn) . '</p>' : '')
+         . '<label class="pole"><span>Tovar</span><input name="' . $z . '[' . $k . '][nazov]" value="' . Ui::e($nazov) . '" data-pocitadlo data-max="60" placeholder="napr. Krytina Blachotrapez"></label>'
+         . '<label class="pole"><span>Odkaz</span><select name="' . $z . '[' . $k . '][odkaz]">' . $sel . '</select></label>'
+         . '<label class="pole"><span>Podmienky dopravy</span><textarea name="' . $z . '[' . $k . '][text]" rows="3" data-pocitadlo data-max="300" placeholder="napr. doprava nad 50 m² 17 € s DPH">' . Ui::e($text) . '</textarea></label>'
+         . bf_tlacidla($z . "[$k][zmazat]", $zmazat) . '</div>';
+}
+
+function obrazovka_doprava(): void
+{
+    $D = Zmena::pracovne();
+    $da = $D['texty']['doprava_akcie'] ?? null;
+    if (!is_array($da)) Ui::presmeruj('texty', [], 'Doprava pri akciách sa zatiaľ nedá upravovať: príprava starých stránok ešte neprebehla alebo sa nepodarila (Nastavenia → Skontrolovať server).', 'var');
+    $f = $_SESSION['formular'] ?? null; unset($_SESSION['formular']);
+    $P = is_array($f) && ($f['a'] ?? '') === 'doprava-akcie' ? $f : null;
+    $mozn = Obsah::dopravaOdkazy($D);
+    $h = '<p class="vela">Podmienky dopravy pri akciách na stránke <a href="' . Ui::e(Ui::web('doprava.html')) . '" target="_blank" rel="noopener">Doprava ↗</a>. Riadok skrytej akcie alebo novinky sa na webe neukáže sám.</p>'
+       . '<form method="post" action="index.php?s=doprava">' . Ui::csrf() . '<input type="hidden" name="a" value="doprava-akcie">';
+    foreach (['c' => ['cennik', 'Podľa cenníka akcií', 'Riadky pod vetou „Podľa cenníka akcií z …“ (dátum je z cenníka).'], 'd' => ['dalsie', 'Pri ďalších akciách', '']] as $z => [$kl, $nadpis, $pom]) {
+        $st = array_values($da[$kl] ?? []);
+        $h .= '<h2>' . Ui::e($nadpis) . '</h2>' . ($pom !== '' ? '<p class="pomocka">' . Ui::e($pom) . '</p>' : '');
+        if ($z === 'd') $h .= '<label class="pole"><span>Veta nad ďalšími akciami</span><input id="doprava-uvod" name="dalsie_uvod" value="' . Ui::e(bf($P, ['dalsie_uvod'], (string)($da['dalsie_uvod'] ?? ''))) . '" data-pocitadlo data-max="200"></label>'
+            . '<p class="pomocka">[Akcie] je na webe odkaz na stránku Akcie.</p>' . cipy_vlozit('doprava-uvod', ['[Akcie]']);
+        $kluce = [];
+        if ($P !== null) { foreach ((array)($P['poradie_' . $z] ?? []) as $k) if (is_string($k) && preg_match('/^[rn]\d{1,3}$/', $k) && ($k[0] === 'n' || isset($st[(int)substr($k, 1)]))) $kluce[] = $k; }
+        else { $kluce = array_map(fn($i) => "r$i", array_keys($st)); $kluce[] = 'n0'; }
+        $rows = [];
+        foreach ($kluce as $k) {
+            $s = $k[0] === 'r' ? $st[(int)substr($k, 1)] : null;
+            $vyber = $s !== null ? Obsah::dopravaVyber($D, $s) : '';
+            $pozn = $s !== null && !Vykreslenie::doprava_polozka_na_webe($D, $s) ? 'Na webe sa teraz neukazuje: akcia alebo novinka je skrytá.' : '';
+            $rows[] = doprava_riadok($z, $k, $mozn, bf($P, [$z, $k, 'nazov'], $s['nazov'] ?? ''), bf($P, [$z, $k, 'odkaz'], $vyber), bf($P, [$z, $k, 'text'], $s['text'] ?? ''),
+                                     bf_zmazat($P, [$z, $k, 'zmazat']), $s !== null && $vyber === 'ponechat' ? (string)($s['odkaz'] ?? 'bez odkazu') : null, $pozn);
+        }
+        $h .= bf_zoznam('doprava-' . $z, $rows, doprava_riadok($z, '__N__', $mozn, '', '', '', false), bf_dalsi($kluce), '+ Ďalší riadok');
+    }
+    $h .= '<div class="dole"><button class="tl hlavne siroke" type="submit">Pozrieť náhľad</button></div></form>';
+    Ui::stranka('Doprava pri akciách', $h, 'texty');
+}
+
+function akcia_doprava_akcie(): void
+{
+    [$D, $e] = Obsah::dopravaAkcie(Zmena::pracovne(), $_POST);
+    uloz_a_nahlad($D, $e, 'Doprava pri akciách', 'doprava');
 }
 
 function akcia_texty(): void

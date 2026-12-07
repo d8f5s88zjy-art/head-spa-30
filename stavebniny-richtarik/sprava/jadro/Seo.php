@@ -6,6 +6,12 @@ final class Seo
 {
     const AKCIA_DOPLNOK = 'So zákazníckou kartou zľava z cien 5 % v hotovosti alebo 3,3 % kartou.';
 
+    /** Veta o zľavách do popisu akcie pre Google z percent v správe (cennik.zlavy); bez nich pôvodná veta. */
+    public static function akciaDoplnok(?array $zlavy): string
+    {
+        return $zlavy ? "So zákazníckou kartou zľava z cien {$zlavy['hotovost']} % v hotovosti alebo {$zlavy['karta']} % kartou." : self::AKCIA_DOPLNOK;
+    }
+
     private static function d(): array
     {
         static $d = null;
@@ -18,8 +24,9 @@ final class Seo
         return ' | Stavebniny Richtárik Nitra';
     }
 
-    /** texty.popis bez ručného popisu: zloží popis z celých viet (120 – 155 znakov). */
-    public static function popis(string $nazov, string $druh, string $veta = '', $nic = null): string
+    /** texty.popis bez ručného popisu: zloží popis z celých viet (120 – 155 znakov). $zlavy: cennik.zlavy (veta o zľavách
+     *  pri akcii z percent v správe). */
+    public static function popis(string $nazov, string $druh, string $veta = '', ?array $zlavy = null): string
     {
         $veta = rtrim(trim($veta), '.');
         $vl = mb_strtolower(mb_substr($veta, 0, 1)) . mb_substr($veta, 1);
@@ -30,7 +37,7 @@ final class Seo
             case 'novinka': $z = $veta !== '' ? "$nazov: $veta." : "$nazov."; break;
             default: $z = "$nazov.";
         }
-        $doplnky = $druh === 'akcia' ? array_merge([self::AKCIA_DOPLNOK], self::d()) : self::d();
+        $doplnky = $druh === 'akcia' ? array_merge([self::akciaDoplnok($zlavy)], self::d()) : self::d();
         $d = $z;
         if (mb_strlen($d) > 155) {
             $vety = preg_split('/(?<=[.!?])\s+/u', $d); $d = '';

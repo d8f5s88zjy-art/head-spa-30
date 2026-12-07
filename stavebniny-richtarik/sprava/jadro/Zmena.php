@@ -238,7 +238,7 @@ final class Zmena
     public static function navrat(?array $k): array
     {
         $n = $k['navrat'] ?? null;
-        $povolene = ['hodiny', 'akcia', 'akcie', 'cennik', 'novinka', 'novinky', 'blok', 'galeria', 'texty', 'kontakt', 'historia'];
+        $povolene = ['hodiny', 'akcia', 'akcie', 'cennik', 'novinka', 'novinky', 'blok', 'galeria', 'texty', 'kontakt', 'historia', 'caste', 'otazka', 'doprava'];
         if (!is_array($n) || !in_array($n[0] ?? '', $povolene, true)) return ['', []];
         $q = is_array($n[1] ?? null) ? array_filter($n[1], fn($v, $kl) => is_string($v) && (($kl === 'id' && preg_match('/^[a-z0-9-]{1,60}$/', $v)) || ($kl === 'b' && preg_match('/^[a-f0-9]{6}$/', $v))), ARRAY_FILTER_USE_BOTH) : [];
         return [$n[0], $q];

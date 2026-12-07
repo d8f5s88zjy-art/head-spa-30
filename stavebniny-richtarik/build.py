@@ -1279,13 +1279,13 @@ def build_sluzby():
 # O nás: pás faktov z úvodu (index.html, pás „V skratke“; texty doslova)
 # (Lajko 13. 11. 2026: zľava so zákazníckou kartou je jeden prvok, nie dva rovnaké riadky; site.css .facts.fk)
 # Znenie karty podľa majiteľa (e-mail 17. 11. 2026): zľava z cien 5 % v hotovosti, 3,3 % platobnou kartou, stavebné firmy
-# a živnostníci špeciálne zľavy (tretí riadok .f-firmy). Ten istý blok je ručne v index.html.
-FAKTY_ONAS = ('<div class="facts n3 fk rv" aria-label="V skratke"><div><b>1997</b><span>rodinná firma v Nitre</span></div>'
-              '<div class="f-karta"><span class="f-nad">Zákaznícka karta</span><span class="f-co">Zľava z cien</span>'
-              '<ul class="f-zlavy"><li><b><i>5</i> %</b><span>pri platbe v hotovosti</span></li>'
-              '<li><b><i>3,3</i> %</b><span>pri platbe platobnou kartou</span></li>'
-              '<li class="f-firmy"><b>Špeciálne zľavy</b><span>pre stavebné firmy a živnostníkov</span></li></ul></div>'
-              '<div><b><i>40</i>+</b><span>značiek v 15 kategóriách</span></div></div>')
+# a živnostníci špeciálne zľavy (tretí riadok .f-firmy). Ten istý blok je ručne v index.html. Zoznam zliav je oblasť správy
+# karta-zlavy z data/cennik.json (zlavy): percentá a text pre firmy mení majiteľ v Cenník a letáky (fáza 2).
+def fakty_onas(p):
+    return ('<div class="facts n3 fk rv" aria-label="V skratke"><div><b>1997</b><span>rodinná firma v Nitre</span></div>'
+            '<div class="f-karta"><span class="f-nad">Zákaznícka karta</span><span class="f-co">Zľava z cien</span>'
+            + oblast('karta-zlavy', V.vykresli('karta-zlavy', p, VD)) + '</div>'
+            '<div><b><i>40</i>+</b><span>značiek v 15 kategóriách</span></div></div>')
 # Text O nás (pôvodný web PW:2720–2722, STYL P8) je v data/texty.json (onas), mení ho správa webu.
 # Majiteľ 17. 11. 2026 („do stránky dať … naše tabule 3D“): široká tabuľa RICHTÁRIK Stavebniny (výrez tabula-siroka z IMG_0311,
 # bez údajov – preto bez podmienky) pod fotkou predajne vedľa textu o firme; po kliknutí veľký obrázok. Ostáva aj v Galérii.
@@ -1300,7 +1300,7 @@ def build_o_nas():
     body = f'''<section class="sec o-nas-page"><div class="wrap">
 <div class="content"><div class="figs rv n1"><figure class="fig"><a href="img/p/110.webp" data-lb="1" data-cap="Predajňa Stavebniny Richtárik, Novozámocká 62/68"><img src="img/p/110.webp" alt="Predajňa Stavebniny Richtárik v Nitre" loading="lazy" width="533" height="400"></a></figure>{TABULA_ONAS}</div>
 <div class="txt rv">{oblast('onas-text', V.vykresli('onas-text', p, VD))}</div></div>
-{FAKTY_ONAS}
+{fakty_onas(p)}
 </div></section>'''
     write(p, page(p, 'O nás', body, [('index.html', 'Úvod'), (None, 'O nás')], head=('O nás', 'Rodinná firma od roku 1997', None), head_img='uvod:dvor-predajna'))
 
@@ -1449,28 +1449,14 @@ def firma_ld():
 # ---------- Doprava (len fakty z pôvodného webu a cenníka akcií) ----------
 def build_doprava():
     p = 'doprava.html'
-    cennik = [('Pezinská tehla TermoBRIK', 'doprava zdarma až na stavbu, vykládka za poplatok.', 'akcie/pezinska-tehla-termobrik.html'),
-              ('Krytina Blachotrapez', 'doprava nad 50 m² 17 € s DPH po celom Slovensku, do 50 m² + ochranná fólia 0,55 €/m², podlimitná objednávka do 30 m² + 1,20 €/m², vykládka tovaru 40 € s DPH.', 'akcie/krytina-blachotrapez.html'),
-              ('Strešné krytiny', 'výpočet krytiny zdarma, doprava zdarma.', 'katalog/stresne-kritiny.html'),
-              ('Pieskový biely', 'pri celom kamióne doprava zdarma až na stavbu.', None),
-              ('Plastové výrobky', 'k cene sa pripočíta doprava od výrobcu.', 'novinky/vyrobky-z-plastu.html')]
-    stare = [('Porfix', 'pri celom kamióne doprava až domov zdarma.', 'akcie/porfix.html'),
-             ('Ytong', 'pri celom kamióne doprava zdarma až na stavbu.', 'akcie/ytong.html'),
-             ('Zatepľovací a sadrokartónový systém', 'polystyrén dovezieme priamo domov zdarma.', 'akcie/sadrokartonovy-zateplovaci-system.html'),
-             ('Garáže a záhradné domčeky', 'doprava aj montáž po celom Slovensku zdarma.', 'novinky/garaze-zahradne-domceky.html')]
-    def li(zoz):
-        out = ''
-        for n, t, u in zoz:
-            nazov = f'<a href="{rel(p, u)}">{html.escape(n)}</a>' if u else html.escape(n)
-            out += f'<li><strong>{nazov}:</strong> {html.escape(t)}</li>'
-        return out
+    # podmienky dopravy pri akciách (za cenníkom a pri ďalších akciách) sú oblasť správy doprava-akcie z data/texty.json
+    # (doprava_akcie, fáza 2): mení ich majiteľ v Texty stránok → Doprava pri akciách; položka skrytej akcie sa nevykreslí
     auto = rozvoz_figura(p)   # Máriova grafika Rozvoz: na počítači vpravo od štyroch bodov, na telefóne pod nimi
     body = f'''<section class="sec doprava-page s-autom"><div class="wrap">
 <div class="srv-grid"><div class="srvs">
 {oblast('doprava-polozky', V.vykresli('doprava-polozky', p, VD))}</div>{auto}</div>
 <h2 class="sh rv"><span>Doprava pri akciách</span>{oblast('doprava-cennik-odkaz', V.vykresli('doprava-cennik-odkaz', p, VD))}</h2>
-<div class="txt rv">{oblast('doprava-cennik-veta', V.vykresli('doprava-cennik-veta', p, VD))}<ul class="ticks">{li(cennik)}</ul>
-<p>Pri ďalších akciách zo stránky <a href="{rel(p, 'akcie/index.html')}">Akcie</a> (bez dátumu, platnosť potvrdí predajňa):</p><ul class="ticks">{li(stare)}</ul></div>
+<div class="txt rv">{oblast('doprava-cennik-veta', V.vykresli('doprava-cennik-veta', p, VD))}{oblast('doprava-akcie', V.vykresli('doprava-akcie', p, VD))}</div>
 <div class="txt rv"><p>Ďalšie odpovede sú na stránke <a href="{rel(p, 'caste-otazky.html')}">Časté otázky</a>, prehľad služieb na stránke <a href="{rel(p, 'sluzby.html')}">Služby</a>.</p></div>
 </div></section>'''
     write(p, page(p, 'Doprava', body, [('index.html', 'Úvod'), (None, 'Doprava')],

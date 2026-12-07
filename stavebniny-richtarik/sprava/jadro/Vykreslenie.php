@@ -117,9 +117,36 @@ final class Vykreslenie
         return self::txt($dlhy ? "Cenník akcií z {$c['datum']} (PDF, " . self::strany((int)$c['strany']) . ')' : "Cenník akcií z {$c['datum']} (PDF)");
     }
 
+    /** Zľavy so zákazníckou kartou (cennik.zlavy, schéma 2: hotovost, karta, firmy_nadpis, firmy) alebo null. */
+    public static function zlavy(array $D): ?array
+    {
+        $z = $D['cennik']['zlavy'] ?? null;
+        return is_array($z) && is_string($z['hotovost'] ?? null) && is_string($z['karta'] ?? null) ? $z : null;
+    }
+
+    /** Veta o zľavách s doplnenými percentami ({hotovost} → „5 %“, {karta} → „3,3 %“), dátum cenníka ({datum}) ešte nie. */
+    public static function zlava_surova(array $D): string
+    {
+        $z = self::zlavy($D);
+        return $z ? str_replace(['{hotovost}', '{karta}'], [$z['hotovost'] . ' %', $z['karta'] . ' %'], $D['cennik']['zlava']) : $D['cennik']['zlava'];
+    }
+
     public static function zlava(array $D): string
     {
-        return self::txt(str_replace('{datum}', self::cennik_aktualny($D)['datum'], $D['cennik']['zlava']));
+        return self::txt(str_replace('{datum}', self::cennik_aktualny($D)['datum'], self::zlava_surova($D)));
+    }
+
+    /** Zoznam zliav v páse faktov (úvod, O nás; oblasť karta-zlavy). Texty sú konečné (typografia pri uložení v správe). */
+    public static function karta_zlavy_vm(array $z): array
+    {
+        return ['hotovost' => $z['hotovost'], 'karta' => $z['karta'],
+                'firmy' => ($z['firmy_nadpis'] ?? '') !== '' ? ['nadpis' => $z['firmy_nadpis'], 'text' => (string)($z['firmy'] ?? '')] : null];
+    }
+
+    /** Dátum „Platí do“ akcie (ISO) na webe: „31.&nbsp;12.&nbsp;2026“, bez dátumu null. */
+    public static function plati_do(array $a): ?string
+    {
+        return !empty($a['plati_do']) ? self::datum_html(self::datum_sk($a['plati_do'])) : null;
     }
 
     public static function viditelne(array $D): array
@@ -139,7 +166,7 @@ final class Vykreslenie
         else { $href = self::rel($cesta, $a['odkaz']['stranka']); $viac = $a['odkaz']['text']; }
         // obrázok na karte: miniatúra letáku alebo celá fotka tovaru (foto), aj pri karte bez vlastnej stránky
         $n = $a['nahlad'] ?? null;
-        return ['href' => $href, 'stitok' => self::txt($a['stitok']), 'nazov' => self::txt($a['nazov']), 'karta' => self::txt($a['karta']), 'viac' => self::txt($viac),
+        return ['href' => $href, 'stitok' => self::txt($a['stitok']), 'nazov' => self::txt($a['nazov']), 'karta' => self::txt($a['karta']), 'viac' => self::txt($viac), 'plati_do' => self::plati_do($a),
                 'nahlad' => $n ? ['src' => self::rel($cesta, $n['src']), 'w' => $n['w'], 'h' => $n['h'], 'foto' => !empty($n['foto']), 'srcset' => self::nahlad_srcset($n, $cesta)] : null];
     }
 
@@ -159,7 +186,9 @@ final class Vykreslenie
     public static function akcia_vm(array $D, string $cesta): array
     {
         $a = self::akcia($D, $cesta); $f = $D['firma']; $c = self::cennik_aktualny($D);
-        $vm = ['id' => $a['id'], 'stitok' => self::txt($a['stitok']), 'zlava' => self::zlava($D), 'cennik_href' => self::rel($cesta, $c['pdf']),
+        // veta o zľavách so zákazníckou kartou a odkaz na cenník akcií sa pri akcii dajú vypnúť (zlava_veta, cennik_odkaz)
+        $vm = ['id' => $a['id'], 'stitok' => self::txt($a['stitok']), 'zlava' => ($a['zlava_veta'] ?? true) ? self::zlava($D) : null, 'plati_do' => self::plati_do($a),
+               'cennik_odkaz' => (bool)($a['cennik_odkaz'] ?? true), 'cennik_href' => self::rel($cesta, $c['pdf']),
                'cennik_text' => self::cennik_text($D), 'mobil' => $f['mobil'], 'mobil_tel' => $f['mobil_tel'], 'email' => $f['email'],
                'predmet' => Pomocne::quote('Akcia ' . $a['nazov']), 'skoncila' => !$a['viditelna'], 'akcie_href' => self::rel($cesta, 'akcie/index.html')];
         $vm['katalog'] = $a['katalog'] ? ['odkazy' => array_map(fn($k) => ['href' => self::rel($cesta, $k), 'text' => self::txt($D['k']['nazvy'][$k] ?? $k)], $a['katalog'])] : null;
@@ -182,6 +211,7 @@ final class Vykreslenie
                             'avif' => !empty($l['avif']) ? implode(', ', array_map(fn($x) => self::rel($cesta, $x[1]) . ' ' . $x[0] . 'w', $l['avif'])) : ''];
         } else $vm['letak'] = null;
         $vm['pdf'] = array_map(fn($p) => ['href' => self::rel($cesta, $p['subor']), 'text' => self::pdf_text($a, $p)], $a['pdf']);
+        $vm['pdfs'] = $vm['pdf'] || $vm['cennik_odkaz'];
         return $vm;
     }
 
@@ -243,8 +273,10 @@ final class Vykreslenie
     {
         $von = [];
         $dat = self::cennik_aktualny($D)['datum'];
+        $z = self::zlavy($D);
         foreach ($D['caste']['otazky'] as $o) {
-            $a = str_replace(['{hodiny_veta}', '{Hodiny_veta}', '{cennik_datum}'], [self::hodiny_veta($D), self::hodiny_veta($D, true), $dat], $o['odpoved']);
+            $a = str_replace(['{hodiny_veta}', '{Hodiny_veta}', '{cennik_datum}', '{telefon}'], [self::hodiny_veta($D), self::hodiny_veta($D, true), $dat, $D['firma']['mobil']], $o['odpoved']);
+            if ($z) $a = str_replace(['{zlava_hotovost}', '{zlava_karta}'], [$z['hotovost'] . ' %', $z['karta'] . ' %'], $a);
             $v = $o['vazba'] ?? null;
             if ($v) {
                 $ak = null;
@@ -527,8 +559,12 @@ final class Vykreslenie
             elseif ($k === 'ulica' || $k === 'majitel') $ok = mb_strtolower($f[$k]) === mb_strtolower($o[$k]);
             elseif ($k === 'psc') $ok = str_contains($f['mesto'], $o['psc']);
             elseif ($k === 'zlava') {
-                $t = str_replace("\u{a0}", ' ', $D['cennik']['zlava']); $ok = true;
-                foreach ($o['zlava'] as $x) if (!preg_match('/(?<![0-9,])' . preg_quote($x, '/') . '/u', $t)) $ok = false;
+                // veta o zľavách aj zoznam zliav (cennik.zlavy, pás faktov na úvode) musia mať čísla, aké sú na obrázku
+                $z = self::zlavy($D);
+                $texty = [str_replace("\u{a0}", ' ', self::zlava_surova($D))];
+                if ($z) $texty[] = $z['hotovost'] . ' % pri platbe v hotovosti, ' . $z['karta'] . ' % pri platbe platobnou kartou';
+                $ok = true;
+                foreach ($texty as $t) foreach ($o['zlava'] as $x) if (!preg_match('/(?<![0-9,])' . preg_quote($x, '/') . '/u', $t)) $ok = false;
             } else $ok = false;
             if (!$ok) return false;
         }
@@ -590,6 +626,37 @@ final class Vykreslenie
     private static function odseky(array $zoznam): array
     {
         return ['odseky' => array_map(fn($x) => ['t' => self::txt($x)], $zoznam)];
+    }
+
+    // ---------- doprava pri akciách (doprava.html, oblasť doprava-akcie) ----------
+    /** Položka sa na webe ukáže, len kým akcia (akcia, alebo stránka akcie v odkaze) a novinka v odkaze sú viditeľné. */
+    public static function doprava_polozka_na_webe(array $D, array $x): bool
+    {
+        $o = (string)($x['odkaz'] ?? '');
+        foreach ($D['akcie']['akcie'] as $a) if ((($x['akcia'] ?? null) !== null && $a['id'] === $x['akcia']) || ($a['stranka'] && $a['stranka'] === $o)) { if (!$a['viditelna']) return false; }
+        if (($x['akcia'] ?? null) !== null && !in_array($x['akcia'], array_column($D['akcie']['akcie'], 'id'), true)) return false;
+        if (str_starts_with($o, 'akcie/') && $o !== 'akcie/index.html' && !in_array($o, array_column($D['akcie']['akcie'], 'stranka'), true)) return false;
+        if (str_starts_with($o, 'novinky/') && $o !== 'novinky/index.html') {
+            $n = self::novinka($D, $o);
+            if (!$n || !$n['viditelna']) return false;
+        }
+        return true;
+    }
+
+    /** Úvodná veta ďalších akcií: [Akcie] je odkaz na stránku Akcie. */
+    public static function doprava_uvod(string $t, string $cesta): string
+    {
+        return str_replace('[Akcie]', '<a href="' . self::rel($cesta, 'akcie/index.html') . '">Akcie</a>', Pomocne::e($t));
+    }
+
+    public static function doprava_akcie_vm(array $D, string $cesta): array
+    {
+        $da = $D['texty']['doprava_akcie'] ?? null;
+        if (!is_array($da)) return ['cennik' => null, 'dalsie' => null];
+        $pol = fn(array $zoz) => array_values(array_map(fn($x) => ['nazov' => $x['nazov'], 'text' => $x['text'], 'href' => ($x['odkaz'] ?? null) ? self::rel($cesta, $x['odkaz']) : null],
+                                                       array_filter($zoz, fn($x) => self::doprava_polozka_na_webe($D, $x))));
+        $c = $pol($da['cennik'] ?? []); $d = $pol($da['dalsie'] ?? []);
+        return ['cennik' => $c ? ['polozky' => $c] : null, 'dalsie' => $d ? ['uvod' => self::doprava_uvod((string)($da['dalsie_uvod'] ?? ''), $cesta), 'polozky' => $d] : null];
     }
 
     // ---------- znalosti asistenta (R-1, to isté ako nastroje/vykreslenie.py) ----------
@@ -673,6 +740,8 @@ final class Vykreslenie
             case 'faq-ld': return $S('ld', ['json' => self::faq_ld($D)]);
             case 'meta': return $S('meta', self::meta_vm($D, $cesta));
             case 'zlava-lede': return $S('lede', ['text' => self::zlava($D)]);
+            case 'karta-zlavy': $z = self::zlavy($D); return $z ? $S('karta-zlavy', self::karta_zlavy_vm($z)) : '';
+            case 'doprava-akcie': return $S('doprava-akcie', self::doprava_akcie_vm($D, $cesta));
             case 'akcie-index':
                 return $S('akcie-index', ['cennik_href' => self::rel($cesta, self::cennik_aktualny($D)['pdf']), 'cennik_text' => self::cennik_text($D),
                     'letak_href' => self::rel($cesta, 'letak.html'),

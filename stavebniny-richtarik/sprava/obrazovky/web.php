@@ -36,6 +36,7 @@ function obrazovka_domov(): void
        . $dlazdica('novinky', 'Novinky', Ui::pocet($nov, '%d novinka na webe', '%d novinky na webe', '%d noviniek na webe'))
        . $dlazdica('galeria', 'Fotky v galérii', Ui::pocet($fot, '%d fotka a obrázok v galérii a letákoch', '%d fotky a obrázky v galérii a letákoch', '%d fotiek a obrázkov v galérii a letákoch'))
        . $dlazdica('texty', 'Texty stránok', 'Úvod, Služby, O nás, Doprava')
+       . $dlazdica('caste', 'Časté otázky', Ui::pocet(count($D['caste']['otazky']), '%d otázka', '%d otázky', '%d otázok'))
        . $dlazdica('kontakt', 'Telefón a e-mail', $D['firma']['mobil'] . ', ' . $D['firma']['email'])
        . $dlazdica('historia', 'História a Vrátiť späť', 'Čo sa kedy zmenilo')
        . $dlazdica('nastavenia', 'Nastavenia', 'Heslo, zapamätané zariadenia, záloha')
@@ -75,6 +76,20 @@ function obrazovka_nahlad(): void
         $h .= '<div class="hlaska var"><b>Novinka „' . Ui::e($zoz[0]['nazov']) . '“:</b><ul>';
         foreach ($zoz as $x) $h .= '<li>' . Ui::e('Stará cena ' . $x['stara'] . ' € je ešte v: ' . implode(', ', array_map(fn($k) => mb_strtolower(mb_substr($k, 0, 1)) . mb_substr($k, 1), $x['kde'])) . '.' . ($x['nova'] === null ? ' Prepíšte ju ručne.' : ' Nová je ' . $x['nova'] . ' €.')) . '</li>';
         $h .= '</ul>' . (array_filter($zoz, fn($x) => $x['nova'] !== null) ? Ui::tlacidlo('novinka-nahradit-cenu', 'Nahradiť starú cenu aj tam', 'druhe siroke', ['id' => $nid], 'nahlad') : '') . '</div>';
+    }
+    // fáza 2: stará suma z akcie v doprave pri akciách a v častých otázkach, staré percento zľavy so zákazníckou kartou v textoch
+    $mal = fn(string $x) => mb_strtolower(mb_substr($x, 0, 1)) . mb_substr($x, 1);
+    $poAkcii = [];
+    foreach (Sulad::akcie(Zmena::zive(), $k['data']) as $x) $poAkcii[$x['id']][] = $x;
+    foreach ($poAkcii as $aid => $zoz) {
+        $h .= '<div class="hlaska var"><b>Akcia „' . Ui::e($zoz[0]['nazov']) . '“:</b><ul>';
+        foreach ($zoz as $x) $h .= '<li>' . Ui::e('Stará suma ' . $x['stara'] . ' € je ešte v: ' . implode(', ', array_map($mal, $x['kde'])) . '.' . ($x['nova'] === null ? ' Prepíšte ju ručne.' : ' Nová je ' . $x['nova'] . ' €.')) . '</li>';
+        $h .= '</ul>' . (array_filter($zoz, fn($x) => $x['nova'] !== null) ? Ui::tlacidlo('nahradit-suvis', 'Nahradiť starú sumu aj tam', 'druhe siroke', ['id' => $aid], 'nahlad') : '') . '</div>';
+    }
+    foreach (Sulad::zlavy(Zmena::zive(), $k['data']) as $z) {
+        $pary = implode(', ', array_map(fn($s, $n) => "$s % → $n %", array_keys($z['pary']), $z['pary']));
+        $h .= '<div class="hlaska var"><b>Zľavy so zákazníckou kartou (' . Ui::e($pary) . '):</b> ' . Ui::e('staré percento je ešte v: ' . implode(', ', array_map($mal, $z['kde'])) . '.')
+            . Ui::tlacidlo('nahradit-suvis', 'Nahradiť staré percento aj tam', 'druhe siroke', ['id' => 'zlavy'], 'nahlad') . '</div>';
     }
     foreach ($sc['subory'] as $subor => $ceny)
         $h .= '<p class="pomocka">' . Ui::e('Na vedomie: ' . (count($ceny) > 1 ? 'staré ceny ' : 'stará cena ') . implode(' €, ', $ceny) . ' € je aj v znalostiach chatu na serveri (' . $subor . '). Tie opraví programátor.') . '</p>';
@@ -230,6 +245,20 @@ function obrazovka_kontrola(): void
     Ui::stranka('Kontrola servera', $h, 'nastavenia');
 }
 
+/** „Nahradiť aj tam“ z náhľadu: stará suma akcie (doprava pri akciách, časté otázky) alebo staré percento zľavy. */
+function akcia_nahradit_suvis(): void
+{
+    $id = (string)($_POST['id'] ?? '');
+    $k = Zmena::koncept();
+    if (!$k || ($id !== 'zlavy' && !preg_match('/^[a-z0-9-]{1,80}$/', $id))) Ui::presmeruj('nahlad');
+    [$D, $e, $n] = Sulad::nahrad(Zmena::zive(), Zmena::pracovne(), $id);
+    if ($e) Ui::presmeruj('nahlad', [], $e . ' Upravte texty ručne.', 'chyba');
+    if (!$n) Ui::presmeruj('nahlad');
+    [$ns, $nq] = Zmena::navrat($k);   // „Upraviť ďalej“ ostane tam, odkiaľ zmena prišla
+    uloz_a_nahlad($D, null, $id === 'zlavy' ? 'Zľavy so zákazníckou kartou' : 'Doprava pri akciách a časté otázky', $ns, $nq,
+        [$id === 'zlavy' ? 'Staré percento zľavy je nahradené novým aj v ďalších textoch. Skontrolujte náhľad.' : 'Stará suma je nahradená novou aj v doprave pri akciách a v častých otázkach. Skontrolujte náhľad.']);
+}
+
 /** Skúsiť znova / Pripraviť znova (príprava starých stránok na úpravy) z kontroly servera. */
 function akcia_migracia(): void
 {
@@ -247,11 +276,15 @@ function obrazovka_pomoc(): void
 <h2>Ako to funguje</h2>
 <p>Každá zmena má tri kroky: <b>upravíte</b> → <b>pozriete náhľad</b> → <b>zverejníte</b>. Kým neťuknete Zverejniť, web sa nemení. V náhľade je zoznam „Čo sa zmení“. Hore vždy vidíte, či je všetko na webe, alebo čaká nezverejnená zmena. Z náhľadu sa tlačidlom <b>Upraviť ďalej</b> vrátite do formulára.</p>
 <h2>Zmeniť cenu v akcii</h2>
-<ol><li>Akcie a ceny → ťuknite na akciu.</li><li>V časti 4. Ceny prepíšte cenu (napríklad 4,59 €/vrece).</li><li>Pozrieť náhľad. Ak je stará cena aj v texte akcie, v štítku alebo v textoch pre Google, náhľad to ukáže a jedným ťuknutím ju nahradíte všade.</li><li>Fotku letáku so starou cenou správa nezmení: odfoťte nový leták alebo ho pri akcii odstráňte.</li><li>Zverejniť na webe. Nad cenami bude „Akciové ceny (zadané …)“ s dnešným dátumom.</li></ol>
+<ol><li>Akcie a ceny → ťuknite na akciu.</li><li>V časti 4. Ceny prepíšte cenu (napríklad 4,59 €/vrece, od 10,45 €/m² alebo 9,22 – 12,36 €/m²). Ďalšiu tabuľku pridáte v časti + Ďalšia tabuľka, nepotrebnú odstránite zaškrtnutím Odstrániť celú tabuľku.</li><li>Pozrieť náhľad. Ak je stará cena aj v texte akcie, v štítku alebo v textoch pre Google, náhľad to ukáže a jedným ťuknutím ju nahradíte všade. To isté platí pre Dopravu pri akciách a Časté otázky.</li><li>Fotku letáku so starou cenou správa nezmení: odfoťte nový leták alebo ho pri akcii odstráňte.</li><li>Zverejniť na webe. Nad cenami bude „Akciové ceny (zadané …)“ s dnešným dátumom.</li></ol>
 <h2>Pridať novú akciu</h2>
-<ol><li>Akcie a ceny → + Pridať akciu.</li><li>Napíšte názov, vyberte štítok a napíšte, čo je v akcii.</li><li>Odfoťte leták alebo pridajte PDF.</li><li>Ceny sú nepovinné. Môžete zaškrtnúť „Ukázať na úvode“ a vybrať fotku v hlavičke (alebo „Bez fotky“).</li><li>Pozrieť náhľad → Zverejniť na webe.</li></ol>
+<ol><li>Akcie a ceny → + Pridať akciu. Ak akcia nemá leták ani ceny a má len viesť do katalógu alebo na novinku, vyberte hore Len karta.</li><li>Napíšte názov, vyberte štítok a napíšte, čo je v akcii.</li><li>Odfoťte leták alebo pridajte PDF.</li><li>Ceny sú nepovinné. Môžete zaškrtnúť „Ukázať na úvode“ a vybrať fotku v hlavičke (alebo „Bez fotky“).</li><li>Pozrieť náhľad → Zverejniť na webe.</li></ol>
 <h2>Skončila akcia</h2>
-<p>Otvorte akciu a dole ťuknite <b>Skryť akciu z webu</b>. Zmizne zo zoznamov a z úvodu, stránka ostane s vetou, že akcia skončila. Ak kvôli nej predtým z úvodu ustúpila iná akcia, vráti sa na úvod. Neskôr ju môžete znova zobraziť.</p>
+<p>Otvorte akciu a dole ťuknite <b>Skryť akciu z webu</b>. Zmizne zo zoznamov a z úvodu, stránka ostane s vetou, že akcia skončila. Ak kvôli nej predtým z úvodu ustúpila iná akcia, vráti sa na úvod. Neskôr ju môžete znova zobraziť. Kartu bez vlastnej stránky (napríklad Dlažba City Stone Design) skryjete rovnako. Jej riadok v Doprave pri akciách zmizne sám.</p>
+<p>Dátum v poli Platí do sa ukáže na webe ako „Akcia platí do …“. Po tomto dni vám správa na Domove pripomenie, aby ste akciu skryli.</p>
+<h2>Zľavy so zákazníckou kartou</h2>
+<ol><li>Cenník a letáky → časť Zľavy so zákazníckou kartou.</li><li>Prepíšte percentá, text pre firmy alebo vetu o zľavách. Slová [zľava v hotovosti] a [zľava kartou] web doplní sám.</li><li>Pozrieť náhľad. Ak je staré percento ešte v inom texte, náhľad to ukáže a nahradíte ho jedným ťuknutím.</li><li>Zverejniť na webe. Zmení sa na úvode, v O nás, pri akciách, na Službách aj v Častých otázkach.</li></ol>
+<p>Pri akcii s vlastnou zľavou (napríklad Okná a schody Fakro so zľavou 20 %) otvorte akciu a vypnite <b>Ukázať vetu o zľavách so zákazníckou kartou</b>. Rovnako vypnete aj odkaz na cenník akcií.</p>
 <h2>Nový cenník akcií v PDF</h2>
 <p>Cenník a letáky → Nahrať nový cenník. Ak sa ceny v tabuľkách zmenili, nechajte „Zatiaľ ich skryť“ a ceny potom prepíšte pri akciách. Web nikdy neukáže starú cenu s dátumom nového cenníka.</p>
 <h2>Otváracie hodiny, sviatok, dovolenka</h2>
@@ -263,6 +296,12 @@ function obrazovka_pomoc(): void
 <p>Skrytá novinka zmizne zo zoznamov a z úvodu. Na jej stránke bude veta, že novinka už nie je v ponuke. Obsah stránky s cenníkmi na nej nebude. Text, fotky a PDF z konca stránky tam ostanú. Ak je v nich stará cena, vymažte ju.</p>
 <h2>Zmeniť cenu v novinke</h2>
 <ol><li>Novinky → ťuknite na novinku → Ceny na tejto stránke → Upraviť.</li><li>Prepíšte cenu, pridajte riadok (+ Ďalší riadok) alebo riadok odstráňte.</li><li>Uložiť.</li><li>Pozrieť náhľad. Ak je stará cena ešte v texte pre Google alebo v odpovedi chatu, náhľad to ukáže a nahradíte ju jedným ťuknutím.</li><li>Zverejniť na webe. Karta s cenou „od …“ sa zmení sama, ak má zaškrtnuté Najnižšia cena z cenníka.</li></ol>
+<h2>Časté otázky</h2>
+<ol><li>Časté otázky → ťuknite na otázku.</li><li>Prepíšte otázku alebo odpoveď, prípadne vyberte inú tému. Slová v hranatých zátvorkách, napríklad [otváracie hodiny] alebo [telefón], web doplní sám. Vložíte ich tlačidlami pod odpoveďou.</li><li>Uložiť. Šípky ↑ ↓ menia poradie, + Pridať otázku pridá novú.</li><li>Keď skončíte, Pozrieť náhľad → Zverejniť. Rovnaké odpovede dá aj chat na webe.</li></ol>
+<p>Odpoveď s cenou z akcie (napríklad cena cementu) sa pri zmene ceny v akcii sama nahradí vetou bez čísla. Prepíšte v nej cenu a odpoveď bude na webe znova.</p>
+<h2>Doprava pri akciách</h2>
+<ol><li>Texty stránok → Upraviť dopravu pri akciách.</li><li>Pri tovare prepíšte podmienky dopravy, pridajte riadok (+ Ďalší riadok) alebo ho odstráňte. Odkaz vyberiete zo zoznamu akcií, noviniek a katalógu.</li><li>Pozrieť náhľad → Zverejniť.</li></ol>
+<p>Keď akciu skryjete, jej riadok z Dopravy zmizne sám. Keď v akcii zmeníte sumu (napríklad vykládku 40 €), náhľad ukáže, kde je stará suma ešte napísaná, a nahradíte ju jedným ťuknutím.</p>
 <h2>Fotky v galérii</h2>
 <p>Fotky v galérii → pri albume Predajňa alebo Areál ťuknite Pridať fotku a napíšte, čo je na nej. Pri fotke ťuknite na jej popis: môžete ju nahradiť inou, zmeniť popis, posunúť alebo skryť.</p>
 <p>Na tej istej obrazovke sú aj vaše letáky a bannery (stránka Akciový leták) a logá, tabule, vizitka a karta (album Logo a firemná grafika v Galérii). Opravený leták nahrajte cez „Nahradiť inou fotkou“, nepotrebný skryte. Obrázok, na ktorom je telefón, e-mail, adresa alebo otváracie hodiny (leták Prečo nakupovať u nás, leták so sortimentom, tabuľa s adresou, vizitka, zákaznícka karta), sa na webe ukazuje, len kým sú tieto údaje v správe rovnaké ako na ňom. Po zmene údajov sa sám skryje a v správe pri ňom uvidíte „nie je na webe“; keď nahráte nový obrázok so správnymi údajmi, bude na webe znova. Keď zmenu údajov vrátite v Histórii, starý obrázok sa vráti sám.</p>
@@ -281,7 +320,7 @@ function obrazovka_pomoc(): void
 <h2>Zabudol som heslo</h2>
 <p>Na prihlásení ťuknite „Zabudli ste heslo?“. Správa zapíše na hosting súbor OBNOVA-KOD.txt; otvoríte ho rovnako ako pri prvom nastavení ({FTP}).</p>
 <h2>Čo sa tu nedá</h2>
-<p>Vzhľad webu, menu, katalóg a značky, adresu a IČO mení programátor. Zatiaľ aj Časté otázky, podmienky dopravy pri akciách a vety o zľavách so zákazníckou kartou. Pošlite mu, čo chcete zmeniť.</p>
+<p>Vzhľad webu, menu, katalóg a značky, adresu a IČO mení programátor. Pošlite mu, čo chcete zmeniť.</p>
 </section>
 HTML;
     Ui::stranka('Pomoc', str_replace('{FTP}', Ui::e(Ui::hosting('ftp-kratko')), $h));
