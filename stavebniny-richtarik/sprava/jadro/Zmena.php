@@ -69,11 +69,20 @@ final class Zmena
     const VETA_POCKAJ = 'Najprv sa musí web vrátiť celý do pôvodného stavu. Skúste to o chvíľu znova.';
     const VETA_NEVRATENE = 'Web sa po nepodarenom zverejnení ešte nepodarilo vrátiť celý: časť stránok môže ukazovať nový údaj a časť starý. Správa to skúša opraviť pri každom otvorení. Ak táto veta o pár minút neodíde, zavolajte programátora.';
 
-    private static function zapisOznam(?string $druh): void
+    private static function zapisOznam(?string $druh, array $navyse = []): void
     {
         $f = Nastavenie::d('oznam.json');
         if ($druh === null) { if (is_file($f)) @unlink($f); return; }
-        try { Ulozisko::zapisJson($f, ['druh' => $druh, 'cas' => time()]); } catch (Throwable $e) { Dennik::chyba($e); }
+        try { Ulozisko::zapisJson($f, ['druh' => $druh, 'cas' => time()] + $navyse); } catch (Throwable $e) { Dennik::chyba($e); }
+    }
+
+    /** Oznam po príprave starých stránok (Migracia): majiteľ ho uvidí raz, na najbližšej obrazovke. Oznam o prerušenom
+     *  zverejnení, ktorý ešte nevidel, má prednosť (príprava beží len bez denníka zápisu, takže ide o jednorazový). */
+    public static function oznamMigracie(string $druh, string $veta): void
+    {
+        $o = Ulozisko::citajJson(Nastavenie::d('oznam.json'), []);
+        if (isset($o['druh']) && $o['druh'] !== 'migracia') return;
+        self::zapisOznam('migracia', ['uroven' => $druh, 'veta' => $veta]);
     }
 
     /** Web sa po nepodarenom zverejnení nepodarilo vrátiť celý a správa to ešte skúša (denník zápisu ostal). */
@@ -85,12 +94,14 @@ final class Zmena
     /** Oznam pre prihláseného majiteľa: [druh hlášky (chyba, var, ok), veta] alebo null. Jednorazový oznam sa prečítaním zmaže. */
     public static function oznam(): ?array
     {
-        $druh = Ulozisko::citajJson(Nastavenie::d('oznam.json'), [])['druh'] ?? null;
+        $o = Ulozisko::citajJson(Nastavenie::d('oznam.json'), []);
+        $druh = $o['druh'] ?? null;
         if ($druh === null) return null;
         if ($druh === 'napoly' && is_file(Nastavenie::d('zurnal.json'))) return ['chyba', self::VETA_NEVRATENE];
         self::zapisOznam(null);
         if ($druh === 'vratene') return ['var', 'Posledné zverejnenie sa nedokončilo. Web je celý v pôvodnom stave' . (self::koncept() ? ' a zmena čaká ako nezverejnená. Pozrite si náhľad a zverejnite ju znova.' : '.')];
         if ($druh === 'dokoncene') return ['ok', 'Posledné zverejnenie sa prerušilo až po zápise na web. Zmena je na webe celá, netreba ju opakovať.'];
+        if ($druh === 'migracia' && is_string($o['veta'] ?? null)) return [($o['uroven'] ?? '') === 'var' ? 'var' : 'ok', $o['veta']];
         return null;
     }
 
@@ -311,7 +322,7 @@ final class Zmena
             $t = file_get_contents($f);
             $ids = array_column(Vykreslenie::oblasti_v($t), 0);
             $n += count($ids);
-            if (isset($ocak[$p]) && $ids !== $ocak[$p]) $chyb[] = $p;
+            if (isset($ocak[$p]) && $ids !== Migracia::ocakavane($ocak[$p], $t)) $chyb[] = $p;
             if (Vykreslenie::prepis($t, $p, $D) !== $t) $rozd[] = $p;
         }
         // kontakt z balíka mimo oblastí (lišta, päta, tlačidlá): po nahratí balíka so starým telefónom alebo e-mailom
@@ -465,57 +476,10 @@ final class Zmena
             $nova['verzia'] = $zive['verzia'];
             $nova['verzia']['revizia'] = $zive['verzia']['revizia'] + 1;
             foreach (array_merge(self::MENA, ['verzia']) as $m)
-                $ciele['d:data/' . $m . '.json'] = ['ciel' => Nastavenie::d("data/$m.json"), 'obsah' => json_encode($nova[$m], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "\n"];
-            $spolu = array_sum(array_map(fn($c) => strlen($c['obsah']), $ciele));
-            $volne = @disk_free_space(Nastavenie::d());
-            if ($volne !== false && $volne < 3 * $spolu + (5 << 20)) return 'Na hostingu je málo miesta. Zmena sa nezverejnila.';
-            // záloha
-            $id = date('Ymd-His') . '-' . bin2hex(random_bytes(3));
-            $zd = Nastavenie::d('zalohy/' . $id);
-            @mkdir($zd . '/subory', 0700, true);
+                $ciele['d:data/' . $m . '.json'] = ['ciel' => Nastavenie::d("data/$m.json"), 'obsah' => self::jsonUdajov($nova[$m])];
             $zmeny = [];
             try { $zmeny = Rozdiel::vety($zive, $k['data']); } catch (Throwable $e) { Dennik::chyba($e); }
-            // 'potvrdenie': záloha je záznamom Histórie až vtedy, keď sa zverejnenie dokončí (zalohaPlati); pokus, ktorý
-            // zlyhal alebo ho prerušil pád, v Histórii nikdy nie je
-            $zman = ['id' => $id, 'cas' => time(), 'poradie' => microtime(true), 'ucet' => Pristup::ucet(), 'popis' => $k['popis'], 'zmeny' => $zmeny, 'potvrdenie' => true, 'subory' => []];
-            foreach ($ciele as $kl => $c) {
-                $mal = is_file($c['ciel']);
-                if ($mal && !@copy($c['ciel'], $zd . '/subory/' . self::bezpecneMeno($kl))) { Ulozisko::zmazStrom($zd); return 'Záloha sa nepodarila. Zmena sa nezverejnila.'; }
-                $zman['subory'][$kl] = ['novy' => !$mal, 'pred' => $mal ? hash_file('sha256', $c['ciel']) : null, 'po' => hash('sha256', $c['obsah'])];
-            }
-            // denník prerušeného zápisu a dočasné súbory vedľa cieľov
-            $zurnal = ['zaloha' => $id, 'ciele' => []];
-            foreach ($ciele as $kl => &$c) {
-                $c['tmp'] = $c['ciel'] . '.tmp-' . bin2hex(random_bytes(6));
-                $zurnal['ciele'][$kl] = ['ciel' => $c['ciel'], 'tmp' => $c['tmp']];
-            }
-            unset($c);
-            try {
-                Ulozisko::zapisJson($zd . '/manifest.json', $zman);
-                Ulozisko::zapisJson(Nastavenie::d('zurnal.json'), $zurnal);
-            } catch (Throwable $e) {   // denník zápisu nevznikol, na web sa ešte nič nezapísalo
-                Dennik::chyba($e);
-                Ulozisko::zmazStrom($zd);
-                Dennik::zapis('zverejnenie-zlyhalo', ['zaloha' => $id, 'dovod' => 'denník zápisu']);
-                return self::VETA_ZLYHALO;
-            }
-            try {
-                foreach ($ciele as $c) {
-                    if (!is_dir(dirname($c['ciel'])) && !@mkdir(dirname($c['ciel']), 0755, true)) throw new RuntimeException('priečinok');
-                    if (@file_put_contents($c['tmp'], $c['obsah'], LOCK_EX) !== strlen($c['obsah'])) throw new RuntimeException('zápis');
-                }
-                Ulozisko::resetPocitadla();
-                foreach ($ciele as $c) Ulozisko::premenuj($c['tmp'], $c['ciel']);
-                foreach ($ciele as $kl => $c) if (hash_file('sha256', $c['ciel']) !== $zman['subory'][$kl]['po']) throw new RuntimeException('overenie');
-            } catch (Throwable $e) {
-                Dennik::chyba($e);
-                return self::poZlyhani($id, []);
-            }
-            // Potvrdenie až po overení a jedným krokom: denník zápisu sa presunie do priečinka zálohy. Tým zmizne (ďalšia
-            // požiadavka už nič nevracia) a záloha sa zároveň stane záznamom Histórie. „Hotovo“ len vtedy, keď sa to
-            // naozaj podarilo; inak sa zmena vráti. Pád po tomto kroku nechá len rozpracovanú zmenu, ktorá už je na webe –
-            // ďalšia požiadavka ju spozná a uprace (obnovPrerusene).
-            if (!self::potvrd($zd)) return self::poZlyhani($id, ['dovod' => 'zurnal']);
+            if ($e = self::zapisCiele($ciele, ['popis' => $k['popis'], 'zmeny' => $zmeny], $id)) return $e;
             @unlink(Nastavenie::d('koncept/navrh.json'));
             self::novyStav();
             Ulozisko::zmazStrom(Nastavenie::d('staging')); @mkdir(Nastavenie::d('staging'), 0700);
@@ -525,6 +489,79 @@ final class Zmena
         } finally {
             self::odomkni();
         }
+    }
+
+    /** Súbor údajov tak, ako ho zapisuje zverejnenie (aj príprava starých stránok). */
+    public static function jsonUdajov($d): string
+    {
+        return json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "\n";
+    }
+
+    /** Jadro zverejnenia (volať pod zámkom): záloha do Histórie, denník prerušeného zápisu, dočasné súbory vedľa cieľov,
+     *  premenovanie, overenie a potvrdenie. $ciele: kľúč (w:<stránka> alebo d:data/<meno>.json) => ['ciel', 'obsah'];
+     *  $man: popis, zmeny a voliteľne druh (migracia, migracia-vratenie) pre záznam Histórie. Používa ho zverejnenie,
+     *  príprava starých stránok aj jej vrátenie (Migracia). Vráti null alebo vetu, ktorá povie pravdu o stave webu;
+     *  $id dostane číslo zálohy. */
+    public static function zapisCiele(array $ciele, array $man, ?string &$id = null): ?string
+    {
+        $spolu = array_sum(array_map(fn($c) => strlen($c['obsah']), $ciele));
+        $volne = @disk_free_space(Nastavenie::d());
+        if ($volne !== false && $volne < 3 * $spolu + (5 << 20)) return 'Na hostingu je málo miesta. Zmena sa nezverejnila.';
+        // záloha
+        $id = date('Ymd-His') . '-' . bin2hex(random_bytes(3));
+        $zd = Nastavenie::d('zalohy/' . $id);
+        @mkdir($zd . '/subory', 0700, true);
+        // 'potvrdenie': záloha je záznamom Histórie až vtedy, keď sa zverejnenie dokončí (zalohaPlati); pokus, ktorý
+        // zlyhal alebo ho prerušil pád, v Histórii nikdy nie je
+        $zman = ['id' => $id, 'cas' => time(), 'poradie' => microtime(true), 'ucet' => Pristup::ucet(), 'popis' => $man['popis'], 'zmeny' => $man['zmeny'] ?? [],
+                 'potvrdenie' => true, 'subory' => []] + (isset($man['druh']) ? ['druh' => $man['druh']] : []);
+        foreach ($ciele as $kl => $c) {
+            $mal = is_file($c['ciel']);
+            if ($mal && !@copy($c['ciel'], $zd . '/subory/' . self::bezpecneMeno($kl))) { Ulozisko::zmazStrom($zd); return 'Záloha sa nepodarila. Zmena sa nezverejnila.'; }
+            $zman['subory'][$kl] = ['novy' => !$mal, 'pred' => $mal ? hash_file('sha256', $c['ciel']) : null, 'po' => hash('sha256', $c['obsah'])];
+        }
+        // denník prerušeného zápisu a dočasné súbory vedľa cieľov
+        $zurnal = ['zaloha' => $id, 'ciele' => []];
+        foreach ($ciele as $kl => &$c) {
+            $c['tmp'] = $c['ciel'] . '.tmp-' . bin2hex(random_bytes(6));
+            $zurnal['ciele'][$kl] = ['ciel' => $c['ciel'], 'tmp' => $c['tmp']];
+        }
+        unset($c);
+        try {
+            Ulozisko::zapisJson($zd . '/manifest.json', $zman);
+            Ulozisko::zapisJson(Nastavenie::d('zurnal.json'), $zurnal);
+        } catch (Throwable $e) {   // denník zápisu nevznikol, na web sa ešte nič nezapísalo
+            Dennik::chyba($e);
+            Ulozisko::zmazStrom($zd);
+            Dennik::zapis('zverejnenie-zlyhalo', ['zaloha' => $id, 'dovod' => 'denník zápisu']);
+            return self::VETA_ZLYHALO;
+        }
+        try {
+            foreach ($ciele as $c) {
+                if (!is_dir(dirname($c['ciel'])) && !@mkdir(dirname($c['ciel']), 0755, true)) throw new RuntimeException('priečinok');
+                if (@file_put_contents($c['tmp'], $c['obsah'], LOCK_EX) !== strlen($c['obsah'])) throw new RuntimeException('zápis');
+            }
+            Ulozisko::resetPocitadla();
+            foreach ($ciele as $c) Ulozisko::premenuj($c['tmp'], $c['ciel']);
+            foreach ($ciele as $kl => $c) if (hash_file('sha256', $c['ciel']) !== $zman['subory'][$kl]['po']) throw new RuntimeException('overenie');
+        } catch (Throwable $e) {
+            Dennik::chyba($e);
+            return self::poZlyhani($id, []);
+        }
+        // Potvrdenie až po overení a jedným krokom: denník zápisu sa presunie do priečinka zálohy. Tým zmizne (ďalšia
+        // požiadavka už nič nevracia) a záloha sa zároveň stane záznamom Histórie. „Hotovo“ len vtedy, keď sa to
+        // naozaj podarilo; inak sa zmena vráti. Pád po tomto kroku nechá len rozpracovanú zmenu, ktorá už je na webe –
+        // ďalšia požiadavka ju spozná a uprace (obnovPrerusene).
+        if (!self::potvrd($zd)) return self::poZlyhani($id, ['dovod' => 'zurnal']);
+        return null;
+    }
+
+    /** Záloha súboru v zázname Histórie (kópia pred zmenou), alebo null. */
+    public static function suborZalohy(string $id, string $kl): ?string
+    {
+        if (!preg_match(self::ID_ZALOHY, $id)) return null;
+        $f = Nastavenie::d('zalohy/' . $id . '/subory/' . self::bezpecneMeno($kl));
+        return is_file($f) ? $f : null;
     }
 
     private static function bezpecneMeno(string $kl): string
@@ -638,7 +675,7 @@ final class Zmena
     }
 
     /** Kľúč cieľa → cesta (len vo webe alebo v údajoch, nikdy mimo). */
-    private static function cielZKluca(string $kl): ?string
+    public static function cielZKluca(string $kl): ?string
     {
         if (str_starts_with($kl, 'w:')) { $p = substr($kl, 2); $koren = Nastavenie::w(); }
         elseif (str_starts_with($kl, 'd:')) { $p = substr($kl, 2); $koren = Nastavenie::d(); }
@@ -662,8 +699,20 @@ final class Zmena
      *  nezahodí: kým nejaká čaká, vrátenie odmietne. */
     public static function vratit(string $id): ?string
     {
+        // príprava starých stránok sa vracia priamo (Migracia::vratit); jej vrátenie sa „vráti“ novou prípravou
+        $druh = self::druhZalohy($id);
+        if ($druh === 'migracia') return Migracia::vratit($id);
+        if ($druh === 'migracia-vratenie') return Migracia::spusti(true)['chyba'] ?? null;
         if (!self::zamkni(true)) return 'Práve sa ukladá iná zmena. Skúste to o chvíľu.';
         try { return self::vratitZamknuty($id); } finally { self::odomkni(); }
+    }
+
+    /** Druh záznamu Histórie: null (zverejnenie), 'migracia' alebo 'migracia-vratenie'. */
+    public static function druhZalohy(string $id): ?string
+    {
+        if (!preg_match(self::ID_ZALOHY, $id)) return null;
+        $d = Ulozisko::citajJson(Nastavenie::d('zalohy/' . $id . '/manifest.json'), [])['druh'] ?? null;
+        return is_string($d) ? $d : null;
     }
 
     private static function vratitZamknuty(string $id): ?string
@@ -682,6 +731,9 @@ final class Zmena
             if (!is_array($d)) { if (in_array($m, ['firma', 'cennik', 'akcie', 'caste'], true)) return 'Táto záloha nemá uložené údaje.'; $d = $teraz[$m]; }
             $stare[$m] = $d;
         }
+        // záloha spred prípravy starých stránok nemá polia schémy 2 (bloky novinky…): ostanú, ako sú teraz, inak by vrátenie
+        // vymazalo pôvodný obsah noviniek (oblasť novinka-obsah by bola prázdna)
+        Migracia::doplnStare($stare, $teraz);
         // akcie a novinky pridané po zálohe ostanú ako skryté (stránka sa nemaže, len ukáže, že skončila)
         $ids = array_column($stare['akcie']['akcie'], 'id');
         foreach ($teraz['akcie']['akcie'] as $a) if (!in_array($a['id'], $ids, true) && $a['stranka']) { $a['viditelna'] = false; $a['na_uvode'] = false; $stare['akcie']['akcie'][] = $a; }

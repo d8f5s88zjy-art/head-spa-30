@@ -994,12 +994,28 @@ def sidebar(path, current_slug):
 ZAPISANE = set()   # vygenerované stránky HTML (výpis na konci behu)
 
 
+def mimo_oblasti(t, fn, obsah):
+    """fn(t) s výsledkom len mimo oblastí správy: obsah každej oblasti (<!--s:ID-->…<!--/s:ID-->) je potom obsah(ID),
+    konečný výstup vykreslenia z dát – ten istý, aký zapíše správa v PHP, ktorá stránku nijako dodatočne neupravuje.
+    fn vidí celú stránku (nadpisy počítajú aj h2 v oblastiach), jej zmeny vnútri oblastí sa zahodia. Niektoré oblasti
+    skladá page() ako surový text (meta, hlavička, omrvinky), ich konečný tvar je práve vykreslenie z dát."""
+    ids = [m.group(1) for m in V.ZNACKA.finditer(t)]
+    von = fn(t)
+    if [m.group(1) for m in V.ZNACKA.finditer(von)] != ids:
+        raise SystemExit('build.py: úprava stránky zmenila značky oblastí správy')
+    return V.ZNACKA.sub(lambda m: V.oblast(m.group(1), obsah(m.group(1))), von)
+
+
 def uprav_vystup(path, content):
-    """Úpravy celej stránky pred zápisom (opravy názvov, typografia, nadpisy, drážky, rozmery obrázkov)."""
-    if path.endswith('.html'): content = texty.opravy_stranky(content)   # v oblastiach správy bez prepisu značiek z veľkých písmen
-    elif path.endswith('.json'): content = opravy(content)
-    if path.endswith('.html'): content = rozmery(drazky(nadpisy(texty.uprav(content))), path)
-    return content
+    """Úpravy celej stránky pred zápisom (opravy názvov, typografia, nadpisy, drážky, rozmery obrázkov) – len mimo oblastí
+    správy (mimo_oblasti): obsah oblasti je to, čo vykreslí aj správa v PHP (napr. blok s nadpisom h3 pred prvým h2
+    ostane h3, typografia sa na hotový text novinky nepoužije druhýkrát)."""
+    def uprav(t):
+        if path.endswith('.html'): t = texty.opravy_stranky(t)
+        elif path.endswith('.json'): t = opravy(t)
+        if path.endswith('.html'): t = rozmery(drazky(nadpisy(texty.uprav(t))), path)
+        return t
+    return mimo_oblasti(content, uprav, lambda oid: V.vykresli(oid, path, VD)) if path.endswith('.html') else uprav(content)
 
 
 def write(path, content):
@@ -1143,70 +1159,32 @@ def stranka_akcie(p, a):
 
 def build_novinky():
     """Novinky z data/novinky.json: prehľad (oblasť novinky-index) a stránka každej novinky (aj skrytej s vetou, že už nie je
-    v ponuke, a novej zo správy). Pôvodný obsah novinky zo zdroja je statický, doplnky zo správy sú v oblasti novinka-doplnok."""
+    v ponuke, a novej zo správy). Obsah stránky novinky je oblasť novinka-obsah z blokov v údajoch (aj pôvodný obsah
+    starého webu; do blokov ho previedol nastroje/migracia_repo.php, na živom webe sprava/jadro/Migracia.php), doplnky
+    zo správy sú v oblasti novinka-doplnok."""
     path = 'novinky/index.html'
     body = f'''<section class="sec"><div class="wrap">
 {oblast('novinky-index', V.vykresli('novinky-index', path, VD))}
 </div></section>'''
     write(path, page(path, 'Novinky', body, [('index.html', 'Úvod'), (None, 'Novinky')], head=('Novinky', 'Novinky v sortimente', 'Dekoračné kamene, ohybný kamenný obklad Delap, plnivo Ekostyrén, montované garáže, vinylové podlahy a výrobky z recyklovaného plastu.'), head_img=None))
-    zdroj = {PAGES[s]: s for s in children('novinky')}
-    for n in NOVINKY: write(n['stranka'], stranka_novinky(n['stranka'], n, zdroj.get(n['stranka'])))
+    for n in NOVINKY:
+        # pôvodná novinka bez blokov by stratila celý obsah: najprv php nastroje/migracia_repo.php . (README, Správa webu)
+        if n['zdroj'] != 'sprava' and 'bloky' not in n:
+            raise SystemExit(f'build.py: novinka {n["id"]} nemá bloky obsahu – spustite php nastroje/migracia_repo.php .')
+        write(n['stranka'], stranka_novinky(n['stranka'], n))
 
 
-def stranka_novinky(p, n, slug=None):
-    """HTML stránky novinky: page() + oblasti. Novinka zo správy (bez zdroja) je kostra sprava/kostry/novinka.html
-    s vyplnenými oblasťami; zapis_kostry() overí, že je rovnaká pre všetky novinky zo správy."""
+def stranka_novinky(p, n):
+    """HTML stránky novinky: page() + oblasti; obsah stránky je oblasť novinka-obsah (bloky), doplnky novinka-doplnok.
+    Kostra sprava/kostry/novinka.html je táto stránka s prázdnymi oblasťami; zapis_kostry() overí, že je rovnaká pre
+    všetky novinky (aj pôvodné)."""
     O = lambda oid: oblast(oid, V.vykresli(oid, p, VD))
-    if slug:
-        k = slug.split('__')[1]
-        cont = cennik_kamene(slug) if k == 'dekoracne-kamene' else lb_fotky(content(slug, p), nice_title(SRC[slug]['title']))
-        cont = f'<div class="content">{cont}</div>'
-    else:
-        cont = ''
     body = f'''<section class="sec novinka-page"><div class="wrap">
-{cont}{O('novinka-doplnok')}
+{O('novinka-obsah')}{O('novinka-doplnok')}
 <p class="back"><a href="{rel(p, 'novinky/index.html')}">Všetky novinky</a></p>
 </div></section>'''
     lede = n['popis'] if n['viditelna'] else V.NOVINKA_SKONCILA
     return page(p, n['nazov'], body, [('index.html', 'Úvod'), ('novinky/index.html', 'Novinky'), (None, n['nazov'])], head=('Novinka', n['nazov'], lede), head_img=None, druh='novinka')
-
-
-def lb_fotky(t, cap=''):
-    """Novinky: aj menšie fotky (pod 300 px) v obsahu sa otvoria v lightboxe (v prirodzenej veľkosti, nezväčšené);
-    logá (výška do 60 px) ostávajú bez odkazu."""
-    def f(m):
-        img, pre, i = m.group(1), m.group(2), m.group(3)
-        if i not in IMG_SIZES or IMG_SIZES[i][1] <= 60: return m.group(0)
-        return f'<a href="{pre}img/p/{i}.webp" data-lb="1" data-cap="{html.escape(cap)}">{img}</a>'
-    return re.sub(r'<span class="">(<img src="((?:\.\./)*)img/p/(\d+)\.webp"[^>]*>)</span>', f, t)
-
-
-def kamene():
-    """Ceny dekoračných kameňov z pôvodnej stránky: (názov, cena za vrece)."""
-    t = text_of(SRC['novinky__dekoracne-kamene']['html']).replace('DEKORAČNÉ KAMEŇE', '')
-    out = []
-    for chunk in t.split('Eur/vr')[:-1]:
-        m = re.search(r'([A-ZÁ-Ž][^.]*?)\s*-\s*(\d+[,.]\d{2})\s*$', chunk.strip())
-        if m:
-            n = re.sub(r'\s+', ' ', m.group(1)).strip(' ,').replace(' ,', ',').replace(',biely', ', biely').replace(',cierny', ', čierny')
-            n = re.sub(r'(\d)cm', r'\1 cm', re.sub(r'(\d)kg', r'\1 kg', n))
-            n = re.sub(r',?\s*25 kg$', '', n).strip(' ,')   # „vrece 25 kg“ je v popise pod názvom
-            out.append((n, m.group(2).replace('.', ',')))
-    return out
-
-
-def cennik_kamene(slug):
-    rows = ''.join(f'<article class="cen rv"><div><b>{html.escape(n)}</b><span>vrece 25 kg, cena s DPH</span></div><strong>{c} €</strong></article>' for n, c in kamene())
-    return f'''<h2 class="sh rv"><span>Dekoračné kamene</span><small>ceny za vrece</small></h2><div class="cennik">{rows}</div>
-<p class="txt rv">Z cien je už odrátaná 5 % zľava pri platbe v hotovosti.</p>'''
-
-
-def nov_tile(k):
-    """Dlaždica novinky bez fotky: pri kameňoch najnižšia cena, inak logo."""
-    if k == 'dekoracne-kamene' and kamene():
-        low = min(float(c.replace(',', '.')) for _, c in kamene())
-        return f'<div class="ph price"><small>Dekoračné kamene</small><b>od {str(low).replace(".", ",")} €</b><span>za vrece 25 kg s DPH</span></div>'
-    return '<div class="ph empty"></div>'
 
 
 GALERIA_ALBUMY = [  # (slug zdroja, názov albumu v nadpise a v popisku fotky)
@@ -1972,15 +1950,14 @@ def zapis_kostry():
     # novinka zo správy: stránka bez pôvodného obsahu, len s oblasťami (vzor z vymyslenej novinky, nič sa nezapíše na web)
     vz = {'id': 'kostra-novinky', 'stranka': 'novinky/kostra-novinky.html', 'zdroj': 'sprava', 'viditelna': True, 'verzia': 0, 'nazov': 'Kostra novinky',
           'popis': 'Kostra novinky pre správu webu.', 'na_uvode': False, 'popis_uvod': None, 'karta': {'druh': 'prazdna'}, 'hlavicka': None,
-          'seo': {'h1': 'Kostra novinky', 'titulok': 'Kostra novinky', 'popis': 'Kostra novinky pre správu webu.'}, 'odseky': [], 'fotky': [], 'pdf': []}
+          'seo': {'h1': 'Kostra novinky', 'titulok': 'Kostra novinky', 'popis': 'Kostra novinky pre správu webu.'}, 'odseky': [], 'fotky': [], 'pdf': [], 'bloky': []}
     VD['novinky']['novinky'].append(vz); SPRAVOVANE.add(vz['stranka']); NOVINKY_VIDITELNE.add(vz['stranka'])
     try:
         t = uprav_vystup(vz['stranka'], stranka_novinky(vz['stranka'], vz))
     finally:
         VD['novinky']['novinky'].remove(vz); SPRAVOVANE.discard(vz['stranka']); NOVINKY_VIDITELNE.discard(vz['stranka'])
     vzor_n = V.ZNACKA.sub(lambda m: V.oblast(m.group(1), ''), t).replace(url_abs(vz['stranka']), '@@ADRESA@@')
-    for n in NOVINKY:
-        if n['zdroj'] != 'sprava': continue
+    for n in NOVINKY:   # všetky novinky, aj pôvodné: celý ich obsah je v oblastiach (novinka-obsah z blokov)
         t = V.ZNACKA.sub(lambda m: V.oblast(m.group(1), ''), open(os.path.join(OUT, n['stranka']), encoding='utf-8').read()).replace(url_abs(n['stranka']), '@@ADRESA@@')
         if t != vzor_n: raise SystemExit(f'build.py: stránka {n["stranka"]} sa líši od kostry novinky mimo oblastí')
     daj('novinka.html', vzor_n)

@@ -77,7 +77,8 @@ final class Obsah
         $stara = $i === null ? null : $D['novinky']['novinky'][$i];
         if ($stara && (int)($post['verzia'] ?? -1) !== (int)$stara['verzia']) return [$D, 'Medzitým túto novinku niekto zmenil. Otvorte ju znova.', [], $id];
         $n = $stara ?? ['id' => '', 'stranka' => '', 'zdroj' => 'sprava', 'viditelna' => true, 'verzia' => 0, 'na_uvode' => false, 'popis_uvod' => null,
-                        'karta' => ['druh' => 'prazdna'], 'hlavicka' => null, 'seo' => null, 'odseky' => [], 'fotky' => [], 'pdf' => []];
+                        'karta' => ['druh' => 'prazdna'], 'hlavicka' => null, 'seo' => null, 'odseky' => [], 'fotky' => [], 'pdf' => [],
+                        'bloky' => []];   // nová stránka z kostry má oblasť novinka-obsah (zatiaľ prázdnu)
         $nazov = Kontrola::text($post['nazov'] ?? '', 200);
         if ($e = Kontrola::chybaTextu($nazov, 'Názov', 3, 45)) return [$D, $e, [], $id];
         if (Seo::slova($nazov) < 1 || Seo::slova($nazov) > 7) return [$D, 'Názov môže mať najviac 7 slov.', [], $id];

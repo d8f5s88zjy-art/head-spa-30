@@ -107,9 +107,13 @@ if ($post) {
         case 'zahodit': if ($e = Zmena::zahodKoncept()) Ui::presmeruj('nahlad', [], $e, 'chyba'); Ui::presmeruj('', [], 'Rozpracovaná zmena je zahodená.' . (Zmena::nevratene() ? '' : ' Web ostal bez zmeny.'));
         case 'vratit': akcia_vratit();
         case 'heslo': case 'zariadenie-odhlasit': case 'zariadenia-vsetky': case 'obnovit-web': case 'export': akcia_nastavenia($a);
+        case 'migracia-znova': akcia_migracia();
     }
     Ui::chyba('Neznámy úkon.');
 }
+// príprava starých stránok na úpravy po aktualizácii správy: len prihlásený a len pri otvorení obrazovky (nie pri
+// odoslaní formulára), aby bola vždy pod účtom a neprekážala rozpracovanej zmene (Migracia::automaticky)
+Migracia::automaticky();
 switch ($s) {
     case 'hodiny': obrazovka_hodiny();
     case 'novinky': obrazovka_novinky();

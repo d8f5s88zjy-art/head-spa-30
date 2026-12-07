@@ -1,4 +1,25 @@
 {
+  "migracia": {
+    "cas": 1796643774,
+    "kroky": {
+      "novinky-obsah": {
+        "ok": [
+          "novinky/betonove-vyrobky.html",
+          "novinky/dekoracne-kamene.html",
+          "novinky/delap-ohybny-kamenny-obklad.html",
+          "novinky/ekostyren.html",
+          "novinky/garaze-zahradne-domceky.html",
+          "novinky/magic-floor-vynilova-podlaha.html",
+          "novinky/topstone-oprava-starych-chodnikov.html",
+          "novinky/vyrobky-z-plastu.html"
+        ],
+        "zle": []
+      }
+    },
+    "stav": "hotova",
+    "ucet": "repozitár",
+    "verzia": 1
+  },
   "revizia": 1,
-  "schema": 1
+  "schema": 2
 }

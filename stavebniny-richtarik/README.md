@@ -1276,10 +1276,36 @@ skončila, a `noindex`); úplne ju odstráni programátor. Úvod (`index.html`) 
 (nezlomiteľné medzery pred € a jednotkami): pri 1024 px je rad kariet o riadok (24 px) vyšší, inak bez rozdielu;
 `sprava_zhoda.py --referencia` preto `index.html` porovnáva po zjednotení medzier.
 
+**Príprava starých stránok na úpravy** (schéma údajov 2; `sprava/jadro/Migracia.php`, `Bloky.php`). Pôvodný obsah
+8 starých noviniek je v `data/novinky.json` ako bloky (`bloky`: nadpis, text, zoznam, cenník, fotky, PDF, tabuľka,
+výrobky, medzera; text je konečný, jediná značka je `**tučné**`) a na stránke v oblasti `novinka-obsah` (šablóny
+`sprava/sablony/blok-*.html` a `novinka-obsah.html`, vykreslenie `Vykreslenie::bloky_html` = `vykreslenie.bloky_html`).
+Karta novinky s `karta.auto` ukazuje najnižšiu cenu z prvého cenníka v blokoch (text riadka, nič sa neprepočítava);
+skrytá novinka obsah nevykreslí. Na živom webe to urobí správa sama, opravný balík nesie len `sprava/`: po prihlásení
+pri otvorení obrazovky (GET) `Migracia::automaticky` rozoberie **živé** stránky prísnym rozborom (`Bloky::rozober`,
+povolené sú len tvary, ktoré vyrába vykreslenie), overí, že vykreslenie blokov dá pôvodné bajty (znaky CR sa
+ignorujú), a až potom vloží dve značky; každá stránka sa pripraví celá alebo vôbec a mimo značiek sa nezmení ani bajt
+(aj konce riadkov CRLF). Zápis ide jadrom zverejnenia (`Zmena::zapisCiele`: záloha, denník zápisu, premenovanie,
+overenie): v Histórii je záznam „Príprava starých stránok na úpravy“, ktorý sa dá vrátiť, kým je najnovší (potom
+schéma 1 a stav `vratena`; znova len tlačidlom Pripraviť znova v Skontrolovať server). Pri rozpracovanej zmene
+príprava čaká a Domov povie prečo. Výsledok a dôvody pre stránky, ktoré ostali bez zmeny, sú v Nastavenia →
+Skontrolovať server (tlačidlo Skúsiť znova), v `data/verzia.json` → `migracia` a v denníku. Kým stránka oblasť nemá,
+kontroly zverejnenia a servera ju nečakajú (`Migracia::NOVE_OBLASTI`); vrátenie staršej zálohy spred prípravy doplní
+bloky z terajších údajov (`Migracia::doplnStare`), inak by pôvodný obsah z webu zmizol. Pôvodné obrázky majú
+`width=640` bez úvodzoviek (kontrola to prijme); veľká zmena veľkosti stránky len v oblastiach s blokmi (skrytá
+novinka) je upozornenie, nie chyba. V repozitári to isté urobí `php nastroje/migracia_repo.php .` (ten istý krok
+a rozbor; zapíše len údaje, stránky potom `python3 build.py`, ktorý obsah každej novinky píše z blokov a novinku zo
+starého webu bez blokov odmietne). Oblasti sú konečný výstup vykreslenia: úpravy celej stránky v `build.py`
+(`uprav_vystup`: opravy, typografia, nadpisy, drážky, rozmery) platia len mimo nich (`mimo_oblasti`). Návrat
+k staršej správe: najprv v Histórii vrátiť prípravu, až potom nahrať starší `sprava/` (staršia správa oblasť
+`novinka-obsah` nepozná). Úprava blokov v správe (Obsah stránky) pribudne v ďalšej verzii.
+
 **Testy správy** (všetky na kópii v `/dev/shm`, nikdy na hostingu ani na repozitári – bez argumentov sa nespustia;
 jednotkové aj e2e testy musia prejsť na kópii balíka s koncami riadkov LF aj na kópii prevedenej na CRLF nástrojom
 `python3 -I sprava/testy/crlf.py <kópia balíka>`, ktorý urobí to isté čo FTP v textovom režime):
-`php sprava/testy/jednotky.php <kópia balíka> <vstupy>` (387 testov: vstupy, šablóny, konce riadkov CRLF, kontrola
+`php sprava/testy/jednotky.php <kópia balíka> <vstupy>` (434 testov; časť „Migrácia na schému 2“ si stav živého webu
+pred prípravou vyrobí nástrojom `php sprava/testy/odmigruj.php <kópia>` a skúša aj skutočný súbor zo živého webu
+`sprava/testy/zivy/vyrobky-z-plastu.html` s CRLF; ďalej vstupy, šablóny, konce riadkov CRLF, kontrola
 servera na IIS, nahradenie stránky, ochrana priečinka údajov, fotky, PDF, zámky, zálohy,
 prerušený zápis, súbeh, overené vrátenie po zlyhanom zápise (súbor „drží iný proces“ – háčik `Ulozisko::$zamknute`), História
 len s dokončenými zmenami, Vrátiť pri rozpracovanej zmene, nahrávky pri Zahodiť, dve zariadenia naraz, pád po zverejnení,

@@ -285,10 +285,112 @@ def novinky_viditelne(D):
 
 def karta_novinky(n, cesta, uvod=False):
     k = n['karta']
+    # karta s cenou „Najnižšia cena z cenníka“ (auto): cena z prvého cenníka v obsahu novinky, inak uložená cena
+    suma = ((karta_auto(n) or k['cena']) if k.get('auto') else k['cena']) if k['druh'] == 'cena' else None
     return {'href': rel(cesta, n['stranka']), 'nazov': txt(n['nazov']), 'popis': txt((n.get('popis_uvod') if uvod else None) or n['popis']),
             'foto': {'src': rel(cesta, k['src']), 'w': k['w'], 'h': k['h']} if k['druh'] == 'foto' else None,
-            'dlazdica': {'nad': txt(k['nad']), 'suma': txt(k['cena']), 'pod': txt(k['pod'])} if k['druh'] == 'cena' else None,
+            'dlazdica': {'nad': txt(k['nad']), 'suma': txt(suma), 'pod': txt(k['pod'])} if k['druh'] == 'cena' else None,
             'prazdna': k['druh'] == 'prazdna'}
+
+
+def karta_auto(n):
+    """Najnižšia cena z prvého cenníka v blokoch novinky („od 8,95 €“), alebo None. Riadok podľa čísla na začiatku ceny
+    (bez „od “), vypíše sa jeho vlastný text – nič sa neprepočítava (starý nov_tile dával z 11.2 text „11,2“)."""
+    for b in n.get('bloky') or []:
+        if b.get('typ') != 'cennik': continue
+        naj = text = None
+        for r in b.get('polozky') or []:
+            c = re.sub(r'^od[  ]+', '', r.get('cena') or '')
+            m = re.match(r'([0-9]{1,3}(?:[  ][0-9]{3})+|[0-9]+)(?:,([0-9]+))?', c)
+            if not m: continue
+            v = float(m.group(1).replace(' ', '').replace(' ', '') + '.' + (m.group(2) or '0'))
+            if naj is None or v < naj: naj, text = v, c
+        return None if text is None else 'od ' + text
+    return None
+
+
+# ---------- obsah novinky z blokov (sprava/jadro/Bloky.php; šablóny blok-*.html; to isté ako Vykreslenie.php) ----------
+BLOKY = ('nadpis', 'text', 'zoznam', 'cennik', 'fotky', 'pdf', 'tabulka', 'vyrobky')
+
+
+def tucne(t):
+    """Konečný text bloku pre HTML: escapovaný, **…** → <strong>…</strong>. Typografia sa robí pri uložení, nie tu."""
+    return re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', html.escape(t, quote=True))
+
+
+def blok_obrazok_vm(f, poz, cesta):
+    if f.get('zdroj') == 'sprava':
+        return {'lupa_a': True, 'lupa_cap': False, 'lupa_span': False, 'href': rel(cesta, f['velka']), 'poz': poz, 'cap': '',
+                'src': rel(cesta, f['src']), 'alt': f.get('popis') or '', 'w': f['w'], 'h': f['h']}
+    l = f.get('lupa', 'span')
+    return {'lupa_a': l == 'a', 'lupa_cap': l == 'cap', 'lupa_span': l not in ('a', 'cap'), 'href': rel(cesta, f['src']), 'poz': poz,
+            'cap': f.get('cap', ''), 'src': rel(cesta, f['src']), 'alt': f.get('alt', ''), 'w': f['w'], 'h': f['h']}
+
+
+def blok_figura_vm(f, cesta):
+    vm = {'nahrata': False, 'velka': None, 'src': None, 'srcset': None, 'avif': None, 'w': None, 'h': None, 'popis': None, 'siroka': False, 'obr': '', 'popisok': None}
+    if f.get('zdroj') == 'sprava':
+        ss = lambda l: ', '.join(f'{rel(cesta, x)} {w}w' for w, x in l or [])
+        return dict(vm, nahrata=True, velka=rel(cesta, f['velka']), src=rel(cesta, f['src']), srcset=ss(f.get('webp')), avif=ss(f.get('avif')), w=f['w'], h=f['h'], popis=f.get('popis') or '')
+    return dict(vm, siroka=bool(f.get('siroka')), obr=sablona('blok-obrazok', blok_obrazok_vm(f, '', cesta)),
+                popisok={'t': tucne(f['popis'])} if f.get('popis') is not None else None)
+
+
+def blok_pdf_vm(odkazy, cesta):
+    return [{'href': rel(cesta, p['subor']), 'typ': p.get('typ'), 'text': tucne(p.get('text') or '')} for p in odkazy]
+
+
+def vyrobok_vm(it, cesta):
+    d = it.get('druh', 'karta'); f = it.get('fotky') or []; karta = d not in ('clanok', 'ikona')
+    telo = sablona('blok-vyrobok-telo', {'texty': [{'t': tucne(x.get('t') or ''), 'stitok': bool(x.get('stitok'))} for x in it.get('texty') or []],
+        'ma_zoznam': bool(it.get('zoznam')), 'zoznam': [{'t': tucne(x)} for x in it.get('zoznam') or []],
+        'ma_parametre': bool(it.get('parametre')), 'parametre': [{'k': tucne(k), 'v': tucne(v) if v != '' else ''} for k, v in it.get('parametre') or []],
+        'ma_pdf': bool(it.get('pdf')), 'pdf': blok_pdf_vm(it.get('pdf') or [], cesta)})
+    obr = lambda x, poz: sablona('blok-obrazok', blok_obrazok_vm(x, poz, cesta))
+    return {'clanok': d == 'clanok', 'ikona': d == 'ikona', 'karta': karta,
+            'nazov': {'t': tucne(it['nazov']), 'h2': it.get('nadpis', 'h3') == 'h2'} if it.get('nazov') is not None else None,
+            'telo': telo, 'viac': len(f) > 1, 'krok': it.get('nazov') is None,
+            'figs': ''.join(sablona('blok-figura', blok_figura_vm(x, cesta)) for x in f) if d == 'clanok' else '',
+            'obrazky': ''.join(obr(x, '') for x in f) if d == 'ikona' else '',
+            'hlavna': obr(f[0], 'main') if karta and f else '',
+            'nahlady': ''.join(obr(x, 'th') for x in f[1:]) if karta else ''}
+
+
+def blok_vm(b, cesta):
+    t = b.get('typ')
+    if t == 'nadpis':
+        v = int(b.get('velkost', 1))
+        return {'v1': v == 1, 'v2': v == 2, 'v3': v == 3, 'text': tucne(b.get('text') or ''),
+                'podnadpis': {'t': tucne(b['podnadpis'])} if v == 1 and b.get('podnadpis') is not None else None}
+    if t == 'text':
+        o = b.get('odseky') or []
+        return {'p': b.get('obal', 'div') == 'p' and len(o) == 1, 'prvy': tucne(o[0]) if o else '', 'odseky': [{'t': tucne(x)} for x in o]}
+    if t == 'zoznam': return {'polozky': [{'t': tucne(x)} for x in b.get('polozky') or []]}
+    if t == 'cennik':
+        hlava = sablona('blok-nadpis', blok_vm({'typ': 'nadpis', 'velkost': 1, 'text': b['nadpis'], 'podnadpis': b.get('podnadpis')}, cesta)) if b.get('nadpis') is not None else ''
+        return {'hlava': hlava, 'polozky': [{'nazov': tucne(r.get('nazov') or ''), 'pozn': tucne(r.get('pozn') or ''), 'cena': tucne(r.get('cena') or '')} for r in b.get('polozky') or []],
+                'poznamka': {'t': tucne(b['poznamka'])} if b.get('poznamka') not in (None, '') else None}
+    if t == 'fotky':
+        f = b.get('fotky') or []
+        return {'n': min(len(f), 4), 'fotky': [{'html': sablona('blok-figura', blok_figura_vm(x, cesta))} for x in f]}
+    if t == 'pdf': return {'odkazy': blok_pdf_vm(b.get('odkazy') or [], cesta)}
+    if t == 'tabulka':
+        return {'riadky': [{'bunky': [{'tag': 'th' if c.get('h') else 'td', 'cs': int(c['cs']) if c.get('cs') else None, 'rs': int(c['rs']) if c.get('rs') else None,
+                                       't': tucne(c.get('t') or '')} for c in r]} for r in b.get('riadky') or []]}
+    if t == 'vyrobky': return {'styl': b.get('styl', 'prods'), 'polozky': [{'html': sablona('blok-vyrobok', vyrobok_vm(it, cesta))} for it in b.get('polozky') or []]}
+    return {}
+
+
+def bloky_html(bloky, cesta):
+    """Bloky spojené znakom nového riadka; medzera (a neznámy typ) je prázdny riadok."""
+    return '\n'.join(sablona('blok-' + b['typ'], blok_vm(b, cesta)) if b.get('typ') in BLOKY else '' for b in bloky)
+
+
+def novinka_obsah_vm(D, cesta, aj_skryta=False):
+    """Obsah stránky novinky (oblasť novinka-obsah); bez blokov alebo pri skrytej novinke prázdny."""
+    n = novinka(D, cesta)
+    if not n or not n.get('bloky') or (not n['viditelna'] and not aj_skryta): return {'obsah': ''}
+    return {'obsah': bloky_html(n['bloky'], cesta)}
 
 
 def novinky_kat_vm(D, cesta):
@@ -496,6 +598,7 @@ def vykresli(oid, cesta, D):
         foto = D['k']['hlavicky'].get(n.get('hlavicka') or '', {}).get('html', '')
         return sablona('hlavicka-novinka', {'nazov': txt(n['nazov']), 'h1': txt(n['seo']['h1']), 'lede': txt(n['popis'] if n['viditelna'] else NOVINKA_SKONCILA),
                                             'foto': foto, 'uvod_href': rel(cesta, 'index.html'), 'novinky_href': rel(cesta, 'novinky/index.html')})
+    if oid == 'novinka-obsah': return sablona('novinka-obsah', novinka_obsah_vm(D, cesta))
     if oid == 'novinka-doplnok': return sablona('novinka-doplnok', novinka_doplnok_vm(D, cesta))
     if oid == 'novinky-index': return sablona('novinky-index', {'karty': [karta_novinky(n, cesta) for n in novinky_viditelne(D)]})
     if oid == 'uvod-novinky': return sablona('uvod-novinky', {'karty': [karta_novinky(n, cesta, True) for n in novinky_viditelne(D) if n.get('na_uvode')][:4]})

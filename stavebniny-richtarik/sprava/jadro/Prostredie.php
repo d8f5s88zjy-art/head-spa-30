@@ -193,7 +193,18 @@ final class Prostredie
                 Dennik::chyba($e);
                 $b[] = self::bod('znacky', 'Označené miesta v stránkach', 'chyba', 'Stránky sa nedajú prečítať.');
             }
+            // príprava starých stránok na úpravy (Migracia): čo sa pripravilo, čo ostalo bez zmeny a prečo
+            try {
+                [$stav, $veta] = Migracia::riadokKontroly();
+                $b[] = self::bod('migracia', 'Príprava starých stránok na úpravy', $stav, $veta, false);
+            } catch (Throwable $e) {
+                Dennik::chyba($e);
+            }
         }
+        // dlhý formulár (veľký cenník) nad max_input_vars by PHP potichu skrátilo a časť riadkov by sa stratila
+        $miv = (int)ini_get('max_input_vars');
+        $b[] = self::bod('formulare', 'Dlhé formuláre', $miv <= 0 || $miv >= 1000 ? 'ok' : 'upozornenie', $miv <= 0 || $miv >= 1000 ? 'Server prijme aj dlhý formulár' . ($miv > 0 ? " ($miv polí)." : '.')
+            : "Server prijme z jedného formulára najviac $miv polí. Dlhý cenník by sa nemusel uložiť celý. Hosting má nastaviť max_input_vars aspoň na 1000.", false);
         Ulozisko::zapisJson(Nastavenie::d('prostredie.json'), ['cas' => time(), 'body' => $b]);
         return $b;
     }

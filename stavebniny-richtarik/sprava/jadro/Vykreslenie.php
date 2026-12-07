@@ -307,10 +307,131 @@ final class Vykreslenie
     public static function karta_novinky(array $n, string $cesta, bool $uvod = false): array
     {
         $k = $n['karta'];
+        // karta s cenou „Najnižšia cena z cenníka“ (auto): cena z prvého cenníka v obsahu novinky, inak uložená cena
+        $suma = $k['druh'] === 'cena' ? (!empty($k['auto']) ? (self::karta_auto($n) ?? $k['cena']) : $k['cena']) : null;
         return ['href' => self::rel($cesta, $n['stranka']), 'nazov' => self::txt($n['nazov']), 'popis' => self::txt(($uvod ? ($n['popis_uvod'] ?? null) : null) ?: $n['popis']),
                 'foto' => $k['druh'] === 'foto' ? ['src' => self::rel($cesta, $k['src']), 'w' => $k['w'], 'h' => $k['h']] : null,
-                'dlazdica' => $k['druh'] === 'cena' ? ['nad' => self::txt($k['nad']), 'suma' => self::txt($k['cena']), 'pod' => self::txt($k['pod'])] : null,
+                'dlazdica' => $k['druh'] === 'cena' ? ['nad' => self::txt($k['nad']), 'suma' => self::txt($suma), 'pod' => self::txt($k['pod'])] : null,
                 'prazdna' => $k['druh'] === 'prazdna'];
+    }
+
+    /** Najnižšia cena z prvého cenníka v blokoch novinky („od 8,95 €“), alebo null (bez cenníka, bez riadka s číslom).
+     *  Riadok sa vyberá podľa čísla na začiatku ceny (bez „od “); vypíše sa jeho vlastný text, nič sa neprepočítava. */
+    public static function karta_auto(array $n): ?string
+    {
+        foreach ($n['bloky'] ?? [] as $b) {
+            if (($b['typ'] ?? '') !== 'cennik') continue;
+            $naj = null; $text = null;
+            foreach ($b['polozky'] ?? [] as $r) {
+                $c = preg_replace('/^od[ \x{a0}]+/u', '', (string)($r['cena'] ?? ''));
+                if (!preg_match('/^([0-9]{1,3}(?:[ \x{a0}][0-9]{3})+|[0-9]+)(?:,([0-9]+))?/u', $c, $m)) continue;
+                $v = (float)(str_replace([' ', "\u{a0}"], '', $m[1]) . '.' . (($m[2] ?? '') !== '' ? $m[2] : '0'));
+                if ($naj === null || $v < $naj) { $naj = $v; $text = $c; }
+            }
+            return $text === null ? null : 'od ' . $text;
+        }
+        return null;
+    }
+
+    // ---------- obsah novinky z blokov (Bloky.php; šablóny blok-*.html; to isté ako nastroje/vykreslenie.py) ----------
+    const BLOKY = ['nadpis', 'text', 'zoznam', 'cennik', 'fotky', 'pdf', 'tabulka', 'vyrobky'];
+
+    /** Konečný text bloku pre HTML: escapovaný, **…** → <strong>…</strong>. Typografia sa robí pri uložení, nie tu. */
+    public static function tucne(string $t): string
+    {
+        return preg_replace('/\*\*(.+?)\*\*/u', '<strong>$1</strong>', Pomocne::e($t));
+    }
+
+    /** Obrázok vo výrobku: pôvodný (tri obaly podľa lupa) alebo nahratý v správe (odkaz na veľkú fotku). */
+    public static function blok_obrazok_vm(array $f, string $poz, string $cesta): array
+    {
+        if (($f['zdroj'] ?? '') === 'sprava')
+            return ['lupa_a' => true, 'lupa_cap' => false, 'lupa_span' => false, 'href' => self::rel($cesta, $f['velka']), 'poz' => $poz, 'cap' => '',
+                    'src' => self::rel($cesta, $f['src']), 'alt' => $f['popis'] ?? '', 'w' => $f['w'], 'h' => $f['h']];
+        $l = $f['lupa'] ?? 'span';
+        return ['lupa_a' => $l === 'a', 'lupa_cap' => $l === 'cap', 'lupa_span' => $l !== 'a' && $l !== 'cap', 'href' => self::rel($cesta, $f['src']), 'poz' => $poz,
+                'cap' => $f['cap'] ?? '', 'src' => self::rel($cesta, $f['src']), 'alt' => $f['alt'] ?? '', 'w' => $f['w'], 'h' => $f['h']];
+    }
+
+    /** Fotka s popisom: pôvodná (figure s obalom obrázka) alebo nahratá v správe (ako fotky v novinka-doplnok). */
+    public static function blok_figura_vm(array $f, string $cesta): array
+    {
+        $vm = ['nahrata' => false, 'velka' => null, 'src' => null, 'srcset' => null, 'avif' => null, 'w' => null, 'h' => null, 'popis' => null, 'siroka' => false, 'obr' => '', 'popisok' => null];
+        if (($f['zdroj'] ?? '') === 'sprava') {
+            $ss = fn($l) => implode(', ', array_map(fn($x) => self::rel($cesta, $x[1]) . ' ' . $x[0] . 'w', $l ?? []));
+            return array_merge($vm, ['nahrata' => true, 'velka' => self::rel($cesta, $f['velka']), 'src' => self::rel($cesta, $f['src']), 'srcset' => $ss($f['webp'] ?? []),
+                                     'avif' => $ss($f['avif'] ?? []), 'w' => $f['w'], 'h' => $f['h'], 'popis' => $f['popis'] ?? '']);
+        }
+        return array_merge($vm, ['siroka' => !empty($f['siroka']), 'obr' => Sablona::sablona('blok-obrazok', self::blok_obrazok_vm($f, '', $cesta)),
+                                 'popisok' => ($f['popis'] ?? null) !== null ? ['t' => self::tucne($f['popis'])] : null]);
+    }
+
+    public static function blok_pdf_vm(array $odkazy, string $cesta): array
+    {
+        return array_map(fn($p) => ['href' => self::rel($cesta, $p['subor']), 'typ' => $p['typ'] ?? null, 'text' => self::tucne($p['text'] ?? '')], array_values($odkazy));
+    }
+
+    public static function vyrobok_vm(array $it, string $cesta): array
+    {
+        $d = $it['druh'] ?? 'karta'; $f = array_values($it['fotky'] ?? []); $karta = $d !== 'clanok' && $d !== 'ikona';
+        $telo = Sablona::sablona('blok-vyrobok-telo', ['texty' => array_map(fn($x) => ['t' => self::tucne($x['t'] ?? ''), 'stitok' => !empty($x['stitok'])], $it['texty'] ?? []),
+            'ma_zoznam' => !empty($it['zoznam']), 'zoznam' => array_map(fn($x) => ['t' => self::tucne($x)], $it['zoznam'] ?? []),
+            'ma_parametre' => !empty($it['parametre']), 'parametre' => array_map(fn($x) => ['k' => self::tucne($x[0]), 'v' => $x[1] !== '' ? self::tucne($x[1]) : ''], $it['parametre'] ?? []),
+            'ma_pdf' => !empty($it['pdf']), 'pdf' => self::blok_pdf_vm($it['pdf'] ?? [], $cesta)]);
+        $obr = fn($x, $poz) => Sablona::sablona('blok-obrazok', self::blok_obrazok_vm($x, $poz, $cesta));
+        return ['clanok' => $d === 'clanok', 'ikona' => $d === 'ikona', 'karta' => $karta,
+                'nazov' => ($it['nazov'] ?? null) !== null ? ['t' => self::tucne($it['nazov']), 'h2' => ($it['nadpis'] ?? 'h3') === 'h2'] : null,
+                'telo' => $telo, 'viac' => count($f) > 1, 'krok' => ($it['nazov'] ?? null) === null,
+                'figs' => $d === 'clanok' ? implode('', array_map(fn($x) => Sablona::sablona('blok-figura', self::blok_figura_vm($x, $cesta)), $f)) : '',
+                'obrazky' => $d === 'ikona' ? implode('', array_map(fn($x) => $obr($x, ''), $f)) : '',
+                'hlavna' => $karta && $f ? $obr($f[0], 'main') : '',
+                'nahlady' => $karta ? implode('', array_map(fn($x) => $obr($x, 'th'), array_slice($f, 1))) : ''];
+    }
+
+    public static function blok_vm(array $b, string $cesta): array
+    {
+        switch ($b['typ'] ?? '') {
+            case 'nadpis':
+                $v = (int)($b['velkost'] ?? 1);
+                return ['v1' => $v === 1, 'v2' => $v === 2, 'v3' => $v === 3, 'text' => self::tucne($b['text'] ?? ''),
+                        'podnadpis' => $v === 1 && ($b['podnadpis'] ?? null) !== null ? ['t' => self::tucne($b['podnadpis'])] : null];
+            case 'text':
+                $o = array_values($b['odseky'] ?? []);
+                return ['p' => ($b['obal'] ?? 'div') === 'p' && count($o) === 1, 'prvy' => $o ? self::tucne($o[0]) : '', 'odseky' => array_map(fn($x) => ['t' => self::tucne($x)], $o)];
+            case 'zoznam':
+                return ['polozky' => array_map(fn($x) => ['t' => self::tucne($x)], $b['polozky'] ?? [])];
+            case 'cennik':
+                $hlava = ($b['nadpis'] ?? null) !== null ? Sablona::sablona('blok-nadpis', self::blok_vm(['typ' => 'nadpis', 'velkost' => 1, 'text' => $b['nadpis'], 'podnadpis' => $b['podnadpis'] ?? null], $cesta)) : '';
+                return ['hlava' => $hlava, 'polozky' => array_map(fn($r) => ['nazov' => self::tucne($r['nazov'] ?? ''), 'pozn' => self::tucne($r['pozn'] ?? ''), 'cena' => self::tucne($r['cena'] ?? '')], $b['polozky'] ?? []),
+                        'poznamka' => ($b['poznamka'] ?? '') !== '' ? ['t' => self::tucne($b['poznamka'])] : null];
+            case 'fotky':
+                $f = array_values($b['fotky'] ?? []);
+                return ['n' => min(count($f), 4), 'fotky' => array_map(fn($x) => ['html' => Sablona::sablona('blok-figura', self::blok_figura_vm($x, $cesta))], $f)];
+            case 'pdf':
+                return ['odkazy' => self::blok_pdf_vm($b['odkazy'] ?? [], $cesta)];
+            case 'tabulka':
+                return ['riadky' => array_map(fn($r) => ['bunky' => array_map(fn($c) => ['tag' => !empty($c['h']) ? 'th' : 'td', 'cs' => !empty($c['cs']) ? (int)$c['cs'] : null,
+                        'rs' => !empty($c['rs']) ? (int)$c['rs'] : null, 't' => self::tucne($c['t'] ?? '')], $r)], $b['riadky'] ?? [])];
+            case 'vyrobky':
+                return ['styl' => $b['styl'] ?? 'prods', 'polozky' => array_map(fn($it) => ['html' => Sablona::sablona('blok-vyrobok', self::vyrobok_vm($it, $cesta))], $b['polozky'] ?? [])];
+        }
+        return [];
+    }
+
+    /** Bloky spojené znakom nového riadka; medzera (a neznámy typ) je prázdny riadok. */
+    public static function bloky_html(array $bloky, string $cesta): string
+    {
+        return implode("\n", array_map(fn($b) => in_array($b['typ'] ?? '', self::BLOKY, true) ? Sablona::sablona('blok-' . $b['typ'], self::blok_vm($b, $cesta)) : '', array_values($bloky)));
+    }
+
+    /** Obsah stránky novinky (oblasť novinka-obsah): bloky v <div class="content">; bez blokov alebo pri skrytej novinke
+     *  prázdne – hlavička vtedy hovorí, že novinka už nie je v ponuke, a staré ceny zmiznú. $ajSkryta: obsah aj skrytej
+     *  novinky (príprava starých stránok overuje rozbor proti pôvodnému obsahu). */
+    public static function novinka_obsah_vm(array $D, string $cesta, bool $ajSkryta = false): array
+    {
+        $n = self::novinka($D, $cesta);
+        if (!$n || empty($n['bloky']) || (!$n['viditelna'] && !$ajSkryta)) return ['obsah' => ''];
+        return ['obsah' => self::bloky_html($n['bloky'], $cesta)];
     }
 
     public static function novinky_kat_vm(array $D, string $cesta): array
@@ -553,6 +674,7 @@ final class Vykreslenie
                 return $S('hlavicka-akcia', ['nazov' => self::txt($a['nazov']), 'h1' => self::txt($a['seo']['h1']), 'lede' => self::txt($lede), 'foto' => $foto,
                                              'uvod_href' => self::rel($cesta, 'index.html'), 'akcie_href' => self::rel($cesta, 'akcie/index.html')]);
             case 'akcia-telo': return $S('akcia-telo', self::akcia_vm($D, $cesta));
+            case 'novinka-obsah': return $S('novinka-obsah', self::novinka_obsah_vm($D, $cesta));
             case 'novinka-doplnok': return $S('novinka-doplnok', self::novinka_doplnok_vm($D, $cesta));
             case 'novinky-index': return $S('novinky-index', ['karty' => array_map(fn($n) => self::karta_novinky($n, $cesta), self::novinky_viditelne($D))]);
             case 'uvod-novinky':

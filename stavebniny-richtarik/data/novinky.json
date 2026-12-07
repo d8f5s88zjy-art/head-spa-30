@@ -24,10 +24,1254 @@
   },
   "novinky": [
     {
+      "bloky": [
+        {
+          "id": "859df5",
+          "polozky": [
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Šalovacie diely",
+                  "h": 480,
+                  "lupa": "a",
+                  "src": "img/p/660.webp",
+                  "w": 640
+                }
+              ],
+              "nadpis": "h2",
+              "nazov": "Šalovacie diely",
+              "parametre": [],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h2",
+              "nazov": "Šalovací diel DT 12 P+D Akciové ceny",
+              "parametre": [
+                [
+                  "Šírka",
+                  "12 cm"
+                ],
+                [
+                  "Výška",
+                  "25 cm"
+                ],
+                [
+                  "Dĺžka",
+                  "50 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "15 kg"
+                ],
+                [
+                  "Počet kusov na palete",
+                  "64"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h2",
+              "nazov": "Šalovací diel DT 15 P+D",
+              "parametre": [
+                [
+                  "Šírka",
+                  "15 cm"
+                ],
+                [
+                  "Výška",
+                  "25 cm"
+                ],
+                [
+                  "Dĺžka",
+                  "50 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "17 kg"
+                ],
+                [
+                  "Počet kusov na palete",
+                  "60"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h2",
+              "nazov": "Šalovací diel DT 20 P+D",
+              "parametre": [
+                [
+                  "Šírka",
+                  "20 cm"
+                ],
+                [
+                  "Výška",
+                  "25 cm"
+                ],
+                [
+                  "Dĺžka",
+                  "50 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "26 kg"
+                ],
+                [
+                  "Počet kusov na palete",
+                  "50"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h2",
+              "nazov": "Šalovací diel DT 25 P+D",
+              "parametre": [
+                [
+                  "Šírka",
+                  "25 cm"
+                ],
+                [
+                  "Výška",
+                  "25 cm"
+                ],
+                [
+                  "Dĺžka",
+                  "50 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "25 kg"
+                ],
+                [
+                  "Počet kusov na palete",
+                  "40"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h2",
+              "nazov": "Šalovací diel DT 30 P+D",
+              "parametre": [
+                [
+                  "Šírka",
+                  "30 cm"
+                ],
+                [
+                  "Výška",
+                  "25 cm"
+                ],
+                [
+                  "Dĺžka",
+                  "50 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "27 kg"
+                ],
+                [
+                  "Počet kusov na palete",
+                  "40"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h2",
+              "nazov": "Šalovací diel DT 40 P+D",
+              "parametre": [
+                [
+                  "Šírka",
+                  "40 cm"
+                ],
+                [
+                  "Výška",
+                  "25 cm"
+                ],
+                [
+                  "Dĺžka",
+                  "50 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "30 kg"
+                ],
+                [
+                  "Počet kusov na palete",
+                  "30"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            }
+          ],
+          "styl": "prods",
+          "typ": "vyrobky"
+        },
+        {
+          "id": "0bf25f",
+          "text": "Šalovacie diely – stĺpikové",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "fotky": [
+            {
+              "alt": "",
+              "h": 480,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/663.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 480,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/662.webp",
+              "w": 640
+            }
+          ],
+          "id": "c37ddd",
+          "typ": "fotky"
+        },
+        {
+          "id": "184b9c",
+          "polozky": [
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Šalovací diel DT- stĺpik",
+              "parametre": [
+                [
+                  "Šírka",
+                  "20 cm"
+                ],
+                [
+                  "Výška",
+                  "25 cm"
+                ],
+                [
+                  "Dĺžka",
+                  "20 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "11 kg"
+                ],
+                [
+                  "Počet kusov na palete",
+                  "96"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Šalovací diel DT- stĺpik so zárezom",
+              "parametre": [
+                [
+                  "Šírka",
+                  "20 cm"
+                ],
+                [
+                  "Výška",
+                  "25 cm"
+                ],
+                [
+                  "Dĺžka",
+                  "20 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "11 kg"
+                ],
+                [
+                  "Počet kusov na palete",
+                  "96"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Šalovací diel DT- stĺpik",
+              "parametre": [
+                [
+                  "Šírka",
+                  "24 cm"
+                ],
+                [
+                  "Výška",
+                  "25 cm"
+                ],
+                [
+                  "Dĺžka",
+                  "24 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "12 kg"
+                ],
+                [
+                  "Počet kusov na palete",
+                  "60"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Šalovací diel DT- stĺpik so zárezom",
+              "parametre": [
+                [
+                  "Šírka",
+                  "24 cm"
+                ],
+                [
+                  "Výška",
+                  "25 cm"
+                ],
+                [
+                  "Dĺžka",
+                  "24 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "15 kg"
+                ],
+                [
+                  "Počet kusov na palete",
+                  "60"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Šalovací diel DT- stĺpik /Pilier/",
+              "parametre": [
+                [
+                  "Šírka",
+                  "30 cm"
+                ],
+                [
+                  "Výška",
+                  "25 cm"
+                ],
+                [
+                  "Dĺžka",
+                  "30 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "15 kg"
+                ],
+                [
+                  "Počet kusov na palete",
+                  "48"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            }
+          ],
+          "styl": "prods noimg",
+          "typ": "vyrobky"
+        },
+        {
+          "id": "3502a4",
+          "text": "Betónové skruže",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "fotky": [
+            {
+              "alt": "",
+              "h": 480,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/666.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 480,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/664.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 480,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/665.webp",
+              "w": 640
+            }
+          ],
+          "id": "64b2c2",
+          "typ": "fotky"
+        },
+        {
+          "id": "6b0ac2",
+          "polozky": [
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Betónová skruž",
+              "parametre": [
+                [
+                  "Priemer",
+                  "100 cm"
+                ],
+                [
+                  "Výška",
+                  "100 cm"
+                ],
+                [
+                  "Hrúbka",
+                  "9 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "792 kg"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Betónová skruž",
+              "parametre": [
+                [
+                  "Priemer",
+                  "100 cm"
+                ],
+                [
+                  "Výška",
+                  "75 cm"
+                ],
+                [
+                  "Hrúbka",
+                  "9 cm"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Betónová skruž",
+              "parametre": [
+                [
+                  "Priemer",
+                  "100 cm"
+                ],
+                [
+                  "Výška",
+                  "50 cm"
+                ],
+                [
+                  "Hrúbka",
+                  "9 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "396 kg"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Betónová skruž",
+              "parametre": [
+                [
+                  "Priemer",
+                  "100 cm"
+                ],
+                [
+                  "Výška",
+                  "30 cm"
+                ],
+                [
+                  "Hrúbka",
+                  "9 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "238 kg"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Betónová skruž",
+              "parametre": [
+                [
+                  "Priemer",
+                  "80 cm"
+                ],
+                [
+                  "Výška",
+                  "100 cm"
+                ],
+                [
+                  "Hrúbka",
+                  "8 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "502 kg"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Betónová skruž",
+              "parametre": [
+                [
+                  "Priemer",
+                  "80 cm"
+                ],
+                [
+                  "Výška",
+                  "50 cm"
+                ],
+                [
+                  "Hrúbka",
+                  "8 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "251 kg"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Betónová skruž",
+              "parametre": [
+                [
+                  "Priemer",
+                  "60 cm"
+                ],
+                [
+                  "Výška",
+                  "100 cm"
+                ],
+                [
+                  "Hrúbka",
+                  "7 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "439 kg"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Betónová skruž",
+              "parametre": [
+                [
+                  "Priemer",
+                  "40 cm"
+                ],
+                [
+                  "Výška",
+                  "100 cm"
+                ],
+                [
+                  "Hrúbka",
+                  "7 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "216 kg"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Konus",
+              "parametre": [
+                [
+                  "Priemer",
+                  "100 cm"
+                ],
+                [
+                  "Výška",
+                  "60 cm"
+                ],
+                [
+                  "Hrúbka",
+                  "9 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "484 kg"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            }
+          ],
+          "styl": "prods noimg",
+          "typ": "vyrobky"
+        },
+        {
+          "id": "67e7ae",
+          "text": "Betónové poklopy",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "6003ef",
+          "polozky": [
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Poklop 100",
+              "parametre": [
+                [
+                  "Priemer",
+                  "120 cm"
+                ],
+                [
+                  "Hrúbka",
+                  "10 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "260 kg"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Poklop 80",
+              "parametre": [
+                [
+                  "Priemer",
+                  "100 cm"
+                ],
+                [
+                  "Hrúbka",
+                  "8 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "141 kg"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Poklop 60",
+              "parametre": [
+                [
+                  "Priemer",
+                  "75 cm"
+                ],
+                [
+                  "Hrúbka",
+                  "6 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "92 kg"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Prstenec",
+              "parametre": [
+                [
+                  "Priemer",
+                  "60 cm"
+                ],
+                [
+                  "Výška",
+                  "15 cm"
+                ],
+                [
+                  "Hrúbka",
+                  "9 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "80 kg"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            }
+          ],
+          "styl": "prods noimg",
+          "typ": "vyrobky"
+        },
+        {
+          "id": "3bb8e3",
+          "text": "Betónové striešky",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "fotky": [
+            {
+              "alt": "",
+              "h": 480,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/668.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 480,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/667.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 480,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/669.webp",
+              "w": 640
+            }
+          ],
+          "id": "d43324",
+          "typ": "fotky"
+        },
+        {
+          "id": "e0e04e",
+          "polozky": [
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Strieška stĺpiková",
+              "parametre": [
+                [
+                  "Šírka",
+                  "27 cm"
+                ],
+                [
+                  "Dĺžka",
+                  "49 cm"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Strieška stĺpiková",
+              "parametre": [
+                [
+                  "Šírka",
+                  "39 cm"
+                ],
+                [
+                  "Dĺžka",
+                  "39 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "17 kg"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Strieška stĺpiková",
+              "parametre": [
+                [
+                  "Šírka",
+                  "49 cm"
+                ],
+                [
+                  "Dĺžka",
+                  "49 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "20 kg"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Plotová strieška",
+              "parametre": [
+                [
+                  "Šírka",
+                  "27 cm"
+                ],
+                [
+                  "Dĺžka",
+                  "39 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "15 kg"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Plotová strieška",
+              "parametre": [
+                [
+                  "Šírka",
+                  "35 cm"
+                ],
+                [
+                  "Dĺžka",
+                  "39 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "17 kg"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Plotová strieška",
+              "parametre": [
+                [
+                  "Šírka",
+                  "18 cm"
+                ],
+                [
+                  "Dĺžka",
+                  "50 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "8 kg"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Plotová strieška",
+              "parametre": [
+                [
+                  "Šírka",
+                  "30 cm"
+                ],
+                [
+                  "Dĺžka",
+                  "49 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "17 kg"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            }
+          ],
+          "styl": "prods noimg",
+          "typ": "vyrobky"
+        },
+        {
+          "id": "6bf853",
+          "text": "Stĺp vinohradnícky",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "571333",
+          "polozky": [
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Stĺp vinohradnícky",
+              "parametre": [
+                [
+                  "Šírka",
+                  "8 cm"
+                ],
+                [
+                  "Hrúbka",
+                  "8 cm"
+                ],
+                [
+                  "Dĺžka",
+                  "240 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "40 kg"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Stĺp vinohradnícky",
+              "parametre": [
+                [
+                  "Šírka",
+                  "8 cm"
+                ],
+                [
+                  "Hrúbka",
+                  "8 cm"
+                ],
+                [
+                  "Dĺžka",
+                  "260 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "44 kg"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Stĺp vinohradnícky – roh",
+              "parametre": [
+                [
+                  "Šírka",
+                  "8 cm"
+                ],
+                [
+                  "Hrúbka",
+                  "8 cm"
+                ],
+                [
+                  "Dĺžka",
+                  "260 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "45 kg"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            }
+          ],
+          "styl": "prods noimg",
+          "typ": "vyrobky"
+        },
+        {
+          "id": "bd327f",
+          "text": "Bariérový plot",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "737c23",
+          "polozky": [
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Stĺp bariérový",
+              "parametre": [
+                [
+                  "Šírka",
+                  "20 cm"
+                ],
+                [
+                  "Hrúbka",
+                  "20 cm"
+                ],
+                [
+                  "Dĺžka",
+                  "280 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "228 kg"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Plotová doska bariérová",
+              "parametre": [
+                [
+                  "Šírka",
+                  "30 cm"
+                ],
+                [
+                  "Hrúbka",
+                  "5 cm"
+                ],
+                [
+                  "Dĺžka",
+                  "290 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "107 kg"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            }
+          ],
+          "styl": "prods noimg",
+          "typ": "vyrobky"
+        },
+        {
+          "id": "52407d",
+          "text": "Žľabovka",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "fotky": [
+            {
+              "alt": "",
+              "h": 480,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/670.webp",
+              "w": 640
+            }
+          ],
+          "id": "69c5d2",
+          "typ": "fotky"
+        },
+        {
+          "id": "ab0ceb",
+          "polozky": [
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Žľabovka",
+              "parametre": [
+                [
+                  "Šírka",
+                  "30 cm"
+                ],
+                [
+                  "Dĺžka",
+                  "50 cm"
+                ],
+                [
+                  "Hmotnosť",
+                  "36 kg"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Žľabovka k zámkovej dlažbe",
+              "parametre": [
+                [
+                  "Šírka",
+                  "24 cm"
+                ],
+                [
+                  "Dĺžka",
+                  "34 cm"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Žľabovka k zámkovej dlažbe",
+              "parametre": [
+                [
+                  "Šírka",
+                  "14 cm"
+                ],
+                [
+                  "Dĺžka",
+                  "24 cm"
+                ]
+              ],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            }
+          ],
+          "styl": "prods noimg",
+          "typ": "vyrobky"
+        }
+      ],
       "fotky": [],
       "hlavicka": "predajna:02-tvarnice-obloha",
       "id": "betonove-vyrobky",
       "karta": {
+        "auto": false,
         "druh": "foto",
         "h": 480,
         "src": "img/p/660.webp",
@@ -42,6 +1286,7 @@
       "seo": {
         "h1": "Betónové výrobky a šalovacie diely",
         "popis": "Betónové výrobky v Stavebninách Richtárik: šalovacie diely DT 12 – 40, stĺpikové tvárnice, skruže, poklopy, striešky a vinohradnícke stĺpy.",
+        "rucne": true,
         "titulok": "Šalovacie diely, betónové prvky"
       },
       "stranka": "novinky/betonove-vyrobky.html",
@@ -50,10 +1295,51 @@
       "zdroj": "stary-web"
     },
     {
+      "asistent": {
+        "id": "novinky-kamene",
+        "odpoved": "Dekoračné kamene sú vo vreciach 25 kg, ceny s DPH: kamenná kôra od 8,95 € za vrece, mramorový okruhliak biely 11,20 €. Viac: https://www.stavebninyrichtarik.sk/novinky/dekoracne-kamene.html"
+      },
+      "bloky": [
+        {
+          "id": "0a8706",
+          "nadpis": "Dekoračné kamene",
+          "podnadpis": "ceny za vrece",
+          "polozky": [
+            {
+              "cena": "11,20 €",
+              "nazov": "M16 Mramor okruhliak 2-4 cm, biely",
+              "pozn": "vrece 25 kg, cena s DPH"
+            },
+            {
+              "cena": "11,20 €",
+              "nazov": "M16 Mramor okruhliak 4-6 cm, biely",
+              "pozn": "vrece 25 kg, cena s DPH"
+            },
+            {
+              "cena": "10,75 €",
+              "nazov": "Nero Ebono okruhliak 3-5 cm, čierny",
+              "pozn": "vrece 25 kg, cena s DPH"
+            },
+            {
+              "cena": "8,95 €",
+              "nazov": "Kamenná kôra 1-3 cm",
+              "pozn": "vrece 25 kg, cena s DPH"
+            },
+            {
+              "cena": "8,95 €",
+              "nazov": "Kamenná kôra 3-10 cm",
+              "pozn": "vrece 25 kg, cena s DPH"
+            }
+          ],
+          "poznamka": "Z cien je už odrátaná 5 % zľava pri platbe v hotovosti.",
+          "typ": "cennik"
+        }
+      ],
       "fotky": [],
       "hlavicka": "dlazba",
       "id": "dekoracne-kamene",
       "karta": {
+        "auto": true,
         "cena": "od 8,95 €",
         "druh": "cena",
         "nad": "Dekoračné kamene",
@@ -68,6 +1354,7 @@
       "seo": {
         "h1": "Dekoračné kamene a kamenná kôra",
         "popis": "Dekoračné kamene vo vreciach 25 kg: mramorový okruhliak za 11,20 €, Nero Ebono za 10,75 € a kamenná kôra za 8,95 € s DPH. Stavebniny Richtárik.",
+        "rucne": true,
         "titulok": "Dekoračné kamene a kamenná kôra"
       },
       "stranka": "novinky/dekoracne-kamene.html",
@@ -76,10 +1363,896 @@
       "zdroj": "stary-web"
     },
     {
+      "asistent": {
+        "id": "novinky-delap",
+        "odpoved": "Ohybný kamenný obklad Delap má akciovú cenu 17,80 € za m² s DPH pri platbe v hotovosti, v balení sú 4 m²."
+      },
+      "bloky": [
+        {
+          "id": "e168c7",
+          "polozky": [
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Obklady z prírodných materiálov",
+                  "h": 120,
+                  "lupa": "span",
+                  "src": "img/p/691.webp",
+                  "w": 200
+                }
+              ],
+              "nadpis": "h2",
+              "nazov": "Obklady z prírodných materiálov",
+              "parametre": [],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            }
+          ],
+          "styl": "prods",
+          "typ": "vyrobky"
+        },
+        {
+          "id": "82d412",
+          "text": "Akciová cena 17,80 €/m² s DPH",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "81404a",
+          "obal": "div",
+          "odseky": [
+            "Cena platí pri platbe v hotovosti. V balení sú 4 m²"
+          ],
+          "typ": "text"
+        },
+        {
+          "id": "6bbabe",
+          "obal": "div",
+          "odseky": [
+            "Obklady sú vyrobené z drvených, prírodných kameňov spojené špeciálnym lepidlom.",
+            "Vyrába sa v 7 verziách, tvarov:"
+          ],
+          "typ": "text"
+        },
+        {
+          "id": "906cca",
+          "polozky": [
+            "**tehla**",
+            "**stará tehla**",
+            "**skala**",
+            "**štiepaný kameň**",
+            "**mini štiepaný kameň**",
+            "**pasiky**",
+            "**decor**"
+          ],
+          "typ": "zoznam"
+        },
+        {
+          "id": "f06e21",
+          "obal": "div",
+          "odseky": [
+            "Sú určené, ako dekoračný prvok na sokle, fasády, stĺpy a pod. Je možné použiť aj do interiéru, ako ozdobný prvok na steny, stĺpy, krby, lemovanie okolo okien atď. Obklady majú niekoľko zaujímavých vlastností asi najdôležitejšia je ich váha. 1 m² váži cca. 3- 3,5 kg a preto je možné lepiť v exteriéri bez výškového obmedzenia.** Aj na zateplené fasády.** Klasické štiepané kamene nie je možné nalepiť na polystyrén, ani na minerálne vlákno, pretože sú tažké. Obklady delap sú preto ideálnym riešením pre takéto účely. Druhým dôležitým faktorom je paropriepustnosť, čo umožnuje lepiť obklady delap aj na staršie objekty. Tretím faktorom je variabilnosť farieb, ktorá je takmer nekonečná. Momentálne sa vyrába 6 štandardných druhov, ale na požiadavky zákazníkov je možné zmeniť farebnú kombináciu. Obklady ponúkajú veľmi široké možnosti použitia, sú paropriepustné, flexibilné, po dokonalom uschnutí aj umývateľné. Rýchla a lahká manipulácia umožnuje lepiť obklady aj neodborníkom. Ideálne je však, keď realizátor má základné odborné vedomosti. Lepiť sa dá s klasickými lepidlami na obklady a dlažby, v exteriéri treba použiť mrazuvzdorné lepidlá."
+          ],
+          "typ": "text"
+        },
+        {
+          "id": "c34bb3",
+          "text": "Návod na použitie",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "302071",
+          "polozky": [
+            {
+              "druh": "ikona",
+              "fotky": [
+                {
+                  "alt": "",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 70,
+                  "lupa": "cap",
+                  "src": "img/p/692.webp",
+                  "w": 110
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": null,
+              "parametre": [],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "**1.** Povrch musí byť rovný a hladký, suchý a stabilný, vonku mrazuvzdorný, čistý a odmastený."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "ikona",
+              "fotky": [
+                {
+                  "alt": "",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 70,
+                  "lupa": "cap",
+                  "src": "img/p/693.webp",
+                  "w": 110
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": null,
+              "parametre": [],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "**2.** Pri obkladaní min. teplota má byť +5 °C. čerstvý obklad chráňme proti dažďu. Pri ohýbaní na rohoch odporúčame zadnú časť obkladu nahriať napr. so zapaľovačom."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "ikona",
+              "fotky": [
+                {
+                  "alt": "",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 70,
+                  "lupa": "cap",
+                  "src": "img/p/694.webp",
+                  "w": 110
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": null,
+              "parametre": [],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "**3. **Lepidlo nanášame s ozubenou stierkou v hrúbke asi 4 mm, ale nie na veľkú plochu naraz. Lepí sa s klasickými lepidlami na obklady, napr. Baukleber, KVK Superkleber, alebo mrazuvzdorné flexi lepidlá na obklady. Na všetky obklady odporúčame biele lepidlo, kvôli lepšiemu estetickému vzhľadu. Špáry vyplníme samotným lepidlom."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "ikona",
+              "fotky": [
+                {
+                  "alt": "",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 70,
+                  "lupa": "cap",
+                  "src": "img/p/695.webp",
+                  "w": 110
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": null,
+              "parametre": [],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "**4.** Lepiť môžeme zvrchu, alebo zospodu."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "ikona",
+              "fotky": [
+                {
+                  "alt": "",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 70,
+                  "lupa": "cap",
+                  "src": "img/p/696.webp",
+                  "w": 110
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": null,
+              "parametre": [],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "**5. **Pri nalepení obkladov treba dať pozor na vodorovné a zvislé umiestnenie. Hrúbka obkladov je rozdielna v rámci 2-4 mm, s čím dosiahnete prírodný efekt."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "ikona",
+              "fotky": [
+                {
+                  "alt": "",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 70,
+                  "lupa": "cap",
+                  "src": "img/p/697.webp",
+                  "w": 110
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": null,
+              "parametre": [],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "**6. **Obklad stlačme do lepidla tak, aby lepidlo vyšlo na okrajoch. Dbajme na to, aby pod celou plochou obkladu bol spojovací materiál (lepidlo), lebo len tak nám obklad vytvrdne."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "ikona",
+              "fotky": [
+                {
+                  "alt": "",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 70,
+                  "lupa": "cap",
+                  "src": "img/p/698.webp",
+                  "w": 110
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": null,
+              "parametre": [],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "**7.** Stlačenie obkladu do lepidla vykonávame s gumeným valčekom – jemným prevalcovaním."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "ikona",
+              "fotky": [
+                {
+                  "alt": "",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 70,
+                  "lupa": "cap",
+                  "src": "img/p/699.webp",
+                  "w": 110
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": null,
+              "parametre": [],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "**8.** Špárovanie začneme, kým lepidlo medzi obkladmi je mäkké (asi po ukončení 0,5-1 m²). Na špárovanie používame silný štetec s krátkou srsťou (zubná kefka). Špárovací materiál musí siahať až po vrchnú fóliu. Špárovanie bude lepšie vyzerať ak prejdeme špáry ešte raz mokrým štetcom."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "ikona",
+              "fotky": [
+                {
+                  "alt": "",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 70,
+                  "lupa": "cap",
+                  "src": "img/p/700.webp",
+                  "w": 110
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": null,
+              "parametre": [],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "**9.** Po uschnutí lepidla (24 hod.) odstránime ochrannú fóliu."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "ikona",
+              "fotky": [
+                {
+                  "alt": "Nanášanie lepidla Nanášanie obkladov",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 100,
+                  "lupa": "cap",
+                  "src": "img/p/701.webp",
+                  "w": 150
+                },
+                {
+                  "alt": "Nanášanie lepidla Nanášanie obkladov",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 100,
+                  "lupa": "cap",
+                  "src": "img/p/702.webp",
+                  "w": 150
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Nanášanie lepidla Nanášanie obkladov",
+              "parametre": [],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "ikona",
+              "fotky": [
+                {
+                  "alt": "Špárovanie Odstraňovanie fólie",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 100,
+                  "lupa": "cap",
+                  "src": "img/p/703.webp",
+                  "w": 150
+                },
+                {
+                  "alt": "Špárovanie Odstraňovanie fólie",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 100,
+                  "lupa": "cap",
+                  "src": "img/p/704.webp",
+                  "w": 150
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Špárovanie Odstraňovanie fólie",
+              "parametre": [],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "ikona",
+              "fotky": [
+                {
+                  "alt": "Vzorová tabuľka obkladov – Vzor Skala",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 79,
+                  "lupa": "cap",
+                  "src": "img/p/705.webp",
+                  "w": 105
+                },
+                {
+                  "alt": "Vzorová tabuľka obkladov – Vzor Skala",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 79,
+                  "lupa": "cap",
+                  "src": "img/p/706.webp",
+                  "w": 105
+                },
+                {
+                  "alt": "Vzorová tabuľka obkladov – Vzor Skala",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 79,
+                  "lupa": "cap",
+                  "src": "img/p/707.webp",
+                  "w": 105
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Vzorová tabuľka obkladov – Vzor Skala",
+              "parametre": [],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "ikona",
+              "fotky": [
+                {
+                  "alt": "Skala 300ZS Skala Alpy Skala Alpy E1",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 79,
+                  "lupa": "cap",
+                  "src": "img/p/708.webp",
+                  "w": 105
+                },
+                {
+                  "alt": "Skala 300ZS Skala Alpy Skala Alpy E1",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 79,
+                  "lupa": "cap",
+                  "src": "img/p/709.webp",
+                  "w": 105
+                },
+                {
+                  "alt": "Skala 300ZS Skala Alpy Skala Alpy E1",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 79,
+                  "lupa": "cap",
+                  "src": "img/p/710.webp",
+                  "w": 105
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Skala 300ZS Skala Alpy Skala Alpy E1",
+              "parametre": [],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "ikona",
+              "fotky": [
+                {
+                  "alt": "Skala Antik Skala Badačoň Skala Cyprus",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 79,
+                  "lupa": "cap",
+                  "src": "img/p/711.webp",
+                  "w": 105
+                },
+                {
+                  "alt": "Skala Antik Skala Badačoň Skala Cyprus",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 79,
+                  "lupa": "cap",
+                  "src": "img/p/712.webp",
+                  "w": 105
+                },
+                {
+                  "alt": "Skala Antik Skala Badačoň Skala Cyprus",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 79,
+                  "lupa": "cap",
+                  "src": "img/p/713.webp",
+                  "w": 105
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Skala Antik Skala Badačoň Skala Cyprus",
+              "parametre": [],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "ikona",
+              "fotky": [
+                {
+                  "alt": "Skala Cyprus Koral 900 Skala Koral E2 Skala Koral E3",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 79,
+                  "lupa": "cap",
+                  "src": "img/p/714.webp",
+                  "w": 105
+                },
+                {
+                  "alt": "Skala Cyprus Koral 900 Skala Koral E2 Skala Koral E3",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 79,
+                  "lupa": "cap",
+                  "src": "img/p/715.webp",
+                  "w": 105
+                },
+                {
+                  "alt": "Skala Cyprus Koral 900 Skala Koral E2 Skala Koral E3",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 79,
+                  "lupa": "cap",
+                  "src": "img/p/716.webp",
+                  "w": 105
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Skala Cyprus Koral 900 Skala Koral E2 Skala Koral E3",
+              "parametre": [],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "ikona",
+              "fotky": [
+                {
+                  "alt": "Skala Koral E3+900 Skala Levi 1 Skala Rodos",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 79,
+                  "lupa": "cap",
+                  "src": "img/p/717.webp",
+                  "w": 105
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Skala Koral E3+900 Skala Levi 1 Skala Rodos",
+              "parametre": [],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            }
+          ],
+          "styl": "prods",
+          "typ": "vyrobky"
+        },
+        {
+          "id": "709444",
+          "text": "Skala S800 E2",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "aa24c5",
+          "polozky": [
+            {
+              "druh": "ikona",
+              "fotky": [
+                {
+                  "alt": "Vzorová tabuľka obkladov – Vzor tehla",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 79,
+                  "lupa": "cap",
+                  "src": "img/p/718.webp",
+                  "w": 105
+                },
+                {
+                  "alt": "Vzorová tabuľka obkladov – Vzor tehla",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 79,
+                  "lupa": "cap",
+                  "src": "img/p/719.webp",
+                  "w": 105
+                },
+                {
+                  "alt": "Vzorová tabuľka obkladov – Vzor tehla",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 79,
+                  "lupa": "cap",
+                  "src": "img/p/720.webp",
+                  "w": 105
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Vzorová tabuľka obkladov – Vzor tehla",
+              "parametre": [],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "ikona",
+              "fotky": [
+                {
+                  "alt": "Tehla 900 Korall Tehla 900V Tehla 900VF",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 79,
+                  "lupa": "cap",
+                  "src": "img/p/721.webp",
+                  "w": 105
+                },
+                {
+                  "alt": "Tehla 900 Korall Tehla 900V Tehla 900VF",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 79,
+                  "lupa": "cap",
+                  "src": "img/p/722.webp",
+                  "w": 105
+                },
+                {
+                  "alt": "Tehla 900 Korall Tehla 900V Tehla 900VF",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 79,
+                  "lupa": "cap",
+                  "src": "img/p/723.webp",
+                  "w": 105
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Tehla 900 Korall Tehla 900V Tehla 900VF",
+              "parametre": [],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "ikona",
+              "fotky": [
+                {
+                  "alt": "Tehla Alpy Tehla Alpy E1 Tehla Antika",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 79,
+                  "lupa": "cap",
+                  "src": "img/p/724.webp",
+                  "w": 105
+                },
+                {
+                  "alt": "Tehla Alpy Tehla Alpy E1 Tehla Antika",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 79,
+                  "lupa": "cap",
+                  "src": "img/p/725.webp",
+                  "w": 105
+                },
+                {
+                  "alt": "Tehla Alpy Tehla Alpy E1 Tehla Antika",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 79,
+                  "lupa": "cap",
+                  "src": "img/p/726.webp",
+                  "w": 105
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Tehla Alpy Tehla Alpy E1 Tehla Antika",
+              "parametre": [],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "ikona",
+              "fotky": [
+                {
+                  "alt": "Tehla Badačoň Tehla Koral 2 Tehla Koral E3",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 79,
+                  "lupa": "cap",
+                  "src": "img/p/727.webp",
+                  "w": 105
+                },
+                {
+                  "alt": "Tehla Badačoň Tehla Koral 2 Tehla Koral E3",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 79,
+                  "lupa": "cap",
+                  "src": "img/p/729.webp",
+                  "w": 105
+                },
+                {
+                  "alt": "Tehla Badačoň Tehla Koral 2 Tehla Koral E3",
+                  "cap": "Delap, ohybný kamenný obklad",
+                  "h": 79,
+                  "lupa": "cap",
+                  "src": "img/p/730.webp",
+                  "w": 105
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Tehla Badačoň Tehla Koral 2 Tehla Koral E3",
+              "parametre": [],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            }
+          ],
+          "styl": "prods",
+          "typ": "vyrobky"
+        },
+        {
+          "id": "2a2dff",
+          "text": "Tehla Kreta Tehla S800 E1 Tehla Levi Nepravidelny",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "ee87de",
+          "text": "Obklady na objednávku",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "54d33b",
+          "obal": "div",
+          "odseky": [
+            "dodávame vo všetkých farebných odtieňoch"
+          ],
+          "typ": "text"
+        },
+        {
+          "fotky": [
+            {
+              "alt": "",
+              "cap": "Delap, ohybný kamenný obklad",
+              "h": 79,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/731.webp",
+              "w": 105
+            },
+            {
+              "alt": "",
+              "cap": "Delap, ohybný kamenný obklad",
+              "h": 79,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/732.webp",
+              "w": 105
+            }
+          ],
+          "id": "6972ef",
+          "typ": "fotky"
+        },
+        {
+          "id": "691af9",
+          "text": "Štiepaný Kameň Mini Štiepaný Kameň",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "070a22",
+          "text": "Realizácie",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "fotky": [
+            {
+              "alt": "",
+              "cap": "Delap, ohybný kamenný obklad",
+              "h": 120,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/733.webp",
+              "w": 200
+            },
+            {
+              "alt": "",
+              "cap": "Delap, ohybný kamenný obklad",
+              "h": 120,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/734.webp",
+              "w": 200
+            },
+            {
+              "alt": "",
+              "cap": "Delap, ohybný kamenný obklad",
+              "h": 120,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/735.webp",
+              "w": 200
+            },
+            {
+              "alt": "",
+              "cap": "Delap, ohybný kamenný obklad",
+              "h": 120,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/736.webp",
+              "w": 200
+            },
+            {
+              "alt": "",
+              "cap": "Delap, ohybný kamenný obklad",
+              "h": 120,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/737.webp",
+              "w": 200
+            },
+            {
+              "alt": "",
+              "cap": "Delap, ohybný kamenný obklad",
+              "h": 120,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/738.webp",
+              "w": 200
+            },
+            {
+              "alt": "",
+              "cap": "Delap, ohybný kamenný obklad",
+              "h": 120,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/739.webp",
+              "w": 200
+            },
+            {
+              "alt": "",
+              "cap": "Delap, ohybný kamenný obklad",
+              "h": 120,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/740.webp",
+              "w": 200
+            },
+            {
+              "alt": "",
+              "cap": "Delap, ohybný kamenný obklad",
+              "h": 120,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/741.webp",
+              "w": 200
+            },
+            {
+              "alt": "",
+              "cap": "Delap, ohybný kamenný obklad",
+              "h": 120,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/742.webp",
+              "w": 200
+            },
+            {
+              "alt": "",
+              "cap": "Delap, ohybný kamenný obklad",
+              "h": 120,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/743.webp",
+              "w": 200
+            },
+            {
+              "alt": "",
+              "cap": "Delap, ohybný kamenný obklad",
+              "h": 120,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/744.webp",
+              "w": 200
+            },
+            {
+              "alt": "",
+              "cap": "Delap, ohybný kamenný obklad",
+              "h": 120,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/745.webp",
+              "w": 200
+            },
+            {
+              "alt": "",
+              "cap": "Delap, ohybný kamenný obklad",
+              "h": 120,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/746.webp",
+              "w": 200
+            },
+            {
+              "alt": "",
+              "cap": "Delap, ohybný kamenný obklad",
+              "h": 120,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/747.webp",
+              "w": 200
+            },
+            {
+              "alt": "",
+              "cap": "Delap, ohybný kamenný obklad",
+              "h": 120,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/748.webp",
+              "w": 200
+            },
+            {
+              "alt": "",
+              "cap": "Delap, ohybný kamenný obklad",
+              "h": 120,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/749.webp",
+              "w": 200
+            },
+            {
+              "alt": "",
+              "cap": "Delap, ohybný kamenný obklad",
+              "h": 120,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/750.webp",
+              "w": 200
+            }
+          ],
+          "id": "7de63b",
+          "typ": "fotky"
+        }
+      ],
       "fotky": [],
       "hlavicka": "fasada",
       "id": "delap-ohybny-kamenny-obklad",
       "karta": {
+        "auto": false,
         "druh": "foto",
         "h": 120,
         "src": "img/p/691.webp",
@@ -94,6 +2267,7 @@
       "seo": {
         "h1": "Ohybný kamenný obklad Delap",
         "popis": "Ohybný kamenný obklad Delap z prírodného kameňa: akciová cena 17,80 € za m² s DPH, balenie 4 m², 7 tvarov. Stavebniny Richtárik, Nitra.",
+        "rucne": true,
         "titulok": "Ohybný kamenný obklad Delap"
       },
       "stranka": "novinky/delap-ohybny-kamenny-obklad.html",
@@ -102,10 +2276,674 @@
       "zdroj": "stary-web"
     },
     {
+      "bloky": [
+        {
+          "id": "81feb5",
+          "odkazy": [
+            {
+              "subor": "pdf/52.pdf",
+              "text": "Novinka – Ekostyrén"
+            }
+          ],
+          "typ": "pdf"
+        },
+        {
+          "fotky": [
+            {
+              "alt": "",
+              "h": 50,
+              "lupa": "span",
+              "siroka": false,
+              "src": "img/p/653.webp",
+              "w": 136
+            }
+          ],
+          "id": "8d0b6b",
+          "typ": "fotky"
+        },
+        {
+          "id": "d80ac7",
+          "polozky": [
+            {
+              "druh": "clanok",
+              "fotky": [],
+              "nadpis": "h2",
+              "nazov": "Ekostyrénbetón",
+              "parametre": [],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "**Ekostyrén je plnivo do betónu z polystyrénovej drte, ktoré významne zlepší jeho tepelnoizolačné vlastnosti. Je ľahko miešateľný s vodou, cementom a pieskom.**"
+                }
+              ],
+              "zoznam": []
+            }
+          ],
+          "styl": "arts",
+          "typ": "vyrobky"
+        },
+        {
+          "id": "f8b71a",
+          "text": "Ekostyrénbetón sa ľahko pripravuje ručne, v miešačke alebo domiešavači",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "b0503e",
+          "text": "Ekostyrénbetón – osvedčená tepelná a zvuková izolácia vašej stavby",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "ea0260",
+          "text": "Príklady použitia",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "b79b47",
+          "text": "Nenosná izolácia a izolačná výplň zvislých aj vodorovných konštrukcií",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "cb292a",
+          "text": "Dodatočné zateplenie zvislých stien",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "26d36e",
+          "text": "Spádová vrstva plochých nepochodzích striech",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "cd5ed7",
+          "text": "Vyrovnávacia a izolačná vrstva stropov a podláh",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "9a76d8",
+          "polozky": [
+            {
+              "druh": "clanok",
+              "fotky": [],
+              "nadpis": "h2",
+              "nazov": "Spádová izolačná vrstva terás, balkónov a plochých striech",
+              "parametre": [],
+              "pdf": [],
+              "texty": [],
+              "zoznam": [
+                "**pružný podklad ciest, chodníkov, tenisových dvorcov, a športových ploch, ukladaných priamo na prirodný terén**"
+              ]
+            }
+          ],
+          "styl": "arts",
+          "typ": "vyrobky"
+        },
+        {
+          "id": "a32be3",
+          "text": "Izolácia vonkajších rozvodov vody a kanalizácie",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "40875f",
+          "text": "Materiálový list plniva do polystyrenbetónu",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "2c94a9",
+          "text": "Dávkovanie na 1 m³ a parametre nezhutneného betónu",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "7cfb54",
+          "riadky": [
+            [
+              {
+                "cs": 2,
+                "t": "Zmes číslo:"
+              },
+              {
+                "t": "1"
+              },
+              {
+                "t": "2"
+              },
+              {
+                "t": "3"
+              },
+              {
+                "t": "4"
+              },
+              {
+                "t": "5"
+              }
+            ],
+            [
+              {
+                "t": "**Objemová hmotnosť**"
+              },
+              {
+                "t": "**(kg/m³)**"
+              },
+              {
+                "t": "**200**"
+              },
+              {
+                "t": "**350**"
+              },
+              {
+                "t": "**500**"
+              },
+              {
+                "t": "**700**"
+              },
+              {
+                "t": "**900**"
+              }
+            ],
+            [
+              {
+                "t": "Ekostyrén"
+              },
+              {
+                "t": "(litre)"
+              },
+              {
+                "t": "1285"
+              },
+              {
+                "t": "1285"
+              },
+              {
+                "t": "1200"
+              },
+              {
+                "t": "1100"
+              },
+              {
+                "t": "950"
+              }
+            ],
+            [
+              {
+                "t": "Cement CEM I 32,5R"
+              },
+              {
+                "t": "(kg)"
+              },
+              {
+                "t": "130"
+              },
+              {
+                "t": "220"
+              },
+              {
+                "t": "280"
+              },
+              {
+                "t": "280"
+              },
+              {
+                "t": "270"
+              }
+            ],
+            [
+              {
+                "t": "Piesok 0-4 mm"
+              },
+              {
+                "t": "(kg)"
+              },
+              {
+                "t": "30"
+              },
+              {
+                "t": "40"
+              },
+              {
+                "t": "100"
+              },
+              {
+                "t": "330"
+              },
+              {
+                "t": "510"
+              }
+            ],
+            [
+              {
+                "t": "Voda"
+              },
+              {
+                "t": "(litre)"
+              },
+              {
+                "t": "75"
+              },
+              {
+                "t": "90"
+              },
+              {
+                "t": "120"
+              },
+              {
+                "t": "130"
+              },
+              {
+                "t": "140"
+              }
+            ],
+            [
+              {
+                "t": "Pevnosť v tlaku"
+              },
+              {
+                "t": "(MPa)"
+              },
+              {
+                "t": "0,2"
+              },
+              {
+                "t": "0,3"
+              },
+              {
+                "t": "0,5"
+              },
+              {
+                "t": "0,9"
+              },
+              {
+                "t": "1,8"
+              }
+            ],
+            [
+              {
+                "t": "Súčiniteľ tepelnej vodivosti"
+              },
+              {
+                "t": "(W/mK)"
+              },
+              {
+                "t": "0,057"
+              },
+              {
+                "t": "0,086"
+              },
+              {
+                "t": "0,140"
+              },
+              {
+                "t": "0,177"
+              },
+              {
+                "t": "0,235"
+              }
+            ],
+            [
+              {
+                "t": "Horľavosť"
+              },
+              {
+                "t": "(stupeň)"
+              },
+              {
+                "t": "B"
+              },
+              {
+                "t": "B"
+              },
+              {
+                "t": "B"
+              },
+              {
+                "t": "A"
+              },
+              {
+                "t": "A"
+              }
+            ],
+            [
+              {
+                "t": "Hygienická nezávadnosť"
+              },
+              {
+                "cs": 6,
+                "t": "vhodné pre použitie v interiéroch"
+              }
+            ]
+          ],
+          "typ": "tabulka"
+        },
+        {
+          "id": "880e43",
+          "obal": "div",
+          "odseky": [
+            "Dávkovanie a parametre boli overené skúškami v AZL č. 1048 ČVUT Praha – Fsv (protokoly č. 123330/95, 123364/96, 102201/95), v AZL č. 1026 PAVÚS Veselí nad Lužnicí (protokoly č. Z-6.20 – 95, Z-6.21-95, Z-6.53-95) a SZÚ Praha (protokol č. CZŽP 12 – 668/96)."
+          ],
+          "typ": "text"
+        },
+        {
+          "id": "f81111",
+          "text": "Orientačné dávkovanie na 200 litrov plniva ekostyrenu",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "1d61fa",
+          "riadky": [
+            [
+              {
+                "cs": 2,
+                "t": "Zmes číslo:"
+              },
+              {
+                "t": "1"
+              },
+              {
+                "t": "2"
+              },
+              {
+                "t": "3"
+              },
+              {
+                "t": "4"
+              },
+              {
+                "t": "5"
+              }
+            ],
+            [
+              {
+                "t": "**Objemová hmotnosť**"
+              },
+              {
+                "t": "**(kg/m³)**"
+              },
+              {
+                "t": "**200**"
+              },
+              {
+                "t": "**350**"
+              },
+              {
+                "t": "**500**"
+              },
+              {
+                "t": "**700**"
+              },
+              {
+                "t": "**900**"
+              }
+            ],
+            [
+              {
+                "t": "Cement"
+              },
+              {
+                "t": "(kg)"
+              },
+              {
+                "t": "20;"
+              },
+              {
+                "t": "35"
+              },
+              {
+                "t": "45"
+              },
+              {
+                "t": "50"
+              },
+              {
+                "t": "55"
+              }
+            ],
+            [
+              {
+                "t": "PIEsok 0 – 4"
+              },
+              {
+                "t": "(kg)"
+              },
+              {
+                "t": "6"
+              },
+              {
+                "t": "7"
+              },
+              {
+                "t": "17"
+              },
+              {
+                "t": "60"
+              },
+              {
+                "t": "110"
+              }
+            ],
+            [
+              {
+                "t": "Voda"
+              },
+              {
+                "t": "(litre)"
+              },
+              {
+                "t": "12"
+              },
+              {
+                "t": "14"
+              },
+              {
+                "t": "20"
+              },
+              {
+                "t": "25"
+              },
+              {
+                "t": "30"
+              }
+            ]
+          ],
+          "typ": "tabulka"
+        },
+        {
+          "id": "a13d15",
+          "polozky": [
+            {
+              "druh": "clanok",
+              "fotky": [],
+              "nadpis": "h2",
+              "nazov": "Odporúčaný postup prípravy ekostyrénbetónu",
+              "parametre": [],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "1. Naliať predpísané množstvo vody, pridať cement a rozmiešať na cementové mlieko."
+                },
+                {
+                  "t": "2. Pridať piesok a znovu premiešať."
+                },
+                {
+                  "t": "3. Postupne pridať Ekostyrén a premiešať, pokiaľ nevznikne polosuchá homogénna zmes. Pokiaľ je zmes suchá a nesúdržná, nepatrne doplniť vodou."
+                },
+                {
+                  "t": "Ekostyrénbetón sa dá vyrobiť priamo v domiešavači pridaním všetkých prísad v uvedenom poradí."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "clanok",
+              "fotky": [],
+              "nadpis": "h2",
+              "nazov": "Balenie",
+              "parametre": [],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "V PE vreciach po 200 litroch ±5 % voľne sypaných."
+                }
+              ],
+              "zoznam": []
+            }
+          ],
+          "styl": "arts",
+          "typ": "vyrobky"
+        },
+        {
+          "fotky": [
+            {
+              "alt": "",
+              "cap": "Ekostyrén",
+              "h": 150,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/656.webp",
+              "w": 200
+            },
+            {
+              "alt": "",
+              "cap": "Ekostyrén",
+              "h": 150,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/655.webp",
+              "w": 200
+            },
+            {
+              "alt": "",
+              "cap": "Ekostyrén",
+              "h": 150,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/657.webp",
+              "w": 200
+            },
+            {
+              "alt": "",
+              "cap": "Ekostyrén",
+              "h": 150,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/654.webp",
+              "w": 112
+            },
+            {
+              "alt": "",
+              "cap": "Ekostyrén",
+              "h": 150,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/658.webp",
+              "w": 200
+            },
+            {
+              "alt": "",
+              "cap": "Ekostyrén",
+              "h": 150,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/659.webp",
+              "w": 200
+            }
+          ],
+          "id": "4cb979",
+          "typ": "fotky"
+        },
+        {
+          "id": "ccaf0e",
+          "polozky": [
+            {
+              "druh": "clanok",
+              "fotky": [],
+              "nadpis": "h2",
+              "nazov": "Výhody",
+              "parametre": [],
+              "pdf": [],
+              "texty": [],
+              "zoznam": [
+                "**12x ľahší ako betón (200 – 900 kg/m³) – pri rekonštrukcii nie je potrebné zosilňovať základy**"
+              ]
+            }
+          ],
+          "styl": "arts",
+          "typ": "vyrobky"
+        },
+        {
+          "id": "74ef4d",
+          "text": "Rýchlo tuhne (ďalšia vrstva o 24 hod.)",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "bf703e",
+          "text": "Až 30x lepšie tepelnoizolačné vlastnosti ako betón",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "b918e5",
+          "text": "Pri hrúbke 7 cm zvukový útlm 53 dB (500 kg/m³)",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "4964ae",
+          "text": "Dobré mechanické vlastnosti pri malej objemovej hmotnosti",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "c8cb3b",
+          "text": "Nehorľavosť od 700 kg/m³, neľahko horľavý do 700 kg/m³",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "922a5f",
+          "text": "Vysoká elasticita, pohlcuje rázy, je netrieštivý",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "faa9f6",
+          "polozky": [
+            {
+              "druh": "clanok",
+              "fotky": [],
+              "nadpis": "h2",
+              "nazov": "Odolnosť voči hlodavcom a plesniam",
+              "parametre": [],
+              "pdf": [],
+              "texty": [],
+              "zoznam": [
+                "**výrobok je zdravotne nezávadný, vhodný do interiéru (protokol STM02286 vydaôa Slovenská zdravotnícka univerzita, Vedeckovyskumná základňa SZU, odd.radiačnej hygieny, Bratislava)**"
+              ]
+            }
+          ],
+          "styl": "arts",
+          "typ": "vyrobky"
+        },
+        {
+          "id": "d47725",
+          "text": "Prispieva k ekologickosti stavieb",
+          "typ": "nadpis",
+          "velkost": 2
+        }
+      ],
       "fotky": [],
       "hlavicka": "beton",
       "id": "ekostyren",
       "karta": {
+        "auto": false,
         "druh": "foto",
         "h": 150,
         "src": "img/p/655.webp",
@@ -120,6 +2958,7 @@
       "seo": {
         "h1": "Ekostyrén – plnivo do betónu",
         "popis": "Ekostyrén je plnivo do betónu z polystyrénovej drte vo vreciach 200 l. Príklady použitia a parametre podľa výrobcu. Stavebniny Richtárik, Nitra.",
+        "rucne": true,
         "titulok": "Ekostyrén – plnivo do betónu"
       },
       "stranka": "novinky/ekostyren.html",
@@ -128,10 +2967,690 @@
       "zdroj": "stary-web"
     },
     {
+      "bloky": [
+        {
+          "id": "5f07a2",
+          "text": "Darujte dom vášmu autu.",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "d2c0ef",
+          "typ": "medzera"
+        },
+        {
+          "fotky": [
+            {
+              "alt": "",
+              "h": 221,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/384.webp",
+              "w": 500
+            }
+          ],
+          "id": "bc70fb",
+          "typ": "fotky"
+        },
+        {
+          "id": "5fc14c",
+          "polozky": [
+            {
+              "druh": "clanok",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Montované garáže",
+              "parametre": [],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "Výrobok je montovaná plechová garáž, vhodná ako rýchle a lacné riešenie na garážovanie auta, uskladnenie stavebného materiálu, záhradného náradia… Hodí sa k domu, chate alebo nezastavanému pozemku. V štandarde je vyrobená zo samonosnej kovovej konštrukcie, obalená trapézovým pozinkovaným plechom. Pokrytie konštrukcie je možné vyrobiť aj z trapézového plechu v rôznych farbách s ochranným povlakom z polyesteru."
+                },
+                {
+                  "t": "Možnosť vyrobenia konštrukcie akýchkoľvek rozmerov, s dvojkrídlovou alebo výklopnou garážovou bránou, s ľubovoľnou úpravou totožnou s potrebami a nápadmi klientov."
+                }
+              ],
+              "zoznam": []
+            }
+          ],
+          "styl": "arts",
+          "typ": "vyrobky"
+        },
+        {
+          "id": "0d4916",
+          "text": "Doprava a montáž po celom Slovensku zdarma",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "a93be5",
+          "text": "Druhy garáží",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "4d8c13",
+          "polozky": [
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Garáž č. 3511",
+                  "h": 140,
+                  "lupa": "span",
+                  "src": "img/p/486.webp",
+                  "w": 200
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Garáž č. 3511",
+              "parametre": [
+                [
+                  "Šírka",
+                  "2,95 m, Dĺžka : 5,00 m"
+                ],
+                [
+                  "Výška vpredu",
+                  "2,13 m, Výška vzadu : 1,90 m"
+                ],
+                [
+                  "Prejazdová výška",
+                  "1,96 m, Prejazdová šírka : 2,87 m"
+                ]
+              ],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "Garáž so spádom strechy dozadu, dvojkrídlové dvere."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Garáž č. 3521",
+                  "h": 165,
+                  "lupa": "span",
+                  "src": "img/p/487.webp",
+                  "w": 200
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Garáž č. 3521",
+              "parametre": [
+                [
+                  "Šírka",
+                  "2,95 m, Dĺžka : 5,00 m"
+                ],
+                [
+                  "Výška štítu",
+                  "2,51 m, Výška bočnej steny : 2,10 m"
+                ],
+                [
+                  "Prejazdová výška",
+                  "1,96 m, Prejazdová šírka : 2,87 m"
+                ]
+              ],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "Garáž s dvojspádovou strechou, dvojkrídlové dvere."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Garáž č.3512",
+                  "h": 153,
+                  "lupa": "span",
+                  "src": "img/p/488.webp",
+                  "w": 200
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Garáž č.3512",
+              "parametre": [
+                [
+                  "Šírka",
+                  "2,95 m, Dĺžka : 5,00 m"
+                ],
+                [
+                  "Výška vpredu",
+                  "2,13 m, Výška vzadu : 1,90 m"
+                ],
+                [
+                  "Prejazdová výška",
+                  "1,94 m, Prejazdová šírka : 2,77 m"
+                ]
+              ],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "Garáž so spádom strechy dozadu, výklopné dvere."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Garáž č. 3522",
+                  "h": 158,
+                  "lupa": "span",
+                  "src": "img/p/489.webp",
+                  "w": 200
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Garáž č. 3522",
+              "parametre": [
+                [
+                  "Šírka",
+                  "2,95 m, Dĺžka : 5,00 m"
+                ],
+                [
+                  "Výška štítu",
+                  "2,51 m, Výška bočnej steny : 2,10 m"
+                ],
+                [
+                  "Prejazdová výška",
+                  "1,94 m, Prejazdová šírka : 2,77 m"
+                ]
+              ],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "Garáž s dvojspádovou strechou, výklopné dvere."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Garáž č.3531",
+                  "h": 153,
+                  "lupa": "span",
+                  "src": "img/p/490.webp",
+                  "w": 200
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Garáž č.3531",
+              "parametre": [
+                [
+                  "Šírka",
+                  "2,95 m, Dĺžka : 5,00 m"
+                ],
+                [
+                  "Výška vyššej strany",
+                  "2,37 m, Výška nižšej strany : 2,10 m"
+                ],
+                [
+                  "Prejazdová výška",
+                  "1,96 m, Prejazdová šírka : 2,87 m"
+                ]
+              ],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "Garáž so spádom strechy na ľavú alebo pravú stranu, dvojkrídlové dvere."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Garáž č.3532",
+                  "h": 153,
+                  "lupa": "span",
+                  "src": "img/p/491.webp",
+                  "w": 200
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Garáž č.3532",
+              "parametre": [
+                [
+                  "Šírka",
+                  "2,95 m, Dĺžka : 5,00 m"
+                ],
+                [
+                  "Výška vyššej strany",
+                  "2,37 m, Výška nižšej strany : 2,10 m"
+                ],
+                [
+                  "Prejazdová výška",
+                  "1,94 m, Prejazdová šírka : 2,77 m"
+                ]
+              ],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "Garáž so spádom strechy na ľavú alebo pravú stranu, výklopné dvere."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Garáž č.4611",
+                  "h": 139,
+                  "lupa": "span",
+                  "src": "img/p/492.webp",
+                  "w": 200
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Garáž č.4611",
+              "parametre": [
+                [
+                  "Šírka",
+                  "4,00 m, Dĺžka : 6,00 m"
+                ],
+                [
+                  "Výška vpredu",
+                  "2,16 m, Výška vzadu : 1,90 m"
+                ],
+                [
+                  "Prejazdová výška",
+                  "1,96 m, Prejazdová šírka : 2,87 m"
+                ]
+              ],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "Garáž so spádom strechy dozadu, dvojkrídlové dvere."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Garáž č.4621",
+                  "h": 145,
+                  "lupa": "span",
+                  "src": "img/p/493.webp",
+                  "w": 200
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Garáž č.4621",
+              "parametre": [
+                [
+                  "Šírka",
+                  "4,00 m, Dĺžka : 6,00 m"
+                ],
+                [
+                  "Výška štítu",
+                  "2,66 m, Výška bočnej steny : 2,10 m"
+                ],
+                [
+                  "Prejazdová výška",
+                  "1,96 m, Prejazdová šírka : 2,87 m"
+                ]
+              ],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "Garáž s dvojspádovou strechou, dvojkrídlové dvere."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Garáž č.4612",
+                  "h": 140,
+                  "lupa": "span",
+                  "src": "img/p/494.webp",
+                  "w": 200
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Garáž č.4612",
+              "parametre": [
+                [
+                  "Šírka",
+                  "4,00 m, Dĺžka : 6,00 m"
+                ],
+                [
+                  "Výška vpredu",
+                  "2,16 m, Výška vzadu : 1,90 m"
+                ],
+                [
+                  "Prejazdová výška",
+                  "1,94 m, Prejazdová šírka : 2,77 m"
+                ]
+              ],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "Garáž so spádom strechy dozadu, výklopné dvere."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Garáž č.4622",
+                  "h": 138,
+                  "lupa": "span",
+                  "src": "img/p/495.webp",
+                  "w": 200
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Garáž č.4622",
+              "parametre": [
+                [
+                  "Šírka",
+                  "4,00 m, Dĺžka : 6,00 m"
+                ],
+                [
+                  "Výška štítu",
+                  "2,66 m, Výška bočnej steny : 2,10 m"
+                ],
+                [
+                  "Prejazdová výška",
+                  "1,94 m, Prejazdová šírka : 2,77 m"
+                ]
+              ],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "Garáž s dvojspádovou strechou, výklopné dvere."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Garáž č.6611",
+                  "h": 153,
+                  "lupa": "span",
+                  "src": "img/p/496.webp",
+                  "w": 200
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Garáž č.6611",
+              "parametre": [
+                [
+                  "Šírka",
+                  "6,00 m, Dĺžka : 6,00 m"
+                ],
+                [
+                  "Výška vpredu",
+                  "2,16 m, Výška vzadu : 1,90 m"
+                ],
+                [
+                  "Prejazdová výška",
+                  "1,96 m, Prejazdová šírka : 2,87 m"
+                ]
+              ],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "Dvojgaráž so spádom strechy dozadu, 2x dvojkrídlové dvere."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Garáž č.6612",
+                  "h": 153,
+                  "lupa": "span",
+                  "src": "img/p/497.webp",
+                  "w": 200
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Garáž č.6612",
+              "parametre": [
+                [
+                  "Šírka",
+                  "6,00 m, Dĺžka : 6,00 m"
+                ],
+                [
+                  "Výška vpredu",
+                  "2,16 m, Výška vzadu : 1,90 m"
+                ],
+                [
+                  "Prejazdová výška",
+                  "1,94 m, Prejazdová šírka : 2,77 m"
+                ]
+              ],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "Dvojgaráž so spádom strechy dozadu, 2x výklopné dvere."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Garáž č.6621",
+                  "h": 153,
+                  "lupa": "span",
+                  "src": "img/p/498.webp",
+                  "w": 200
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Garáž č.6621",
+              "parametre": [
+                [
+                  "Šírka",
+                  "5,90 m, Dĺžka : 6,00 m"
+                ],
+                [
+                  "Výška štítu",
+                  "2,70 m, Výška bočnej steny : 2,10 m"
+                ],
+                [
+                  "Prejazdová výška",
+                  "1,96 m, Prejazdová šírka : 2,87 m"
+                ]
+              ],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "Dvojgaráž s dvojspádovou strechou, 2x dvojkrídlové dvere."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Garáž č.6622",
+                  "h": 153,
+                  "lupa": "span",
+                  "src": "img/p/499.webp",
+                  "w": 200
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Garáž č.6622",
+              "parametre": [
+                [
+                  "Šírka",
+                  "5,90 m, Dĺžka : 6,00 m"
+                ],
+                [
+                  "Výška štítu",
+                  "2,70 m, Výška bočnej steny : 2,10 m"
+                ],
+                [
+                  "Prejazdová výška",
+                  "1,94 m, Prejazdová šírka : 2,77 m"
+                ]
+              ],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "Dvojgaráž s dvojspádovou strechou, 2x výklopné dvere."
+                }
+              ],
+              "zoznam": []
+            }
+          ],
+          "styl": "prods",
+          "typ": "vyrobky"
+        },
+        {
+          "id": "feaf39",
+          "text": "Záhradné domčeky",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "f0a285",
+          "polozky": [
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Záhradný domček č ZD11",
+                  "h": 139,
+                  "lupa": "span",
+                  "src": "img/p/500.webp",
+                  "w": 200
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Záhradný domček č ZD11",
+              "parametre": [
+                [
+                  "Výška vpredu",
+                  "2,13 m, Výška vzadu : 1,90 m"
+                ],
+                [
+                  "Prejazdová výška",
+                  "1,96 m, Prejazdová šírka : 1,92 m"
+                ]
+              ],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "Domček so spádom strechy dozadu. Dvojkrídlové dvere na celú šírku, alebo len dvere jednokrídlové šírky 90 cm."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Záhradný domček č.ZD21",
+                  "h": 139,
+                  "lupa": "span",
+                  "src": "img/p/501.webp",
+                  "w": 200
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Záhradný domček č.ZD21",
+              "parametre": [
+                [
+                  "Výška štítu",
+                  "2,48 m, Výška bočnej steny : 2,10 m"
+                ],
+                [
+                  "Prejazdová výška",
+                  "1,96 m, Prejazdová šírka : 1,92 m"
+                ]
+              ],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "Domček s dvojspádovou (sedlovou) strechou. Dvojkrídlové dvere na celú šírku, alebo len dvere jednokrídlové šírky 90 cm."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Vzorkovník farieb",
+              "parametre": [],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "Odtiene uvedené vo vzorkovníku sa môžu mierne odlišovať od skutočného odtieňa vybratej farby."
+                }
+              ],
+              "zoznam": []
+            }
+          ],
+          "styl": "prods",
+          "typ": "vyrobky"
+        },
+        {
+          "fotky": [
+            {
+              "alt": "Podklad pod garáže",
+              "h": 382,
+              "lupa": "a",
+              "popis": "Podklad pod garáže",
+              "siroka": false,
+              "src": "img/p/502.webp",
+              "w": 385
+            },
+            {
+              "alt": "",
+              "h": 218,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/503.webp",
+              "w": 362
+            },
+            {
+              "alt": "",
+              "h": 203,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/504.webp",
+              "w": 362
+            }
+          ],
+          "id": "70a7ba",
+          "typ": "fotky"
+        }
+      ],
       "fotky": [],
       "hlavicka": "kat:garaz",
       "id": "garaze-zahradne-domceky",
       "karta": {
+        "auto": false,
         "druh": "foto",
         "h": 221,
         "src": "img/p/384.webp",
@@ -146,6 +3665,7 @@
       "seo": {
         "h1": "Montované garáže a záhradné domčeky",
         "popis": "Montované plechové garáže typov 3511 až 6622 a záhradné domčeky ZD11 a ZD21. Doprava aj montáž po celom Slovensku zdarma. Stavebniny Richtárik.",
+        "rucne": true,
         "titulok": "Garáže a záhradné domčeky"
       },
       "stranka": "novinky/garaze-zahradne-domceky.html",
@@ -154,10 +3674,681 @@
       "zdroj": "stary-web"
     },
     {
+      "bloky": [
+        {
+          "fotky": [
+            {
+              "alt": "",
+              "cap": "Magic Floor",
+              "h": 120,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/751.webp",
+              "w": 200
+            },
+            {
+              "alt": "",
+              "cap": "Magic Floor",
+              "h": 120,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/753.webp",
+              "w": 200
+            },
+            {
+              "alt": "",
+              "cap": "Magic Floor",
+              "h": 120,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/752.webp",
+              "w": 200
+            }
+          ],
+          "id": "b5ebdc",
+          "typ": "fotky"
+        },
+        {
+          "id": "95a0bf",
+          "obal": "div",
+          "odseky": [
+            "Magic Floor"
+          ],
+          "typ": "text"
+        },
+        {
+          "id": "69bef4",
+          "text": "Do domácnosti (Home)",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "33f5d2",
+          "polozky": [
+            {
+              "druh": "clanok",
+              "fotky": [],
+              "nadpis": "h2",
+              "nazov": "Priemyselné (Commercial)",
+              "parametre": [],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "Už je tomu 15 rokov, čo vinylové obklady vyrábané touto technológiou začali dobíjať svet. Výrobcom sa podarilo eliminovať všetky nevýhody laminátových podláh (Magic Floor® podlahy majú väčšiu vodotesnosť, odolnosť, dlhšiu životnosť, odolnosť proti klopaniu atď.), preto sa tieto produkty sa stali veľmi rýchlo favoritom v Amerike a pred 5-6 rokmi dobili aj Európu."
+                },
+                {
+                  "t": "Ozajstný a perfektný vzhľad zaručujú, že po nenáročnej aplikácii sa podlahy stanú hlavnou dekoráciou vašich miestností taktiež doma, ako aj v kancelárii alebo obchodných priestoroch."
+                },
+                {
+                  "t": "Registrovaná značka Magic Floor® zaručuje kvalitu, široký výber a prijateľné ceny pre každého."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "clanok",
+              "fotky": [],
+              "nadpis": "h2",
+              "nazov": "Čo je Magic Floor® ?",
+              "parametre": [],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "Každý už asi pozná laminátové parkety, o ich presnej výrobe však vieme menej. Podstatou výroby je nosná vrstva z lisovaného dreva, na ktorej je nanesená vrstva umelej hmoty želaného vzoru, ktorá vytvrdne počas ohrievania. Takto sú zabezpečené laminátové parkety proti oderu. Laminátové parkety nelepíme, ale kladieme podľa ich typu. Táto technológia má ale viacero nevýhod. Pretože nosná vrstva je lisované drevo, musíme si dávať pozor, aby sa podlaha nedostala do styku s väčším množstvom vody a aby prostredie nebolo vlhké. Aj preto sa stáva, že po istom čase sú viditelné spoje podlahy, alebo sa podlaha zvlní. Ďaľší problém spočíva v tom, že ak parkety nie sú lepené, medzi laminátovou doskou a podlahou sa vytvorí vzdušná vrstva, a preto parkety klepocú, čo môže byť veľmi nepríjemné a rušivé. Nehovoriac o tom, že ak sa laminátová podlaha poškodí, výmena aj keď len jediného kusu je veľmi náročná práca, neraz sa stáva aj to, že celý priestor musí byť znovu demontovaný."
+                }
+              ],
+              "zoznam": []
+            },
+            {
+              "druh": "clanok",
+              "fotky": [],
+              "nadpis": "h2",
+              "nazov": "Prečo je Magic Floor® obkladacím materiálom budúcnosti?",
+              "parametre": [],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "Kanadskí vedci zhrnuli všetky nedostatky laminátových parkiet a vytvorili vinylové obklady – novú generáciu obkladových materiálov. Technológia výroby spočíva v tom, že nosnú drevenú vrstvu nahradili 3-6 vrstvami tenkého vinylového materiálu, dôsledkom čoho sa materiál stal takmer absolútne vodotesným. Na to naniesli vrstvu fotografie vzoru a nakoniec poslednú oderuvzdornú vrstvu."
+                },
+                {
+                  "t": "Podlahy sa aplikujú lepením (buď jednoduchým lepidlom zo širokej škály materiálov na PVC, v prípade samolepiacich podláh odstránením ochrannej fólie). Podlahové dosky sa lepia bez spojovacieho materiálu, čo umožňuje veľmi jednoduchú výmenu pri poškodení podlahy. Nie je problém Magic Floor® vymeniť za pár minút, aj keď ide len o jednu dosku. Navyše, pri výrobe podlahy Magic Floor®, základný materiál je ohrievaný vysokými teplotami a ihneď je chladený studenou vodou, čím sa zabráni dilatácii. Z toho vyplýva, že pri aplikovaní stačí vynechať 2-3 mm vedľa steny čo je menej ako pri laminátovej podlahe (1-1,5 cm)."
+                }
+              ],
+              "zoznam": []
+            }
+          ],
+          "styl": "arts",
+          "typ": "vyrobky"
+        },
+        {
+          "id": "66d4f7",
+          "text": "Vzorky Magic Floor",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "186dae",
+          "text": "Antik",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "fotky": [
+            {
+              "alt": "",
+              "h": 640,
+              "lupa": "a",
+              "popis": "6001A",
+              "siroka": false,
+              "src": "img/p/762.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 640,
+              "lupa": "a",
+              "popis": "6001",
+              "siroka": false,
+              "src": "img/p/763.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 640,
+              "lupa": "a",
+              "popis": "6002",
+              "siroka": false,
+              "src": "img/p/767.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 640,
+              "lupa": "a",
+              "popis": "6005",
+              "siroka": false,
+              "src": "img/p/769.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 640,
+              "lupa": "a",
+              "popis": "7006",
+              "siroka": false,
+              "src": "img/p/768.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 640,
+              "lupa": "a",
+              "popis": "5182",
+              "siroka": false,
+              "src": "img/p/765.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 640,
+              "lupa": "a",
+              "popis": "626",
+              "siroka": false,
+              "src": "img/p/764.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 640,
+              "lupa": "a",
+              "popis": "627A",
+              "siroka": false,
+              "src": "img/p/766.webp",
+              "w": 640
+            }
+          ],
+          "id": "7b92dc",
+          "typ": "fotky"
+        },
+        {
+          "id": "96c5ba",
+          "text": "5182 626 627a",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "f49e0d",
+          "text": "Prírodné",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "fotky": [
+            {
+              "alt": "",
+              "h": 640,
+              "lupa": "a",
+              "popis": "2023",
+              "siroka": false,
+              "src": "img/p/774.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 640,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/775.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 640,
+              "lupa": "a",
+              "popis": "3902",
+              "siroka": false,
+              "src": "img/p/773.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 640,
+              "lupa": "a",
+              "popis": "5190",
+              "siroka": false,
+              "src": "img/p/770.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 640,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/771.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 640,
+              "lupa": "a",
+              "popis": "TW503",
+              "siroka": false,
+              "src": "img/p/776.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 640,
+              "lupa": "a",
+              "popis": "TW782",
+              "siroka": false,
+              "src": "img/p/777.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 640,
+              "lupa": "a",
+              "popis": "WP308",
+              "siroka": false,
+              "src": "img/p/772.webp",
+              "w": 640
+            }
+          ],
+          "id": "442878",
+          "typ": "fotky"
+        },
+        {
+          "id": "f2b46b",
+          "text": "Tw503 tw782 wp308",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "21ff07",
+          "text": "Modern",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "fotky": [
+            {
+              "alt": "",
+              "h": 640,
+              "lupa": "a",
+              "popis": "79081",
+              "siroka": false,
+              "src": "img/p/780.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 640,
+              "lupa": "a",
+              "popis": "79082",
+              "siroka": false,
+              "src": "img/p/785.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 640,
+              "lupa": "a",
+              "popis": "79083",
+              "siroka": false,
+              "src": "img/p/782.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 640,
+              "lupa": "a",
+              "popis": "79084",
+              "siroka": false,
+              "src": "img/p/786.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 640,
+              "lupa": "a",
+              "popis": "TW1673",
+              "siroka": false,
+              "src": "img/p/778.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 640,
+              "lupa": "a",
+              "popis": "TW2971-7",
+              "siroka": false,
+              "src": "img/p/779.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 640,
+              "lupa": "a",
+              "popis": "TW2971-8",
+              "siroka": false,
+              "src": "img/p/781.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 640,
+              "lupa": "a",
+              "popis": "YH421a",
+              "siroka": false,
+              "src": "img/p/784.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 640,
+              "lupa": "a",
+              "popis": "ZL-12",
+              "siroka": false,
+              "src": "img/p/783.webp",
+              "w": 640
+            }
+          ],
+          "id": "fae83a",
+          "typ": "fotky"
+        },
+        {
+          "id": "cb3835",
+          "text": "TW2971-7 TW2971-8 YH421a ZL-12",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "da8357",
+          "polozky": [
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "ART",
+                  "h": 340,
+                  "lupa": "a",
+                  "src": "img/p/787.webp",
+                  "w": 340
+                },
+                {
+                  "alt": "ART – detail",
+                  "h": 340,
+                  "lupa": "a",
+                  "src": "img/p/789.webp",
+                  "w": 340
+                },
+                {
+                  "alt": "ART – detail",
+                  "h": 340,
+                  "lupa": "a",
+                  "src": "img/p/788.webp",
+                  "w": 340
+                },
+                {
+                  "alt": "ART – detail",
+                  "h": 340,
+                  "lupa": "a",
+                  "src": "img/p/790.webp",
+                  "w": 340
+                },
+                {
+                  "alt": "ART – detail",
+                  "h": 340,
+                  "lupa": "a",
+                  "src": "img/p/793.webp",
+                  "w": 340
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "ART",
+              "parametre": [],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            }
+          ],
+          "styl": "prods",
+          "typ": "vyrobky"
+        },
+        {
+          "id": "2868e9",
+          "text": "Ccl-001 ccl-c1a ccl-c7a es-2 es-5",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "fotky": [
+            {
+              "alt": "",
+              "h": 340,
+              "lupa": "a",
+              "popis": "ES-6",
+              "siroka": false,
+              "src": "img/p/794.webp",
+              "w": 340
+            },
+            {
+              "alt": "",
+              "h": 340,
+              "lupa": "a",
+              "popis": "JB-0102",
+              "siroka": false,
+              "src": "img/p/791.webp",
+              "w": 340
+            },
+            {
+              "alt": "",
+              "h": 340,
+              "lupa": "a",
+              "popis": "JB-1221",
+              "siroka": false,
+              "src": "img/p/795.webp",
+              "w": 340
+            },
+            {
+              "alt": "",
+              "h": 340,
+              "lupa": "a",
+              "popis": "JB-1223",
+              "siroka": false,
+              "src": "img/p/792.webp",
+              "w": 340
+            }
+          ],
+          "id": "1b4486",
+          "typ": "fotky"
+        },
+        {
+          "id": "8e7511",
+          "text": "Es-6 jb-0102 jb-1221 jb-1223",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "e2dbb7",
+          "text": "Retro",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "fotky": [
+            {
+              "alt": "",
+              "h": 340,
+              "lupa": "a",
+              "popis": "SG-1",
+              "siroka": false,
+              "src": "img/p/804.webp",
+              "w": 340
+            },
+            {
+              "alt": "",
+              "h": 340,
+              "lupa": "a",
+              "popis": "SG-2",
+              "siroka": false,
+              "src": "img/p/803.webp",
+              "w": 340
+            },
+            {
+              "alt": "",
+              "h": 340,
+              "lupa": "a",
+              "popis": "SG-3",
+              "siroka": false,
+              "src": "img/p/801.webp",
+              "w": 340
+            },
+            {
+              "alt": "",
+              "h": 340,
+              "lupa": "a",
+              "popis": "SG-6",
+              "siroka": false,
+              "src": "img/p/802.webp",
+              "w": 340
+            },
+            {
+              "alt": "",
+              "h": 340,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/805.webp",
+              "w": 340
+            }
+          ],
+          "id": "ea08f4",
+          "typ": "fotky"
+        },
+        {
+          "id": "8328d9",
+          "text": "Sg-1 sg-2 sg-3 sg-6 sg-3501",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "cd2aa1",
+          "polozky": [
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "3D",
+                  "h": 340,
+                  "lupa": "a",
+                  "src": "img/p/806.webp",
+                  "w": 340
+                },
+                {
+                  "alt": "3D – detail",
+                  "h": 340,
+                  "lupa": "a",
+                  "src": "img/p/807.webp",
+                  "w": 340
+                },
+                {
+                  "alt": "3D – detail",
+                  "h": 340,
+                  "lupa": "a",
+                  "src": "img/p/808.webp",
+                  "w": 340
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "3D",
+              "parametre": [],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            }
+          ],
+          "styl": "prods",
+          "typ": "vyrobky"
+        },
+        {
+          "id": "2b8a9e",
+          "text": "Hc-2008c hc-2008b hc-2009c",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "3a886b",
+          "odkazy": [
+            {
+              "subor": "pdf/322.pdf",
+              "text": "Magic Floor – pracovný postup"
+            },
+            {
+              "subor": "pdf/321.pdf",
+              "text": "Magic Floor – návod na použitie"
+            }
+          ],
+          "typ": "pdf"
+        },
+        {
+          "id": "4b337f",
+          "text": "Referencie",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "fotky": [
+            {
+              "alt": "",
+              "h": 480,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/813.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 768,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/812.webp",
+              "w": 576
+            },
+            {
+              "alt": "",
+              "h": 480,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/811.webp",
+              "w": 502
+            },
+            {
+              "alt": "",
+              "h": 768,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/810.webp",
+              "w": 576
+            },
+            {
+              "alt": "",
+              "h": 480,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/809.webp",
+              "w": 366
+            }
+          ],
+          "id": "3955f4",
+          "typ": "fotky"
+        }
+      ],
       "fotky": [],
       "hlavicka": "podlaha-izba",
       "id": "magic-floor-vynilova-podlaha",
       "karta": {
+        "auto": false,
         "druh": "foto",
         "h": 120,
         "src": "img/p/751.webp",
@@ -172,6 +4363,7 @@
       "seo": {
         "h1": "Vinylové podlahy Magic Floor",
         "popis": "Vinylové podlahy Magic Floor do domácnosti (Home) aj do priemyselných priestorov (Commercial) so vzorkovníkom dekorov. Nitra.",
+        "rucne": true,
         "titulok": "Vinylové podlahy Magic Floor"
       },
       "stranka": "novinky/magic-floor-vynilova-podlaha.html",
@@ -180,10 +4372,474 @@
       "zdroj": "stary-web"
     },
     {
+      "bloky": [
+        {
+          "id": "f3c841",
+          "text": "Kamenný koberec Bianka",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "4ec13b",
+          "text": "CENY: Prírodný kameň od 22,80 €/m²",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "06affc",
+          "text": "Drvený mramor od 31 €/m² s DPH",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "d3ba0b",
+          "polozky": [
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Povrchová úprava",
+                  "h": 264,
+                  "lupa": "a",
+                  "src": "img/p/825.webp",
+                  "w": 800
+                }
+              ],
+              "nadpis": "h2",
+              "nazov": "Povrchová úprava",
+              "parametre": [],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            },
+            {
+              "druh": "karta",
+              "fotky": [],
+              "nadpis": "h2",
+              "nazov": "Alternatíva pre všetky betónové povrchy – staršie aj nové.",
+              "parametre": [],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "Povrchy Topstone sú zmesou prírodného kameniva a špeciálnej živice. Táto kombinácia zaručuje vysokú pevnosť"
+                },
+                {
+                  "t": "povrchu a jeho maximálnu odolnosť voči vonkajším vplyvom."
+                }
+              ],
+              "zoznam": []
+            }
+          ],
+          "styl": "prods",
+          "typ": "vyrobky"
+        },
+        {
+          "id": "822664",
+          "text": "Povrchy Bianka sa hodia k úpravám",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "c85515",
+          "polozky": [
+            "schodísk",
+            "balkónov",
+            "výjazdov",
+            "vstupov",
+            "dvorov",
+            "chodníkov",
+            "podláh altánov a pergol"
+          ],
+          "typ": "zoznam"
+        },
+        {
+          "id": "0febcf",
+          "obal": "div",
+          "odseky": [
+            "Tieto povrchy sú veľmi žiadané na úpravu okolia bazénov",
+            "na terasy a k celkovým úpravám okolia domov."
+          ],
+          "typ": "text"
+        },
+        {
+          "id": "7dc026",
+          "text": "Prečo zvoliť povrchy Bianka?",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "8eda70",
+          "obal": "div",
+          "odseky": [
+            "získate tak celistvý, exkluzívne vyzerajúci povrch bez špár,",
+            "povrch, ktorý je:"
+          ],
+          "typ": "text"
+        },
+        {
+          "id": "70cb97",
+          "polozky": [
+            "mrazuvzdorný",
+            "vodopriepustný (netvoria sa kaluže, čo uvítame najme na príjazdových cestách, chodníkoch a u bazénov)",
+            "nešmýka, v zimnom období má výborné protišmykové vlastnosti",
+            "je nenáročný na údržbu v lete aj v zime"
+          ],
+          "typ": "zoznam"
+        },
+        {
+          "id": "d0ecaa",
+          "obal": "div",
+          "odseky": [
+            "Ďalšou veľkou prednosťou povrchu stone, ktorú ocenia najme majitelia staršch nevzhľadných betónových plôch je, že ich môžete renovovať bez toho, aby ste museli starý betón akokoľvek upravovať.",
+            "Povrchy stone vám ponúkame v niekoľkych prevedeniach, ktoré sa líšia hrúbkou základného kameniva a farbou.",
+            "Všetky varianty ponúkame a dodávame v sadách balených po 1 m² s prýslušným množstvom živice a podrobným návodom na postup alebo vám radi prídeme položiť povrchy priamo na miesto. Tu by sme radi uviedli, že vytvorenie povrchu je veľmi jednoduché."
+          ],
+          "typ": "text"
+        },
+        {
+          "id": "f1293f",
+          "text": "Farby kamienkov a veľkosť kamienkov",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "fotky": [
+            {
+              "alt": "Stone – kamene 1",
+              "h": 768,
+              "lupa": "a",
+              "popis": "Stone – kamene 1",
+              "siroka": false,
+              "src": "img/p/981.webp",
+              "w": 543
+            },
+            {
+              "alt": "technické info",
+              "h": 768,
+              "lupa": "a",
+              "popis": "technické info",
+              "siroka": false,
+              "src": "img/p/982.webp",
+              "w": 543
+            },
+            {
+              "alt": "Stone – technicke udaje",
+              "h": 768,
+              "lupa": "a",
+              "popis": "Stone – technicke udaje",
+              "siroka": false,
+              "src": "img/p/980.webp",
+              "w": 543
+            }
+          ],
+          "id": "ab440d",
+          "typ": "fotky"
+        },
+        {
+          "id": "154234",
+          "text": "Stone povrchy",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "c13b1c",
+          "obal": "div",
+          "odseky": [
+            "Materiál Stone sa používa na staré a nové betónové plochy. Jednou z množstiev výhod tohto materiálu je, že ho môžete použiť (pokladať) aj na vydrobený betón, ale taktiež na zámkovú dlažbu, dlaždice a teraso. Najčastejšie sa používa na úpravu okolia bazénov, terás, chodníkov, chodníčkov okolo domu, altány, vjazdy do garáží, príjazdové cesty a schody.",
+            "Pokiaľ sa pokladá na staršiu dlažbu, nemala by byť dutá, pretože hrozí následné odlúpnutie dlažby aj s povrchom Stone. Pokiaľ sa pokladá na betón, ktorý nie je rovný, možno ho bez problémov dorovnať našim materiálom, avšak je potrebné rátať s väčším množstvom materiálu použitého na 1 m². Navýšenie materiálu je rôzne podľa stavu vydrveného betónu. Najprv musíme zaliať diery do roviny a až potom nanášať doporučenú vrstvu (cca 1,4 cm). Pokiaľ materiál sypete do debnenia, počítajte vždy s navýšením spotreby o 15-20 %. Materiál dobre drží taktiež na kove a drevu. Nedrží ale na plastoch, pretože sú mastné a materiál sa z nich odlúpne. Materiál je vodopriepustný, preto ho nemožno použiť ako hydroizolaciu. Pokiaľ potrebujeme vytvoriť pod materiál Stone hydroizolačnú vrstvu, je nutné použiť dvojzložkovú hydroizolaciu na báze cementu. Môžeme taktiež použiť lepenku prestierkovanú tenkou vrstvou lepidla a tým opäť vytvoriť savý podklad, ku ktorému už Stone priľne."
+          ],
+          "typ": "text"
+        },
+        {
+          "id": "db0c53",
+          "text": "Spájacia zmes",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "4ff21b",
+          "obal": "div",
+          "odseky": [
+            "sa skladá s živice a tužidla. Zmiešaním týchto dvoch zložiek získame mazľavú tekutinu, ktorú je dôležité veľmi dôkladne premiešať s vybraným druhom kameniva.",
+            "Zmes sa rozťahuje oceľovým murárskym hobľom. Pokiaľ povrch Stone kladieme na betón, musí byť (betón) dobre zametený a vyčistený najlepšie prúdom vody a potom zapenetrovaný. Ak je betón vydrvený, nie je vhodné diery vypĺňať novým betónom, v zime by totiž hrozilo odmŕzanie betónu a následne odlupovanie povrchu Stone. Vydrvený betón odporúčame vyplniť flexibilným tmelom alebo lepidlom. Materiál Stone sa môže klásť v akejkoľvek vrstve. Odporúčame vo výške min. 1 cm, bežne kladieme vo výške 1,5 cm. Tomuto odpovedá aj uvedená priemerná spotreba materiálu (25 kg kameniva + zodpovedajúce množstvo spájacej zmesi na 1 m²."
+          ],
+          "typ": "text"
+        },
+        {
+          "fotky": [
+            {
+              "alt": "Stone – zmesy",
+              "h": 768,
+              "lupa": "a",
+              "popis": "Stone – zmesy",
+              "siroka": false,
+              "src": "img/p/983.webp",
+              "w": 543
+            }
+          ],
+          "id": "c8e9af",
+          "typ": "fotky"
+        },
+        {
+          "id": "1767ca",
+          "text": "Ukončenie a okraje pokládných plôch",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "b85f77",
+          "obal": "div",
+          "odseky": [
+            "Obvykle sa plocha ukončí do stratena, napr. pokiaľ prechádza do trávy…",
+            "Pri našliapnutí potom hrana nie je ostrá.",
+            "Pokiaľ je nutné, aby bola hrana ostrá, je možné ju ukončiť dvoma spôsobmi:",
+            "1) K betónu sa zboku priloží doska a materiál sa dotiahne k doske. Hneď ako uschne materiál, dosku odstránime a hrana ostane ostrá.",
+            "2) Ukončenie lištou tvaru L. To znamená, že k okraju betónu prilepíme hliníkovú lištu vo tvare L a materiál dotiahneme k lište. Tento spôsob vypadá esteticky a je veľmi pekný. Lišty aj lepidla dodáme taktiež.",
+            "Pokiaľ kladieme na väčšiu plochu vo viacerých etapách, ukončíme materiál ostrou hranou (napr. ho dotiahneme k hrane dosky). Ďalší deň dosku odoberieme a pokračujeme v kladení.",
+            "Ak by zákazník najprv robil nový betón, je potrebné, aby bol (betón) vystužený, aby nepraskal. Sila betónu by mala byť 15-20 cm. Ďalej by mal byť betón vyspádovaný (od bazénu alebo domu) tak, aby sa na ňom nedržala voda. Odporúčame spádovanie: 1 cm na 1 m.",
+            "Na nový betón odporúčame klásť materiál až cca 20 dňoch po jeho vyhotovení. K ďalším prednostiam patrí, že je povrch Stone vodopriepustný. Tzn., že voda pretečie cez materiál na betón, na ktorom je položený a po betóne odtečie spádovaným smerom. V zime, pokiaľ voda zamrzne, materiál neodmŕza a netrhá sa, pretože je pórovitý a ľad sa má kde rozpínať. Toto je ďalšia veľká prednosť povrchu Stone, v porovnaní s inými povrchmi (dlažba, dlaždice,…). Ak je v betóne dilatácia, je vhodné použiť dilatačné lišty taktiež na povrchu Stone, a to tak, že ich vložíme nad dilatáciu v betóne (aby boli obidve nad sebou). Dilatácia bráni praskaniu povrchu Stone. Materiál Stone sa kladie na suchý podklad. Najnižšia odporúčaná teplota na kladenie je 10°C. Povrch zaschne za 4-5 hodín. Pracovať s ním je možné približne 30 minút, potom tuhne. Odporúčame, aby jedna osoba pripravovala (miešala) materiál a druhá osoba ho kládla.",
+            "Obecne platí: čím vyššia teplota vzduchu, tým rýchlejšie povrch tuhne a zaschýna. Pochôdzny je za 24 hodín, k úplnému vytvrdnutiu dochádza za 2 dni. Zastrešenie (napr. bazénu) možno montovať najskôr za 2 dni. Materiál možno použiť aj na zvislé plochy, ale len za predpokladov, že sa zvislá stena zadební. Medzi stenou a debniacou doskou sa nechá priestor 1,5-2 cm a materiál sa opatrne sype medzi dosku debnenia a stenu."
+          ],
+          "typ": "text"
+        },
+        {
+          "id": "ea3914",
+          "text": "Pozor.",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "a0602d",
+          "obal": "div",
+          "odseky": [
+            "Debnenie musí byť natreté mazivom(masťou,olejom,…), aby sa materiál k debneniu neprilepil. Cca za 24 hodín možno debnenie odstrániť. Je vhodné sa najprv presvedčiť, azda je materiál zatvrdnutý. Najvhodnejší typ povrchu Stone UBS1, UBS2 pretože je kamenivo drobnejšie. Pri naťahovaní povrchu Stone nesmie pršať, pri miernej prehánke je možné materiál krátkodobo prikryť igelitovou plachtou."
+          ],
+          "typ": "text"
+        },
+        {
+          "id": "1a5e2c",
+          "text": "Povrchy Stone znesú zaťaženie osobnými aj nákladnými automobilmi",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "2b57b0",
+          "text": "Údržba",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "58e7d6",
+          "obal": "div",
+          "odseky": [
+            "Údržba materiálu je taká istá ako u iných dlažieb. Najlepšie prúdom vody (wapkou alebo hadicou). V zimnom období sneh odhŕňame radlicou alebo lopatou."
+          ],
+          "typ": "text"
+        },
+        {
+          "id": "ddd82d",
+          "text": "Životnosť",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "e32532",
+          "obal": "div",
+          "odseky": [
+            "Zatiaľ najdlhšie položený povrch Stone je v Beskydách a je tu už desiatym rokom. Stále má pôvodný vzhľad a ja takmer bez zmien. Len odporúčame približne po ôsmych rokoch pretrieť povrch Stone regeneračným náterom. Nie je to však podmienkou. Len sa tým vzhľad povrchu viditeľne oživí."
+          ],
+          "typ": "text"
+        },
+        {
+          "id": "0870d8",
+          "text": "Návod na použitie",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "ff2583",
+          "text": "Penetrácia",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "71073f",
+          "obal": "div",
+          "odseky": [
+            "Podkladový beton neni nutné penetrovať.V sučasnej dobe používame živicu, která je samopenetračná, tzn. že pri pokládke materiálu dochádza súčasne i k penetrácii betonu."
+          ],
+          "typ": "text"
+        },
+        {
+          "id": "cdd7a8",
+          "text": "Miešanie materiálu",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "31e381",
+          "obal": "div",
+          "odseky": [
+            "Kamenivo nasypeme z vreca do plastovej nádoby (najlepšie 24 l plastové stavebné vedro). Dalej si pripravíme živicu a zmiešame ju s tvrdidlom. Pomery oboch zloziek sú vždy uvedene na ich obalech. Tuto zmes je treba dobre premiešať. Potom ju nalejeme do vedra s kamenivom a vrtačkou s kovovým míešadlom dôkladne zamiešame,.",
+            "**. Miešaniu živice a kameniva venujte veľkú pozornosť, aby materiál bol veľmi dobre premiešaný.**"
+          ],
+          "typ": "text"
+        },
+        {
+          "fotky": [
+            {
+              "alt": "Stone – návod na pokládku",
+              "h": 768,
+              "lupa": "a",
+              "popis": "Stone – návod na pokládku",
+              "siroka": false,
+              "src": "img/p/984.webp",
+              "w": 543
+            },
+            {
+              "alt": "",
+              "h": 480,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/822.webp",
+              "w": 640
+            }
+          ],
+          "id": "54701f",
+          "typ": "fotky"
+        },
+        {
+          "id": "701cca",
+          "text": "Aplikacia",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "a6e800",
+          "obal": "div",
+          "odseky": [
+            "Takto pripravenu zmes rovnomerne roztiahneme na vopred vyčistenú napenetrovanú betónovú plochu vo vrstve cca 1,5 cm. K tomuto účelu môžeme použiať hoblovanu drevenu laťu, kde si pomocou klinca vyznačíme potrebnu výšku vrstvy. Dalej potom ocelovým hladítkom udusáme a uhladíme do konečnéj podoby.",
+            "Pokiaľ niekde vznikne diera a povrch nie je súvislý, dosypeme zmes a znova uhladíme. Týmto spôsobom aplikujeme na celú plochu. Pozor – pri práci je potrebné náradie neustále čistiť riedidlom (napr. S6005), aby sa materiál nelepil a povrch zostal hladký. Viac pozornosti je treba venovať zvislým plochám ako sú schody či obrubníky. K tomuto účelu si musíme pripraviť debnenie.",
+            "Bednenie zhotovíme tak, že do narezaných dosiek na potrebnú výšku našrobujeme z vonkajšéj strany rovnomerne niekoľko skrutiek, ktorými nastavíme poteebnú rozteč tak cca 1,5 cm medzi bednením a zvislou betónovou plochou. Dosky obalíme igelitom alebo stretč fóliou(potravinárska fólia), čím zamedzíme prilepenie kameniva k bedneníu.",
+            "Takto pripravené bednenie pripevníme najlepšie dvoma hmoždinkami a skrutkami k betónovej ploche. Do pripraveného bednenia opatrne sypeme materiál za stáleho poklepávania a pichaním akýmkoľvek tenším pichadlom (pásovina, tenká drevená lata). Po vrstvách zaplníme celú plochu.",
+            "Podobne postupujeme i u betónových schodišťových stupňov.",
+            "Nejdrv zabedníme bok schodišťa, tiež doskami s vytyčovacimi skrutkami.",
+            "Potom zabedníme čela schodišťových stupňov a to tak, ab vrch bednenia bol vyššie než nášlap. Do spodnej hrany bednenia si naskrutkujeme skrutky, ktorými upravíme výšku asi 1,5 cm od nášlapu. Pri aplikácii postupujeme tak, že sypeme materiál nejprv do schodišťových čiel, potom vyplníme materiálom i nášlap."
+          ],
+          "typ": "text"
+        },
+        {
+          "fotky": [
+            {
+              "alt": "",
+              "h": 480,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/823.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 480,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/824.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 480,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/826.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 640,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/827.webp",
+              "w": 480
+            }
+          ],
+          "id": "9bf942",
+          "typ": "fotky"
+        },
+        {
+          "id": "00bcdc",
+          "obal": "div",
+          "odseky": [
+            "Bednenenie odstraňujeme minimálne za 24 hodin od aplikácie, a to tak, že nejprv vyšrrobujeme všetky skrutky a jemným odklepnutím odstránime bednenie. Nejnižšia doporučená teplota pri práci je 10C."
+          ],
+          "typ": "text"
+        },
+        {
+          "id": "4d8d48",
+          "text": "Realizácie",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "fotky": [
+            {
+              "alt": "",
+              "h": 480,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/837.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 480,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/830.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 480,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/829.webp",
+              "w": 355
+            },
+            {
+              "alt": "",
+              "h": 480,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/835.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 480,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/834.webp",
+              "w": 640
+            },
+            {
+              "alt": "",
+              "h": 480,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/833.webp",
+              "w": 640
+            }
+          ],
+          "id": "0393e3",
+          "typ": "fotky"
+        }
+      ],
       "fotky": [],
       "hlavicka": "dlazba",
       "id": "topstone-oprava-starych-chodnikov",
       "karta": {
+        "auto": false,
         "druh": "foto",
         "h": 480,
         "src": "img/p/822.webp",
@@ -198,6 +4854,7 @@
       "seo": {
         "h1": "Kamenný koberec Bianka",
         "popis": "Kamenný koberec Bianka na úpravu schodísk, balkónov, vstupov, dvorov a chodníkov. Od 22,80 € za m² s prírodným kameňom. Stavebniny Richtárik.",
+        "rucne": true,
         "titulok": "Kamenný koberec Bianka"
       },
       "stranka": "novinky/topstone-oprava-starych-chodnikov.html",
@@ -206,10 +4863,992 @@
       "zdroj": "stary-web"
     },
     {
+      "bloky": [
+        {
+          "id": "26d2e8",
+          "odkazy": [
+            {
+              "subor": "pdf/51.pdf",
+              "text": "Novinka – výrobky z plastu"
+            },
+            {
+              "subor": "pdf/51.pdf",
+              "text": "Stiahnuť PDF"
+            },
+            {
+              "subor": "pdf/51.pdf",
+              "text": "Stiahnuť PDF"
+            }
+          ],
+          "typ": "pdf"
+        },
+        {
+          "fotky": [
+            {
+              "alt": "Plastová zatrávňovacia dlažba",
+              "h": 144,
+              "lupa": "a",
+              "popis": "Plastová zatrávňovacia dlažba",
+              "siroka": true,
+              "src": "img/p/602.webp",
+              "w": 955
+            },
+            {
+              "alt": "",
+              "h": 170,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/605.webp",
+              "w": 570
+            },
+            {
+              "alt": "",
+              "h": 168,
+              "lupa": "a",
+              "siroka": false,
+              "src": "img/p/606.webp",
+              "w": 300
+            },
+            {
+              "alt": "",
+              "cap": "Výrobky z plastu",
+              "h": 80,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/609.webp",
+              "w": 120
+            },
+            {
+              "alt": "",
+              "cap": "Výrobky z plastu",
+              "h": 80,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/603.webp",
+              "w": 120
+            },
+            {
+              "alt": "",
+              "cap": "Výrobky z plastu",
+              "h": 80,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/608.webp",
+              "w": 120
+            }
+          ],
+          "id": "e70423",
+          "typ": "fotky"
+        },
+        {
+          "id": "b5ea6b",
+          "obal": "div",
+          "odseky": [
+            "Je vyrobená z TRAPLASTu, ktorý svojimi vlastnosťami určuje jej nesporné prednosti. Tými sú najmä hrúbka (iba 40-60 mm), ktorá minimalizuje pred inštalovaním nutné zemné práce. Hmotnosť je 4 × nižšia ako pri betóne. Znižuje náklady na dopravu, prácnosť, ale aj fyzickú záťaž pri vlastnom kladení. Dlažba nenavlhne, preto v lete neodoberá zeleni potrebnú vlahu a zatrávnené plochy sú naozaj zelené.",
+            "V zime potom nepremrzne, ani nepraská. Jednoduchá opracovateľnosť umožňuje presne vytvárať aj náročné okrajové tvary, napr. okolo kanalizačných šácht, uzáverov vody, stĺpov verejného osvetlenia a pod.",
+            "Dlažba je ideálna pre spevnenie príchodových ciest, dvorov, ale aj parkovísk a odstavných plôch. Dlažba spĺňa príslušnú STN a vďaka svojej pružnosti je ešte pevnejšia ako dlažba betónová. Dlažba Lite – má hrúbku iba 4 cm a je určená len pre zaťaženie osobnými vozidlami.",
+            "Cenovo výhodný výrobok."
+          ],
+          "typ": "text"
+        },
+        {
+          "id": "e7d00d",
+          "text": "Zatrávňovacia dlažba Lite, 60 × 40 × 4 cm",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "c73f60",
+          "text": "Zatrávňovacia dlažba VD600+, 60 × 40 × 6 cm",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "194729",
+          "text": "Zatrávňovacia dlažba VD800+, 80 × 60 × 6 cm",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "673ccf",
+          "text": "Zatrávňovacia dlažba VD1200+, 120 × 80 × 6 cm",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "f352d3",
+          "polozky": [
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Záhradné nášľapné dielce",
+                  "h": 170,
+                  "lupa": "a",
+                  "src": "img/p/614.webp",
+                  "w": 570
+                },
+                {
+                  "alt": "Záhradné nášľapné dielce – detail",
+                  "h": 168,
+                  "lupa": "a",
+                  "src": "img/p/612.webp",
+                  "w": 300
+                }
+              ],
+              "nadpis": "h2",
+              "nazov": "Záhradné nášľapné dielce",
+              "parametre": [],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            }
+          ],
+          "styl": "prods",
+          "typ": "vyrobky"
+        },
+        {
+          "fotky": [
+            {
+              "alt": "",
+              "cap": "Výrobky z plastu",
+              "h": 80,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/611.webp",
+              "w": 120
+            },
+            {
+              "alt": "",
+              "cap": "Výrobky z plastu",
+              "h": 80,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/613.webp",
+              "w": 120
+            }
+          ],
+          "id": "e9751e",
+          "typ": "fotky"
+        },
+        {
+          "id": "2c6bb9",
+          "obal": "div",
+          "odseky": [
+            "Originálne, oku lahodiace tvarové riešenie plastového nášľapného dielca umožňuje jednoducho a rýchlo vytvárať spevnené cestičky najrôznejších úprav v záhradách a parkoch. Tri robustné výstupky na spodnej strane dielca zabezpečujú dokonalé zafixovanie v teréne. Ukladanie dielcov nevyžaduje žiadne väčšie terénne úpravy, a preto je fyzicky nenáročné. Záleží len na vašej fantázii, či vytvoríte cestu rovnú, alebo krásne sa kľukatiacu naprieč vašou záhradou. Vždy bude dotvárať jej neopakovateľný ráz. Nášľapný dielec je vyrobený z materiálu Traplast, ktorý svojimi vlastnosťami určuje jeho nepopierateľné prednosti – nehnije, nekoroduje, neabsorbuje vlhkosť, je farebne stály, a preto nevyžaduje žiadnu údržbu."
+          ],
+          "typ": "text"
+        },
+        {
+          "id": "1294a6",
+          "polozky": [
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Plastový záhonový chodník a obrubník",
+                  "h": 170,
+                  "lupa": "a",
+                  "src": "img/p/616.webp",
+                  "w": 570
+                },
+                {
+                  "alt": "Plastový záhonový chodník a obrubník – detail",
+                  "h": 168,
+                  "lupa": "a",
+                  "src": "img/p/618.webp",
+                  "w": 300
+                }
+              ],
+              "nadpis": "h2",
+              "nazov": "Plastový záhonový chodník a obrubník",
+              "parametre": [],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            }
+          ],
+          "styl": "prods",
+          "typ": "vyrobky"
+        },
+        {
+          "fotky": [
+            {
+              "alt": "",
+              "cap": "Výrobky z plastu",
+              "h": 80,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/617.webp",
+              "w": 120
+            },
+            {
+              "alt": "",
+              "cap": "Výrobky z plastu",
+              "h": 80,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/615.webp",
+              "w": 120
+            }
+          ],
+          "id": "c29ed7",
+          "typ": "fotky"
+        },
+        {
+          "id": "1c40de",
+          "obal": "div",
+          "odseky": [
+            "Použitie chodníkov je neoceniteľné pri budovaní cestičiek medzi záhonmi, v záhrade alebo v skleníkoch. Cestičky nevyžadujú údržbu. Sú stále čisté a bez burín, pretože užívateľská plocha chodníka je z plastovej dosky. Nezanedbateľnou výhodou je, že zvýšený okraj chodníka vytvára po oboch stranách aj záhonový obrubník. Chodník je po celej dĺžke vybavený fixačnými rebrami a čelá, zámkami. Preto chodníky dobre držia smer a ohraničenie záhonov je bezchybné. Chodníky možno zaťažovať ľubovoľnou záhradnou technikou bez obáv z poškodenia. Vlastné kladenie je veľmi jednoduché a fyzicky nenáročné. Pri zmene dispozícií záhonov je možné všetko bez problémov vybrať a použiť znovu na inom mieste. Vzhľadom na dobrú opracovateľnosť možno jednoducho vytvárať aj križovatky chodníkov. Plastový obrubník plne nahrádza klasické betónové obrubníky, je ľahší a dá sa tvarovať. Je taktiež vybavený čelnými zámkami."
+          ],
+          "typ": "text"
+        },
+        {
+          "id": "3d2ec8",
+          "text": "Záhonový chodník 360 × 115 mm, 1,2 m",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "0dc3ec",
+          "text": "Zahradný obrubník 180 × 30 mm, 1,2 m",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "75ba55",
+          "text": "Zahradný obrubník 240 × 30 mm, 1,2 m",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "d506e0",
+          "text": "Lemovací obrubník 150 × 115 mm, 1,2 m",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "ab763d",
+          "polozky": [
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Ľahký plotový základ",
+                  "h": 170,
+                  "lupa": "a",
+                  "src": "img/p/619.webp",
+                  "w": 570
+                },
+                {
+                  "alt": "Ľahký plotový základ – detail",
+                  "h": 168,
+                  "lupa": "a",
+                  "src": "img/p/620.webp",
+                  "w": 300
+                }
+              ],
+              "nadpis": "h2",
+              "nazov": "Ľahký plotový základ",
+              "parametre": [],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            }
+          ],
+          "styl": "prods",
+          "typ": "vyrobky"
+        },
+        {
+          "fotky": [
+            {
+              "alt": "",
+              "cap": "Výrobky z plastu",
+              "h": 80,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/621.webp",
+              "w": 120
+            },
+            {
+              "alt": "",
+              "cap": "Výrobky z plastu",
+              "h": 80,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/622.webp",
+              "w": 120
+            }
+          ],
+          "id": "9a2f2e",
+          "typ": "fotky"
+        },
+        {
+          "id": "8f7711",
+          "obal": "div",
+          "odseky": [
+            "Konštrukčne je plastový plotový základ riešený veľmi účelne. Jeho použitie je jednoduché a praktické vďaka tomu, že podzemná časť základu je tvorená fixačným rebrom, ktoré stabilizuje jeho polohu v teréne. Vzájomnému vychýleniu jednotlivých dielov bránia čelné zámky. Krycie krídla umiestnené na oboch pozdĺžnych stranách základu, vytvárajú plochy bez trávy a buriny. Vďaka tomu je možné na kosenie plôch blízko plota využívať všetky typy trávnych kosačiek bez obmedzenia. Úplne odpadá nutnosť ručného dočisťovania. Základ tiež bráni vnikaniu pôdnej vlhkosti do oplotenia. Zvýšená nadzemná časť zaisťuje, že sú plotové polia uložené nad terénom a sú tak chránené pred pôdnou vlhkosťou. Zároveň sa zamedzí vniknutiu zveri na oplotený pozemok. Základ sa používa pri výstavbe pletivových a tyčkových plotov všetkých typov, aj pri opravách a údržbe, už existujúceho oplotenia. Drôtené pletivo možno prichytiť k základu najlepšie samoreznými skrutkami, čím zároveň zabránime deformácii jeho dolného okraja."
+          ],
+          "typ": "text"
+        },
+        {
+          "id": "bb7f31",
+          "polozky": [
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Plastové plotové dosky – plotovky",
+                  "h": 170,
+                  "lupa": "a",
+                  "src": "img/p/627.webp",
+                  "w": 570
+                },
+                {
+                  "alt": "Plastové plotové dosky – plotovky – detail",
+                  "h": 117,
+                  "lupa": "span",
+                  "src": "img/p/624.webp",
+                  "w": 104
+                }
+              ],
+              "nadpis": "h2",
+              "nazov": "Plastové plotové dosky – plotovky",
+              "parametre": [],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            }
+          ],
+          "styl": "prods",
+          "typ": "vyrobky"
+        },
+        {
+          "fotky": [
+            {
+              "alt": "",
+              "cap": "Výrobky z plastu",
+              "h": 80,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/625.webp",
+              "w": 120
+            },
+            {
+              "alt": "",
+              "cap": "Výrobky z plastu",
+              "h": 80,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/626.webp",
+              "w": 120
+            },
+            {
+              "alt": "",
+              "cap": "Výrobky z plastu",
+              "h": 80,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/623.webp",
+              "w": 120
+            }
+          ],
+          "id": "a50ee0",
+          "typ": "fotky"
+        },
+        {
+          "id": "7ab029",
+          "obal": "div",
+          "odseky": [
+            "Plastové plotové dosky sú vyrábané v tradičných tvaroch ako masívne profily s príťažlivým vzhľadom. Zafarbenie priamo v hmote, má rovnako ako základný materiál Traplast, mimoriadnu odolnosť voči poveternostným podmienkam, a preto sa aj po rokoch vzhľad profilov zásadne nemení. Využitie profilov pri výstavbe plotov je po všetkých stránkach veľmi výhodné – nehnijú, nekorodujú, neabsorbujú vlhkosť, sú farebne stále a preto nevyžadujú žiadnu údržbu. Profily sa dajú ľahko rezať, vŕtať a ďalej opracovávať podľa potreby, nástrojmi na kov alebo na drevo. Miesta po opracovaní nie je potrebné, vďaka spôsobu zafarbenia, povrchovo upravovať. Pri montáži plotov odporúčame používať nekorodujúce spojovacie prvky. Plotové dosky sú štandardne dodávané v hnedej farbe. Na prianie zákazníka Je možné v závislosti od požadovaného množstva zabezpečiť výrobu v sivej farbe, tehlovo červenej, čiernej, prípadne zelenej. Dodacia lehota však v tomto prípade môže presiahnuť aj 3 mesiace."
+          ],
+          "typ": "text"
+        },
+        {
+          "id": "a03e69",
+          "text": "Plotová doska 78 × 21 mm, s pologuľatou hlavou",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "3c7364",
+          "text": "Rozmery 0,6 / 0,8 / 1,0 / 1,2 / 1,5",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "144f42",
+          "text": "0,9 / 1,8 / 2,4",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "e38d8d",
+          "text": "Štandardne hnedá, na objednávku tehlová, zelená, sivá, čierna",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "a19045",
+          "text": "Plotová doska 78 × 21 mm, s trojhrannou hlavou",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "1823fc",
+          "text": "Plotová doska 78 × 21 mm, se skosenou hlavou",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "d00594",
+          "text": "Plotová doska 78 × 23 mm, s polookrúhlou hlavou",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "9967a7",
+          "text": "Plotová doska 78 × 23 mm, s trojhrannou havou",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "a029e8",
+          "text": "Plotová doska 79 × 35 mm, polkruhový profil",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "9a4986",
+          "text": "Plotová doska 50 × 30 mm",
+          "typ": "nadpis",
+          "velkost": 2
+        },
+        {
+          "id": "e6b59c",
+          "polozky": [
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Plastové profily",
+                  "h": 170,
+                  "lupa": "a",
+                  "src": "img/p/632.webp",
+                  "w": 570
+                },
+                {
+                  "alt": "Plastové profily – detail",
+                  "h": 168,
+                  "lupa": "a",
+                  "src": "img/p/631.webp",
+                  "w": 300
+                }
+              ],
+              "nadpis": "h2",
+              "nazov": "Plastové profily",
+              "parametre": [],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            }
+          ],
+          "styl": "prods",
+          "typ": "vyrobky"
+        },
+        {
+          "fotky": [
+            {
+              "alt": "",
+              "cap": "Výrobky z plastu",
+              "h": 80,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/633.webp",
+              "w": 120
+            },
+            {
+              "alt": "",
+              "cap": "Výrobky z plastu",
+              "h": 80,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/630.webp",
+              "w": 120
+            },
+            {
+              "alt": "",
+              "cap": "Výrobky z plastu",
+              "h": 80,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/629.webp",
+              "w": 120
+            },
+            {
+              "alt": "",
+              "cap": "Výrobky z plastu",
+              "h": 80,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/628.webp",
+              "w": 120
+            },
+            {
+              "alt": "",
+              "cap": "Výrobky z plastu",
+              "h": 80,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/634.webp",
+              "w": 120
+            },
+            {
+              "alt": "",
+              "cap": "Výrobky z plastu",
+              "h": 80,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/651.webp",
+              "w": 120
+            },
+            {
+              "alt": "",
+              "cap": "Výrobky z plastu",
+              "h": 80,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/652.webp",
+              "w": 120
+            }
+          ],
+          "id": "87a8f7",
+          "typ": "fotky"
+        },
+        {
+          "id": "94f3fe",
+          "obal": "div",
+          "odseky": [
+            "Plastové dosky sa používajú pri stavbe pastierskych areálov, výbehov a ohrád pre kone, oplotenia najrôznejších druhov, pergol, lavičiek, kompostov, drevární a podobne. Ďalej v dopravnom staviteľstve ako prvky protihlukových stien, zábran proti padajúcim skalám a palisád. Používané sú aj pre výstavbu mestského mobiliára a v parkovej architektúre. Dosky majú vynikajúcu odolnosť proti poveternostným vplyvom, vlhkosti, hnilobe, plesniam, hubám, cudzopasníkom a bežným chemikáliám. Sú nenasiakavé, majú ľahko čistiteľný povrch a nevyžadujú ani z dlhodobého hľadiska žiadnu údržbu. Dajú sa ľahko rezať, vŕtať, spájať skrutkami a opracovávať bežnými nástrojmi na kov prípadne na drevo. Pri ich používaní je vhodné dodržiavať odporúčané zásady práce. Profily sú štandardne dodávané v hnedej farbe. Na prianie zákazníka možno v závislosti od požadovaného množstva (min. 5 ton) zabezpečiť výrobu vo farbe sivej, tehlovo červenej, čiernej, prípadne zelenej. Dodacia lehota však v tomto prípade môže presiahnuť aj 3 mesiace."
+          ],
+          "typ": "text"
+        },
+        {
+          "id": "6707bd",
+          "text": "Dosky",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "d05060",
+          "text": "Doska 100 × 30 mm",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "cecb7a",
+          "text": "Doska 130 × 30 mm",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "41ba41",
+          "text": "Doska 120 × 40 mm – „lavičková“",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "5b3657",
+          "text": "Doska 120 × 50 mm – „lavičková“",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "523c2a",
+          "text": "Výstuha lavičkovej dosky, pozinkovaná",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "36316c",
+          "text": "Palubové dosky",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "2c3c2d",
+          "text": "Palubová doska 132 × 32 mm",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "4fd4eb",
+          "text": "Palubová doska 138 × 28 mm",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "1240e0",
+          "text": "Palubová doska 132 × 21 mm",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "a61680",
+          "text": "Hranoly a ostatné profily",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "1218ca",
+          "text": "Hranol 40 × 40 mm; 50 × 50 mm;",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "d09dde",
+          "text": "60 × 60 mm; 73 × 73 mm",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "ab073a",
+          "text": "Hranol 92 × 92 mm – „diamant“",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "bf8a4b",
+          "text": "Hranol 50 × 35 m",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "8cf0f9",
+          "text": "Hranol 60 × 40 mm",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "e0a8a7",
+          "text": "Hranol 80 × 40 mm",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "809edd",
+          "text": "Profil 66 × 64 mm, hríb",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "34e623",
+          "text": "KOLY",
+          "typ": "nadpis",
+          "velkost": 1
+        },
+        {
+          "id": "b6722d",
+          "text": "Kôl priemer 65 mm",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "8c1946",
+          "text": "Kôl priemer 80 mm",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "30ea4c",
+          "text": "Kôl priemer 98 mm",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "0ec03f",
+          "polozky": [
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Plastové platne",
+                  "h": 170,
+                  "lupa": "a",
+                  "src": "img/p/640.webp",
+                  "w": 570
+                },
+                {
+                  "alt": "Plastové platne – detail",
+                  "h": 80,
+                  "lupa": "span",
+                  "src": "img/p/637.webp",
+                  "w": 120
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Plastové platne",
+              "parametre": [],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            }
+          ],
+          "styl": "prods",
+          "typ": "vyrobky"
+        },
+        {
+          "fotky": [
+            {
+              "alt": "",
+              "cap": "Výrobky z plastu",
+              "h": 80,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/638.webp",
+              "w": 120
+            },
+            {
+              "alt": "",
+              "cap": "Výrobky z plastu",
+              "h": 80,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/636.webp",
+              "w": 120
+            },
+            {
+              "alt": "",
+              "cap": "Výrobky z plastu",
+              "h": 80,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/635.webp",
+              "w": 120
+            }
+          ],
+          "id": "dadbc4",
+          "typ": "fotky"
+        },
+        {
+          "id": "cc855a",
+          "obal": "div",
+          "odseky": [
+            "Platne hladké sa používajú najmä v poľnohospodárstve a stavebníctve napríklad ako deliace steny a obklady na steny do stajní alebo ohrady pre ošípané. Ďalej pre výstavbu skateboardových prekážok alebo ako ochrana podlahových krytín pri rekonštrukciách objektov a v mnohých ďalších podobných prípadoch. V kombinácii s plastovými profilmy sú vhodné ako stavebný materiál pre najrôznejšie účely, napríklad kompostéry, králikárne a pod. Platne s dezénom sa používajú predovšetkým v stavebníctve ako materiál na výstavbu protihlukových bariér alebo rôznych typov plného oplotenia. Na dlhšej strane sú tieto platne vybavené polodrážkou, vďaka ktorej sú vybudované ploty dokonale nepriehľadné. Ich nespornou výhodou je rýchla a jednoduchá montáž bez nutnosti použitia akýchkoľvek mechanizačných prostriedkov. Všetky druhy platní je možné formátovať podľa priania zákazníka. Ich ďalšie spracovanie je možné pomocou nástrojov na kov prípadne na drevo."
+          ],
+          "typ": "text"
+        },
+        {
+          "id": "dec13a",
+          "text": "Platňa hladká 1 500 × 800 × 17 mm – sivá",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "a30a25",
+          "text": "Platňa hladká 2 000 × 800 × 20 mm – sivá",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "16a690",
+          "text": "Platňa plotová s dezénem 1 500 × 800 × 30 mm",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "08b8ee",
+          "text": "Platňa plotová s dezénem 2 000 × 800 × 30 mm",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "5f6214",
+          "polozky": [
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Platňa ryhovaná-terasová",
+                  "h": 170,
+                  "lupa": "a",
+                  "src": "img/p/646.webp",
+                  "w": 570
+                },
+                {
+                  "alt": "Platňa ryhovaná-terasová – detail",
+                  "h": 168,
+                  "lupa": "a",
+                  "src": "img/p/642.webp",
+                  "w": 300
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Platňa ryhovaná-terasová",
+              "parametre": [],
+              "pdf": [],
+              "texty": [],
+              "zoznam": []
+            }
+          ],
+          "styl": "prods",
+          "typ": "vyrobky"
+        },
+        {
+          "fotky": [
+            {
+              "alt": "",
+              "cap": "Výrobky z plastu",
+              "h": 79,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/645.webp",
+              "w": 105
+            },
+            {
+              "alt": "",
+              "cap": "Výrobky z plastu",
+              "h": 79,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/644.webp",
+              "w": 105
+            },
+            {
+              "alt": "",
+              "cap": "Výrobky z plastu",
+              "h": 80,
+              "lupa": "cap",
+              "siroka": false,
+              "src": "img/p/643.webp",
+              "w": 120
+            }
+          ],
+          "id": "d52c4a",
+          "typ": "fotky"
+        },
+        {
+          "id": "e96bd8",
+          "obal": "div",
+          "odseky": [
+            "Aj tieto platne sú vyrábané z Traplastu a slúžia na vytváranie najrôznejších plôch, ako sú terasy, balkóny, reštauračné záhradky, mólové a záhradné chodníky, plochy okolo bazénov a podobne. Platne majú vynikajúcu odolnosť proti poveternostným vplyvom, hnilobe a vlhkosti. Majú prírodný vzhľad a vyznačujú sa dlhou životnosťou. Plne tak nahrádzajú podobné výrobky z exotických drevín. Obe strany dosiek sú vybavené odvodňovacím ryhovaním, ktoré sa odlišuje svojou hustotou a tvarom, čo poskytuje možnosť voľby vzhľadu realizovanej plochy."
+          ],
+          "typ": "text"
+        },
+        {
+          "id": "689c82",
+          "text": "Platňa ryhovaná – terasová, 1500 × 140 × 30 mm",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "d9c14d",
+          "text": "Platňa rýhovaná – terasová, 1500 × 330 × 30 mm",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "804691",
+          "polozky": [
+            {
+              "druh": "karta",
+              "fotky": [
+                {
+                  "alt": "Plastové káblové žľaby",
+                  "h": 170,
+                  "lupa": "a",
+                  "src": "img/p/650.webp",
+                  "w": 570
+                },
+                {
+                  "alt": "Plastové káblové žľaby – detail",
+                  "h": 168,
+                  "lupa": "a",
+                  "src": "img/p/648.webp",
+                  "w": 300
+                }
+              ],
+              "nadpis": "h3",
+              "nazov": "Plastové káblové žľaby",
+              "parametre": [],
+              "pdf": [],
+              "texty": [
+                {
+                  "t": "Plastové káblové žľaby sa skladajú z vlastného žľabu a veka. Sú vyrobené z TRAPLASTu, teda zo starostlivo recyklovaných zmesových plastov s prevažným obsahom polyolefínov. Vďaka vlastnostiam tohto materiálu sú odolné voči poveternostným vplyvom, bežným kyselinám a lúhom, benzínu, minerálnym olejom a ďalším chemikáliám. Vynikajú veľmi vysokou mechanickou odolnosťou. Žľaby sa používajú v bežných podmienkach pri kladení silových káblov (NN aj VN) a telekomunikačných káblov, ako ich ochrana pred mechanickým poškodením vo všetkých prípadoch stanovených STN 341050. Jednotlivé žľaby sú opatrené zámkami. Pri ukladaní musia byť zámky do seba riadne zasunuté a veká položené tak, aby v pozdĺžnom smere prekrývali zámkové spoje vlastných žľabov. Použitie plastových žľabov prináša mnoho výhod ako sú: výrazne nižšia hmotnosť proti betónovým výrobkom, výrazne vyššia mechanická odolnosť proti tenkostenným plastovým žľabom, ľahká manipulácia, zvýšenie produktivity a bezpečnosti práce, zníženie nákladov na dopravu a iné. K žľabom sú k dispozícii príslušné certifikáty a výsledky testov."
+                }
+              ],
+              "zoznam": []
+            }
+          ],
+          "styl": "prods",
+          "typ": "vyrobky"
+        },
+        {
+          "id": "0e274f",
+          "text": "Žľab malý 100 × 100 mm, 1,2 m",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "45c01c",
+          "text": "Veko malé 100 × 100 mm, 1,2 m",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "3ed4d0",
+          "text": "Žľab stredný 130 × 130 mm, 1,2 m",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "69e5b9",
+          "text": "Veko stredné 130 × 130 mm, 1,2 m",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "44df6f",
+          "text": "Žľab veľký 200 × 130 mm, 1,2 m",
+          "typ": "nadpis",
+          "velkost": 3
+        },
+        {
+          "id": "414ba5",
+          "polozky": [
+            {
+              "druh": "clanok",
+              "fotky": [],
+              "nadpis": "h3",
+              "nazov": "Veko veľké 130 × 130 mm, 1,2 m",
+              "parametre": [],
+              "pdf": [
+                {
+                  "subor": "pdf/298.pdf",
+                  "text": "Stiahnuť PDF"
+                },
+                {
+                  "subor": "pdf/298.pdf",
+                  "text": "Katalóg produktov 2015"
+                },
+                {
+                  "subor": "pdf/320.pdf",
+                  "text": "Stiahnuť PDF"
+                }
+              ],
+              "texty": [],
+              "zoznam": []
+            }
+          ],
+          "styl": "arts",
+          "typ": "vyrobky"
+        }
+      ],
       "fotky": [],
       "hlavicka": "zahrada",
       "id": "vyrobky-z-plastu",
       "karta": {
+        "auto": false,
         "druh": "foto",
         "h": 144,
         "src": "img/p/602.webp",
@@ -224,6 +5863,7 @@
       "seo": {
         "h1": "Výrobky z recyklovaného plastu",
         "popis": "Výrobky z recyklovaného plastu: zatrávňovacie dlažby, záhonové chodníky, plotovky, profily a palety. Stavebniny Richtárik, Nitra – Horné Krškany.",
+        "rucne": true,
         "titulok": "Výrobky z recyklovaného plastu"
       },
       "stranka": "novinky/vyrobky-z-plastu.html",

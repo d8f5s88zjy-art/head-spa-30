@@ -172,6 +172,44 @@ def oblasti_varianty(D):
         if x['id'] == 'garaze-zahradne-domceky': x['nahlad'] = None
     for oid, c in [('akcie-index', 'akcie/index.html'), ('uvod-akcie', 'index.html')]:
         von.append([oid, c, V.vykresli(oid, c, A), A])
+    # obsah novinky v blokoch (schéma 2): upravený cenník (nový riadok, cena s „od“, **tučné**, &, „úvodzovky“), karta
+    # s najnižšou cenou z cenníka (auto), skrytá novinka s blokmi (prázdny obsah) a nová novinka zo správy so všetkými
+    # druhmi blokov vrátane nahratých fotiek (vo fotkách aj vo výrobku a v článku)
+    B = copy.deepcopy(dict(D, k=K)); B.pop('verzia', None)
+    kam = next(n for n in B['novinky']['novinky'] if n['id'] == 'dekoracne-kamene')
+    cen = next(b for b in kam['bloky'] if b['typ'] == 'cennik')
+    cen['polozky'][0]['cena'] = '11,90 €'
+    cen['polozky'].append({'nazov': 'Kamenná kôra **10-20 cm** & „biela“', 'pozn': 'vrece 25 kg, cena s DPH', 'cena': 'od 7,40 €/m²'})
+    cen['poznamka'] = 'Ceny s DPH, **platia do vypredania** & „kým trvá zásoba“.'
+    kam['karta']['auto'] = True
+    next(n for n in B['novinky']['novinky'] if n['id'] == 'ekostyren')['viditelna'] = False
+    nf = {'zdroj': 'sprava', 'velka': 'img/s/2026/11/foto-1a2b3c4d-1200.webp', 'src': 'img/s/2026/11/foto-1a2b3c4d-1200.webp', 'w': 1200, 'h': 900,
+          'webp': [[600, 'img/s/2026/11/foto-1a2b3c4d-600.webp'], [1200, 'img/s/2026/11/foto-1a2b3c4d-1200.webp']], 'avif': [[600, 'img/s/2026/11/foto-1a2b3c4d-600.avif']],
+          'popis': 'Nová fotka „palety“ & iné'}
+    stara = {'src': 'img/p/660.webp', 'w': 640, 'h': 480, 'alt': 'Šalovacie diely „DT“', 'lupa': 'cap', 'cap': 'Betónové výrobky & iné'}
+    bloky = [{'id': 'a1b2c3', 'typ': 'cennik', 'nadpis': 'Cenník palety', 'podnadpis': 'ceny za kus', 'polozky': [{'nazov': 'Paleta EUR', 'pozn': 'kus, cena s DPH', 'cena': '12,50 €'},
+              {'nazov': 'Paleta **nevratná**', 'pozn': '', 'cena': 'na dopyt'}, {'nazov': 'Paleta 1 200 kg', 'pozn': 'kus', 'cena': '1 250,00 €'}], 'poznamka': 'Ceny platia pri odbere nad 10 kusov.'},
+             {'id': 'b2c3d4', 'typ': 'fotky', 'fotky': [dict(nf), dict(nf, avif=[], popis=''), dict(stara, siroka=True, popis='Popis **pod** fotkou'), dict(stara, lupa='span', siroka=False)]},
+             {'id': 'c3d4e5', 'typ': 'text', 'obal': 'div', 'odseky': ['**Tučný** začiatok & „úvodzovky“.', 'Druhý odsek.']},
+             {'id': 'c3d4e6', 'typ': 'text', 'obal': 'p', 'odseky': ['Jediný odsek v obale p.']},
+             {'id': 'd4e5f6', 'typ': 'medzera'},
+             {'id': 'e5f6a7', 'typ': 'nadpis', 'velkost': 2, 'text': 'Stredný nadpis & „iné“'}, {'id': 'e5f6a8', 'typ': 'nadpis', 'velkost': 3, 'text': 'Malý nadpis'},
+             {'id': 'f6a7b8', 'typ': 'zoznam', 'polozky': ['Prvá **položka**', 'Druhá položka']},
+             {'id': 'a7b8c9', 'typ': 'pdf', 'odkazy': [{'subor': 'pdf/51.pdf', 'text': 'Leták & cenník'}, {'subor': 'pdf/52.pdf', 'text': 'Návod', 'typ': 'DOC'}]},
+             {'id': 'b8c9d0', 'typ': 'tabulka', 'riadky': [[{'t': 'Hlavička', 'h': True, 'cs': 2}], [{'t': 'a & b'}, {'t': '**c**', 'rs': 2}], [{'t': 'd'}]]},
+             {'id': 'c9d0e1', 'typ': 'vyrobky', 'styl': 'prods', 'polozky': [
+                 {'druh': 'karta', 'nazov': 'Paleta s fotkou', 'nadpis': 'h3', 'fotky': [dict(nf), dict(stara, lupa='a')], 'texty': [{'t': 'Štítok', 'stitok': True}, {'t': 'Text výrobku.'}],
+                  'zoznam': ['bod'], 'parametre': [['Rozmer', '1200 × 800 mm'], ['Nosnosť', '']], 'pdf': [{'subor': 'pdf/51.pdf', 'text': 'List'}]},
+                 {'druh': 'karta', 'nazov': None, 'nadpis': 'h3', 'fotky': [], 'texty': [{'t': 'Krok bez názvu.'}], 'zoznam': [], 'parametre': [], 'pdf': []},
+                 {'druh': 'ikona', 'nazov': 'Ikona', 'nadpis': 'h2', 'fotky': [dict(stara, lupa='span'), dict(nf)], 'texty': [], 'zoznam': [], 'parametre': [], 'pdf': []}]},
+             {'id': 'd0e1f2', 'typ': 'vyrobky', 'styl': 'arts', 'polozky': [{'druh': 'clanok', 'nazov': 'Článok', 'nadpis': 'h2', 'fotky': [dict(nf), dict(stara, siroka=False)], 'texty': [{'t': 'Text článku.'}], 'zoznam': [], 'parametre': [], 'pdf': []}]}]
+    B['novinky']['novinky'].insert(0, {'id': 'blokova-novinka', 'stranka': 'novinky/blokova-novinka.html', 'zdroj': 'sprava', 'viditelna': True, 'verzia': 3, 'nazov': 'Palety EUR',
+        'popis': 'Palety EUR a nevratné palety s cenníkom priamo na stránke novinky.', 'na_uvode': True, 'popis_uvod': None,
+        'karta': {'druh': 'cena', 'nad': 'Palety', 'cena': 'od 99 €', 'pod': 'za kus s DPH', 'auto': True}, 'hlavicka': None,
+        'seo': {'h1': 'Palety EUR a nevratné', 'titulok': 'Palety EUR', 'popis': 'Palety EUR', 'rucne': True}, 'odseky': [], 'fotky': [], 'pdf': [], 'bloky': bloky})
+    for oid, c in [('novinka-obsah', 'novinky/dekoracne-kamene.html'), ('novinka-obsah', 'novinky/ekostyren.html'), ('novinka-obsah', 'novinky/blokova-novinka.html'),
+                   ('novinky-index', 'novinky/index.html'), ('uvod-novinky', 'index.html'), ('hlavicka', 'novinky/ekostyren.html')]:
+        von.append([oid, c, V.vykresli(oid, c, B), B])
     return [von, X]
 
 

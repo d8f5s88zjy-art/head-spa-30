@@ -9,6 +9,8 @@ python3 "$R/sprava/testy/vstupy.py" "$T/vstupy" > /dev/null
 REV=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["revizia"])' "$R/data/verzia.json")
 SPRAVA=1 SPRAVA_REVIZIA=$REV bash "$R/nasadenie/balik.sh" "$R" "$T/balik" > /dev/null
 mkdir -p "$T/host"; cp -r "$T/balik/web" "$T/host/www"
+# živý web pred aktualizáciou správy: stránky noviniek bez oblasti novinka-obsah, údaje schémy 1 (príprava ešte nebežala)
+php "$R/sprava/testy/odmigruj.php" "$T/host/www" > /dev/null
 start() { (cd "$T/host/www" && PHP_CLI_SERVER_WORKERS=4 env ${1:-} php -d upload_max_filesize=32M -d post_max_size=34M -S 127.0.0.1:$PORT -t "$T/host/www" "$R/sprava/testy/router.php" > "$T/server.log" 2>&1 &); sleep 1; }
 stop() { pkill -f "php .* -S 127.0.0.1:$PORT" > /dev/null 2>&1; wait 2>/dev/null; sleep 0.5; }
 OK=0; ZLE=0
@@ -37,11 +39,16 @@ python3 -c "import json,sys; p=sys.argv[1]; d=json.load(open(p)); d.pop('kod',No
 T1=$(tok "$C"); curl -s -b "$C" -c "$C" -o /dev/null -d "_t=$T1&a=prvy-kod" "$B/sprava/index.php"
 KOD=$(grep -o 'Kód: [A-Z0-9-]*' "$T/host/sprava-data/PRVY-KOD.txt" | cut -c6-)
 T1=$(tok "$C"); curl -s -b "$C" -c "$C" -o /dev/null -d "_t=$T1&a=prvy-over&kod=$KOD" "$B/sprava/index.php"
+schema() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("schema"))' "$T/host/sprava-data/data/verzia.json"; }
+zaloh() { ls "$T/host/sprava-data/zalohy" 2>/dev/null | wc -l; }
+t "neprihlásené požiadavky nespustia prípravu starých stránok (schéma 1, žiadna záloha)" "$([ "$(schema)" = 1 ] && [ "$(zaloh)" = 0 ] && echo 1)"
 HESLO="tri-slova-$RANDOM-$RANDOM"
 T1=$(tok "$C"); curl -s -b "$C" -c "$C" -o /dev/null --data-urlencode "meno=Mário" --data-urlencode "heslo=$HESLO" --data-urlencode "heslo2=$HESLO" -d "_t=$T1&a=prvy-ucet" "$B/sprava/index.php"
 t "účet vytvorený po správnom kóde" "$(curl -s -b "$C" $B/sprava/ | grep -q 'Všetko je na webe' && echo 1)"
+t "prvé otvorenie správy po prihlásení pripraví staré stránky (schéma 2, jeden záznam v Histórii)" "$([ "$(schema)" = 2 ] && [ "$(zaloh)" = 1 ] && echo 1)"
 echo "5. CSRF a 6. relácia"
 t "POST bez tokenu → 403" "$([ "$(kod -b "$C" -d 'a=zahodit' $B/sprava/index.php)" = 403 ] && echo 1)"
+t "príprava starých stránok (migracia-znova) bez tokenu → 403" "$([ "$(kod -b "$C" -d 'a=migracia-znova' $B/sprava/index.php)" = 403 ] && echo 1)"
 T1=$(tok "$C"); t "POST s cudzím Origin → 403" "$([ "$(kod -b "$C" -H 'Origin: https://zly.example' -d "_t=$T1&a=zahodit" $B/sprava/index.php)" = 403 ] && echo 1)"
 t "POST z cudzej stránky (Sec-Fetch-Site: cross-site) → 403" "$([ "$(kod -b "$C" -H 'Sec-Fetch-Site: cross-site' -d "_t=$T1&a=zahodit" $B/sprava/index.php)" = 403 ] && echo 1)"
 t "zmena cez GET nič nerobí (odhlásenie)" "$(curl -s -b "$C" "$B/sprava/index.php?a=odhlasit&s=domov" > /dev/null; curl -s -b "$C" $B/sprava/ | grep -q 'Všetko je na webe' && echo 1)"
@@ -63,6 +70,8 @@ t "texty: šablónové značky {{ }} odmietnuté" "$(curl -s -L -b "$C" -c "$C" 
 F0=$(sha256sum "$T/host/sprava-data/data/firma.json" | cut -c1-64)
 C3="$T/c3.txt"; T3=$(tok "$C3")
 curl -s -b "$C3" -c "$C3" -o /dev/null -d "_t=$T3&a=kontakt&mobil=0911000000&pevna=037%20651%2017%2077&email=zly@example.com" "$B/sprava/index.php"
+Z0=$(zaloh); curl -s -L -b "$C3" -c "$C3" -o "$T/mig.html" -d "_t=$T3&a=migracia-znova" "$B/sprava/index.php"
+t "príprava starých stránok bez prihlásenia (s platným tokenom): prihlasovacia stránka, nič sa nespustí" "$(grep -q 'name="heslo"' "$T/mig.html" && [ "$(zaloh)" = "$Z0" ] && [ "$(schema)" = 2 ] && echo 1)"
 t "kontakt bez prihlásenia (s platným tokenom) nič nezmení" "$([ "$(sha256sum "$T/host/sprava-data/data/firma.json" | cut -c1-64)" = "$F0" ] && [ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
 echo "12. prechod cestou v náhľade"
 for p in '../../sprava-data/ucty.json' '%2e%2e%2fsprava-data%2fucty.json' '/etc/passwd' 'kontakt.html%00.html' '../index.php'; do

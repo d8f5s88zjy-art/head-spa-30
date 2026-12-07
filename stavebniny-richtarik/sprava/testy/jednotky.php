@@ -1306,5 +1306,212 @@ t('neúplne nahratá správa: s jedným iným súborom jadra alebo navyše v obr
 t('celá správa prejde kontrolou kódu aj s koncami riadkov CRLF', !str_contains($o3, $vetaKod) && str_contains($o3, 'Správa webu'), substr(strip_tags($o3), 0, 160));
 Ulozisko::zmazStrom($tmpw);
 
+echo "Migrácia na schému 2: príprava starých stránok na úpravy (Migracia, Bloky)\n";
+// Stav živého webu pred aktualizáciou správy vyrobí odmigruj() (sprava/testy/odmigruj.php): stránky bez značiek
+// novinka-obsah, údaje bez blokov, schéma 1. Na kópii s CRLF sú to presne stránky živého webu nahratého cez FTP.
+require_once __DIR__ . '/odmigruj.php';
+$_SESSION = ['ucet' => 'Test'];
+if (Zmena::koncept()) Zmena::zahodKoncept();
+Ulozisko::$zlyhajPri = 0;
+$naMig = fn() => odmigruj($WEB, [Nastavenie::d('data')]);
+$ZN = ['<!--s:novinka-obsah-->', '<!--/s:novinka-obsah-->'];
+$bezZn = fn(string $x) => str_replace($ZN, '', $x);
+$wM = fn(string $p) => Nastavenie::w($p);
+$strankyNov = function () use ($wM): array { $o = []; foreach (Zmena::zive()['novinky']['novinky'] as $n) $o[$n['stranka']] = is_file($wM($n['stranka'])) ? file_get_contents($wM($n['stranka'])) : null; ksort($o); return $o; };
+$stavM = function () use ($WEB): array {   // odtlačky stránok noviniek, súborov údajov, sitemap a indexu hľadania
+    $o = [];
+    foreach (glob("$WEB/novinky/*.html") as $f) $o['w:novinky/' . basename($f)] = hash_file('sha256', $f);
+    foreach (['sitemap.xml', 'assets/index.json', 'index.html'] as $p) $o["w:$p"] = hash_file('sha256', Nastavenie::w($p));
+    foreach (Nastavenie::DATA as $m) $o["d:$m"] = hash_file('sha256', Nastavenie::d("data/$m.json"));
+    return $o;
+};
+$novM = function (string $id): ?array { foreach (Zmena::zive()['novinky']['novinky'] as $n) if ($n['id'] === $id) return $n; return null; };
+$zverejniM = function (array $X, string $popis): array { $e0 = Zmena::ulozKoncept($X, $popis); $r = Zmena::priprav(); $e = $r['chyby'] ? 'náhľad' : Zmena::zverejni(); return [$e0 ?? $e, $r]; };
+$stare8 = array_values(array_map(fn($n) => $n['stranka'], array_filter(Zmena::zive()['novinky']['novinky'], fn($n) => $n['zdroj'] !== 'sprava')));
+$obal = fn(string $t) => str_contains($t, '<!--s:novinka-obsah--><div class="content">');
+
+// A. už pripravený web (balík z repozitára): nič sa nezmení, žiadny záznam v Histórii
+$balikM = $strankyNov(); $h0 = count(Zmena::zalohy()); $s0 = $stavM();
+$r = Migracia::spusti(true);
+$ine = array_keys(array_diff_assoc($stavM(), $s0));
+t('migrácia: na už pripravenom webe (balík z repozitára) sa nezmení žiadna stránka ani údaje noviniek, bez záznamu v Histórii', count($stare8) === 8 && in_array($r['stav'], ['bez-zmeny', 'hotova'], true) && !$r['zmenene'] && count(Zmena::zalohy()) === $h0 && array_diff($ine, ['d:verzia']) === [],
+  json_encode([$r['stav'], $ine]));
+$s1 = $stavM(); $r = Migracia::spusti(true);
+t('migrácia: druhé spustenie na pripravenom webe nezapíše nič', $r['stav'] === 'bez-zmeny' && $stavM() === $s1 && count(Zmena::zalohy()) === $h0, $r['stav']);
+
+// B. stav pred aktualizáciou
+$naMig();
+$predM = $strankyNov(); $predNovinky = file_get_contents(Nastavenie::d('data/novinky.json'));
+$st = Zmena::stavWebu();
+t('pred prípravou: kontrola servera nečaká oblasť, ktorú pridá príprava (žiadna stránka bez značiek, web = údaje)', Migracia::stav()['schema'] === 1 && Migracia::stav()['treba'] && !$st['chybajuce'] && !$st['rozdielne'] && !array_filter($predM, fn($t) => $t !== null && str_contains($t, 'novinka-obsah')),
+  implode(', ', array_merge($st['chybajuce'], $st['rozdielne'])));
+
+// C. rozpracovaná zmena: príprava čaká, nič sa nezapíše, Domov má oznam; po zahodení sa pripraví
+$X = Zmena::zive(); $X['texty']['sluzby_uvod'] = 'Skúšobná veta pred prípravou starých stránok: poradíme, spočítame a dovezieme.';
+Zmena::ulozKoncept($X, 'Skúška pred prípravou');
+$s0 = $stavM(); $rev0 = Zmena::revizia();
+Migracia::automaticky();
+t('migrácia: pri rozpracovanej zmene sa žiadna stránka ani údaje noviniek nezmenia, revízia ostane, stav čaká', array_diff(array_keys(array_diff_assoc($stavM(), $s0)), ['d:verzia']) === [] && Zmena::revizia() === $rev0 && Migracia::stav()['stav'] === 'caka' && Zmena::koncept() !== null);
+t('migrácia: Domov pri rozpracovanej zmene povie, čo urobiť', Migracia::stav()['treba'] && str_contains((string)file_get_contents("$WEB/sprava/obrazovky/web.php"), 'Zmena::koncept() && Migracia::stav()[\'treba\']') && str_contains(Migracia::VETA_CAKA, 'najprv zverejnite alebo zahoďte'));
+t('migrácia: kontrola servera pri rozpracovanej zmene', str_contains(Migracia::riadokKontroly()[1], Zmena::VETA_NAJPRV));
+Zmena::zahodKoncept();
+$s0 = $stavM();
+Migracia::automaticky();
+$poM = $strankyNov();
+t('migrácia: 8 pôvodných stránok noviniek má oblasť novinka-obsah', count(array_filter($stare8, fn($p) => $obal((string)$poM[$p]))) === 8);
+t('migrácia: každá stránka novinky bez značiek je rovnaká ako pred prípravou', !array_filter(array_keys($predM), fn($p) => $predM[$p] !== null && Vykreslenie::bez_znaciek((string)$poM[$p]) !== Vykreslenie::bez_znaciek($predM[$p])));
+t('migrácia: mimo dvoch značiek je každý bajt rovnaký (aj konce riadkov)', !array_filter($stare8, fn($p) => $bezZn((string)$poM[$p]) !== $predM[$p] || substr_count((string)$poM[$p], $ZN[0]) !== 1 || substr_count((string)$poM[$p], $ZN[1]) !== 1));
+t('migrácia: stránky sú rovnaké ako v balíku pripravenom na repozitári', !array_filter($stare8, fn($p) => $poM[$p] !== $balikM[$p]));
+$st = Zmena::stavWebu();
+t('migrácia: web zodpovedá údajom, žiadne chýbajúce značky', !$st['rozdielne'] && !$st['chybajuce'], implode(', ', array_merge($st['chybajuce'], $st['rozdielne'])));
+t('migrácia: schéma 2, stav hotová', Migracia::stav()['schema'] === 2 && Migracia::stav()['stav'] === 'hotova' && !Migracia::stav()['treba']);
+$zM = Zmena::zalohy()[0];
+t('migrácia: záznam v Histórii druhu migracia s vetou o noviniek', ($zM['druh'] ?? '') === 'migracia' && $zM['popis'] === [Migracia::POPIS] && str_contains(implode(' ', $zM['zmeny']), 'Staré novinky sa dajú upravovať celé: ') && str_contains(implode(' ', $zM['zmeny']), 'Dekoračné kamene'));
+t('migrácia: mapa webu, index hľadania a úvod sa nezmenili', $stavM()['w:sitemap.xml'] === $s0['w:sitemap.xml'] && $stavM()['w:assets/index.json'] === $s0['w:assets/index.json'] && $stavM()['w:index.html'] === $s0['w:index.html']);
+$kam = $novM('dekoracne-kamene');
+t('migrácia: údaje majú bloky, ručné texty pre Google a kartu s najnižšou cenou z cenníka', !array_filter($stare8, fn($p) => empty(Vykreslenie::novinka(Zmena::zive(), $p)['bloky']))
+  && $kam['karta']['auto'] === true && $novM('betonove-vyrobky')['karta']['auto'] === false && $kam['seo']['rucne'] === true && count($kam['bloky']) === 1 && $kam['bloky'][0]['typ'] === 'cennik'
+  && $kam['bloky'][0]['poznamka'] === "Z cien je už odrátaná 5\u{a0}% zľava pri platbe v hotovosti." && preg_match('/^[0-9a-f]{6}$/', $kam['bloky'][0]['id']),
+  json_encode([$kam['karta'], $kam['seo']['rucne'] ?? null, $kam['bloky'][0]['poznamka'] ?? null], JSON_UNESCAPED_UNICODE));
+$oz = Zmena::oznam();
+t('migrácia: oznam na Domove (raz)', is_array($oz) && $oz[0] === 'ok' && str_contains($oz[1], 'Správa je aktualizovaná') && str_contains($oz[1], 'Dekoračné kamene') && str_contains($oz[1], 'Na webe sa nič nezmenilo') && Zmena::oznam() === null, json_encode($oz, JSON_UNESCAPED_UNICODE));
+$rk = Migracia::riadokKontroly();
+t('migrácia: kontrola servera „Hotovo: N z N stránok“', $rk[0] === 'ok' && (bool)preg_match('/^Hotovo: (\d+) z \1 strán/u', $rk[1]) && $rk[2] === null, $rk[1]);
+$pb = array_values(array_filter(Prostredie::kontroly(false), fn($b) => $b['id'] === 'migracia'));
+t('migrácia: riadok Príprava starých stránok v Skontrolovať server', count($pb) === 1 && $pb[0]['stav'] === 'ok' && $pb[0]['povinne'] === false);
+
+// D. idempotencia
+$s0 = $stavM(); $h0 = count(Zmena::zalohy());
+$r = Migracia::spusti(false); Migracia::automaticky();
+t('migrácia: druhé spustenie nič nezapíše a nepribudne záznam v Histórii', $r['stav'] === 'bez-zmeny' && $stavM() === $s0 && count(Zmena::zalohy()) === $h0, $r['stav']);
+
+// E. vrátenie prípravy (najnovší záznam): stránky a údaje do bajtu, schéma 1, sama sa znova nespustí
+$idM = $zM['id'];
+$e = Zmena::vratit($idM);
+$po2 = $strankyNov();
+t('vrátenie prípravy: stránky a údaje noviniek bajtovo ako pred ňou', $e === null && $po2 === $predM && file_get_contents(Nastavenie::d('data/novinky.json')) === $predNovinky, (string)$e);
+t('vrátenie prípravy: schéma 1, stav vrátená, záznam Histórie druhu migracia-vratenie', Migracia::stav()['schema'] === 1 && Migracia::stav()['stav'] === 'vratena' && (Zmena::zalohy()[0]['druh'] ?? '') === 'migracia-vratenie');
+Migracia::automaticky();
+t('vrátenie prípravy: pri ďalšom otvorení sa sama nespustí', Migracia::stav()['schema'] === 1 && $strankyNov() === $predM);
+$rk = Migracia::riadokKontroly();
+t('vrátenie prípravy: kontrola servera ponúkne Pripraviť znova', $rk[0] === 'upozornenie' && str_contains($rk[1], 'Príprava je vrátená') && $rk[2] === 'Pripraviť znova');
+t('vrátenie prípravy: web = údaje', !Zmena::stavWebu()['rozdielne'] && !Zmena::stavWebu()['chybajuce']);
+// F. Pripraviť znova a vrátenie, keď príprava už nie je najnovšia
+$r = Migracia::spusti(true);
+t('Pripraviť znova: stránky sú znova pripravené', $r['stav'] === 'hotova' && $strankyNov() === $poM && Migracia::stav()['schema'] === 2, json_encode($r, JSON_UNESCAPED_UNICODE));
+$idM2 = Zmena::zalohy()[0]['id'];
+$X = Zmena::zive(); $X['texty']['sluzby_uvod'] = 'Skúšobná veta po príprave starých stránok: poradíme, spočítame a dovezieme domov.';
+[$e1] = $zverejniM($X, 'Skúška po príprave');
+$e = Zmena::vratit($idM2);
+t('vrátenie prípravy, ktorá už nie je najnovšia, odmietnuté vetou pre majiteľa', $e1 === null && $e === Migracia::VETA_NEDA && Migracia::stav()['schema'] === 2 && !Zmena::koncept(), (string)$e1 . ' | ' . (string)$e);
+
+// G. vrátenie staršej zálohy spred prípravy (zmena hodín): pôvodný obsah noviniek ostane, bloky sa nezmenia
+$naMig();
+$D0 = Zmena::zive();
+$den = []; foreach ([1, 2, 3, 4, 5] as $d) $den[$d] = ['otvorene' => 1, 'od' => '07:00', 'do' => '16:00']; $den[6] = ['otvorene' => 1, 'od' => '07:00', 'do' => '11:30'];
+[$H, $e] = Ulohy::hodiny($D0, ['den' => $den]);
+[$e, $r] = $zverejniM($H, 'Hodiny pred prípravou');
+t('pred prípravou: zmena hodín sa zverejní aj na stránkach noviniek bez oblasti novinka-obsah', $e === null && !$r['chyby'] && in_array($stare8[0], $r['zmenene'], true), implode(' | ', $r['chyby']));
+$idH = Zmena::zalohy()[0]['id'];
+Migracia::automaticky();
+$blokyM = array_map(fn($p) => Vykreslenie::novinka(Zmena::zive(), $p)['bloky'] ?? null, $stare8);
+$e = Zmena::vratit($idH);
+$r = Zmena::priprav();
+t('vrátenie staršej zálohy: náhľad stránok s pôvodným obsahom (obrázky width=640 bez úvodzoviek) bez chýb', $e === null && !$r['chyby'], (string)$e . implode(' | ', $r['chyby']));
+$e = Zmena::zverejni();
+t('vrátenie staršej zálohy: pôvodný obsah noviniek je na webe a bloky sa nezmenili', $e === null && !array_filter($stare8, fn($p) => !$obal((string)file_get_contents($wM($p))))
+  && array_map(fn($p) => Vykreslenie::novinka(Zmena::zive(), $p)['bloky'] ?? null, $stare8) === $blokyM && !Zmena::stavWebu()['rozdielne'], (string)$e);
+
+// H. pokazené stránky ostanú, ostatné sa pripravia; zmena telefónu prejde; Skúsiť znova
+$naMig();
+[$f1, $f2] = ['novinky/magic-floor-vynilova-podlaha.html', 'novinky/topstone-oprava-starych-chodnikov.html'];
+$t1 = file_get_contents($wM($f1)); $t2 = file_get_contents($wM($f2));
+$z1 = str_replace('<div class="content">', '<div class="content"><iframe src="https://www.example.com/"></iframe>', $t1);
+$i2 = strpos($t2, '<div class="content">'); $j2 = strpos($t2, "\n", $i2); $k2 = $t2[$j2 - 1] === "\r" ? $j2 - 1 : $j2;
+$z2 = substr($t2, 0, $k2) . '  ' . substr($t2, $j2 + 1);
+file_put_contents($wM($f1), $z1); file_put_contents($wM($f2), $z2);
+Migracia::automaticky();
+t('pokazené stránky (iframe, dve medzery namiesto nového riadka) ostali bajtovo, ako boli', file_get_contents($wM($f1)) === $z1 && file_get_contents($wM($f2)) === $z2);
+t('ostatné pôvodné novinky sa pripravili', count(array_filter($stare8, fn($p) => $obal((string)file_get_contents($wM($p))))) === 6 && Migracia::stav()['schema'] === 2);
+$rk = Migracia::riadokKontroly();
+t('kontrola servera: upozornenie s oboma stránkami a dôvodmi a tlačidlo Skúsiť znova', $rk[0] === 'upozornenie' && (bool)preg_match('/^Hotovo \d+ z \d+\. Ostala bez zmeny: /u', $rk[1]) && str_contains($rk[1], "($f1)") && str_contains($rk[1], "($f2)") && str_contains($rk[1], 'iframe') && str_contains($rk[1], 'oddeľovač') && $rk[2] === 'Skúsiť znova', $rk[1]);
+$pb = array_values(array_filter(Prostredie::kontroly(false), fn($b) => $b['id'] === 'migracia'));
+t('Prostredie::kontroly: riadok migracia je upozornenie', count($pb) === 1 && $pb[0]['stav'] === 'upozornenie');
+$oz = Zmena::oznam();
+t('oznam po čiastočnej príprave pomenuje novinky a odkáže na Skontrolovať server', is_array($oz) && $oz[0] === 'var' && str_contains($oz[1], 'Magic') && str_contains($oz[1], 'Skontrolovať server'), json_encode($oz, JSON_UNESCAPED_UNICODE));
+$Dk = Zmena::zive();
+[$X, $e] = Obsah::kontakt($Dk, ['mobil' => '0905 111 333', 'pevna' => $Dk['firma']['pevna'], 'email' => $Dk['firma']['email']]);
+[$e, $r] = $zverejniM($X, 'Skúška telefónu');
+t('zmena telefónu sa zverejní aj s nepripravenými stránkami (oblasť novinka-obsah sa na nich nečaká)', $e === null && !$r['chyby'] && in_array($f1, $r['zmenene'], true), (string)$e . implode(' | ', $r['chyby']));
+[$X, $e] = Obsah::kontakt(Zmena::zive(), ['mobil' => $Dk['firma']['mobil'], 'pevna' => $Dk['firma']['pevna'], 'email' => $Dk['firma']['email']]);
+[$e] = $zverejniM($X, 'Späť telefón');
+// oprava pokazených stránok (zmena telefónu a jej vrátenie ich vrátili do bajtu; inak oprava na mieste)
+$c1 = (string)file_get_contents($wM($f1)); $c2 = (string)file_get_contents($wM($f2));
+file_put_contents($wM($f1), $c1 === $z1 ? $t1 : str_replace('<iframe src="https://www.example.com/"></iframe>', '', $c1));
+$i2 = strpos($c2, '  ', strpos($c2, '<div class="content">'));
+file_put_contents($wM($f2), $c2 === $z2 ? $t2 : substr($c2, 0, $i2) . (str_contains($t2, "\r\n") ? "\r\n" : "\n") . substr($c2, $i2 + 2));
+$r = Migracia::spusti(true);
+t('Skúsiť znova: opravené stránky sa pripravia, kontrola servera je v poriadku', $e === null && $r['stav'] === 'hotova' && $obal((string)file_get_contents($wM($f1))) && $obal((string)file_get_contents($wM($f2))) && Migracia::riadokKontroly()[0] === 'ok' && !Zmena::stavWebu()['rozdielne'],
+  json_encode([$e, $r['stav'], $r['zle']], JSON_UNESCAPED_UNICODE));
+
+// I. novinka pridaná v správe pred aktualizáciou (stará kostra): prázdna oblasť, bloky [] a pridaný cenník sa vykreslí
+[$X, $e, , $nidM] = Obsah::novinka(Zmena::zive(), null, ['nazov' => 'Novinka zo starej kostry', 'popis' => 'Novinka pridaná v správe pred aktualizáciou, len na overenie prípravy stránok.', 'text' => 'Odsek novinky.'], []);
+[$e2] = $zverejniM($X, 'Nová novinka');
+$pnM = "novinky/$nidM.html";
+$naMig();
+$tn = (string)file_get_contents($wM($pnM));
+t('novinka zo starej kostry: stránka bez oblasti novinka-obsah, údaje bez blokov', $e === null && $e2 === null && !str_contains($tn, 'novinka-obsah') && (bool)preg_match('#<div class="wrap">\r?\n<!--s:novinka-doplnok-->#', $tn) && !array_key_exists('bloky', $novM($nidM)));
+Migracia::automaticky();
+$tn2 = (string)file_get_contents($wM($pnM));
+t('novinka zo starej kostry: prázdna oblasť pred doplnkom, bloky [] a veta v Histórii', str_contains($tn2, '<!--s:novinka-obsah--><!--/s:novinka-obsah--><!--s:novinka-doplnok-->') && $bezZn($tn2) === $tn && $novM($nidM)['bloky'] === []
+  && str_contains(implode(' ', Zmena::zalohy()[0]['zmeny']), 'miesto na ďalší obsah: Novinka zo starej kostry'));
+$X = Zmena::zive();
+foreach ($X['novinky']['novinky'] as &$x) if ($x['id'] === $nidM) $x['bloky'][] = ['id' => Bloky::noveId(), 'typ' => 'cennik', 'nadpis' => 'Cenník', 'polozky' => [['nazov' => 'Skúšobný tovar', 'pozn' => 'kus, cena s DPH', 'cena' => '4,20 €']]];
+unset($x);
+Zmena::ulozKoncept($X, 'Cenník v novinke'); $r = Zmena::priprav();
+t('novinka zo starej kostry: pridaný cenník sa vykreslí', !$r['chyby'] && str_contains((string)Zmena::stagingSubor($pnM), '<!--s:novinka-obsah--><div class="content"><h2 class="sh rv"><span class="dr"><span>Cenník</span></span></h2><div class="cennik"><article class="cen rv"><div><b>Skúšobný tovar</b>'), implode(' | ', $r['chyby']));
+Zmena::zahodKoncept();
+
+// J. skrytá pôvodná novinka: prázdna oblasť, veta v Histórii; znova zobrazená má obsah; skrytie veľkej novinky len upozorní
+$naMig();
+$gid = 'garaze-zahradne-domceky'; $pg = "novinky/$gid.html";
+[$X] = Obsah::novinkaViditelnost(Zmena::zive(), $gid, false);
+[$e] = $zverejniM($X, 'Skrytie novinky pred prípravou');
+$tg = (string)file_get_contents($wM($pg));
+Migracia::automaticky();
+$tg2 = (string)file_get_contents($wM($pg));
+t('skrytá pôvodná novinka: oblasť prázdna, starý obsah zmizol, inak stránka bez zmeny', $e === null && str_contains($tg2, '<!--s:novinka-obsah--><!--/s:novinka-obsah--><!--s:novinka-doplnok-->') && !str_contains($tg2, '<div class="content">')
+  && Vykreslenie::bez_znaciek($tg2) === Vykreslenie::bez_znaciek((string)preg_replace('#<div class="content">.*</div>(?=<!--s:novinka-doplnok-->)#s', '', $tg)) && !empty($novM($gid)['bloky']) && !Zmena::stavWebu()['rozdielne']);
+t('skrytá pôvodná novinka: veta v Histórii', str_contains(implode(' ', Zmena::zalohy()[0]['zmeny']), 'Zo skrytej novinky ' . $novM($gid)['nazov'] . ' zmizol starý obsah'));
+[$X] = Obsah::novinkaViditelnost(Zmena::zive(), $gid, true);
+[$e, $r] = $zverejniM($X, 'Zobrazenie novinky');
+preg_match('#<!--s:novinka-obsah-->.*?<!--/s:novinka-obsah-->#s', (string)$balikM[$pg], $mo);
+t('znova zobrazená novinka má pôvodný obsah z blokov', $e === null && !$r['chyby'] && isset($mo[0]) && strlen($mo[0]) > 1000 && str_contains((string)file_get_contents($wM($pg)), $mo[0]), (string)$e . implode(' | ', $r['chyby']));
+[$X] = Obsah::novinkaViditelnost(Zmena::zive(), 'vyrobky-z-plastu', false);
+Zmena::ulozKoncept($X, 'Skrytie veľkej novinky'); $r = Zmena::priprav();
+t('skrytie veľkej pripravenej novinky: kontrola veľkosti len upozorní', !$r['chyby'] && (bool)preg_grep('/bude kratšia \(odstránili ste veľkú časť obsahu\)/u', $r['varovania']), implode(' | ', array_merge($r['chyby'], $r['varovania'])));
+Zmena::zahodKoncept();
+
+// K. prerušený zápis prípravy: web sa vráti, ďalšie otvorenie prípravu zopakuje
+$naMig();
+$s0 = $stavM(); $h0 = count(Zmena::zalohy());
+Ulozisko::$zlyhajPri = 3; Migracia::automaticky(); Ulozisko::$zlyhajPri = 0;
+t('prerušený zápis prípravy: stránky a údaje ako pred ňou, bez záznamu v Histórii a bez denníka zápisu', $stavM() === $s0 && count(Zmena::zalohy()) === $h0 && !is_file(Nastavenie::d('zurnal.json')) && Migracia::stav()['schema'] === 1 && !glob(Nastavenie::w('novinky/*.tmp-*')));
+Migracia::automaticky();
+t('prerušený zápis prípravy: ďalšie otvorenie správy prípravu zopakuje', Migracia::stav()['schema'] === 2 && count(array_filter($stare8, fn($p) => $obal((string)file_get_contents($wM($p))))) === 8);
+
+// L. skutočný súbor zo živého webu (CRLF, bez data-asistent a odkazu Ochrana údajov v päte)
+$naMig();
+$pz = 'novinky/vyrobky-z-plastu.html';
+$fix = (string)file_get_contents(__DIR__ . '/zivy/vyrobky-z-plastu.html');
+$fixS = Vykreslenie::prepis($fix, $pz, Zmena::sKonstantami(Zmena::zive()));   // oblasti podľa údajov kópie (testy vyššie menili údaje), mimo nich bajty živého súboru
+file_put_contents($wM($pz), $fixS);
+t('živý súbor: CRLF, bez data-asistent a bez odkazu Ochrana údajov, bez oblasti novinka-obsah', substr_count($fix, "\r\n") === substr_count($fix, "\n") && substr_count($fix, "\n") > 100 && !str_contains($fix, 'data-asistent') && !str_contains($fix, 'ochrana-udajov') && !str_contains($fix, 'novinka-obsah'),
+  $fixS === $fix ? 'oblasti bez zmeny' : 'oblasti zosúladené s údajmi kópie');
+Migracia::automaticky();
+$tz = (string)file_get_contents($wM($pz));
+t('živý súbor sa pripravil: mimo dvoch značiek je každý bajt rovnaký, obsah s CRLF ostal', substr_count($tz, $ZN[0]) === 1 && substr_count($tz, $ZN[1]) === 1 && $bezZn($tz) === $fixS && $obal($tz) && str_contains($tz, "</div><!--/s:novinka-obsah--><!--s:novinka-doplnok-->")
+  && substr_count($tz, "\r\n") === substr_count($tz, "\n") && !in_array($pz, Zmena::stavWebu()['rozdielne'], true) && in_array($pz, Migracia::stav()['migracia']['kroky']['novinky-obsah']['ok'] ?? [], true));
+
 echo "\nSpolu: $ok v poriadku, $zle zlých\n";
 exit($zle ? 1 : 0);

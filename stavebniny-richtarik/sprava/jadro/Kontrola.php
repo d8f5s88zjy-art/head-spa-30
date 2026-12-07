@@ -4,6 +4,10 @@ defined('SPRAVA') || exit;
 
 final class Kontrola
 {
+    /** Oblasti s obsahom z blokov a doplnkov: veľká zmena veľkosti stránky v nich je zámer majiteľa (skrytá novinka bez
+     *  starého obsahu, odstránený veľký blok), nie chyba vykreslenia – kontrola veľkosti vtedy len upozorní. */
+    const BLOKOVE = ['novinka-obsah', 'novinka-doplnok'];
+
     // ---------- vstupy ----------
     /** Čistý jednoriadkový text: NFC, bez riadiacich znakov a značiek, orezaný, najviac $max znakov. */
     public static function text($v, int $max = 200): string
@@ -90,7 +94,10 @@ final class Kontrola
             if (!str_ends_with($p, '.html')) continue;
             $ids = array_column(Vykreslenie::oblasti_v($t), 0);
             $vzor = str_starts_with($p, 'novinky/') ? $kostraN : $kostra;
-            $mali = (in_array($p, $nove, true) || (Zmena::spravovana($p) && !isset($ocak[$p]))) ? $vzor : ($ocak[$p] ?? array_column(Vykreslenie::oblasti_v((string)@file_get_contents(Nastavenie::w($p))), 0));
+            $zivy = is_file(Nastavenie::w($p)) ? (string)file_get_contents(Nastavenie::w($p)) : $t;   // nová stránka: výstup z kostry
+            $mali = (in_array($p, $nove, true) || (Zmena::spravovana($p) && !isset($ocak[$p]))) ? $vzor : ($ocak[$p] ?? array_column(Vykreslenie::oblasti_v($zivy), 0));
+            // oblasť, ktorú pridáva príprava starých stránok (Migracia::NOVE_OBLASTI), sa nečaká, kým na živej stránke nie je
+            $mali = Migracia::ocakavane($mali, $zivy);
             if ($ids !== $mali) $chyby[] = "Stránka $p by stratila označené miesta. Zmena sa nedá zverejniť; zavolajte programátora.";
             if (substr_count($t, '<!--s:') !== substr_count($t, '<!--/s:')) $chyby[] = "Stránka $p má poškodené označenie.";
             $h1 = self::h1($t);
@@ -109,7 +116,7 @@ final class Kontrola
                 if (preg_match_all('#<script type="application/ld\+json">(.*?)</script>#s', $obsah, $mm))
                     foreach ($mm[1] as $j) if (json_decode($j) === null) $chyby[] = "Údaje pre Google na stránke $p nie sú platné.";
                 if (preg_match_all('#<img\b[^>]*>#', $obsah, $mm))
-                    foreach ($mm[0] as $img) if (!preg_match('/\swidth="\d+"/', $img) || !preg_match('/\sheight="\d+"/', $img)) $chyby[] = "Obrázok na stránke $p nemá rozmery.";
+                    foreach ($mm[0] as $img) if (!preg_match('/\swidth="?\d+"?(?=[\s>\/])/', $img) || !preg_match('/\sheight="?\d+"?(?=[\s>\/])/', $img)) $chyby[] = "Obrázok na stránke $p nemá rozmery.";   // pôvodný obsah noviniek: width=640 bez úvodzoviek
                 preg_match_all('#\s(?:href|src)="([^"]+)"|\ssrcset="([^"]+)"#', $obsah, $mm, PREG_SET_ORDER);
                 foreach ($mm as $x) {
                     $hodnoty = !empty($x[2]) ? array_map(fn($s) => explode(' ', trim($s))[0], explode(',', $x[2])) : [$x[1]];
@@ -125,7 +132,14 @@ final class Kontrola
                 }
             }
             $stary = is_file(Nastavenie::w($p)) ? filesize(Nastavenie::w($p)) : 0;
-            if ($stary > 0 && (strlen($t) < 0.6 * $stary || strlen($t) > 1.5 * $stary)) $chyby[] = 'Stránka ' . $nazov($p) . ' by sa zmenila príliš (veľkosť). Skontrolujte zmenu.';
+            if ($stary > 0 && (strlen($t) < 0.6 * $stary || strlen($t) > 1.5 * $stary)) {
+                // bez zmeny v blokových oblastiach (ich obsah ako na živej stránke) by veľkosť sedela: len upozornenie
+                $zo = [];
+                foreach (Vykreslenie::oblasti_v($zivy) as [$id, $o]) $zo[$id] = $o;
+                $bez = strlen(preg_replace_callback(Vykreslenie::ZNACKA, fn($m) => in_array($m[1], self::BLOKOVE, true) ? Vykreslenie::oblast($m[1], $zo[$m[1]] ?? '') : $m[0], $t));
+                if ($bez >= 0.6 * $stary && $bez <= 1.5 * $stary) $var[] = 'Stránka ' . $nazov($p) . (strlen($t) < $stary ? ' bude kratšia (odstránili ste veľkú časť obsahu).' : ' bude dlhšia (pridali ste veľa obsahu).');
+                else $chyby[] = 'Stránka ' . $nazov($p) . ' by sa zmenila príliš (veľkosť). Skontrolujte zmenu.';
+            }
         }
         // jedinečnosť titulkov, popisov a nadpisov v celom webe – aj na stránkach, ktoré táto zmena ešte len vytvára
         // (nová akcia alebo novinka na disku ešte nie je; bez nich by chyba vyšla až pri ďalšej zmene a zablokovala by ju)
@@ -147,7 +161,7 @@ final class Kontrola
             if (!$d->loadXML($vystup['sitemap.xml'], LIBXML_NONET)) $chyby[] = 'Mapa webu (sitemap) nie je platná.';
             libxml_clear_errors(); libxml_use_internal_errors($s);
         }
-        return [array_values(array_unique($chyby)), $var];
+        return [array_values(array_unique($chyby)), array_values(array_unique($var))];
     }
 
     /** Čo pri rovnakom názve, popise alebo nadpise dvoch stránok naozaj pomôže. Akcia si nadpis a texty pre Google

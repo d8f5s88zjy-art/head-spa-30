@@ -59,6 +59,101 @@ def over_texty(D):
             if kluc.startswith('datum') and t and not DATUM.fullmatch(t): raise ChybaDat(f'data/{meno}.json{cesta}: dátum „{t}“ nemá tvar 28. 1. 2026')
 
 
+# Schéma 2 (príprava starých stránok, sprava/jadro/Migracia.php): obsah novinky v blokoch (sprava/jadro/Bloky.php), karta
+# s najnižšou cenou z cenníka (karta.auto), ručne písané texty pre Google (seo.rucne), odpoveď asistenta (asistent).
+BLOKY = ('nadpis', 'text', 'zoznam', 'cennik', 'fotky', 'pdf', 'tabulka', 'vyrobky', 'medzera')
+DLZKY = {'nadpis': 150, 'odsek': 2000, 'polozka': 300, 'cena': 60, 'parameter': 120, 'bunka': 200}   # Bloky.php
+CESTA_SUBORU = re.compile(r'(img|pdf)/[a-z0-9/_-]+\.(webp|avif|pdf)')
+
+
+def over_bloky(nid, bloky):
+    """Bloky jednej novinky: typy, polia, dĺžky, cesty k súborom, jedinečné id (6 šestnástkových znakov)."""
+    def chyba(t): raise ChybaDat(f'data/novinky.json: novinka {nid}, bloky: {t}')
+    def text(x, druh, prazdny=True):
+        if not isinstance(x, str) or len(x) > DLZKY[druh] or (not prazdny and not x): chyba(f'text „{str(x)[:40]}“ ({druh})')
+        if x.count('**') % 2: chyba(f'nespárované ** v „{x[:40]}“')
+    def zoznam(x, n=200):
+        if not isinstance(x, list) or len(x) > n: chyba('zoznam')
+        return x
+    def cesta(c, pdf=False):
+        if not isinstance(c, str) or not CESTA_SUBORU.fullmatch(c) or '..' in c or c.endswith('.pdf') != pdf: chyba(f'cesta {c}')
+    def foto(f):
+        if not isinstance(f, dict) or not isinstance(f.get('w'), int) or not isinstance(f.get('h'), int) or f['w'] <= 0 or f['h'] <= 0: chyba('fotka bez rozmerov')
+        cesta(f.get('src'))
+        if f.get('zdroj') == 'sprava':
+            cesta(f.get('velka'))
+            for w, c in zoznam(f.get('webp') or []) + zoznam(f.get('avif') or []): cesta(c)
+            text(f.get('popis') or '', 'polozka')
+        else:
+            if f.get('lupa') not in ('a', 'cap', 'span'): chyba(f'fotka {f.get("src")}: lupa')
+            text(f.get('alt', ''), 'polozka')
+            for k in ('cap', 'popis'):
+                if k in f: text(f[k], 'polozka')
+    def pdf(p):
+        if not isinstance(p, dict) or p.get('typ') not in (None, 'DOC', 'VIDEO'): chyba('PDF')
+        cesta(p.get('subor'), True); text(p.get('text'), 'polozka', False)
+    if not isinstance(bloky, list) or len(bloky) > 150: chyba('nie je zoznam alebo priveľa blokov')
+    ids = set()
+    for b in bloky:
+        if not isinstance(b, dict) or b.get('typ') not in BLOKY: chyba(f'typ {b.get("typ") if isinstance(b, dict) else b}')
+        if not re.fullmatch(r'[a-f0-9]{6}', str(b.get('id'))) or b['id'] in ids: chyba(f'id {b.get("id")}')
+        ids.add(b['id']); t = b['typ']
+        if t == 'nadpis':
+            if b.get('velkost') not in (1, 2, 3): chyba('veľkosť nadpisu')
+            text(b.get('text'), 'nadpis', False)
+            if b.get('podnadpis') is not None: text(b['podnadpis'], 'nadpis')
+        elif t == 'text':
+            if b.get('obal') not in ('div', 'p') or not zoznam(b.get('odseky'), 50): chyba('text')
+            for x in b['odseky']: text(x, 'odsek', False)
+        elif t == 'zoznam':
+            for x in zoznam(b.get('polozky')): text(x, 'polozka', False)
+        elif t == 'cennik':
+            for k in ('nadpis', 'podnadpis'):
+                if b.get(k) is not None: text(b[k], 'nadpis')
+            if b.get('poznamka') is not None: text(b['poznamka'], 'polozka')
+            for r in zoznam(b.get('polozky')):
+                if not isinstance(r, dict): chyba('riadok cenníka')
+                text(r.get('nazov'), 'polozka'); text(r.get('pozn'), 'polozka'); text(r.get('cena'), 'cena')
+        elif t == 'fotky':
+            for f in zoznam(b.get('fotky'), 60): foto(f)
+        elif t == 'pdf':
+            for p in zoznam(b.get('odkazy'), 30): pdf(p)
+        elif t == 'tabulka':
+            for r in zoznam(b.get('riadky')):
+                for c in zoznam(r, 30):
+                    if not isinstance(c, dict) or any(k not in ('t', 'h', 'cs', 'rs') for k in c): chyba('bunka tabuľky')
+                    text(c.get('t'), 'bunka')
+                    if any(k in c and (not isinstance(c[k], int) or c[k] < 1) for k in ('cs', 'rs')): chyba('zlúčenie buniek')
+        elif t == 'vyrobky':
+            if b.get('styl') not in ('prods', 'prods noimg', 'arts'): chyba('štýl výrobkov')
+            for it in zoznam(b.get('polozky')):
+                if not isinstance(it, dict) or it.get('druh') not in ('karta', 'ikona', 'clanok') or it.get('nadpis') not in ('h2', 'h3'): chyba('výrobok')
+                if it.get('nazov') is not None: text(it['nazov'], 'nadpis')
+                for x in zoznam(it.get('texty'), 50):
+                    if not isinstance(x, dict): chyba('text výrobku')
+                    text(x.get('t'), 'odsek')
+                for x in zoznam(it.get('zoznam')): text(x, 'polozka')
+                for kv in zoznam(it.get('parametre')):
+                    if not isinstance(kv, list) or len(kv) != 2: chyba('parameter')
+                    text(kv[0], 'parameter', False); text(kv[1], 'parameter')
+                for f in zoznam(it.get('fotky'), 60): foto(f)
+                for p in zoznam(it.get('pdf'), 30): pdf(p)
+
+
+def over_schema2(D):
+    V = D['verzia']
+    if V.get('schema', 1) not in (1, 2): raise ChybaDat(f'data/verzia.json: schéma {V.get("schema")}')
+    m = V.get('migracia')
+    if m is not None and (not isinstance(m, dict) or m.get('stav') not in ('hotova', 'caka', 'vratena')): raise ChybaDat('data/verzia.json: migracia')
+    for n in D['novinky'].get('novinky', []):
+        if 'bloky' in n: over_bloky(n['id'], n['bloky'])
+        if 'auto' in n['karta'] and not isinstance(n['karta']['auto'], bool): raise ChybaDat(f'data/novinky.json: novinka {n["id"]}, karta.auto')
+        if 'rucne' in n['seo'] and not isinstance(n['seo']['rucne'], bool): raise ChybaDat(f'data/novinky.json: novinka {n["id"]}, seo.rucne')
+        a = n.get('asistent')
+        if a is not None and (not isinstance(a, dict) or not ID.match(str(a.get('id'))) or not isinstance(a.get('odpoved'), str) or len(a['odpoved']) > 1200):
+            raise ChybaDat(f'data/novinky.json: novinka {n["id"]}, asistent')
+
+
 def over(D):
     """Základná kontrola tvaru dát (podrobné kontroly robí správa pred zverejnením)."""
     over_texty(D)
@@ -92,6 +187,7 @@ def over(D):
         if not ID.match(n.get('id', '')) or n['id'] in ids: raise ChybaDat(f'data/novinky.json: zlé alebo dvojité id {n.get("id")}')
         ids.add(n['id'])
         if n.get('stranka') != f'novinky/{n["id"]}.html' or not n.get('seo') or not n.get('karta'): raise ChybaDat(f'data/novinky.json: novinka {n["id"]}')
+    over_schema2(D)
     for kat, zoz in D['novinky'].get('kategorie', {}).items():
         if not re.fullmatch(r'katalog/[a-z0-9-]+\.html', kat) or any(i not in ids for i in zoz): raise ChybaDat(f'data/novinky.json: kategória {kat}')
     for a in D['galeria'].get('albumy', []):
