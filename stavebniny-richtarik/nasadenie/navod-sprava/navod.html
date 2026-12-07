@@ -30,6 +30,8 @@ h2 .c { color: var(--tehla); margin-right: 2.5mm; }
 h3 { font-size: 14pt; margin: 5mm 0 2mm; }
 p { margin: 0 0 2.4mm; }
 .uvod { font-size: 11.4pt; margin-bottom: 4mm; }
+h2 + .uvod { break-after: avoid; }   /* nadpis kapitoly a úvodná veta ostanú na strane s prvými snímkami */
+.kroky > .krok:nth-child(-n+3) { break-before: avoid; }
 ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
 li { margin-bottom: 1.2mm; }
 .ram-info, .box, .pozor, .ok { border-radius: 2.5mm; padding: 3mm 4mm; margin: 3mm 0; break-inside: avoid; }
@@ -58,7 +60,7 @@ figcaption .c { display: inline-flex; align-items: center; justify-content: cent
 .tri li { counter-increment: tri; position: relative; padding-left: 11mm; margin-bottom: 3mm; font-size: 11pt; }
 .tri li::before { content: counter(tri); position: absolute; left: 0; top: -0.3mm; width: 7.5mm; height: 7.5mm; border-radius: 50%; background: var(--tehla); color: #fff; font: 700 13pt/7.5mm 'Barlow Condensed', sans-serif; text-align: center; }
 .obsah { columns: 2; column-gap: 8mm; padding-left: 7mm; margin: 0 0 4mm; font-size: 10.8pt; }
-.obsah li { margin-bottom: 1mm; break-inside: avoid; }
+.obsah li { margin-bottom: 0.3mm; break-inside: avoid; }
 .stav { margin-top: auto; color: var(--siva); font-size: 9.5pt; }
 .ram-vzor { display: inline-block; width: 9mm; height: 4mm; border: 2.2pt solid var(--modra); border-radius: 1.2mm; vertical-align: -0.6mm; margin-right: 1mm; }
 </style>
@@ -69,7 +71,7 @@ figcaption .c { display: inline-flex; align-items: center; justify-content: cent
   <div class="znacka">Stavebniny Richtárik</div>
   <h1>Správa webu</h1>
   <p class="pod">Návod pre majiteľa</p>
-  <p class="uvod">Pán Richtárik, v správe webu si sami zmeníte texty na stránkach, akcie a ceny, otváracie hodiny a oznam o sviatku alebo dovolenke. Pridáte fotku, leták v PDF alebo novinku a zmeníte telefón či e-mail. Ide to v telefóne aj v počítači.</p>
+  <p class="uvod">Pán Richtárik, v správe webu si sami zmeníte texty, akcie a ceny, novinky, časté otázky, zľavy, otváracie hodiny, kontakt a texty pre Google. Pridáte fotku alebo leták v PDF. Ide to v telefóne aj v počítači.</p>
   <div class="adresa">Adresa správy:
     <span class="url">www.stavebninyrichtarik.sk/sprava/</span>
     Prihlasujete sa svojím menom a heslom. Heslo nikomu neposielajte.</div>
@@ -77,9 +79,9 @@ figcaption .c { display: inline-flex; align-items: center; justify-content: cent
   <ol class="tri">
     <li><b>Najprv náhľad, potom web.</b> Každú zmenu najprv uvidíte v náhľade so zoznamom „Čo sa zmení“. Kým neťuknete <b>Zverejniť na webe</b>, web sa nemení.</li>
     <li><b>Každá zmena sa dá vrátiť.</b> V časti <b>História a Vrátiť späť</b> ťuknete <b>Vrátiť</b> a web je ako predtým.</li>
-    <li><b>Zmenu nevidíte? Obnovte stránku.</b> Prehliadač si stránky pamätá. Kto si web nedávno pozeral, môže starú stránku vidieť aj niekoľko dní, kým ju neobnoví. Viac je v kapitole 13.</li>
+    <li><b>Zmenu nevidíte? Obnovte stránku.</b> Prehliadač si stránky pamätá. Kto si web nedávno pozeral, môže starú stránku vidieť aj niekoľko dní, kým ju neobnoví. Viac je v kapitole 19.</li>
   </ol>
-  <p class="box"><span class="ram-vzor"></span> Modrý rámik na obrázkoch ukazuje, kam ťuknúť alebo čo vyplniť. Obrázky sú z telefónu, tri sú z počítača. Všetko, čo je označené slovom <b>Ukážka</b>, je len príklad pre návod. Rovnako ceny 4,59 € pri cemente a 12,34 € pri Porfixe. Na vašom webe to nie je.</p>
+  <p class="box"><span class="ram-vzor"></span> Modrý rámik na obrázkoch ukazuje, kam ťuknúť alebo čo vyplniť. Obrázky sú z telefónu, tri sú z počítača. Všetko, čo je označené slovom <b>Ukážka</b>, je len príklad pre návod. Rovnako ceny a percentá v ukážkach, napríklad 4,59 € pri cemente. Na vašom webe to nie je.</p>
   <h3>Obsah</h3>
   <ol class="obsah">
     <li>Prihlásenie a zabudnuté heslo</li>
@@ -91,13 +93,19 @@ figcaption .c { display: inline-flex; align-items: center; justify-content: cent
     <li>Fotky, aj z telefónu</li>
     <li>Leták a cenník v PDF</li>
     <li>Novinky</li>
-    <li>Telefón a e-mail</li>
+    <li>Zmeniť cenu v novinke</li>
+    <li>Obsah novinky</li>
+    <li>Časté otázky</li>
+    <li>Zľavy so zákazníckou kartou</li>
+    <li>Doprava pri akciách</li>
+    <li>Kontakt a firma</li>
+    <li>Texty pre Google</li>
     <li>Pomýlil som sa: História a Vrátiť</li>
     <li>Odhlásenie, heslo a stratený telefón</li>
     <li>Zmenu na webe nevidím</li>
     <li>Dobré vedieť a na koho sa obrátiť</li>
   </ol>
-  <p class="stav">Stav správy k 2. 12. 2026.</p>
+  <p class="stav">Stav správy k 7. 12. 2026.</p>
 </section>
 
 <h2><span class="c">1</span>Prihlásenie a zabudnuté heslo</h2>
@@ -119,7 +127,7 @@ figcaption .c { display: inline-flex; align-items: center; justify-content: cent
 </div>
 
 <h2><span class="c">2</span>Zmeniť text na stránke, náhľad a Zverejniť</h2>
-<p class="uvod">V časti <b>Texty stránok</b> zmeníte vybrané texty na Úvode, v Službách, O nás a v Doprave. Mení sa len text, vzhľad stránky ostáva. Na tejto zmene je ukázané, ako ide každá zmena v správe.</p>
+<p class="uvod">V časti <b>Texty stránok</b> zmeníte vybrané texty na Úvode, v Službách, O nás a v Doprave. Celkom dole sú aj vety pod nadpisom každej kategórie katalógu. Mení sa len text, vzhľad stránky ostáva. Na tejto zmene je ukázané, ako ide každá zmena v správe.</p>
 <div class="kroky">
   <figure class="krok"><div class="obr"><img src="snimky/10-texty.png" alt=""></div>
     <figcaption><span class="c">1</span>Domov → <b>Texty stránok</b>. Prepíšte vetu alebo odsek. Odseky oddeľte prázdnym riadkom. Pod poľom je počet znakov. Odkaz <b>pozrieť</b> ukáže stránku, kde text je. Ťuknite <b>Pozrieť náhľad</b>.</figcaption></figure>
@@ -146,7 +154,7 @@ figcaption .c { display: inline-flex; align-items: center; justify-content: cent
 <p>Ak je text príliš krátky alebo príliš dlhý, správa to napíše jednou vetou. Text nikdy sama neoreže.</p>
 
 <h2 style="break-before: page"><span class="c">3</span>Zmeniť cenu</h2>
-<p class="uvod">Ceny sú v tabuľke na stránke akcie. V ukážke sme cenu cementu zmenili zo 4,42 € na 4,59 €. Je to len príklad pre návod.</p>
+<p class="uvod">Ceny sú v tabuľke na stránke akcie. V ukážke sme cenu cementu zmenili zo 4,42 € na 4,59 €. Je to len príklad pre návod. Ceny v novinkách sú v kapitole 10.</p>
 <div class="kroky">
   <figure class="krok"><div class="obr"><img src="snimky/21-akcie-cement.png" alt=""></div>
     <figcaption><span class="c">1</span>Domov → <b>Akcie a ceny</b>. Ťuknite na akciu, v ukážke <b>Cement 325 R a 425 R</b>.</figcaption></figure>
@@ -195,12 +203,12 @@ figcaption .c { display: inline-flex; align-items: center; justify-content: cent
 </div>
 
 <h2><span class="c">5</span>Platí do a skrytie akcie</h2>
-<p class="uvod">Dátum <b>Platí do</b> je pripomienka pre vás. Na webe sa neukazuje a akcia sa po ňom sama neskryje. Skryjete ju jedným tlačidlom.</p>
+<p class="uvod">Dátum <b>Platí do</b> sa ukáže na webe pri akcii ako veta <b>Akcia platí do</b> a dátum. Po tomto dni sa akcia sama neskryje. Správa vám ju pripomenie a skryjete ju jedným tlačidlom.</p>
 <div class="kroky">
   <figure class="krok"><div class="obr"><img src="snimky/37-plati-do.png" alt=""></div>
     <figcaption><span class="c">1</span>Otvorte akciu a nižšie vyplňte <b>Platí do</b>. Ťuknite <b>Pozrieť náhľad</b>.</figcaption></figure>
   <figure class="krok"><div class="obr"><img src="snimky/38-nahlad-plati-do.png" alt=""></div>
-    <figcaption><span class="c">2</span>Náhľad napíše <b>Stránky webu sa nezmenia</b>. Tlačidlo sa preto volá <b>Uložiť zmenu</b>. Ťuknite naň.</figcaption></figure>
+    <figcaption><span class="c">2</span>Náhľad ukáže dátum pri akcii. Ťuknite <b>Zverejniť na webe</b>. Na stránke akcie a na jej karte je potom veta <b>Akcia platí do</b> a dátum.</figcaption></figure>
   <figure class="krok"><div class="obr"><img src="snimky/39-domov-plati-do.png" alt=""></div>
     <figcaption><span class="c">3</span>Keď dátum prejde, Domov vám akciu pripomenie. Ťuknite <b>Otvoriť a skryť</b>.</figcaption></figure>
   <figure class="krok"><div class="obr"><img src="snimky/39b-akcie-platila.png" alt=""></div>
@@ -244,7 +252,7 @@ figcaption .c { display: inline-flex; align-items: center; justify-content: cent
   <figure class="krok"><div class="obr"><img src="snimky/56-oznam-odstranit.png" alt=""></div>
     <figcaption><span class="c">9</span>Po poslednom dni oznam z webu sám zmizne. Skôr ho odstránite tlačidlom <b>Odstrániť</b>.</figcaption></figure>
 </div>
-<p>Oznam o sviatku zadajte s predstihom. Zákazník, ktorý si web nedávno pozeral, uvidí oznam až vtedy, keď sa mu stránka znova načíta. Viac je v kapitole 13.</p>
+<p>Oznam o sviatku zadajte s predstihom. Zákazník, ktorý si web nedávno pozeral, uvidí oznam až vtedy, keď sa mu stránka znova načíta. Viac je v kapitole 19.</p>
 
 <h2><span class="c">7</span>Fotky, aj z telefónu</h2>
 <p class="uvod">Vo <b>Fotkách v galérii</b> sú fotky predajne na stránke Galéria, vaše letáky a bannery na stránke Akciový leták a logá a firemná grafika. Fotku môžete odfotiť priamo telefónom.</p>
@@ -290,23 +298,104 @@ figcaption .c { display: inline-flex; align-items: center; justify-content: cent
   <figure class="krok"><div class="obr"><img src="snimky/81-novinka-nova.png" alt=""></div>
     <figcaption><span class="c">2</span>Napíšte názov, krátky popis a text. Nižšie pridáte fotky alebo PDF a zaškrtnete, či má byť novinka na úvodnej stránke. Potom <b>Pozrieť náhľad</b> a <b>Zverejniť na webe</b>.</figcaption></figure>
   <div class="box">
-    <p>Pri staršej novinke zmeníte názov a popis, pridáte text a fotky alebo ju skryjete tlačidlom <b>Skryť novinku z webu</b>.</p>
+    <p>Pri každej novinke zmeníte názov, popis, ceny aj celý obsah stránky. Ako, je v kapitolách 10 a 11. Novinku skryjete tlačidlom <b>Skryť novinku z webu</b> celkom dole.</p>
     <p>Na úvodnej stránke sú najviac 4 novinky.</p>
   </div>
 </div>
 
-<h2><span class="c">10</span>Telefón a e-mail</h2>
+<h2><span class="c">10</span>Zmeniť cenu v novinke</h2>
+<p class="uvod">Ceny v novinkách, napríklad pri dekoračných kameňoch, sú v cenníku na stránke novinky. V ukážke sme kamennú kôru zmenili z 8,95 € na 9,40 €. Je to len príklad pre návod.</p>
 <div class="kroky">
-  <figure class="krok"><div class="obr"><img src="snimky/85-kontakt.png" alt=""></div>
-    <figcaption><span class="c">1</span>Domov → <b>Telefón a e-mail</b>. Prepíšte mobil, pevnú linku alebo e-mail a ťuknite <b>Pozrieť náhľad</b>. Potom <b>Zverejniť na webe</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/100-novinka-ceny.png" alt=""></div>
+    <figcaption><span class="c">1</span>Domov → <b>Novinky</b> → novinka, v ukážke <b>Dekoračné kamene</b>. Pod nadpisom <b>Ceny na tejto stránke</b> ťuknite <b>Upraviť</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/101-cennik-novinky.png" alt=""></div>
+    <figcaption><span class="c">2</span>Prepíšte cenu, napríklad 9,40 € alebo od 8,95 €/m². Šípky <b>↑ ↓</b> posunú riadok, <b>Odstrániť</b> ho zmaže. Nový riadok pridá <b>+ Ďalší riadok</b>. Dole ťuknite <b>Uložiť</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/102-nahlad-novinka.png" alt=""></div>
+    <figcaption><span class="c">3</span>Na novinke ťuknite <b>Pozrieť náhľad</b>. Ak je stará cena ešte v texte pre Google alebo v odpovedi chatu, ťuknite <b>Nahradiť starú cenu aj tam</b>. Potom <b>Zverejniť na webe</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/103-web-novinka.png" alt=""></div>
+    <figcaption><span class="c">4</span>Na stránke novinky je nová cena. Karta novinky na úvode a v Novinkách ukáže najnižšiu cenu z cenníka.</figcaption></figure>
   <div class="box" style="grid-column: span 2">
-    <p>Údaj sa zmení na všetkých stránkach naraz, aj na tlačidlách Zavolať a v údajoch pre Google.</p>
-    <p>Obrázky, ktoré majú číslo alebo e-mail priamo v obrázku, sa po zmene z webu skryjú. Náhľad ich vymenuje. Vizitku, zákaznícku kartu, tabuľu s adresou a leták so sortimentom v Galérii nahradíte sami vo Fotkách v galérii. Obrázky na úvode, na Kontakte a v Službách vymení ten, kto vám web spravuje. Keď zmenu vrátite v Histórii, obrázky sa vrátia.</p>
-    <p>Adresu, IČO a názov firmy v správe nezmeníte.</p>
+    <p>Cena môže byť aj v nadpise, napríklad <b>Akciová cena 17,80 €/m²</b> pri obklade Delap. Aj taký nadpis je v zozname <b>Ceny na tejto stránke</b>. Zmeníte ho rovnako.</p>
+    <p>Cenu na fotke alebo v PDF správa nezmení. Takú fotku alebo PDF v novinke odstráňte a pridajte nové.</p>
   </div>
 </div>
 
-<h2><span class="c">11</span>Pomýlil som sa: História a Vrátiť</h2>
+<h2><span class="c">11</span>Obsah novinky</h2>
+<p class="uvod">Stránka novinky je zložená z častí: nadpisy, texty, zoznamy, fotky, PDF, tabuľky a výrobky. Každú časť zmeníte, posuniete alebo odstránite. Pridáte aj novú.</p>
+<div class="kroky">
+  <figure class="krok"><div class="obr"><img src="snimky/110-obsah-stranky.png" alt=""></div>
+    <figcaption><span class="c">1</span>Na novinke je nižšie <b>Obsah stránky</b>. Poradie je poradie na stránke. Ťuknite na časť, ktorú chcete zmeniť. Šípky <b>↑ ↓</b> ju posunú.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/112-blok-text.png" alt=""></div>
+    <figcaption><span class="c">2</span>Prepíšte text a ťuknite <b>Uložiť</b>. Odseky oddeľte prázdnym riadkom. Celkom dole je <b>Odstrániť celý blok</b>.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/111-pridat.png" alt=""></div>
+    <figcaption><span class="c">3</span>Pod zoznamom je <b>+ Pridať</b>. Ťuknite, čo chcete pridať, napríklad <b>Cenník</b> alebo <b>Fotky</b>. Vyplňte to a ťuknite <b>Uložiť</b>. Nová časť je na konci. Šípkami ju posuniete.</figcaption></figure>
+</div>
+<p class="ok">Každá časť sa uloží do rozpracovanej zmeny. Keď skončíte, ťuknite <b>Pozrieť náhľad</b> a potom <b>Zverejniť na webe</b>. Všetko sa zverejní naraz.</p>
+
+<h2><span class="c">12</span>Časté otázky</h2>
+<p class="uvod">Otázky a odpovede na stránke Časté otázky. Rovnaké odpovede dáva aj chat na webe.</p>
+<div class="kroky">
+  <figure class="krok"><div class="obr"><img src="snimky/120-caste.png" alt=""></div>
+    <figcaption><span class="c">1</span>Domov → <b>Časté otázky</b>. Ťuknite na otázku alebo na <b>+ Pridať otázku</b>. Šípky <b>↑ ↓</b> menia poradie.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/121-otazka.png" alt=""></div>
+    <figcaption><span class="c">2</span>Prepíšte otázku alebo odpoveď. Slová v hranatých zátvorkách, napríklad [telefón], doplní web sám. Vložíte ich ťuknutím na tlačidlo pod poľom. Ťuknite <b>Uložiť</b>.</figcaption></figure>
+  <div class="box">
+    <p>Po uložení ťuknite hore na žltý pás <b>Nezverejnené</b>. V náhľade ťuknite <b>Zverejniť na webe</b>.</p>
+    <p>Otázku odstránite tlačidlom <b>Odstrániť otázku</b> celkom dole.</p>
+    <p>Tému otázok premenujete alebo posuniete cez <b>Premenovať alebo posunúť tému</b>.</p>
+  </div>
+</div>
+
+<h2><span class="c">13</span>Zľavy so zákazníckou kartou</h2>
+<p class="uvod">Percentá zliav sú na úvode, v O nás, pri akciách, v Službách a v Častých otázkach. Zmeníte ich na jednom mieste. V ukážke sme zľavu v hotovosti zmenili z 5 % na 6 %.</p>
+<div class="kroky">
+  <figure class="krok"><div class="obr"><img src="snimky/130-zlavy.png" alt=""></div>
+    <figcaption><span class="c">1</span>Domov → <b>Cenník a letáky</b>. Nižšie je časť <b>Zľavy so zákazníckou kartou</b>. Prepíšte percento a ťuknite <b>Pozrieť náhľad</b> pod touto časťou.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/131-nahlad-zlavy.png" alt=""></div>
+    <figcaption><span class="c">2</span>Ak je staré percento ešte v inom texte, ťuknite <b>Nahradiť staré percento aj tam</b>. Potom <b>Zverejniť na webe</b>.</figcaption></figure>
+  <div class="box">
+    <p>Obrázky so starým percentom sa z webu skryjú. Náhľad ich vymenuje.</p>
+    <p>Pri akcii s vlastnou zľavou, napríklad Zľava 20 %, môžete vetu o zľavách vypnúť. V akcii zrušte <b>Ukázať vetu o zľavách so zákazníckou kartou</b>.</p>
+  </div>
+</div>
+
+<h2><span class="c">14</span>Doprava pri akciách</h2>
+<p class="uvod">Na stránke Doprava sú podmienky dopravy pri jednotlivých akciách.</p>
+<div class="kroky">
+  <figure class="krok"><div class="obr"><img src="snimky/140-doprava.png" alt=""></div>
+    <figcaption><span class="c">1</span>Domov → <b>Texty stránok</b> → <b>Upraviť dopravu pri akciách</b>. Pri tovare prepíšte podmienky dopravy. Odkaz vyberiete zo zoznamu akcií, noviniek a katalógu. Ťuknite <b>Pozrieť náhľad</b> a potom <b>Zverejniť na webe</b>.</figcaption></figure>
+  <div class="box" style="grid-column: span 2">
+    <p>Nový riadok pridáte tlačidlom <b>+ Ďalší riadok</b>. Riadok odstránite políčkom <b>Odstrániť</b>.</p>
+    <p>Riadok skrytej akcie alebo novinky sa na webe neukáže. Nemusíte ho mazať.</p>
+    <p>Keď v akcii zmeníte sumu, napríklad cenu dopravy, a tá istá suma je aj tu, náhľad vám ponúkne nahradiť ju aj tu.</p>
+  </div>
+</div>
+
+<h2><span class="c">15</span>Kontakt a firma</h2>
+<div class="kroky">
+  <figure class="krok"><div class="obr"><img src="snimky/150-kontakt.png" alt=""></div>
+    <figcaption><span class="c">1</span>Domov → <b>Kontakt a firma</b>. Prepíšte mobil, pevnú linku alebo e-mail. Nižšie zmeníte názov firmy, ulicu, PSČ a mesto, IČO, DIČ a odkaz na mapu. Ešte nižšie sú spôsoby platby. Potom ťuknite <b>Pozrieť náhľad</b> a <b>Zverejniť na webe</b>.</figcaption></figure>
+  <div class="box" style="grid-column: span 2">
+    <p>Údaj sa zmení na všetkých stránkach naraz, aj na tlačidlách Zavolať a v údajoch pre Google.</p>
+    <p>Starú adresu správa nahradí všade, kde je napísaná celá. Ak je niekde v inom tvare, prepíšte ju v Textoch stránok.</p>
+  </div>
+</div>
+<p class="pozor">Obrázky, ktoré majú číslo, e-mail alebo adresu priamo v obrázku, sa po zmene z webu skryjú. Náhľad ich vymenuje. Vizitku, zákaznícku kartu, tabuľu s adresou a leták so sortimentom v Galérii nahradíte sami vo Fotkách v galérii. Obrázky na úvode, na Kontakte a v Službách vymení ten, kto vám web spravuje. Keď zmenu vrátite v Histórii, obrázky sa vrátia.</p>
+
+<h2><span class="c">16</span>Texty pre Google</h2>
+<p class="uvod">Názov a krátky popis, ktoré Google ukazuje vo výsledkoch hľadania. Na stránke ich zákazník nevidí.</p>
+<div class="kroky">
+  <figure class="krok"><div class="obr"><img src="snimky/160-google.png" alt=""></div>
+    <figcaption><span class="c">1</span>Domov → <b>Texty pre Google</b>. Pri stránke ťuknite <b>Upraviť</b>. Akcie a novinky majú tieto texty vo svojich nastaveniach.</figcaption></figure>
+  <figure class="krok"><div class="obr"><img src="snimky/161-google-stranka.png" alt=""></div>
+    <figcaption><span class="c">2</span>Prepíšte názov alebo popis. Pod poľom je, koľko znakov smie mať. Ťuknite <b>Pozrieť náhľad</b> a potom <b>Zverejniť na webe</b>.</figcaption></figure>
+  <div class="box">
+    <p>Google nový text ukáže až vtedy, keď stránku znova navštívi. Môže to trvať aj niekoľko dní.</p>
+    <p>Názov aj popis majú byť pri každej stránke iné. Ak sa opakujú, náhľad to napíše.</p>
+  </div>
+</div>
+
+<h2><span class="c">17</span>Pomýlil som sa: História a Vrátiť</h2>
 <p class="uvod">Každé zverejnenie sa dá vrátiť. Aj vrátenie ide cez náhľad a na web sa dostane až po <b>Zverejniť na webe</b>.</p>
 <div class="kroky">
   <figure class="krok"><div class="obr"><img src="snimky/90-historia.png" alt=""></div>
@@ -324,7 +413,7 @@ figcaption .c { display: inline-flex; align-items: center; justify-content: cent
   </div>
 </div>
 
-<h2><span class="c">12</span>Odhlásenie, heslo a stratený telefón</h2>
+<h2><span class="c">18</span>Odhlásenie, heslo a stratený telefón</h2>
 <div class="kroky">
   <figure class="krok"><div class="obr"><img src="snimky/96-odhlasit.png" alt=""></div>
     <figcaption><span class="c">1</span>Vpravo hore ťuknite <b>Odhlásiť</b>.</figcaption></figure>
@@ -336,7 +425,7 @@ figcaption .c { display: inline-flex; align-items: center; justify-content: cent
 <p>Nové heslo musí mať aspoň 10 znakov. Dobré sú tri slová. Heslo nesmie obsahovať názov firmy ani slovo heslo.</p>
 <p class="pozor"><b>Stratil sa vám telefón?</b> Prihláste sa v počítači. V Nastaveniach odhláste stratený telefón a zmeňte heslo.</p>
 
-<h2><span class="c">13</span>Zmenu na webe nevidím</h2>
+<h2><span class="c">19</span>Zmenu na webe nevidím</h2>
 <p class="uvod">Správa zapíše zmenu na web hneď po ťuknutí na <b>Zverejniť na webe</b>. Prehliadač si však stránky, ktoré ste nedávno otvorili, pamätá. Preto môže starú stránku ukazovať aj niekoľko dní.</p>
 <div class="ok">
   <h3>Čo urobiť</h3>
@@ -348,13 +437,14 @@ figcaption .c { display: inline-flex; align-items: center; justify-content: cent
 </div>
 <p>Zákazník, ktorý otvára web prvýkrát alebo po dlhšom čase, uvidí zmenu hneď. Kto si web nedávno pozeral, môže starú stránku vidieť aj niekoľko dní, kým ju neobnoví alebo kým sa mu znova nenačíta. Správa to po každom zverejnení pripomenie jednou vetou. Dôležité zmeny, napríklad zatvorené cez sviatky, preto zadajte s predstihom.</p>
 
-<h2><span class="c">14</span>Dobré vedieť a na koho sa obrátiť</h2>
+<h2><span class="c">20</span>Dobré vedieť a na koho sa obrátiť</h2>
 <ul>
   <li>Ak správa niečo nedovolí, napríklad príliš dlhý názov, napíše jednou vetou, čo upraviť. Text nikdy sama neoreže.</li>
   <li>Keď medzitým niekto na inom telefóne alebo počítači niečo zmenil, správa vašu úpravu neuloží a napíše to. Nič sa neprepíše. To, čo ste zmenili, ostane vo formulári. Skontrolujte to a odošlite znova. Fotku alebo súbor vyberte znova.</li>
   <li>Ak po ťuknutí na <b>Zverejniť na webe</b> príde chyba alebo biela stránka, otvorte správu znova. Správa web sama vráti do pôvodného stavu a napíše, čo sa stalo. Zmena ostane rozpracovaná a zverejníte ju znova.</li>
   <li>Stručný postup ku všetkému je aj priamo v správe pod <b>Pomoc</b>.</li>
-  <li>Vzhľad webu, menu, katalóg a značky, adresu a IČO v správe nezmeníte.</li>
+  <li>V časti <b>Ďalšie časti stránok</b> zmeníte staršie letáky a reklamu na stránke Akciový leták a leták Schiedel v katalógu.</li>
+  <li>Vzhľad webu, menu a obsah katalógu v správe nezmeníte.</li>
 </ul>
 <div class="box">
   <h3>Na koho sa obrátiť</h3>

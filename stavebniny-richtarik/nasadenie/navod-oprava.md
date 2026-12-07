@@ -1,24 +1,28 @@
-# Oprava správy webu Stavebniny Richtárik
+# Oprava 3 správy webu Stavebniny Richtárik
 
 Návod pre toho, kto nahrá opravu na server programom FileZilla. Trvá to asi pol hodiny.
 
 V súbore **{SUBOR}** je nová verzia správy webu. Je to {SUBOROV} súborov v priečinku sprava. Verzia správy je **{VERZIA}**.
 
+**Tento balík nahrádza aj opravu 2.** Opravu 2 už samostatne nenahrávajte, ani keď ste ju ešte nenahrali. Stačí nahrať tento balík.
+
 ## Čo sa mení a čo nie
 
-Mení sa len priečinok sprava na serveri.
+Na server nahráte len priečinok sprava. Stránky webu, fotky a PDF nenahrávate.
 
-Stránky webu, fotky a PDF sa nemenia. Údaje v správe, história zmien, meno a heslo do správy ostávajú tak, ako sú.
+Údaje v správe, história zmien, meno a heslo do správy ostávajú tak, ako sú.
 
-Kroky 1 a 11 až 15 sa robia v správe webu. Treba na ne meno a heslo do správy. Ak ich nepoznáte, urobte tieto kroky spolu s majiteľom.
+Pri prvom prihlásení správa sama pripraví staré stránky na úpravy. Potom Mário zmení aj ceny v starých novinkách, časté otázky, zľavy, dopravu pri akciách, adresu firmy a texty pre Google. Stránky webu pritom vyzerajú rovnako. Jediná viditeľná zmena: na stránke Akciový leták pribudnú staršie letáky zo stránky Akcie.
+
+Kroky 1 a 11 až 15 sa robia v správe webu. Treba na ne meno a heslo Mária. Ak ich nepoznáte, urobte tieto kroky spolu s ním.
 
 ## Pred nahratím
 
-1. V prehliadači otvorte www.stavebninyrichtarik.sk/sprava a prihláste sa. Hore má byť **Všetko je na webe ✓**. Ak je tam **Nezverejnené**, kliknite naň a potom na **Zahodiť zmenu**. Po oprave tú zmenu urobte znova. Potom kliknite **Odhlásiť**.
+1. Mário otvorí v prehliadači www.stavebninyrichtarik.sk/sprava a prihlási sa. Hore má byť **Všetko je na webe ✓**. Ak je tam **Nezverejnené**, klikne naň a potom na **Zahodiť zmenu**. Po oprave tú zmenu urobí znova. Potom klikne **Odhlásiť**.
 
 !> Kým nedokončíte krok 15, správu nepoužívajte a nič v nej nezverejňujte.
 
-2. Rozbaľte súbor {SUBOR}. Na Windows naň kliknite pravým tlačidlom a vyberte **Extrahovať všetko**. Na Macu naň dvakrát kliknite. Vznikne priečinok **sprava**. Na Windows je vo vnútri priečinka s menom súboru.
+2. Stiahnite súbor {SUBOR} a rozbaľte ho. Na Windows naň kliknite pravým tlačidlom a vyberte **Extrahovať všetko**. Na Macu naň dvakrát kliknite. Vznikne priečinok **sprava**. Na Windows je vo vnútri priečinka s menom súboru.
 
 V rozbalenom priečinku sprava chýba priečinok semeno a súbor verzia.json. Tak je to správne. Nič do neho nepridávajte.
 
@@ -40,41 +44,67 @@ V rozbalenom priečinku sprava chýba priečinok semeno a súbor verzia.json. Ta
 
 ak> V záložke Zlyhané prenosy niečo je. Pretiahnite priečinok sprava ešte raz celý podľa krokov 7 až 9.
 
-10. Potom počkajte 5 minút. Server si nové súbory načíta až po chvíli.
+10. V prehliadači otvorte www.stavebninyrichtarik.sk/sprava. Kým sa nové súbory načítajú, je tam nadpis **Správa sa aktualizuje**. Počkajte minútu a stránku načítajte znova. Čakajte, kým tento nadpis zmizne a ukáže sa **Prihlásenie**. Potom počkajte ešte jednu minútu.
 
-## Kontrola
+ak> Správa sa aktualizuje je tam aj po 5 minútach. Nahrajte priečinok sprava znova podľa krokov 7 až 9.
 
-11. V prehliadači otvorte www.stavebninyrichtarik.sk/sprava a prihláste sa menom a heslom ako doteraz.
+## Prvé prihlásenie a kontrola
 
-ok> Hore je Všetko je na webe ✓ a na Domove nie je žltá veta Web bol nahratý zo staršej verzie.
+11. Mário sa prihlási svojím menom a heslom ako doteraz. Prvé otvorenie môže trvať aj pol minúty, lebo správa pripravuje staré stránky. Nič nestláčajte a počkajte.
 
-12. Kliknite **Nastavenia** a potom **Skontrolovať server**. Každý riadok má vľavo farebný pruh. Zelený pruh je v poriadku.
+ok> Na Domove je zelený oznam, ktorý začína vetou Správa je aktualizovaná. Hore je Všetko je na webe ✓.
 
-ok> Pri riadku Zápis do súborov webu je Správa vie bezpečne prepisovať stránky. Pri riadku Web zodpovedá uloženým údajom je V poriadku. Úplne dole je Verzia správy: {VERZIA}.
+12. Na Domove kliknite **Nastavenia** a potom **Skontrolovať server**. Každý riadok má vľavo farebný pruh. Zelený pruh je v poriadku.
+
+ok> Pri riadku Príprava starých stránok na úpravy je zelený pruh a veta Hotovo, napríklad Hotovo: 83 z 83 stránok. Obe čísla sú rovnaké. Pri riadku Web zodpovedá uloženým údajom je V poriadku. Úplne dole je Verzia správy: {VERZIA}.
 
 !> Červený pruh nesmie byť pri žiadnom riadku. Žltý pruh pri riadku o súbore .htaccess je na tomto serveri v poriadku. Celú stránku kontroly odfoťte a fotku pošlite tomu, kto vám poslal túto opravu.
 
-13. Malá skúška: kliknite dvakrát hore vľavo na **Späť**. Na Domove kliknite **Texty stránok**. Pod nadpisom Služby je pole s jednou vetou. Na koniec vety pripíšte slovo Skúška. Kliknite **Pozrieť náhľad**.
+13. Skúška: Mário zmení cenu v novinke Dekoračné kamene. Na Domove klikne **Novinky** a potom **Dekoračné kamene**. Pod nadpisom **Ceny na tejto stránke** klikne pri cenníku **Upraviť**. Prepíše jednu cenu na správnu cenu a klikne **Uložiť**.
 
-ok> V náhľade je Zmení sa 1 stránka.
+14. Na obrazovke novinky klikne dole **Pozrieť náhľad**.
 
-ak> V náhľade je viac stránok, napríklad Zmení sa 72 stránok. Vtedy beží ešte stará správa. Nič nezverejňujte. Kliknite Zahodiť zmenu a potvrďte. Potom nahrajte priečinok sprava znova podľa krokov 4 až 10.
+ok> V náhľade pri Čo sa zmení je stará a nová cena. Nikde nie je červená chyba.
 
-14. Kliknite **Zverejniť na webe**. Slovo Skúška je teraz na stránke Služby.
+Ak je v náhľade tlačidlo **Nahradiť starú cenu aj tam**, Mário naň klikne. Stará cena sa tak zmení aj v texte pre Google a v odpovedi na otázku o cene.
 
-15. Skúšku hneď vráťte. Na Domove kliknite **História a Vrátiť späť**. Pri prvom zázname hore kliknite **Vrátiť**. Ukáže sa náhľad. Kliknite **Zverejniť na webe**.
+15. Mário klikne **Zverejniť na webe**.
 
-ok> Hore je znova Všetko je na webe ✓. Stránka Služby je zase taká ako pred skúškou.
+ok> Správa napíše Hotovo. Zmena je na webe. Na stránke Dekoračné kamene je nová cena.
+
+Ak to bola len skúška a cena má byť stará, Mário ju vráti. Na Domove klikne **História a Vrátiť späť**, pri prvom zázname hore **Vrátiť** a potom **Zverejniť na webe**.
+
+Ako meniť ďalšie veci, je v návode pre majiteľa navod-sprava.pdf a v správe pod **Pomoc**.
 
 ## Keď niečo nejde
 
-Ak sa namiesto správy ukáže Správa sa aktualizuje, biela stránka alebo anglická chyba s číslom 500, nahrajte celý priečinok sprava znova podľa krokov 4 až 10. Web ani údaje v správe to nepokazí.
+Ak je pri kontrole servera červený pruh, nič nezverejňujte. Odfoťte celú stránku kontroly a pošlite ju tomu, kto vám poslal túto opravu.
+
+Ak je pri riadku Príprava starých stránok na úpravy žltý pruh, web je v poriadku. Len niektorú starú stránku zatiaľ nejde meniť. Stránku kontroly odfoťte a pošlite. Správu potom môžete normálne používať.
+
+Ak sa namiesto správy ukáže Správa sa aktualizuje, Niečo sa nepodarilo, biela stránka alebo anglická chyba s číslom 500, počkajte minútu a stránku načítajte znova. Ak to ostane, nahrajte celý priečinok sprava znova podľa krokov 4 až 10. Web ani údaje v správe to nepokazí.
 
 Ak chyba ostane, odfoťte obrazovku správy a okno FileZilly. Heslá na fotke nesmú byť. Fotky pošlite tomu, kto vám poslal túto opravu.
 
-Na serveri nič nemažte. Nahrajte len priečinok sprava z tohto súboru, nič iné.
+Na serveri nič nemažte. Jedinú výnimku opisuje časť Návrat k starej správe. Nahrajte len priečinok sprava z tohto súboru, nič iné.
 
 Balík celého webu v piatich častiach na tento server nenahrávajte. Je len na prvé nahratie webu na nový hosting.
+
+## Návrat k starej správe
+
+Toto robte, len keď vám to povie ten, kto vám poslal túto opravu. Dodržte poradie. Najprv sa vráti príprava v správe, až potom sa nahrá starý balík.
+
+1. Mário klikne na Domove **História a Vrátiť späť**. Pri zázname **Príprava starých stránok na úpravy** klikne **Vrátiť** a potvrdí to.
+
+ok> Správa napíše Príprava starých stránok je vrátená.
+
+ak> Správa napíše, že prípravu už nejde vrátiť samostatne. Vtedy starý balík nenahrávajte. Odfoťte obrazovku a pošlite ju.
+
+2. Až potom nahrajte priečinok sprava zo súboru **richtarik-sprava-oprava-2.zip** podľa krokov 2 až 9.
+
+3. Vo FileZille vpravo otvorte priečinok sprava a v ňom priečinok obrazovky. Zmažte v ňom súbory **bloky.php** a **caste.php**. Patria len k tejto oprave. Bez ich zmazania ostane v správe nadpis Správa sa aktualizuje.
+
+ok> Správa sa otvorí. Pri kontrole servera je dole Verzia správy: e70c6d21.
 
 Kontrolný súčet SHA256 súboru {SUBOR}:
 

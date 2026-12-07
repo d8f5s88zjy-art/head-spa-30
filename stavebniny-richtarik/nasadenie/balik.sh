@@ -37,7 +37,7 @@
 # Správa v balíku má zoznam súborov kódu s odtlačkami (sprava/jadro/kod.json, číslo commitu): sprava/index.php podľa
 # neho spozná neúplne nahratú správu a nič nespustí (README, časť Aktualizácia správy na živom webe).
 # OPRAVA=<číslo> (len so SPRAVA=1): navyše opravný balík len so správou na aktualizáciu živého webu –
-#   <výstup>/richtarik-sprava-oprava-<číslo>.zip a návod NAVOD-OPRAVA.txt, .html a .pdf (z nasadenie/navod-oprava.md
+#   <výstup>/richtarik-sprava-oprava-<číslo>.zip a návod NAVOD-OPRAVA-<číslo>.txt, .html a .pdf (z nasadenie/navod-oprava.md
 #   cez navod_forpsi.py a navod-pdf.cjs; PDF len s node a Playwrightom). V ZIPe je
 #   priečinok sprava bez semeno/, verzia.json a testy/ (opisujú verejné stránky a údaje na hostingu, nesmú sa prepísať);
 #   priečinky majú práva 755, súbory 644. Skript ho rozbalí na skúšku a porovná s web/sprava.
@@ -195,7 +195,7 @@ fi
 if [ -n "${OPRAVA:-}" ]; then
   case "$OPRAVA" in *[!0-9]*) echo "CHYBA: OPRAVA musí byť číslo opravy"; exit 1;; esac
   [ -d "$OUT/web/sprava" ] || { echo "CHYBA: OPRAVA potrebuje SPRAVA=1"; exit 1; }
-  OZ="$OUT/richtarik-sprava-oprava-$OPRAVA.zip"; rm -f "$OZ" "$OUT"/NAVOD-OPRAVA.*
+  OZ="$OUT/richtarik-sprava-oprava-$OPRAVA.zip"; NO="NAVOD-OPRAVA-$OPRAVA"; rm -f "$OZ" "$OUT/$NO".*
   N=$(python3 -I - "$OUT/web" "$OZ" <<'EOF7'
 import os, sys, time, zipfile
 R, Z = sys.argv[1], sys.argv[2]; cas = time.localtime()[:6]; n = 0
@@ -224,13 +224,13 @@ EOF7
   SHA=$(sha256sum "$OZ" | cut -c1-64)
   # návod pre pomocníka: TXT (do 72 znakov, BOM, CRLF), HTML a z neho PDF na telefón, ako NAVOD-FORPSI
   sed -e "s/{SUBOR}/$(basename "$OZ")/g" -e "s/{SUBOROV}/$N/g" -e "s/{SHA256}/$SHA/g" -e "s/{VERZIA}/$KOD_COMMIT/g" "$SRC/nasadenie/navod-oprava.md" > "$OUT/.navod-oprava.md"
-  python3 -I "$SRC/nasadenie/navod_forpsi.py" "$OUT/.navod-oprava.md" "$OUT" - NAVOD-OPRAVA; rm -f "$OUT/.navod-oprava.md"
+  python3 -I "$SRC/nasadenie/navod_forpsi.py" "$OUT/.navod-oprava.md" "$OUT" - "$NO"; rm -f "$OUT/.navod-oprava.md"
   # návod pre laika: krátke vety bez pomlčiek a zátvoriek (pomlčka v mene súboru a čiary pod nadpismi nevadia)
-  python3 -I -c 'import sys; z = [r for r in open(sys.argv[1], encoding="utf-8-sig") if any(c in r for c in "()\u2013\u2014")]; print(*z, sep="", end=""); sys.exit(1 if z else 0)' "$OUT/NAVOD-OPRAVA.txt" \
-    || { echo "CHYBA: v NAVOD-OPRAVA.txt je pomlčka alebo zátvorka (nasadenie/navod-oprava.md)"; exit 1; }
-  if NODE_PATH="${NODE_PATH:-$(npm root -g 2>/dev/null || true)}" node "$SRC/nasadenie/navod-pdf.cjs" "$OUT/NAVOD-OPRAVA.html" "$OUT/NAVOD-OPRAVA.pdf" 2>/dev/null; then :
-  else rm -f "$OUT/NAVOD-OPRAVA.pdf"; echo "POZOR: NAVOD-OPRAVA.pdf sa nevyrobil (chýba node s Playwrightom)"; fi
-  echo "opravný balík: $(basename "$OZ"), $N súborov priečinka sprava (bez semeno/, verzia.json, testy/), priečinky 755, sha256 $SHA; návod NAVOD-OPRAVA.txt, .html$([ -f "$OUT/NAVOD-OPRAVA.pdf" ] && echo ', .pdf')"
+  python3 -I -c 'import sys; z = [r for r in open(sys.argv[1], encoding="utf-8-sig") if any(c in r for c in "()\u2013\u2014")]; print(*z, sep="", end=""); sys.exit(1 if z else 0)' "$OUT/$NO.txt" \
+    || { echo "CHYBA: v $NO.txt je pomlčka alebo zátvorka (nasadenie/navod-oprava.md)"; exit 1; }
+  if NODE_PATH="${NODE_PATH:-$(npm root -g 2>/dev/null || true)}" node "$SRC/nasadenie/navod-pdf.cjs" "$OUT/$NO.html" "$OUT/$NO.pdf" 2>/dev/null; then :
+  else rm -f "$OUT/$NO.pdf"; echo "POZOR: $NO.pdf sa nevyrobil (chýba node s Playwrightom)"; fi
+  echo "opravný balík: $(basename "$OZ"), $N súborov priečinka sprava (bez semeno/, verzia.json, testy/), priečinky 755, sha256 $SHA; návod $NO.txt, .html$([ -f "$OUT/$NO.pdf" ] && echo ', .pdf')"
 fi
 if [ "$FORPSI" = linux ]; then
   bash "$SRC/nasadenie/balik-forpsi.sh" "$SRC" "$OUT" "$CASTI"

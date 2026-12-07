@@ -10,6 +10,8 @@
 //
 // Kópia webu: priečinok www so správou a s účtom <meno>, spustený ako na živom serveri Windows:
 //   RS_SERVER="Microsoft-IIS/10.0" php -S 127.0.0.1:9873 -t www sprava/testy/router.php
+// Správa musí mať staré stránky pripravené na úpravy (schéma údajov 2: po aktualizácii sa raz prihlásiť), inak chýbajú
+// obrazovky Ceny na tejto stránke, Obsah stránky, Časté otázky, Zľavy, Doprava pri akciách a Texty pre Google.
 // Skript urobí ukážkové zmeny (všetky označené slovom Ukážka), nafotí ich a na konci ich vráti v Histórii
 // (Vrátiť pri prvej ukážke). Skončí chybou, ak niektorý krok nesedí s tým, čo návod opisuje.
 const { chromium } = require('playwright');
@@ -190,7 +192,7 @@ function over(podm, veta) { if (!podm) throw new Error('NESEDÍ: ' + veta); cons
   await s.goto(URL + 'akcie/index.html?v=' + Date.now());
   const karta = s.locator('a, article, li', { hasText: 'Ukážka: Porfix tvárnice' }).last();
   await foto('36-web-akcie', { stred: karta, orez: karta, okraj: 40, ramiky: [karta] });
-  // Platí do: len údaje v správe, stránky webu sa nemenia
+  // Platí do: na webe veta „Akcia platí do …“ (stránka akcie a karta na Akciách), zverejňuje sa ako iné zmeny
   await s.goto(sprava('akcie'));
   await klik(s.locator('a.riadok', { hasText: 'Ukážka: Porfix tvárnice' }));
   const ukazkaUrl = s.url();
@@ -198,10 +200,10 @@ function over(podm, veta) { if (!podm) throw new Error('NESEDÍ: ' + veta); cons
   await foto('37-plati-do', { stred: s.locator('input[name=plati_do]'), orez: s.locator('label.pole', { has: s.locator('input[name=plati_do]') }), okraj: 150, ramiky: [s.locator('label.pole', { has: s.locator('input[name=plati_do]') })] });
   await klik(nahladTl());
   await zaznam('38-nahlad-plati-do');
-  const ulozit = tl('Uložiť zmenu');
-  over(await ulozit.count() === 1 && (await text()).includes('Stránky webu sa nezmenia'), 'Platí do: tlačidlo Uložiť zmenu, stránky sa nemenia');
-  await foto('38-nahlad-plati-do', { vyska: 560, ramiky: [ulozit] });
-  await klik(ulozit);
+  const zverPlati = tl('Zverejniť na webe');
+  over(await zverPlati.count() === 1 && /platí do \d/.test(await text()), 'Platí do: náhľad ukáže dátum a Zverejniť na webe');
+  await foto('38-nahlad-plati-do', { vyska: 560, ramiky: [s.locator('ul.zmeny'), zverPlati] });
+  await klik(zverPlati);
   await zaznam('39-domov-plati-do');
   const upoz = s.locator('.hlaska.var', { hasText: 'mala platiť do' });
   over(await upoz.count() === 1, 'Domov pripomína akciu po dátume Platí do');
@@ -305,8 +307,104 @@ function over(podm, veta) { if (!podm) throw new Error('NESEDÍ: ' + veta); cons
   await foto('80-novinky', { vyska: 600, ramiky: [s.locator('a:has-text("+ Pridať novinku")')] });
   await klik(s.locator('a:has-text("+ Pridať novinku")'));
   await foto('81-novinka-nova', { vyska: 600 });
+
+  // ---------- 8a. Cena v novinke (Dekoračné kamene, kamenná kôra: 8,95 € → Ukážka 9,40 €) ----------
+  await s.goto(sprava('novinky'));
+  await klik(s.locator('a.riadok', { hasText: 'Dekoračné kamene' }));
+  const cenyRiadok = s.locator('#ceny + p + ul.bloky li').first();
+  over((await cenyRiadok.innerText()).includes('5 položiek'), 'novinka Dekoračné kamene: Ceny na tejto stránke');
+  await foto('100-novinka-ceny', { hore: s.locator('h2#ceny'), posun: 150, vyska: 560, ramiky: [cenyRiadok.locator('a.tl:has-text("Upraviť")')] });
+  await klik(cenyRiadok.locator('a.tl:has-text("Upraviť")'));
+  const cenaKamene = s.locator('input[name="r[r3][cena]"]');
+  over((await cenaKamene.inputValue()).replace(/\u00a0/g, ' ') === '8,95 €' && (await s.locator('input[name="r[r4][cena]"]').inputValue()).replace(/\u00a0/g, ' ') === '8,95 €', 'cenník kameňov: kamenná kôra 8,95 €');
+  await cenaKamene.fill('9,40 €');
+  await s.locator('input[name="r[r4][cena]"]').fill('9,40 €');
+  await foto('101-cennik-novinky', { hore: s.locator('input[name="r[r3][nazov]"]'), posun: 160, vyska: 540, ramiky: [cenaKamene] });
+  await klik(s.locator('.dole button:has-text("Uložiť")'));
+  over((await text()).includes('Uložené do rozpracovanej zmeny'), 'cenník kameňov uložený do rozpracovanej zmeny');
+  await klik(nahladTl());
+  await zaznam('102-nahlad-novinka');
+  const nahrNov = tl('Nahradiť starú cenu aj tam');
+  over((await text()).replace(/\u00a0/g, ' ').includes('8,95 € → 9,40 €') && await nahrNov.count() === 1, 'náhľad novinky: stará a nová cena, Nahradiť starú cenu aj tam');
+  await foto('102-nahlad-novinka', { vyska: 600, hore: s.locator('.hlaska.var', { has: nahrNov }), posun: 130, ramiky: [nahrNov] });
+  await klik(nahrNov);
+  await klik(tl('Zverejniť na webe'));
+  over((await text()).includes('Zmena je na webe'), 'nová cena v novinke zverejnená');
+  await s.goto(URL + 'novinky/dekoracne-kamene.html?v=' + Date.now());
+  const cenaWeb = s.locator('article.cen', { hasText: '9,40' }).first();
+  await foto('103-web-novinka', { stred: cenaWeb, orez: s.locator('div.cennik'), okraj: 50, ramiky: [cenaWeb.locator('strong')] });
+
+  // ---------- 8b. Obsah novinky (len obrazovky, nič sa nemení) ----------
+  await s.goto(sprava('novinky'));
+  await klik(s.locator('a.riadok', { hasText: 'Delap' }));
+  const obsahH = s.locator('h2#obsah-stranky');
+  const prvaCast = s.locator('#obsah-stranky + p + ul.bloky li').first();
+  await foto('110-obsah-stranky', { hore: obsahH, posun: 110, vyska: 560, ramiky: [prvaCast.locator('a.riadok'), prvaCast.locator('.posun')] });
+  await foto('111-pridat', { stred: s.locator('.pridat'), orez: s.locator('.pridat'), okraj: 90, ramiky: [s.locator('.pridat')] });
+  const textCast = s.locator('#obsah-stranky + p + ul.bloky li', { has: s.locator('b:text-is("Text")') }).first();
+  await klik(textCast.locator('a.riadok'));
+  over(await s.locator('main textarea').first().inputValue() !== '', 'časť Text: obrazovka s textom');
+  await foto('112-blok-text', { vyska: 560, ramiky: [s.locator('main textarea').first()] });
+
+  // ---------- 8c. Časté otázky ----------
+  await s.goto(sprava('caste'));
+  const otazka = s.locator('a.riadok', { hasText: 'Aký je váš e-mail?' });
+  await foto('120-caste', { vyska: 560, ramiky: [s.locator('a:has-text("+ Pridať otázku")'), s.locator('a.riadok').first()] });
+  await klik(otazka);
+  const odp = s.locator('textarea#odpoved');
+  await odp.fill((await odp.inputValue()) + ' Ukážka zmeny odpovede pre návod.');
+  await foto('121-otazka', { hore: s.locator('label.pole', { has: odp }), posun: 130, vyska: 600, ramiky: [odp, s.locator('.cipy.vloz')] });
+  await klik(s.locator('.dole button:has-text("Uložiť")'));
+  await s.goto(sprava('nahlad'));
+  await zaznam('122-nahlad-caste');
+  over((await text()).includes('Aký je váš e-mail?'), 'náhľad odpovede: Čo sa zmení');
+  await klik(tl('Zverejniť na webe'));
+  over((await text()).includes('Zmena je na webe'), 'nová odpoveď zverejnená');
+
+  // ---------- 8d. Zľavy so zákazníckou kartou (Ukážka: 6 % v hotovosti) ----------
+  await s.goto(sprava('cennik'));
+  const fz = s.locator('form', { has: s.locator('input[name=hotovost]') });
+  const hot = fz.locator('input[name=hotovost]');
+  over(await hot.inputValue() === '5', 'zľava v hotovosti pred ukážkou 5 %');
+  await hot.fill('6');
+  await foto('130-zlavy', { hore: s.locator('h2#zlavy'), posun: 110, vyska: 560, ramiky: [hot, fz.locator('input[name=karta]')] });
+  await klik(fz.locator('button:has-text("Pozrieť náhľad")'));
+  await zaznam('131-nahlad-zlavy');
+  const nahrPerc = tl('Nahradiť staré percento aj tam');
+  if (await nahrPerc.count()) {
+    await foto('131-nahlad-zlavy', { vyska: 600, hore: s.locator('.hlaska.var', { has: nahrPerc }), posun: 130, ramiky: [nahrPerc] });
+    await klik(nahrPerc);
+  } else await foto('131-nahlad-zlavy', { vyska: 600, ramiky: [tl('Zverejniť na webe')] });
+  await klik(tl('Zverejniť na webe'));
+  over((await text()).includes('Zmena je na webe'), 'nové percento zverejnené');
+
+  // ---------- 8e. Doprava pri akciách ----------
+  await s.goto(sprava('texty'));
+  await klik(s.locator('a:has-text("Upraviť dopravu pri akciách")'));
+  const dopr = s.locator('textarea[name="c[r0][text]"]');
+  await dopr.fill((await dopr.inputValue()) + ' Ukážka pre návod.');
+  await foto('140-doprava', { hore: s.locator('main h2').first(), posun: 110, vyska: 580, ramiky: [s.locator('[data-riadok]', { has: dopr }).locator('input[name$="[nazov]"]'), s.locator('[data-riadok]', { has: dopr }).locator('select'), dopr] });
+  await klik(nahladTl());
+  await zaznam('141-nahlad-doprava');
+  await klik(tl('Zverejniť na webe'));
+  over((await text()).includes('Zmena je na webe'), 'doprava pri akciách zverejnená');
+
+  // ---------- 8f. Kontakt a firma (len obrazovka, nič sa nemení) ----------
   await s.goto(sprava('kontakt'));
-  await foto('85-kontakt', { vyska: 600 });
+  await foto('150-kontakt', { hore: s.locator('h2:has-text("Telefón a e-mail")'), posun: 110, vyska: 844, ramiky: [s.locator('input[name=mobil]'), s.locator('input[name=ulica]')] });
+
+  // ---------- 8g. Texty pre Google (Ukážka v názve stránky O nás) ----------
+  await s.goto(sprava('google'));
+  const onas = s.locator('a.riadok', { has: s.locator('b:text-is("O nás")') });
+  await foto('160-google', { stred: onas, orez: onas, okraj: 260, ramiky: [onas] });
+  await klik(onas);
+  const tit = s.locator('input[name=titulok]');
+  await tit.fill('Ukážka: O nás, firma od 1997');
+  await foto('161-google-stranka', { vyska: 560, ramiky: [tit, s.locator('textarea[name=popis]')] });
+  await klik(nahladTl());
+  await zaznam('162-nahlad-google');
+  await klik(tl('Zverejniť na webe'));
+  over((await text()).includes('Zmena je na webe'), 'názov pre Google zverejnený');
 
   // ---------- 9. História a Vrátiť ----------
   await s.goto(sprava('historia'));
@@ -326,7 +424,7 @@ function over(podm, veta) { if (!podm) throw new Error('NESEDÍ: ' + veta); cons
   await foto('92-hotovo-vratenie', { vyska: 430, ramiky: [s.locator('.hlaska.ok')] });
   // upratanie: Vrátiť pri prvej ukážke (zmena textu) vráti údaje do stavu pred ňou, teda aj všetky neskoršie ukážky
   await s.goto(sprava('historia'));
-  const prva = s.locator('ul.zoznam li', { hasText: 'Texty stránok' }).last();
+  const prva = s.locator('ul.zoznam li', { hasText: 'Texty stránok' }).filter({ hasNotText: 'Príprava starých stránok' }).last();
   await klik(prva.locator('button:has-text("Vrátiť")'));
   await zaznam('93-nahlad-vratenie-prvej');
   await klik(tl('Zverejniť na webe'));
@@ -342,7 +440,8 @@ function over(podm, veta) { if (!podm) throw new Error('NESEDÍ: ' + veta); cons
   await foto('97-odhlaseny', { vyska: 380, ramiky: [s.locator('.hlaska.ok')] });
 
   // kontrola po vrátení: ukážky nie sú na webe
-  for (const [str, t] of [['index.html', 'Ukážka zmeny textu'], ['akcie/cement-325-r.html', '4,59'], ['akcie/index.html', 'Ukážka'], ['kontakt.html', 'Ukážka: Vianoce'], ['galeria/index.html', 'Ukážka: palety']]) {
+  for (const [str, t] of [['index.html', 'Ukážka zmeny textu'], ['akcie/cement-325-r.html', '4,59'], ['akcie/index.html', 'Ukážka'], ['kontakt.html', 'Ukážka: Vianoce'], ['galeria/index.html', 'Ukážka: palety'],
+                          ['novinky/dekoracne-kamene.html', '9,40'], ['caste-otazky.html', 'Ukážka'], ['index.html', '<i>6</i> %'], ['doprava.html', 'Ukážka'], ['o-nas.html', 'Ukážka']]) {
     const html = await (await s.request.get(URL + str + '?v=' + Date.now())).text();
     over(!html.includes(t), `po vrátení na ${str} nie je „${t}“`);
   }

@@ -4,7 +4,7 @@
   NAVOD-FORPSI.html  jeden stĺpec, veľké písmo; z neho nasadenie/navod-pdf.cjs spraví PDF so stranou na šírku telefónu.
 Použitie: python3 -I nasadenie/navod_forpsi.py <navod-forpsi.md> <výstupný priečinok> <casti.tsv> [meno]
 casti.tsv (píše balik-forpsi.sh): číslo časti, počet súborov, veľkosť ZIPu v bajtoch, obsah; „-“ = bez častí.
-meno: meno výstupných súborov (predvolene NAVOD-FORPSI; balik.sh s OPRAVA dáva NAVOD-OPRAVA z nasadenie/navod-oprava.md).
+meno: meno výstupných súborov (predvolene NAVOD-FORPSI; balik.sh s OPRAVA=<n> dáva NAVOD-OPRAVA-<n> z nasadenie/navod-oprava.md).
 Titulok HTML je nadpis # zdroja.
 Značky zdroja (zámerne len tieto): # ## ### nadpisy · prázdny riadok oddeľuje odseky · „- “ odrážka · „1. “ číslovaný krok ·
 „[ ] “ políčko · „!> “ výstraha · „ok> “ je to dobre, keď · „ak> “ keď nie · „veta> “ hotová veta na odpísanie ·
@@ -107,6 +107,7 @@ h3 { font-size: 13pt; margin: 5mm 0 2mm; break-after: avoid; }
 h1, h2, h3 { break-inside: avoid; }
 p { margin: 0 0 2.6mm; }
 ul, ol { margin: 0 0 3mm; padding-left: 6.5mm; }
+ol { padding-left: 9mm; }   /* dvojmiestne čísla krokov (10. až 15.) sa nesmú orezať na okraji strany */
 li { margin-bottom: 1.6mm; }
 ul.policka { list-style: none; padding-left: 0; }
 ul.policka li.box { padding-left: 8mm; position: relative; }

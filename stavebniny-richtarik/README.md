@@ -905,6 +905,20 @@ node nasadenie/navod-sprava/snimky.cjs http://127.0.0.1:<port>/ <meno> <vstupy>`
 `/usr/bin/python3 -I nasadenie/navod-sprava/zmensi.py` a `bash nasadenie/navod-sprava/vyrob-pdf.sh`. Len text: stačí `vyrob-pdf.sh`.
 PDF je vedľa častí balíka, v žiadnom ZIPe nie je.
 
+**Návod pre majiteľa po oprave 3 (od 7. 12. 2026).** `na-stiahnutie/richtarik/navod-sprava.pdf` má 25 strán (6 162 599 B,
+limit `vyrob-pdf.sh` 6 MB, kontrola zakázaných slov bez nálezu) a 70 snímok z novej správy `b7e620a3` po príprave starých
+stránok na kópii živého webu (stránky ee342004 s CRLF a skutočným súborom zo živého webu, prvé nastavenie starou správou
+7c2e3cd6, opravný balík oprava-3, prvé prihlásenie). Nové kapitoly 10 až 16: Zmeniť cenu v novinke (Dekoračné kamene,
+Ceny na tejto stránke, Nahradiť starú cenu aj tam), Obsah novinky (časti, ↑ ↓, + Pridať, Odstrániť celý blok), Časté
+otázky (slová v hranatých zátvorkách), Zľavy so zákazníckou kartou (Nahradiť staré percento aj tam, veta pri akcii),
+Doprava pri akciách, Kontakt a firma (nahrádza kapitolu Telefón a e-mail: adresa, IČO, DIČ, mapa, spôsoby platby)
+a Texty pre Google; ďalšie kapitoly sú 17 až 20. Kapitola 5 hovorí, že Platí do je na webe ako veta „Akcia platí do …“
+a zverejňuje sa (snímka náhľadu s 2 stránkami), Novinky a Dobré vedieť zodpovedajú novej správe. Každá kapitola začína
+na strane so svojimi prvými snímkami (`h2 + .uvod { break-after: avoid }`). `snimky.cjs` nafotí aj nové kapitoly
+(ukážky 9,40 € pri kamennej kôre, odpoveď v častých otázkach, 6 % v hotovosti, riadok dopravy, titulok O nás; všetko
+na konci vráti Vrátiť pri prvej ukážke, overí 48 bodov vrátane toho, že po vrátení ukážky na webe nie sú) a potrebuje
+správu so schémou údajov 2.
+
 **Ako to funguje.** Návštevník dostáva len statické súbory ako doteraz – na verejných stránkach nie je žiadny skript,
 štýl, cookie ani odkaz správy. Obsah, ktorý správa mení, je v stránkach v označených oblastiach
 `<!--s:ID-->…<!--/s:ID-->` (353 oblastí na 77 stránkach – od 18. 11. 2026 aj 3D vizitka v päte každej stránky `pata-grafika` a miniatúra 3D karty v páse faktov úvodu `uvod-karta-mini`; od 16. 11. 2026 aj karty Zavolajte nám a Napíšte
@@ -1001,7 +1015,7 @@ s bodkou na začiatku majú na serveri konce riadkov CRLF (`.json` skôr LF). Sp
   pri aktualizácii len správy neprepisujú. Opravný balík presne s týmto obsahom a s návodom pre pomocníka vyrobí
   `OPRAVA=<číslo> SPRAVA=1 SPRAVA_REVIZIA=<revízia> bash nasadenie/balik.sh . <výstup>` → `richtarik-sprava-oprava-<číslo>.zip`
   (priečinky s právami 755, súbory 644; skript ho rozbalí na skúšku a porovná) a návod pre pomocníka
-  `NAVOD-OPRAVA.txt`, `.html` a `.pdf` (zdroj `nasadenie/navod-oprava.md` v značkách `navod_forpsi.py`, ten istý
+  `NAVOD-OPRAVA-<číslo>.txt`, `.html` a `.pdf` (do opravy 2 `NAVOD-OPRAVA.txt`; zdroj `nasadenie/navod-oprava.md` v značkách `navod_forpsi.py`, ten istý
   nástroj ako NAVOD-FORPSI, PDF cez `navod-pdf.cjs`; `balik.sh` odmietne návod s pomlčkou alebo zátvorkou v texte).
   Postup v návode: pred nahratím zahodiť rozpracovanú zmenu a odhlásiť sa; rozbaliť ZIP; FileZilla Prenos → Typ
   prenosu → Binárny; priečinok `sprava` pretiahnuť na voľné miesto priečinka, kde je `index.html` a `sprava`; Prepísať
@@ -1018,7 +1032,7 @@ s bodkou na začiatku majú na serveri konce riadkov CRLF (`.json` skôr LF). Sp
   sa nezmenil“ (`Zmena::vetaPriChybe`); dočasné súbory `<cieľ>.obnova-*` a `<cieľ>.tmp-*` po páde zmaže vrátenie.
 
 **Aktualizácia živého webu (1. 12. 2026).** Na živý server sa nahrá len `sprava/` z
-`na-stiahnutie/richtarik/richtarik-sprava-oprava-1.zip` (78 súborov, verzia správy `e70c6d21`, sha256 v
+`na-stiahnutie/richtarik/richtarik-sprava-oprava-1.zip` (od 1. 12. 2026 premenovaný na `richtarik-sprava-oprava-2.zip`, obsah rovnaký; 78 súborov, verzia správy `e70c6d21`, sha256 v
 `SHA256SUMS.txt` a v návode) podľa `NAVOD-OPRAVA.txt` alebo `NAVOD-OPRAVA.pdf`. Oproti správe `ea15d339`, ktorá je na
 serveri, pribudli `sprava/assets/manifest.json` a `sprava/jadro/kod.json`, nič neubudlo. Verejné stránky (CRLF),
 koreňový `.htaccess`, `sprava/semeno/`, `sprava/verzia.json` ani priečinok údajov sa nemenia.
@@ -1061,6 +1075,46 @@ koreňový `.htaccess`, `sprava/semeno/`, `sprava/verzia.json` ani priečinok ú
   údajov (vedľa webu, alebo vo webe s `web.config` a sondou vrátane krátkeho mena `SPRAVA~1`). Ďalej na IIS
   nefunguje stránka „Stránka sa nenašla“, staré adresy ani verejný `manifest.webmanifest` a stránky nemajú hlavičky
   pamäte – to rieši až koreňový `web.config` (IIS-01 až IIS-11), ktorý táto aktualizácia nemení.
+
+**Aktualizácia živého webu opravou 3 (7. 12. 2026).** Na živý server sa nahrá len priečinok `sprava/` z
+`na-stiahnutie/richtarik/richtarik-sprava-oprava-3.zip` (103 súborov, 285 090 B, verzia správy `b7e620a3`, sha256
+`ac5c5e5af042d0a9fb7849359cc6254d70f13ea8e0c3484a8bd20c57ef54b3b7`, riadok na konci `SHA256SUMS.txt` a v návode) podľa
+`NAVOD-OPRAVA-3.txt` (UTF-8 s BOM, CRLF, riadky do 72 znakov) alebo `NAVOD-OPRAVA-3.pdf` (13 strán na šírku telefónu).
+Balík nahrádza aj opravu 2: ide na správu 7c2e3cd6 aj e70c6d21, opravu 2 netreba nahrávať zvlášť. `richtarik-sprava-oprava-2.zip`
+s `NAVOD-OPRAVA.txt` a `.pdf` ostávajú vedľa len pre návrat k starej správe.
+- **Výroba:** `SPRAVA=1 SPRAVA_REVIZIA=1 OPRAVA=3 bash nasadenie/balik.sh . <výstup>` pri čistom `sprava/` (HEAD `b7e620a3`,
+  `kod.json` s 94 súbormi kódu, verzia bez „-upravene“), presne ako oprava 2. ZIP má len `sprava/` bez `semeno/`,
+  `verzia.json` a `testy/`, priečinky 755; žiadnu verejnú stránku ani `data/*.json`. Obsah živého webu zmení len príprava
+  starých stránok v správe pri prvom prihlásení (odsek Príprava starých stránok na úpravy), ktorá číta živé súbory.
+  Od opravy 3 `balik.sh` pomenuje návod číslom opravy (`NAVOD-OPRAVA-<číslo>`); zdroj `nasadenie/navod-oprava.md` má
+  text opravy 3 (text opravy 2 je v histórii gitu). V PDF návodu sa dvojmiestne čísla krokov neorezávajú (`navod_forpsi.py`).
+- **Postup v návode:** pred nahratím Mário zahodí rozpracovanú zmenu a odhlási sa; rozbaliť; FileZilla Prenos → Typ
+  prenosu → Binárny; priečinok `sprava` cez existujúci (Prepísať, len aktuálny front; prázdne Zlyhané prenosy); čakať,
+  kým zmizne „Správa sa aktualizuje“ a potom ešte minútu (vyrovnávacia pamäť PHP kontroluje súbory raz za 2 s); Mário
+  sa prihlási → zelený oznam „Správa je aktualizovaná…“; Nastavenia → Skontrolovať server: bez červeného, „Hotovo: N z N
+  stránok“ s rovnakými číslami, Web zodpovedá uloženým údajom, „Verzia správy: b7e620a3“, žltý smie byť len `.htaccess`;
+  skúška: cena v novinke Dekoračné kamene → Uložiť → Pozrieť náhľad (prípadne „Nahradiť starú cenu aj tam“) → Zverejniť
+  na webe, ak to bola len skúška, Vrátiť v Histórii; pri červenom odfotiť a poslať.
+- **Návrat k starej správe** (len na pokyn): najprv História → „Príprava starých stránok na úpravy“ → Vrátiť (ide, kým je
+  záznam najnovší; inak správa napíše, že ju nejde vrátiť samostatne, a starý balík sa nenahráva), potom `sprava/`
+  z opravy 2 cez existujúci priečinok a na serveri zmazať `sprava/obrazovky/bloky.php` a `caste.php`. Bez zmazania
+  ostane 503 „Správa sa aktualizuje“: `index.php` opravy 2 odmieta súbor v `obrazovky/`, ktorý nemá v `kod.json`.
+- **Overenie (7. 12. 2026)** v `/dev/shm`, nástroje mimo repozitára: ZIP z `na-stiahnutie` (sha256 podľa `SHA256SUMS.txt`)
+  rozbalený cez priečinok `sprava` do čerstvých kópií. Replika A: stránky ee342004 s CRLF a skutočným súborom zo živého
+  webu, prvé nastavenie a zmeny hodín, telefónu a ceny akcie starou správou 7c2e3cd6 → 85 z 85 kontrol. Replika B: to isté
+  a predtým oprava 2 (kontrola ukázala e70c6d21) → 87 z 87. V oboch neprihlásené požiadavky nič nespustili, prvé
+  prihlásenie „Hotovo: 83 z 83 stránok“ (novinky 8, zľavy 2, doprava 1, katalóg 15, vety pri novinkách 2, letáky 1,
+  Schiedel 2, platby 1, texty pre Google 51; nič zlé), mimo značiek bajtovo rovnaké s CRLF okrem `letak.html`
+  a `assets/index.json` (letáky zo stránky Akcie), druhé prihlásenie nič nezapísalo, úpravy starou správou ostali,
+  7 zmien novou správou zverejnených, posledná vrátená, kontrola servera bez chyby. Návrat na kópii repliky A po príprave:
+  Vrátiť → stránky bajtovo ako pred opravou 3, oprava 2 bez zmazania → 503, po zmazaní dvoch súborov prihlásenie,
+  verzia e70c6d21, kontrola bez chyby, skúška z návodu opravy 2 (1 stránka, zverejnenie, vrátenie) prejde; jediný
+  bajtový rozdiel oproti stavu pred opravou 3 je osamotené CR pred koncovou značkou v `sluzby.html`, ktoré nechala
+  7c2e3cd6 a nové vykreslenie ho nedá (neviditeľné).
+- **Ostáva:** obmedzenia zo záverečnej kontroly (oblasť `faq-pata`, osamotené CR zo 7c2e3cd6, adresa sa nahrádza len
+  v presnom tvare, `hasMap` je pevný odkaz, značka „Stavebniny Richtárik“ sa v správe nemení, vety v katalógu sú v poradí
+  ciest, príprava nemení `lastmod` v `sitemap.xml` pri `letak.html`) a krátke okno vyrovnávacej pamäte PHP hneď po
+  nahratí, ktoré pokrýva čakanie v návode. Na skutočnom serveri Windows IIS overené nie je (rovnako ako pri oprave 2).
 
 **Zverejnenie, ktoré sa nepodarí alebo preruší** (`sprava/jadro/Zmena.php`, od 30. 11. 2026; na Windows sa súbor, ktorý
 práve číta IIS, antivírus alebo zálohovanie, nedá nahradiť ani zmazať):
@@ -1266,8 +1320,8 @@ je podmienka, rozdiel znamená chybu kódu, nie obsahu. Commit „Stavebniny Ric
 prihlásení ukáže a tlačidlo „Vrátiť na web moje zmeny“ vykreslí web znova z uložených údajov (aj telefón a e-mail mimo
 označených oblastí).
 
-**Čo správa nemení:** vzhľad, menu, katalóg a značky, ostatné albumy galérie (výstavy), časté otázky, vety o zľavách
-a o doprave pri akciách mimo označených oblastí, adresu a IČO, uvítanie, prechádzku, tému, presmerovania a štruktúru JSON-LD
+**Čo správa nemení:** vzhľad, menu, katalóg a značky (okrem vety pod nadpisom kategórie), ostatné albumy galérie (výstavy),
+texty mimo označených oblastí, značku „Stavebniny Richtárik“, uvítanie, prechádzku, tému, presmerovania a štruktúru JSON-LD
 (to ostáva v `build.py` a `index.html`). Asistent: hodiny v znalostiach, odpovediach a v okne (`asistent.js`,
 `asistent-ukazka.js`) aj odpovede z Častých otázok zosúladí správa aj `build.py` (riadok `znalosti asistenta z dát`);
 odpoveď na otázku o cene novinky je v údajoch novinky (`asistent.odpoved`, pole „Odpoveď chatu“; pri skrytej novinke
@@ -1559,9 +1613,10 @@ zostavené znova s novou správou (`FORPSI=linux SPRAVA=1 SPRAVA_REVIZIA=1 CASTI
 s `kod.json`). Porovnané podľa obsahu (`unzip -v`: CRC a mená, bez časov): časti 1 a 2 sú nové (iná správa
 a súbory `cast-1-z-5.txt`, `cast-2-z-5.txt`; päť obrázkov `img/p/441`, `443`, `445`, `446` a `447.webp` sa presunulo z časti 1 do časti 2),
 časti 3 až 5 majú rovnaký obsah a ostali tie isté súbory. Verejné stránky, obrázky, PDF a ostatné súbory sú bajtovo
-ako predtým. `SHA256SUMS.txt` (súbory webu a na konci riadok `richtarik-sprava-oprava-1.zip`), `casti-sha256.txt`
+ako predtým. `SHA256SUMS.txt` (súbory webu a na konci riadky `richtarik-sprava-oprava-2.zip` a `-3.zip`), `casti-sha256.txt`
 a `zoznam.txt` zodpovedajú súborom, ktoré tam sú. `NAVOD-FORPSI.txt` a `.pdf` majú v kroku 3 nastavenie
-Prenos → Typ prenosu → Binárny. Vedľa je opravný balík pre živý web `richtarik-sprava-oprava-1.zip`
+Prenos → Typ prenosu → Binárny. Vedľa je opravný balík pre živý web `richtarik-sprava-oprava-3.zip`
+s `NAVOD-OPRAVA-3.txt` a `.pdf` (od 7. 12. 2026) a pre návrat k starej správe `richtarik-sprava-oprava-2.zip`
 s `NAVOD-OPRAVA.txt` a `.pdf`.
 
 **Výroba.** `FORPSI=linux SPRAVA=1 SPRAVA_REVIZIA=<revízia z data/verzia.json> [CASTI=40] NAVOD_SPRAVA=<navod-sprava.pdf>
