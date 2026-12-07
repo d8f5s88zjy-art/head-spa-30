@@ -1373,7 +1373,9 @@ ho založí ako `{}` (`Nastavenie::PRAZDNE`), takže sa správa nezamkne. `konta
 údaje a platba na Kontakte → `firma.platby` [{`nazov`, `pozn`}]. Dlaždica **Kontakt a firma** (predtým Telefón a e-mail):
 aj názov firmy (`majitel`), ulica, PSČ a mesto, IČO, DIČ, odkaz na mapu a spôsoby platby; staré podoby sa nahradia vo
 všetkých verejných súboroch aj mimo oblastí tak ako telefón (`Kontakt::pary`: názov aj s dlhou pomlčkou, mesto aj
-„Nitra – Horné Krškany“ a bez PSČ, odkaz na mapu aj s `&amp;`; to isté `nastroje/kontakt.py`); `ld-firma` berie názov,
+„Nitra – Horné Krškany“ a bez PSČ, odkaz na mapu aj s `&amp;`; to isté `nastroje/kontakt.py`; názov, ulica a mesto sa
+nahrádzajú bez escapovania aj v atribútoch a údajoch pre Google, preto v nich správa neprijme znaky `" & '` – úvodzovky
+„ “ a slovo „a“ áno); `ld-firma` berie názov,
 PSČ a obec z údajov (`Vykreslenie::psc_mesto`); grafiky s adresou majú nový kľúč `mesto` v `udaje_platia` (ulica
 a meno sú v `GRAFIKA_UDAJE` rozdelené, aby ich nahradenie adresy neprepísalo). `meta`: titulok, popis, theme-color, og:title
 a og:description v hlavičke 51 stránok bez oblasti meta (úvod, O nás, Služby, Doprava, Časté otázky, Galéria, Novinky,
@@ -1389,14 +1391,22 @@ bez letákov zo stránky Akcie). Overené na replike živého webu s CRLF so sta
 starou správou, nová a skrytá novinka, skrytá akcia) aj po príprave fázy 2 (5713d2b5): opravný balík bez semena,
 založenie `stranky.json`, príprava (stránky mimo značiek bajtovo rovnaké, Akciový leták len o letáky zo stránky Akcie),
 druhý beh, Vrátiť a Pripraviť znova, letáky vypnuté, veta v katalógu, texty pre Google, nová adresa vo všetkých súboroch
-a jej vrátenie. Stará správa 7c2e3cd6 nechávala na webe s CRLF pred koncovou značkou oblasti osamotené CR
+a jej vrátenie. Vrátenie zálohy spred prípravy, v ktorej bol iný telefón alebo adresa (zmena starou správou), dá
+textom doplneným z terajších údajov (napríklad popis stránky 404 z prípravy, skrytá novinka pridaná po zálohe) kontakt zo
+zálohy ako celému webu (`Migracia::kontaktZalohy`), inak by web nezodpovedal údajom. Záverečná skúška (7. 12. 2026):
+balík z ee342004 s CRLF a skutočným súborom zo živého webu, stará správa 7c2e3cd6 (a raz aj oprava-2 e70c6d21) s prvým
+nastavením a zmenami hodín, telefónu a ceny akcie v prehliadači, opravný balík OPRAVA=3 rozbalený cez priečinok sprava:
+neprihlásené požiadavky nič nespustia, po prihlásení Hotovo 83 z 83 stránok (každý krok bez chyby), mimo značiek všetky
+stránky bajtovo rovnaké s CRLF (okrem letákov na Akciovom letáku), úpravy starou správou ostali; ceny kameňov, odpoveď
+v častých otázkach, zľava v hotovosti, doprava pri akcii, veta v katalógu, ulica a titulok pre Google zverejnené, titulok
+vrátený v Histórii, kontrola servera bez chyby. Stará správa 7c2e3cd6 nechávala na webe s CRLF pred koncovou značkou oblasti osamotené CR
 (`</script>\r<!--/s:ld-firma-->`); nové vykreslenie oblasti ho už nedá (neviditeľné, porovnanie stránok ho ignoruje). Ostáva (P3): oblasť `faq-pata` (veta „Nenašli ste odpoveď?…“ pod otázkami) a ďalšie časti
 plánu (G11 zvyšok, G12 až G18).
 
 **Testy správy** (všetky na kópii v `/dev/shm`, nikdy na hostingu ani na repozitári – bez argumentov sa nespustia;
 jednotkové aj e2e testy musia prejsť na kópii balíka s koncami riadkov LF aj na kópii prevedenej na CRLF nástrojom
 `python3 -I sprava/testy/crlf.py <kópia balíka>`, ktorý urobí to isté čo FTP v textovom režime):
-`php sprava/testy/jednotky.php <kópia balíka> <vstupy>` (634 testov; časť „Migrácia na schému 2“ si stav živého webu
+`php sprava/testy/jednotky.php <kópia balíka> <vstupy>` (637 testov; časť „Migrácia na schému 2“ si stav živého webu
 pred prípravou vyrobí nástrojom `php sprava/testy/odmigruj.php <kópia>` (`--faza1`: web pripravený staršou správou,
 verzia 1) a skúša aj skutočné súbory zo živého webu `sprava/testy/zivy/vyrobky-z-plastu.html` a `zivy/index.html`
 s CRLF; časť „Fáza 2“ skúša prípravu zliav a dopravy (aj na webe verzie 1, pokazené stránky, skrytú akciu, vrátenie

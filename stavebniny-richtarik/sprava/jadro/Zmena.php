@@ -753,11 +753,13 @@ final class Zmena
         // záloha spred prípravy starých stránok nemá polia schémy 2 (bloky novinky…): ostanú, ako sú teraz, inak by vrátenie
         // vymazalo pôvodný obsah noviniek (oblasť novinka-obsah by bola prázdna)
         Migracia::doplnStare($stare, $teraz);
-        // akcie a novinky pridané po zálohe ostanú ako skryté (stránka sa nemaže, len ukáže, že skončila)
+        // akcie a novinky pridané po zálohe ostanú ako skryté (stránka sa nemaže, len ukáže, že skončila); kontakt v ich
+        // textoch je ako na celom webe po vrátení (zo zálohy)
+        $z = Migracia::kontaktZalohy($stare, $teraz);
         $ids = array_column($stare['akcie']['akcie'], 'id');
-        foreach ($teraz['akcie']['akcie'] as $a) if (!in_array($a['id'], $ids, true) && $a['stranka']) { $a['viditelna'] = false; $a['na_uvode'] = false; $stare['akcie']['akcie'][] = $a; }
+        foreach ($teraz['akcie']['akcie'] as $a) if (!in_array($a['id'], $ids, true) && $a['stranka']) { $a['viditelna'] = false; $a['na_uvode'] = false; $stare['akcie']['akcie'][] = $z($a); }
         $ids = array_column($stare['novinky']['novinky'], 'id');
-        foreach ($teraz['novinky']['novinky'] as $n) if (!in_array($n['id'], $ids, true)) { $n['viditelna'] = false; $n['na_uvode'] = false; $stare['novinky']['novinky'][] = $n; }
+        foreach ($teraz['novinky']['novinky'] as $n) if (!in_array($n['id'], $ids, true)) { $n['viditelna'] = false; $n['na_uvode'] = false; $stare['novinky']['novinky'][] = $z($n); }
         return self::ulozKoncept($stare, 'Vrátenie zmeny z ' . date('j. n. Y H:i', $man['cas']), ['historia', []]);
     }
 

@@ -181,6 +181,10 @@ t "Kontakt a firma: značky v adrese odmietnuté" "$(grep -q 'nepoužívajte zna
 q -d "a=kontakt" --data-urlencode 'mobil=0905 622 223' --data-urlencode 'pevna=037 651 17 77' --data-urlencode 'email=info@stavebninyrichtarik.sk' --data-urlencode 'majitel=Ing. Mário Richtárik - Stavebniny' \
   --data-urlencode 'ulica=Novozámocká 62/68' --data-urlencode 'mesto=949 05 Nitra, Horné Krškany' --data-urlencode 'ico=45959846' --data-urlencode 'dic=SK1083167855' --data-urlencode 'mapa=javascript:alert(1)'
 t "Kontakt a firma: odkaz javascript: odmietnutý" "$(grep -q 'Odkaz na mapu skopírujte' "$T/q.html" && [ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
+# ulica a názov idú na web bez escapovania (aj do atribútov data-cap, alt a content): rovné úvodzovky by atribút ukončili
+q -d "a=kontakt" --data-urlencode 'mobil=0905 622 223' --data-urlencode 'pevna=037 651 17 77' --data-urlencode 'email=info@stavebninyrichtarik.sk' --data-urlencode 'majitel=Ing. Mário Richtárik - Stavebniny" x="' \
+  --data-urlencode 'ulica=Novozámocká 62/68" onmouseover="alert(1)' --data-urlencode 'mesto=949 05 Nitra, Horné Krškany' --data-urlencode 'ico=45959846' --data-urlencode 'dic=SK1083167855' --data-urlencode 'mapa=https://www.google.com/maps/search/?api=1&query=Nitra'
+t "Kontakt a firma: úvodzovky v názve a adrese odmietnuté (atribút na webe by sa ukončil)" "$(grep -q 'nepoužívajte znaky &quot; &amp;' "$T/q.html" && [ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
 T1=$(tok "$C" '?s=google&p=katalog/dlazby.html')
 q -d "a=google" --data-urlencode 'p=../../sprava-data/ucty.json' --data-urlencode 'titulok=Titulok' --data-urlencode 'popis=Popis'
 t "texty pre Google: podsunutá stránka odmietnutá" "$([ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"

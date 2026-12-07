@@ -179,11 +179,6 @@ final class Rozdiel
         return $v;
     }
 
-    private static function maly(string $t): string
-    {
-        return mb_strtolower(mb_substr($t, 0, 1)) . mb_substr($t, 1);
-    }
-
     /** Fáza 2e až 2g: vety v katalógu a pri novinkách, časti stránok (stranky.json), texty pre Google, spôsoby platby. */
     private static function faza3Vety(array $A, array $B): array
     {
@@ -218,12 +213,14 @@ final class Rozdiel
             if (Pomocne::rovnake($ca['bloky'], $cb['bloky'])) continue;
             $ia = array_column($ca['bloky'], 'id'); $ib = array_column($cb['bloky'], 'id');
             $sa = []; foreach ($ca['bloky'] as $b) $sa[$b['id']] = $b;
+            // ako pri novinke: „nový blok Text „…““ (rod sedí pri každom druhu bloku, PDF ostane veľkými písmenami)
+            $blok = fn(array $x) => 'blok ' . Bloky::NAZVY[$x['typ']] . ' „' . self::kratko(explode(' · ', Bloky::suhrn($x), 2)[1] ?? '', 50) . '“';
             foreach ($cb['bloky'] as $b) {
                 if (!isset(Bloky::NAZVY[$b['typ'] ?? ''])) continue;
-                if (!isset($sa[$b['id']])) $v[] = "$n: pribudlo " . self::maly(Bloky::suhrn($b));
-                elseif (!Pomocne::rovnake($sa[$b['id']], $b)) $v[] = "$n: zmenené " . self::maly(Bloky::suhrn($b));
+                if (!isset($sa[$b['id']])) $v[] = "$n: nový " . $blok($b);
+                elseif (!Pomocne::rovnake($sa[$b['id']], $b)) $v[] = "$n: zmenený " . $blok($b);
             }
-            foreach ($ca['bloky'] as $b) if (!in_array($b['id'], $ib, true) && isset(Bloky::NAZVY[$b['typ'] ?? ''])) $v[] = "$n: odstránené " . self::maly(Bloky::suhrn($b));
+            foreach ($ca['bloky'] as $b) if (!in_array($b['id'], $ib, true) && isset(Bloky::NAZVY[$b['typ'] ?? ''])) $v[] = "$n: odstránený " . $blok($b);
             if (array_values(array_intersect($ia, $ib)) !== array_values(array_intersect($ib, $ia))) $v[] = "$n: iné poradie";
         }
         return $v;

@@ -142,7 +142,7 @@ final class Bloky
             case 'text': return "$n · " . self::skrat($b['odseky'][0] ?? '', 60);
             case 'zoznam': return "$n · " . Ui::pocet(count($b['polozky'] ?? []), '%d položka', '%d položky', '%d položiek') . ' (' . self::skrat($b['polozky'][0] ?? '', 40) . ')';
             case 'cennik': return "$n · " . (($b['nadpis'] ?? '') !== '' ? self::skrat($b['nadpis'], 40) . ' · ' : '') . Ui::pocet(count($b['polozky'] ?? []), '%d položka', '%d položky', '%d položiek');
-            case 'fotky': return "$n · " . count($b['fotky'] ?? []);
+            case 'fotky': return "$n · " . Ui::pocet(count($b['fotky'] ?? []), '%d fotka', '%d fotky', '%d fotiek');
             case 'pdf': return "$n · " . self::skrat($b['odkazy'][0]['text'] ?? '', 50) . (count($b['odkazy'] ?? []) > 1 ? ' a ďalšie (' . (count($b['odkazy']) - 1) . ')' : '');
             case 'tabulka': return "$n · " . Ui::pocet(count($b['riadky'] ?? []), '%d riadok', '%d riadky', '%d riadkov');
             case 'vyrobky':

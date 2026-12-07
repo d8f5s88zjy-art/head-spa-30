@@ -380,30 +380,43 @@ final class Migracia
      *  by oblasť novinka-obsah vykreslila prázdny obsah a pôvodný obsah novinky by zmizol z webu. */
     public static function doplnStare(array &$stare, array $teraz): void
     {
+        // doplnené texty sú z terajších údajov, a teda s terajším kontaktom (telefón, e-mail, adresa). Vrátenie dá na celý
+        // web kontakt zo zálohy (Kontakt::nahrad vo všetkých súboroch), preto ho dostanú aj tieto texty. Inak by sa stránka
+        // líšila od údajov (napríklad popis stránky 404 s telefónom zmeneným staršou správou pred prípravou) a ďalšie
+        // zverejnenie by na ňu vrátilo terajší telefón.
+        $z = self::kontaktZalohy($stare, $teraz);
         // fáza 2: zľavy so zákazníckou kartou (oblasť karta-zlavy) a doprava pri akciách (oblasť doprava-akcie)
-        if (is_array($stare['cennik'] ?? null) && !array_key_exists('zlavy', $stare['cennik']) && array_key_exists('zlavy', $teraz['cennik'] ?? [])) $stare['cennik']['zlavy'] = $teraz['cennik']['zlavy'];
-        if (is_array($stare['texty'] ?? null) && !array_key_exists('doprava_akcie', $stare['texty']) && array_key_exists('doprava_akcie', $teraz['texty'] ?? [])) $stare['texty']['doprava_akcie'] = $teraz['texty']['doprava_akcie'];
+        if (is_array($stare['cennik'] ?? null) && !array_key_exists('zlavy', $stare['cennik']) && array_key_exists('zlavy', $teraz['cennik'] ?? [])) $stare['cennik']['zlavy'] = $z($teraz['cennik']['zlavy']);
+        if (is_array($stare['texty'] ?? null) && !array_key_exists('doprava_akcie', $stare['texty']) && array_key_exists('doprava_akcie', $teraz['texty'] ?? [])) $stare['texty']['doprava_akcie'] = $z($teraz['texty']['doprava_akcie']);
         // fáza 2e až 2g: vety v katalógu a pri novinkách, texty pre Google stránok, spôsoby platby, časti stránok (stranky.json)
         foreach (['katalog_lede', 'uvod_novinky_lede', 'novinky_lede', 'stranky'] as $k)
-            if (is_array($stare['texty'] ?? null) && !array_key_exists($k, $stare['texty']) && array_key_exists($k, $teraz['texty'] ?? [])) $stare['texty'][$k] = $teraz['texty'][$k];
+            if (is_array($stare['texty'] ?? null) && !array_key_exists($k, $stare['texty']) && array_key_exists($k, $teraz['texty'] ?? [])) $stare['texty'][$k] = $z($teraz['texty'][$k]);
         foreach (['katalog_lede', 'stranky'] as $k)   // stránka pripravená po zálohe (napr. znova nahratá) dostane svoje údaje
-            if (is_array($stare['texty'][$k] ?? null) && is_array($teraz['texty'][$k] ?? null)) $stare['texty'][$k] += $teraz['texty'][$k];
-        if (is_array($stare['firma'] ?? null) && !array_key_exists('platby', $stare['firma']) && array_key_exists('platby', $teraz['firma'] ?? [])) $stare['firma']['platby'] = $teraz['firma']['platby'];
+            if (is_array($stare['texty'][$k] ?? null) && is_array($teraz['texty'][$k] ?? null)) $stare['texty'][$k] += $z($teraz['texty'][$k]);
+        if (is_array($stare['firma'] ?? null) && !array_key_exists('platby', $stare['firma']) && array_key_exists('platby', $teraz['firma'] ?? [])) $stare['firma']['platby'] = $z($teraz['firma']['platby']);
         if (is_array($teraz['stranky'] ?? null)) {
             if (!is_array($stare['stranky'] ?? null)) $stare['stranky'] = [];
-            foreach ($teraz['stranky'] as $p => $casti) if (is_array($casti)) foreach ($casti as $o => $c) if (!isset($stare['stranky'][$p][$o])) $stare['stranky'][$p][$o] = $c;
+            foreach ($teraz['stranky'] as $p => $casti) if (is_array($casti)) foreach ($casti as $o => $c) if (!isset($stare['stranky'][$p][$o])) $stare['stranky'][$p][$o] = $z($c);
         }
         $nove = [];
         foreach ($teraz['novinky']['novinky'] ?? [] as $n) $nove[$n['id']] = $n;
         foreach ($stare['novinky']['novinky'] as &$n) {
             $t = $nove[$n['id'] ?? ''] ?? null;
             if (!$t || array_key_exists('bloky', $n) || !array_key_exists('bloky', $t)) continue;
-            $n['bloky'] = $t['bloky'];
+            $n['bloky'] = $z($t['bloky']);
             if (is_array($n['karta'] ?? null) && array_key_exists('auto', $t['karta'] ?? []) && !array_key_exists('auto', $n['karta'])) $n['karta']['auto'] = $t['karta']['auto'];
             if (is_array($n['seo'] ?? null) && array_key_exists('rucne', $t['seo'] ?? []) && !array_key_exists('rucne', $n['seo'])) $n['seo']['rucne'] = $t['seo']['rucne'];
-            if (array_key_exists('asistent', $t) && !array_key_exists('asistent', $n)) $n['asistent'] = $t['asistent'];
+            if (array_key_exists('asistent', $t) && !array_key_exists('asistent', $n)) $n['asistent'] = $z($t['asistent']);
         }
         unset($n);
+    }
+
+    /** Pri vrátení zálohy: funkcia, ktorá v hodnote z terajších údajov nahradí terajší kontakt kontaktom zo zálohy
+     *  (tie isté dvojice ako vo všetkých súboroch webu, Zmena::pripravZamknuty). Bez zmeny kontaktu vráti hodnotu, ako je. */
+    public static function kontaktZalohy(array $stare, array $teraz): Closure
+    {
+        $pary = is_array($stare['firma'] ?? null) && is_array($teraz['firma'] ?? null) ? Kontakt::pary($teraz['firma'], $stare['firma']) : [];
+        return fn($v) => !$pary ? $v : (is_string($v) ? Kontakt::nahrad($v, $pary) : (is_array($v) ? Kontakt::nahradVDatach($v, $pary) : $v));
     }
 
     /** Riadok kontroly servera (Prostredie::kontroly) a tlačidlo pod ňou: [stav, veta, tlačidlo alebo null]. */

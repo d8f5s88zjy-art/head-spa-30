@@ -1040,7 +1040,7 @@ try {
   await obrazovka('cast-reklama');
   await tuk('a.stav.cak');
   await s.waitForSelector('h1:has-text("Náhľad zmeny")');
-  { const z = nb(await s.locator('.zmeny').innerText()); t('reklama: náhľad – pribudol text (veľké písmeno textu ostane)', z.includes('Akciový leták – Reklama: pribudlo text · Reklamu pripravujeme aj do Nitrianskych novín.'), z); }
+  { const z = nb(await s.locator('.zmeny').innerText()); t('reklama: náhľad – nový blok Text (veľké písmeno textu ostane)', z.includes('Akciový leták – Reklama: nový blok Text „Reklamu pripravujeme aj do Nitrianskych novín.“'), z); }
   await zverejni('reklama');
   t('Akciový leták na webe: text v Reklame pred fotkami, tučné písmo', (await verejna('letak.html')).text.replace(/\r/g, '').includes('<span>Reklama</span></span></h2>\n<div class="txt rv"><p>Reklamu pripravujeme aj do <strong>Nitrianskych novín</strong>.</p></div>\n<div class="figs rv n2">'));
   // leták Schiedel v katalógu: odstrániť obrázok

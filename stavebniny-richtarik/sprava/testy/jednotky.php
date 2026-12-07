@@ -2296,6 +2296,13 @@ t('reklama: popis fotky zmení aj popis pre lupu a opis obrázka, odstránená f
   && $fn[0]['cap'] === $fn[0]['popis'] && $fn[0]['alt'] === $fn[0]['popis'] && str_contains($hr = Vykreslenie::vykresli('letak-reklama', 'letak.html', $DKz($X2)), '<div class="figs rv n1">') && str_contains($hr, 'width="983" height="172"'), (string)$e);
 [$X2, $e] = Obsah::blokCasti($D, $idR, $fb['id'], ['verzia' => $v0, 'poradie' => ['r0'], 'f' => ['r0' => ['popis' => 'x', 'src' => '../../etc/passwd']]], []);
 t('reklama: cesta k obrázku z formulára sa nikdy neprevezme', $e === null && $cast($X2, 'letak.html', 'letak-reklama')['bloky'][1]['fotky'][0]['src'] === 'img/p/360.webp', (string)$e);
+// Čo sa zmení pri častiach stránok: celé vety ako pri novinke (rod sedí, PDF ostane veľkými písmenami, počet fotiek slovom)
+$cs = $cast($D, 'letak.html', 'letak-stare');
+$Y = $D; $Y['stranky']['letak.html']['letak-stare']['bloky'] = array_values(array_filter($cs['bloky'], fn($b) => $b['typ'] !== 'pdf'));
+$vy = array_merge(Rozdiel::vety($D, $Y), Rozdiel::vety($D, $X), Rozdiel::vety($D, $X2));
+t('časti stránok: Čo sa zmení – nový, zmenený a odstránený blok celými vetami (PDF, nie pDF; počet fotiek slovom)', preg_grep('/^Akciový leták – Staršie letáky: odstránený blok PDF „Akciový leták .+“$/u', $vy)
+  && preg_grep('/^Akciový leták – Reklama: nový blok Text „Reklama v novinách .+“$/u', $vy) && preg_grep('/^Akciový leták – Reklama: zmenený blok Fotky „\d+ fot(ka|ky|iek)“$/u', $vy)
+  && !preg_grep('/pDF|pribudlo|zmenené|odstránené/u', $vy), implode(' | ', $vy));
 // leták Schiedel: odstrániť → na karte značky len logo, vedľa loga nič; nahradiť jedným obrázkom; dva obrázky odmietnuté
 $ck = $cast($D, 'katalog/kominove-systemy.html', 'kat-obr-571'); $bk = $ck['bloky'][0];
 [$X, $e] = Obsah::blokCasti($D, $idK, $bk['id'], ['verzia' => $ck['verzia'], 'poradie' => ['r0'], 'f' => ['r0' => ['popis' => 'Leták Schiedel – jarná akcia', 'zmazat' => '1']]], []);
@@ -2331,6 +2338,13 @@ foreach ([['ico' => '4595984A', 'IČO'], ['dic' => 'XX1083167855', 'DIČ'], ['me
     $kde = array_pop($zlePole); [$X, $e] = Obsah::kontakt($D, $kp($zlePole));
     t('Kontakt a firma: zlé pole ' . key($zlePole) . ' odmietnuté', $e !== null && str_contains($e, $kde) && $X === $D, (string)$e);
 }
+// názov, ulica a mesto idú na web bez escapovania (aj do atribútov a údajov pre Google): rovné úvodzovky by rozbili atribút,
+// & a ' by vykreslenie oblasti zapísalo inak a nová podoba so starou vnútri by sa zdvojila („62/68 & 70 &amp; 70“)
+$zle3 = [];
+foreach ([['majitel' => 'Ing. Mário Richtárik - Stavebniny "Richtárik"'], ['ulica' => 'Novozámocká 62/68" onmouseover="x'], ['ulica' => 'Novozámocká 62/68 & 70'],
+          ['mesto' => "949 05 Nitra, Horné Krškany 'B'"]] as $x) { [$X, $e] = Obsah::kontakt($D, $kp($x)); if ($e === null || !str_contains($e, 'Úvodzovky napíšte ako „ “, namiesto & napíšte a.') || $X !== $D) $zle3[] = [$x, $e]; }
+[$X, $e] = Obsah::kontakt($D, $kp(['majitel' => 'Ing. Mário Richtárik – Stavebniny „Richtárik“ a syn']));
+t('Kontakt a firma: znaky " & \' v názve, ulici a meste odmietnuté s vetou pre majiteľa, typografické „ “ prijaté', !$zle3 && $e === null && $X['firma']['majitel'] === 'Ing. Mário Richtárik – Stavebniny „Richtárik“ a syn', json_encode([$zle3, $e], JSON_UNESCAPED_UNICODE));
 [$X, $e] = Obsah::kontakt($D, $kp(['ulica' => 'Novozámocká 70', 'mesto' => '94901 Nitra, Horné Krškany', 'mapa' => 'https://www.google.com/maps/search/?api=1&query=Novoz%C3%A1mock%C3%A1+70%2C+949+01+Nitra',
     'poradie_p' => ['r1', 'n0', 'r0'], 'p' => ['r0' => ['nazov' => 'Platba kartou', 'pozn' => 'terminál VÚB banky', 'zmazat' => '1'], 'r1' => $D['firma']['platby'][1], 'n0' => ['nazov' => 'Platba kartou a mobilom', 'pozn' => 'aj Apple Pay']]]));
 t('Kontakt a firma: nová adresa (PSČ v tvare 949 01), spôsoby platby v novom poradí, staré podoby nahradené aj v textoch v údajoch', $e === null && $X['firma']['ulica'] === 'Novozámocká 70' && $X['firma']['mesto'] === '949 01 Nitra, Horné Krškany'
@@ -2399,6 +2413,24 @@ $D5 = Zmena::zive();
 t('vrátenie staršej zálohy spred prípravy verzie 4: vety v katalógu, texty pre Google, spôsoby platby a časti stránok ostanú, web = údaje', $e === null && $e2 === null && $D5['texty']['katalog_lede'] === $D4['texty']['katalog_lede']
   && $D5['texty']['stranky'] === $D4['texty']['stranky'] && $D5['firma']['platby'] === $D4['firma']['platby'] && $D5['stranky'] === $D4['stranky'] && !Zmena::stavWebu()['rozdielne'] && !Zmena::stavWebu()['chybajuce'],
   (string)$e . (string)$e2 . implode(' | ', $r['chyby']));
+// H2. staršia záloha spred prípravy so zmenou telefónu (stará správa zmenila telefón, potom aktualizácia): texty doplnené
+//     z terajších údajov (popis stránky 404 z prípravy) dostanú telefón zo zálohy ako celý web, inak web ≠ údaje
+//     a ďalšie zverejnenie by na stránku 404 vrátilo terajší telefón; to isté novinka pridaná po zálohe (ostane skrytá)
+$naMig2();
+$F0 = Zmena::zive()['firma'];
+[$K, $e0] = Obsah::kontakt(Zmena::zive(), ['mobil' => '0905 111 333', 'pevna' => $F0['pevna'], 'email' => $F0['email']]);
+[$e1] = $e0 !== null ? [$e0] : $zverejniM($K, 'Telefón pred prípravou verzie 4');
+$idT = Zmena::zalohy()[0]['id'];
+Migracia::automaticky();
+[$N, $e3] = Obsah::novinka(Zmena::zive(), null, ['nazov' => 'Novinka po zmene telefónu', 'popis' => 'Nová novinka, objednávky na čísle 0905 111 333 každý pracovný deň.', 'text' => 'Volajte 0905 111 333.'], []);
+[$e4] = $e3 !== null ? [$e3] : $zverejniM($N, 'Novinka po zmene telefónu');
+$p404 = (string)(Zmena::zive()['texty']['stranky']['404.html']['popis'] ?? '');
+$e = Zmena::vratit($idT); $r = Zmena::priprav(); $e2 = $r['chyby'] ? 'náhľad' : Zmena::zverejni();
+$D6 = Zmena::zive(); $st6 = Zmena::stavWebu();
+t('vrátenie staršej zálohy so zmenou telefónu: popis stránky 404 a skrytá novinka pridaná po zálohe majú telefón zo zálohy, web = údaje',
+  $e1 === null && $e4 === null && str_contains($p404, '0905 111 333') && $e === null && $e2 === null && str_contains((string)($D6['texty']['stranky']['404.html']['popis'] ?? ''), $F0['mobil'])
+  && !str_contains(json_encode($D6, JSON_UNESCAPED_UNICODE), '0905 111 333') && !$st6['rozdielne'] && !$st6['chybajuce'],
+  json_encode([$e0, $e1, $e3, $e4, $p404, $e, $e2, $r['chyby'], $st6['rozdielne'], $st6['chybajuce']], JSON_UNESCAPED_UNICODE));
 
 // I. vrátenie prípravy verzie 4 (najnovšia): stránky a údaje ako pred ňou (letáky zo stránky Akcie zmiznú), schéma 2; Pripraviť znova
 $naMig2();

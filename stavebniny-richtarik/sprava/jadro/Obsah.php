@@ -845,13 +845,17 @@ final class Obsah
     public static function firmaPole(string $k, string $v): array
     {
         $v = trim(preg_replace('/[ \x{a0}]+/u', ' ', Kontrola::text($v, 400)));
+        // názov, ulica a mesto sa na webe nahrádzajú tak, ako sú, aj v atribútoch HTML a v údajoch pre Google (Kontakt::nahrad):
+        // rovné úvodzovky by tam rozbili stránku a znaky, ktoré vykreslenie oblasti zapíše inak (& → &amp;), by nová podoba
+        // so starou vnútri („Novozámocká 62/68 & 70“) zdvojila; typografické „ “ a ’ nevadia
+        $uvodz = fn(string $n) => preg_match('/["&\']/', $v) ? "V poli $n nepoužívajte znaky \" & '. Úvodzovky napíšte ako „ “, namiesto & napíšte a." : null;
         switch ($k) {
             case 'majitel': case 'ulica':
-                return [$v, Kontrola::chybaTextu($v, '„' . self::FIRMA[$k] . '“', 3, 80)];
+                return [$v, Kontrola::chybaTextu($v, '„' . self::FIRMA[$k] . '“', 3, 80) ?? $uvodz('„' . self::FIRMA[$k] . '“')];
             case 'mesto':
                 if (!preg_match('/^([0-9]{3}) ?([0-9]{2}) +(\S.*)$/u', $v, $m)) return [$v, 'PSČ a mesto napíšte napríklad 949 05 Nitra, Horné Krškany.'];
                 $v = "$m[1] $m[2] $m[3]";
-                return [$v, Kontrola::chybaTextu($v, '„PSČ a mesto“', 8, 80)];
+                return [$v, Kontrola::chybaTextu($v, '„PSČ a mesto“', 8, 80) ?? $uvodz('„PSČ a mesto“')];
             case 'ico':
                 $c = str_replace(' ', '', $v);
                 return preg_match('/^[0-9]{6,8}$/', $c) ? [$c, null] : [$v, 'IČO napíšte ako 8 číslic, napríklad 45959846.'];
