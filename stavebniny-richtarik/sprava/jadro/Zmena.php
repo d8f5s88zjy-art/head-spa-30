@@ -266,6 +266,7 @@ final class Zmena
             'ucet' => Pristup::ucet(), 'cas' => $k['cas'] ?? time(), 'aktivita' => time(), 'navrat' => $navrat ?? ($k['navrat'] ?? null)]
             + ($vracia !== null && !$k ? ['vracia' => ['id' => $vracia, 'odtlacok' => self::odtlacokDat($d)]] : []));
         self::novyStav();
+        Nahravky::potvrd();   // fotky a PDF vybrané k tejto úprave sú uložené: ich značky už neplatia
         Ulozisko::zmazStrom(Nastavenie::d('staging'));
         @mkdir(Nastavenie::d('staging'), 0700);
         return null;
@@ -275,10 +276,11 @@ final class Zmena
     public static function navrat(?array $k): array
     {
         $n = $k['navrat'] ?? null;
-        $povolene = ['hodiny', 'akcia', 'akcie', 'cennik', 'novinka', 'novinky', 'blok', 'galeria', 'texty', 'kontakt', 'historia', 'caste', 'otazka', 'doprava', 'katalog', 'google', 'casti', 'cast'];
+        $povolene = ['hodiny', 'akcia', 'akcie', 'cennik', 'novinka', 'novinky', 'blok', 'galeria', 'texty', 'kontakt', 'historia', 'caste', 'otazka', 'doprava', 'katalog', 'google', 'casti', 'cast', 'foto'];
         if (!is_array($n) || !in_array($n[0] ?? '', $povolene, true)) return ['', []];
         $q = is_array($n[1] ?? null) ? array_filter($n[1], fn($v, $kl) => is_string($v) && (($kl === 'id' && preg_match('/^[a-z0-9-]{1,60}$/', $v)) || ($kl === 'b' && preg_match('/^[a-f0-9]{6}$/', $v))
-                 || ($kl === 'cast' && preg_match('/^[a-z0-9-]{1,80}$/', $v)) || ($kl === 'p' && preg_match('#\A[a-z0-9][a-z0-9/-]*\.html\z#', $v))), ARRAY_FILTER_USE_BOTH) : [];
+                 || ($kl === 'cast' && preg_match('/^[a-z0-9-]{1,80}$/', $v)) || ($kl === 'p' && preg_match('#\A[a-z0-9][a-z0-9/-]*\.html\z#', $v))
+                 || ($kl === 'm' && preg_match(Miesto::KLUC, $v)) || ($kl === 'foto' && preg_match(Miesto::ID_FOTKY, $v))), ARRAY_FILTER_USE_BOTH) : [];
         return [$n[0], $q];
     }
 
@@ -805,9 +807,11 @@ final class Zmena
         return self::ulozKoncept($stare, 'Vrátenie zmeny z ' . date('j. n. Y H:i', $man['cas']), ['historia', []], $id);
     }
 
-    /** Upratanie záloh: posledných 60 + jedna za mesiac 12 mesiacov, spolu najviac 300 MB. */
+    /** Upratanie záloh: posledných 60 + jedna za mesiac 12 mesiacov, spolu najviac 300 MB. Pri tom aj nahrávky staršie
+     *  ako deň, ktoré sa nikdy nepoužili (Nahravky::uprac). */
     public static function uprac(): void
     {
+        try { Nahravky::uprac(); } catch (Throwable $e) { Dennik::chyba($e); }
         // zálohy pokusov, ktoré sa nezverejnili (pád pred zápisom), do Histórie nepatria: zmažú sa, keď práve nič nebeží
         if (self::zamkni(false)) {
             try {

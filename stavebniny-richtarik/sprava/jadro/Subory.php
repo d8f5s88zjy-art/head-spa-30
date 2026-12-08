@@ -2,6 +2,9 @@
 // Nahrávanie fotiek a PDF. Meno súboru vždy vyrobí server (img/s/<rok>/<mesiac>/<slug>-<8 hex>-<šírka>.webp,
 // pdf/s/<rok>/<mesiac>/<slug>-<8 hex>.pdf), nič sa neprepisuje ani nemaže (cache na rok). Fotka sa vždy prekóduje cez GD
 // (zmizne EXIF aj GPS), šírky sady nikdy väčšie ako originál. SVG, GIF, HEIC, TIFF ani nič iné sa neprijme.
+// Každé miesto na webe má svoj účel fotky (UCELY: šírky, výrezy okolo najdôležitejšieho miesta fotky, najmenšia rozumná
+// veľkosť – pod ňou len upozornenie, nie odmietnutie). fotkaUcel() vráti jeden tvar pre všetky miesta; do údajov ho
+// prevedú naGaleriu(), naLetak(), naKartu() a Bloky::fotkaBloku() v tvaroch, aké tam boli doteraz.
 // PDF: do 25 MB, bez programov (JavaScript, spúšťanie súborov, formuláre XFA a odosielanie údajov) – pdfSProgramom().
 defined('SPRAVA') || exit;
 
@@ -46,13 +49,15 @@ final class Subory
         $zive = json_encode(Zmena::zive(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         $k = Zmena::koncept();
         $kon = $k ? json_encode($k['data'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : '';
-        $kandidati = [];   // základ mena (fotka: všetky šírky a AVIF spolu) → súbory
+        // fotky a PDF, ktoré majiteľ práve vybral a formulár ešte neuložil (platné nahrávky, Nahravky), sa nemažú
+        $caka = json_encode(Nahravky::platne(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $kandidati = [];   // základ mena (fotka: všetky šírky, AVIF a výrezy spolu) → súbory
         foreach (Ulozisko::citajJson(Nastavenie::d('subory.json'), []) as $z) {
             if (($z['cas'] ?? 0) < $od) continue;
             foreach ($z['subory'] ?? [] as $f) {
                 if (!preg_match('#^(img|pdf)/s/\d{4}/\d{2}/[a-z0-9-]+\.(webp|avif|pdf)$#', $f)) continue;
-                $zaklad = preg_replace('/-\d+\.(webp|avif)$/', '', $f);
-                if (str_contains($zive, $zaklad) || str_contains($kon, $zaklad)) continue;
+                $zaklad = self::zakladMena($f);
+                if (str_contains($zive, $zaklad) || str_contains($kon, $zaklad) || str_contains($caka, $zaklad)) continue;
                 $kandidati[$zaklad][] = $f;
             }
         }
@@ -70,13 +75,22 @@ final class Subory
         return $n;
     }
 
+    /** Základ mena nahratého súboru: fotka po 8 znakov náhodnej časti (všetky šírky, AVIF a výrezy jednej fotky majú
+     *  rovnaký), staršia fotka bez nej po šírku, PDF celé meno. */
+    public static function zakladMena(string $f): string
+    {
+        if (preg_match('#^(.*-[0-9a-f]{8})(?:-[a-z0-9-]+)?\.(?:webp|avif)$#', $f, $m)) return $m[1];
+        return preg_replace('/-\d+\.(webp|avif)$/', '', $f);
+    }
+
     private static function zaznamenaj(array $z): void
     {
         Ulozisko::upravJson(Nastavenie::d('subory.json'), function ($d) use ($z) { $d[] = $z + ['cas' => time(), 'kto' => Pristup::ucet()]; return $d; }, []);
     }
 
-    /** Fotka → ['src','w','h','velka','sirky'=>[[w, cesta]], 'avif'=>[[w, cesta]]] alebo veta s chybou. */
-    public static function fotka(array $f, string $nazov, array $sirky = [600, 1200], bool $karta = false)
+    /** Otvorí nahratú fotku: kontroly (typ, veľkosť, pamäť), otočenie podľa EXIF, priehľadnosť na bielu. Vráti obrázok
+     *  GD alebo vetu s chybou. */
+    private static function otvor(array $f)
     {
         if ($e = self::chybaNahratia($f)) return $e;
         if (!Prostredie::webp()) return 'Tento hosting nevie upravovať fotky (chýba GD s WebP). Nahrajte leták ako PDF.';
@@ -101,10 +115,20 @@ final class Subory
             $otoc = [3 => 180, 6 => -90, 8 => 90][$o] ?? 0;
             if ($otoc) { $r = imagerotate($im, $otoc, 0); imagedestroy($im); $im = $r; }
         }
-        $w = imagesx($im); $h = imagesy($im);
-        if ($typ !== IMAGETYPE_JPEG) {   // priehľadnosť (PNG aj WebP) na bielu, rovnako ako ju pred odoslaním vybieli sprava.js
+        if ($typ !== IMAGETYPE_JPEG) {
+            $w = imagesx($im); $h = imagesy($im);   // priehľadnosť (PNG aj WebP) na bielu, rovnako ako ju pred odoslaním vybieli sprava.js
             $b = imagecreatetruecolor($w, $h); imagefill($b, 0, 0, imagecolorallocate($b, 255, 255, 255)); imagecopy($b, $im, 0, 0, 0, 0, $w, $h); imagedestroy($im); $im = $b;
         }
+        return $im;
+    }
+
+    /** Fotka → ['src','w','h','velka','sirky'=>[[w, cesta]], 'avif'=>[[w, cesta]]] alebo veta s chybou. Starší tvar
+     *  (šírky podľa volajúceho); nové miesta používajú fotkaUcel(). */
+    public static function fotka(array $f, string $nazov, array $sirky = [600, 1200], bool $karta = false)
+    {
+        $im = self::otvor($f);
+        if (is_string($im)) return $im;
+        $w = imagesx($im); $h = imagesy($im);
         $ciele = array_values(array_filter($sirky, fn($s) => $s <= $w)) ?: [$w];
         [$rel, $abs] = self::cielovyPriecinok('img');
         $zaklad = Kontrola::slug($nazov, 40) . '-' . bin2hex(random_bytes(4));
@@ -137,6 +161,216 @@ final class Subory
         if (!$von['avif']) unset($von['avif']);
         self::zaznamenaj(['druh' => 'fotka', 'subory' => array_merge(array_column($von['sirky'], 1), array_column($von['avif'] ?? [], 1), isset($von['karta']) ? [$von['karta']['src']] : [])]);
         return $von;
+    }
+
+    // ---------- účely fotiek ----------
+    /** Účel fotky = miesto na webe: 'nazov' (ako ho volá majiteľ, 4. pád), 'sirky' (súbory WebP a AVIF do srcset), 'velka'
+     *  (navyše najväčší súbor na zväčšenie, len WebP), 'pomer' (celá sada sa oreže na tento pomer strán okolo
+     *  najdôležitejšieho miesta), 'vyrezy' (ďalšie súbory: 'w' a 'h' = presný rozmer; 'pomer' a 'sirky' = pomer strán vo
+     *  viacerých šírkach; len 'sirky' = menšia celá fotka; 'a4' = karta na výšku, len z fotky na šírku), 'min' (užšia
+     *  fotka dostane upozornenie, neodmietne sa), 'jas' (fotka pod bielym nadpisom nesmie byť v jeho časti svetlá). */
+    const UCELY = [
+        'clanok'        => ['nazov' => 'fotku v texte stránky', 'sirky' => [600, 1200], 'min' => 600],
+        'galeria'       => ['nazov' => 'fotku v galérii', 'sirky' => [480, 720], 'velka' => 1290, 'min' => 720],
+        'hlavicka'      => ['nazov' => 'veľkú fotku hore', 'sirky' => [600, 1200, 2400], 'min' => 1200, 'vyrezy' => ['tel' => ['w' => 720, 'h' => 468]]],
+        'karta'         => ['nazov' => 'malú kartu v zozname', 'sirky' => [300, 600], 'min' => 300],
+        'karta-novinka' => ['nazov' => 'malú kartu v zozname', 'sirky' => [320, 640], 'pomer' => [4, 3], 'min' => 640],
+        'letak'         => ['nazov' => 'leták', 'sirky' => [600, 1200], 'min' => 600, 'vyrezy' => ['karta' => ['a4' => 600]]],
+        'grafika'       => ['nazov' => 'obrázok s grafikou', 'sirky' => [480, 720, 960], 'velka' => 1920, 'min' => 480, 'vyrezy' => ['mini' => ['sirky' => [208, 312]]]],
+        'ikona'         => ['nazov' => 'malý obrázok', 'sirky' => [240, 480], 'min' => 240],
+        'logo'          => ['nazov' => 'logo', 'sirky' => [160, 320], 'min' => 160],
+        'vyrobok'       => ['nazov' => 'fotku výrobku', 'sirky' => [400, 800], 'min' => 400],
+        'pas'           => ['nazov' => 'široký pás s fotkou', 'sirky' => [720, 960, 1290, 1720], 'min' => 1290],
+        'uvod'          => ['nazov' => 'veľkú fotku na úvode', 'sirky' => [1280, 1920], 'pomer' => [3, 2], 'min' => 1280,
+                            'vyrezy' => ['tel' => ['pomer' => [15, 32], 'sirky' => [480, 750]]], 'jas' => ['zona' => [0.0, 0.25, 0.6, 1.0], 'najviac' => 150]],
+    ];
+    const VETA_SVETLA = 'Na tejto fotke by nebolo vidieť biely nadpis. Vyberte tmavšiu fotku.';
+
+    /** Najdôležitejšie miesto fotky „50% 40%“ (vodorovne, zvislo; ako pos vo fotkách galérie) → [x, y] od 0 do 1.
+     *  Prázdne alebo neplatné = stred. */
+    public static function pos($pos): array
+    {
+        if (is_string($pos) && preg_match('/^(\d{1,3})% (\d{1,3})%$/', $pos, $m) && $m[1] <= 100 && $m[2] <= 100) return [$m[1] / 100, $m[2] / 100];
+        return [0.5, 0.5];
+    }
+
+    /** Je $pos platný zápis najdôležitejšieho miesta („50% 40%“)? */
+    public static function posPlati($pos): bool
+    {
+        return is_string($pos) && preg_match('/^(\d{1,3})% (\d{1,3})%$/', $pos, $m) && $m[1] <= 100 && $m[2] <= 100;
+    }
+
+    /** Text pos z čísel 0 až 100 (formulár: dve výberové polia alebo ťuknutie na fotku); neplatné = null. */
+    public static function posText($x, $y): ?string
+    {
+        if (!is_scalar($x) || !is_scalar($y) || !preg_match('/^\d{1,3}$/', (string)$x) || !preg_match('/^\d{1,3}$/', (string)$y) || $x > 100 || $y > 100) return null;
+        return (int)$x . '% ' . (int)$y . '%';
+    }
+
+    /** Výrez s pomerom strán $pomer (šírka / výška) z obrázka $w × $h okolo miesta $pos: čo najväčší a celý vnútri
+     *  obrázka (pri kraji sa posunie dnu). Vráti [x, y, šírka, výška] v bodoch pôvodného obrázka. */
+    public static function vyrez(int $w, int $h, float $pomer, $pos = ''): array
+    {
+        [$px, $py] = self::pos($pos);
+        $cw = $w; $ch = (int)round($w / $pomer);
+        if ($ch > $h) { $ch = $h; $cw = (int)round($h * $pomer); }
+        $cw = max(1, min($w, $cw)); $ch = max(1, min($h, $ch));
+        $x = (int)round($px * $w - $cw / 2); $y = (int)round($py * $h - $ch / 2);
+        return [max(0, min($w - $cw, $x)), max(0, min($h - $ch, $y)), $cw, $ch];
+    }
+
+    /** Priemerný jas (0 čierna až 255 biela) časti obrázka [x0, y0, x1, y1] (podiely šírky a výšky). */
+    public static function jas($im, array $zona = [0, 0, 1, 1]): float
+    {
+        $w = imagesx($im); $h = imagesy($im);
+        $m = imagecreatetruecolor(32, 32);
+        $x0 = (int)round($zona[0] * $w); $y0 = (int)round($zona[1] * $h);
+        imagecopyresampled($m, $im, 0, 0, $x0, $y0, 32, 32, max(1, (int)round($zona[2] * $w) - $x0), max(1, (int)round($zona[3] * $h) - $y0));
+        $s = 0;
+        for ($y = 0; $y < 32; $y++) for ($x = 0; $x < 32; $x++) { $c = imagecolorat($m, $x, $y); $s += 0.299 * (($c >> 16) & 255) + 0.587 * (($c >> 8) & 255) + 0.114 * ($c & 255); }
+        imagedestroy($m);
+        return $s / 1024;
+    }
+
+    /** Nahratá fotka pre miesto s účelom $ucel. Vráti
+     *  ['zdroj' => 'sprava', 'ucel', 'id' (8 znakov), 'src', 'velka', 'webp' => [[šírka, cesta]…], 'avif' (ak ho server
+     *  vie), 'w', 'h' (rozmer src), 'pos', 'popis' => '', 'vyrezy' => [meno => ['src', 'w', 'h', 'sirky'?]] (ak účel
+     *  výrezy má), 'varovanie' (len keď je fotka menšia, než účel potrebuje; do údajov nepatrí)] alebo vetu s chybou. */
+    public static function fotkaUcel(array $f, string $nazov, string $ucel, string $pos = '')
+    {
+        if (!isset(self::UCELY[$ucel])) return 'Na toto miesto sa fotka nahrať nedá.';
+        $im = self::otvor($f);
+        if (is_string($im)) return $im;
+        try { return self::vyrob($im, $nazov, $ucel, $pos, false); } finally { imagedestroy($im); }
+    }
+
+    /** Sada pre účel $ucel zo súboru, ktorý už na webe je (napr. veľká fotka galérie 1290 px ako veľká fotka hore, alebo
+     *  nové výrezy po zmene najdôležitejšieho miesta). $lenVyrezy: vyrobia sa len výrezy (kľúč 'vyrezy'), šírky ostanú
+     *  pôvodné súbory. Cesta musí byť obrázok webu (Bloky::CESTA); nikdy z formulára. Vráti to isté ako fotkaUcel(). */
+    public static function variantZoSuboru(string $rel, string $ucel, string $pos = '', string $nazov = '', bool $lenVyrezy = false)
+    {
+        if (!isset(self::UCELY[$ucel])) return 'Na toto miesto sa fotka použiť nedá.';
+        if (!preg_match(Bloky::CESTA, $rel) || str_contains($rel, '..') || !preg_match('/\.(webp|png|jpg)$/', $rel) || !is_file(Nastavenie::w($rel))) return 'Fotka na webe chýba.';
+        if (!Prostredie::webp()) return 'Tento hosting nevie upravovať fotky (chýba GD s WebP).';
+        $abs = Nastavenie::w($rel);
+        $info = @getimagesize($abs);
+        if (!$info || $info[0] > self::MAX_STRANA || $info[1] > self::MAX_STRANA || $info[0] * $info[1] > self::MAX_PIXELOV) return 'Fotku sa nepodarilo otvoriť.';
+        $pamat = self::pamat();
+        if ($pamat > 0 && $info[0] * $info[1] * 5 * 2 > $pamat - memory_get_usage()) return 'Fotka je pre tento hosting príliš veľká.';
+        $im = $info[2] === IMAGETYPE_WEBP ? @imagecreatefromwebp($abs) : ($info[2] === IMAGETYPE_PNG ? @imagecreatefrompng($abs) : ($info[2] === IMAGETYPE_JPEG ? @imagecreatefromjpeg($abs) : false));
+        if (!$im) return 'Fotku sa nepodarilo otvoriť.';
+        if ($info[2] !== IMAGETYPE_JPEG) {
+            $w = imagesx($im); $h = imagesy($im);
+            $b = imagecreatetruecolor($w, $h); imagefill($b, 0, 0, imagecolorallocate($b, 255, 255, 255)); imagecopy($b, $im, 0, 0, 0, 0, $w, $h); imagedestroy($im); $im = $b;
+        }
+        if ($nazov === '') $nazov = preg_replace('/-[0-9a-f]{8}$/', '', preg_replace('/(-\d+)?\.[a-z]+$/', '', basename($rel)));
+        try { return self::vyrob($im, $nazov, $ucel, $pos, $lenVyrezy); } finally { imagedestroy($im); }
+    }
+
+    /** Zapíše obrázok ako WebP (q80) a, ak $avif, aj AVIF (q55). Vráti [cesta WebP, cesta AVIF alebo null]. */
+    private static function zapis($m, string $abs, string $rel, string $meno, bool $avif): array
+    {
+        ob_start(); imagewebp($m, null, 80); $b = ob_get_clean();
+        Ulozisko::zapis("$abs/$meno.webp", $b);
+        $a = null;
+        if ($avif) { ob_start(); imageavif($m, null, 55); $b = ob_get_clean(); if (strlen($b) > 20) { Ulozisko::zapis("$abs/$meno.avif", $b); $a = "$rel/$meno.avif"; } }
+        return ["$rel/$meno.webp", $a];
+    }
+
+    /** Kus obrázka [x, y, šírka, výška] zmenšený na šírku $s (nikdy nezväčšený). */
+    private static function kus($im, array $v, int $s)
+    {
+        [$x, $y, $cw, $ch] = $v;
+        $s = max(1, min($s, $cw)); $vh = max(1, (int)round($ch * $s / $cw));
+        $m = imagecreatetruecolor($s, $vh);
+        imagecopyresampled($m, $im, 0, 0, $x, $y, $s, $vh, $cw, $ch);
+        return $m;
+    }
+
+    private static function vyrob($im, string $nazov, string $ucel, string $pos, bool $lenVyrezy): array|string
+    {
+        $U = self::UCELY[$ucel];
+        $w = imagesx($im); $h = imagesy($im);
+        if (!self::posPlati($pos)) $pos = '';
+        // celá sada: celá fotka, alebo výrez v pomere účelu okolo najdôležitejšieho miesta
+        $cela = isset($U['pomer']) ? self::vyrez($w, $h, $U['pomer'][0] / $U['pomer'][1], $pos) : [0, 0, $w, $h];
+        if (isset($U['jas'])) {
+            $z = $U['jas']['zona'];
+            $j = self::jas($im, [($cela[0] + $z[0] * $cela[2]) / $w, ($cela[1] + $z[1] * $cela[3]) / $h, ($cela[0] + $z[2] * $cela[2]) / $w, ($cela[1] + $z[3] * $cela[3]) / $h]);
+            if ($j > $U['jas']['najviac']) return self::VETA_SVETLA;
+        }
+        [$rel, $abs] = self::cielovyPriecinok('img');
+        $id = bin2hex(random_bytes(4));
+        $zaklad = Kontrola::slug($nazov, 40) . '-' . $id;
+        $avif = Prostredie::avif();
+        $subory = [];
+        $von = ['zdroj' => 'sprava', 'ucel' => $ucel, 'id' => $id, 'src' => '', 'velka' => '', 'webp' => [], 'avif' => [], 'w' => 0, 'h' => 0, 'pos' => $pos, 'popis' => ''];
+        $sada = function (array $v, array $sirky, string $pripona, bool $ajAvif) use ($im, $abs, $rel, $zaklad, $avif, &$subory): array {
+            $ciele = array_values(array_unique(array_filter($sirky, fn($s) => $s <= $v[2]))) ?: [$v[2]];
+            $webp = []; $av = []; $rozmer = [0, 0];
+            foreach ($ciele as $s) {
+                $m = self::kus($im, $v, $s);
+                [$cw, $ca] = self::zapis($m, $abs, $rel, "$zaklad$pripona-$s", $avif && $ajAvif);
+                $rozmer = [imagesx($m), imagesy($m)];
+                imagedestroy($m);
+                $webp[] = [$s, $cw]; $subory[] = $cw;
+                if ($ca !== null) { $av[] = [$s, $ca]; $subory[] = $ca; }
+            }
+            return [$webp, $av, $rozmer];
+        };
+        if (!$lenVyrezy) {
+            [$von['webp'], $von['avif'], [$von['w'], $von['h']]] = $sada($cela, $U['sirky'], '', true);
+            $von['src'] = end($von['webp'])[1]; $von['velka'] = $von['src'];
+            // veľký súbor na zväčšenie (len WebP): len keď je fotka širšia než najväčšia šírka sady
+            if (isset($U['velka']) && $cela[2] > end($von['webp'])[0]) {
+                [$vw] = $sada($cela, [$U['velka']], '', false);
+                if ($vw[0][0] > end($von['webp'])[0]) { $von['webp'][] = $vw[0]; $von['velka'] = $vw[0][1]; }
+            }
+            if ($cela[2] < $U['min']) $von['varovanie'] = 'Fotka je menšia, než treba na ' . $U['nazov'] . '. Na počítači môže byť rozmazaná.';
+        } else unset($von['src'], $von['velka'], $von['webp'], $von['avif'], $von['w'], $von['h']);
+        foreach ($U['vyrezy'] ?? [] as $meno => $V) {
+            if (isset($V['a4'])) {   // karta na výšku (pomer letáku A4) z fotky na šírku alebo štvorcovej; fotka na výšku ostáva celá
+                if ($w <= $h * 0.9) continue;
+                $v = self::vyrez($w, $h, 1 / M_SQRT2, $pos === '' ? '50% 0%' : $pos);
+                $m = self::kus($im, $v, min($V['a4'], $v[2]));
+                [$c] = self::zapis($m, $abs, $rel, "$zaklad-$meno", false);
+                $von['vyrezy'][$meno] = ['src' => $c, 'w' => imagesx($m), 'h' => imagesy($m)]; $subory[] = $c;
+                imagedestroy($m);
+                continue;
+            }
+            if (isset($V['w'])) {   // presný rozmer (menšia fotka: ten istý pomer, menší súbor)
+                $v = self::vyrez($w, $h, $V['w'] / $V['h'], $pos);
+                [$vw, $va, $r] = $sada($v, [$V['w']], "-$meno", true);
+            } else {
+                $v = isset($V['pomer']) ? self::vyrez($w, $h, $V['pomer'][0] / $V['pomer'][1], $pos) : $cela;
+                [$vw, $va, $r] = $sada($v, $V['sirky'], "-$meno", true);
+            }
+            $von['vyrezy'][$meno] = ['src' => end($vw)[1], 'w' => $r[0], 'h' => $r[1]] + (count($vw) > 1 ? ['sirky' => $vw] : []) + ($va ? ['avif' => $va] : []);
+        }
+        if (!$lenVyrezy && !$von['avif']) unset($von['avif']);
+        self::zaznamenaj(['druh' => 'fotka', 'ucel' => $ucel, 'subory' => $subory]);
+        return $von;
+    }
+
+    // ---------- tvary v údajoch (ako doteraz) ----------
+    /** Fotka albumu galérie a fotka pod obsahom novinky (data/galeria.json, novinky[].fotky). */
+    public static function naGaleriu(array $o, string $popis, string $predpona = 'foto'): array
+    {
+        return ['id' => $predpona . '-' . $o['id'], 'popis' => $popis, 'velka' => $o['velka'], 'src' => $o['src'], 'w' => $o['w'], 'h' => $o['h'], 'pos' => $o['pos'] ?? '',
+                'webp' => $o['webp'], 'avif' => $o['avif'] ?? [], 'viditelna' => true, 'zdroj' => 'sprava'];
+    }
+
+    /** Fotka letáku akcie (akcie[].letak): šírky v kľúči sirky. */
+    public static function naLetak(array $o): array
+    {
+        return ['sirky' => $o['webp']] + (!empty($o['avif']) ? ['avif' => $o['avif']] : []) + ['w' => $o['w'], 'h' => $o['h'], 'src' => $o['src'], 'velka' => $o['velka']];
+    }
+
+    /** Obrázok na karte akcie (akcie[].nahlad) z celej fotky tovaru: src a rozmery najmenšej šírky, väčšia len v srcset. */
+    public static function naKartu(array $o): array
+    {
+        [$s0, $src] = $o['webp'][0];
+        return ['src' => $src, 'w' => $s0, 'h' => (int)round($o['h'] * $s0 / $o['w']), 'foto' => true] + (count($o['webp']) > 1 ? ['sirky' => $o['webp']] : []);
     }
 
     /** Súbor HEIC alebo HEIF (fotka z iPhonu) podľa hlavičky – finfo ho na starších serveroch nepozná. */

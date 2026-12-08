@@ -65,14 +65,22 @@ Zmena::obnovPrerusene();   // prerušený zápis dokončí len vtedy, keď práv
 $s = preg_replace('/[^a-z-]/', '', (string)($_GET['s'] ?? ''));
 $a = preg_replace('/[^a-z-]/', '', (string)($_POST['a'] ?? ''));
 $post = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
+// nahrávanie jednej fotky zo sprava.js (index.php?s=fotka-nahrat, úkon fotka-nahrat): každá odpoveď je JSON s vetou pre
+// majiteľa, nikdy stránka ani presmerovanie – aj keď požiadavka neprešla (veľkosť, vypršané prihlásenie)
+$nahrat = $post && $s === 'fotka-nahrat';
 // požiadavka väčšia, než server prijme: PHP ju zahodí celú, chýba teda aj kontrolné pole formulára. Nič sa nevykonalo;
 // majiteľ dostane vetu o veľkosti súborov na obrazovke, z ktorej odosielal – nie „Formulár vypršal“, ktorý by skúšal dookola
 if ($post && Prostredie::privelkaPoziadavka()) {
+    if ($nahrat) odpoved_json(['ok' => false, 'veta' => 'Fotka je väčšia, než server prijme (najviac ' . (int)floor(Subory::maxFotka() / 1048576) . ' MB). Vyberte menšiu fotku.']);
     $q = [];
-    foreach (['id' => '/^[a-z0-9-]{1,80}$/', 'cast' => '/^[a-z0-9-]{1,80}$/', 'b' => '/^([a-f0-9]{6}|nova)$/', 'typ' => '/^[a-z]{1,12}$/', 'druh' => '/^karta$/'] as $k => $vz) if (is_string($_GET[$k] ?? null) && preg_match($vz, $_GET[$k])) $q[$k] = $_GET[$k];
+    foreach (['id' => '/^[a-z0-9-]{1,80}$/', 'cast' => '/^[a-z0-9-]{1,80}$/', 'b' => '/^([a-f0-9]{6}|nova)$/', 'typ' => '/^[a-z]{1,12}$/', 'druh' => '/^karta$/', 'm' => Miesto::KLUC, 'foto' => Miesto::ID_FOTKY] as $k => $vz) if (is_string($_GET[$k] ?? null) && preg_match($vz, $_GET[$k])) $q[$k] = $_GET[$k];
     Ui::presmeruj($s, $q, Prostredie::vetaPrivelke(), 'chyba');
 }
-if ($post && !Pristup::overPost()) { http_response_code(403); Ui::chyba('Formulár vypršal. Otvorte stránku znova a skúste to ešte raz.', 403); }
+if ($post && !Pristup::overPost()) {
+    if ($nahrat) odpoved_json(['ok' => false, 'veta' => 'Prihlásenie vypršalo. Načítajte stránku znova a fotku vyberte ešte raz.'], 403);
+    http_response_code(403); Ui::chyba('Formulár vypršal. Otvorte stránku znova a skúste to ešte raz.', 403);
+}
+if ($nahrat && !Pristup::ucet()) odpoved_json(['ok' => false, 'veta' => 'Nie ste prihlásený. Načítajte stránku znova a prihláste sa.'], 403);
 
 // ---------- bez účtu: len prvé nastavenie ----------
 if (!Pristup::maUcet()) {
@@ -98,6 +106,8 @@ if ($post) {
         case 'novinka-skryt': case 'novinka-zobrazit': case 'novinka-vyssie': case 'novinka-nizsie': akcia_novinky_zoznam($a);
         case 'blok-ulozit': case 'blok-pridat': case 'blok-zmazat': case 'blok-vyssie': case 'blok-nizsie': akcia_blok($a);
         case 'novinka-nahradit-cenu': akcia_novinka_nahradit_cenu();
+        case 'fotka-nahrat': akcia_fotka_nahrat();
+        case 'fotky-pridat': case 'foto-vymenit': case 'foto-popis': case 'foto-posun': case 'foto-zmazat': case 'foto-stred': akcia_foto($a);
         case 'galeria-pridat': case 'galeria-nahradit': case 'galeria-popis': case 'galeria-skryt': case 'galeria-zobrazit': case 'galeria-vyssie': case 'galeria-nizsie': akcia_galeria($a);
         case 'texty': akcia_texty();
         case 'kontakt': akcia_kontakt();
@@ -134,6 +144,7 @@ switch ($s) {
     case 'novinka': obrazovka_novinka();
     case 'blok': obrazovka_blok();
     case 'galeria': obrazovka_galeria();
+    case 'foto': obrazovka_foto();
     case 'texty': obrazovka_texty();
     case 'kontakt': obrazovka_kontakt();
     case 'akcie': obrazovka_akcie();

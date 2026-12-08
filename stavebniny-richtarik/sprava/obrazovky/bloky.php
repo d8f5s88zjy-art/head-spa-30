@@ -118,7 +118,7 @@ function bf_pdf(string $k, string $meno, array $p, string $text, bool $zmazat, b
 }
 
 /** Polia výrobku (v zozname blokov Výrobky). */
-function bf_vyrobok(string $k, ?array $s, ?array $P, bool $clanok): string
+function bf_vyrobok(string $k, ?array $s, ?array $P, bool $clanok, string $miesto = ''): string
 {
     $c = fn(array $x, $d) => bf($P, array_merge(['v', $k], $x), $d);
     $nazov = $c(['nazov'], (string)($s['nazov'] ?? ''));
@@ -158,7 +158,7 @@ function bf_vyrobok(string $k, ?array $s, ?array $P, bool $clanok): string
         foreach ($s['pdf'] as $j => $p) $h .= bf_pdf("r$j", "v[$k][pdf][r$j]", $p, $c(['pdf', "r$j", 'text'], (string)($p['text'] ?? '')), bf_zmazat($P, ['v', $k, 'pdf', "r$j", 'zmazat']), false);
         $h .= '</div></fieldset>';
     }
-    $h .= '<label class="pole subor"><span>Pridať fotku k výrobku</span><input type="file" name="vf[' . $k . ']" accept="image/jpeg,image/png,image/webp,image/heic,image/*" data-fotka></label>'
+    $h .= Ui::fotka('vf[' . $k . ']', $miesto, ['nadpis' => 'Pridať fotku k výrobku'])
         . bf_tlacidla("v[$k][zmazat]", $zm, 'Odstrániť výrobok');
     return $h . '</details>';
 }
@@ -169,6 +169,7 @@ function formular_bloku(array $n, array $b, string $bid, ?array $P): string
 {
     $typ = $b['typ'];
     $kto = isset($n['cast']) ? ['cast' => $n['cast']] : ['id' => $n['id']];
+    $miesto = (isset($n['cast']) ? 'cast:' . $n['cast'] : 'blok:' . $n['id']) . ':' . $bid;   // kľúč miesta na fotky a PDF (Miesto)
     $q = $kto + ['b' => $bid] + ($bid === 'nova' ? ['typ' => $typ] : []);
     $h = '<form method="post" action="' . Ui::e(Ui::url('blok', $q)) . '" enctype="multipart/form-data" class="blok">' . Ui::csrf()
        . '<input type="hidden" name="a" value="blok-ulozit"><input type="hidden" name="' . key($kto) . '" value="' . Ui::e(current($kto)) . '"><input type="hidden" name="b" value="' . Ui::e($bid) . '">'
@@ -205,26 +206,20 @@ function formular_bloku(array $n, array $b, string $bid, ?array $P): string
         case 'fotky':
             $st = $b['fotky'] ?? [];
             if (($n['oblast'] ?? '') === 'kat-obr-571') {   // leták Schiedel: jeden obrázok, popis je jeho opis pre nevidiacich a Google
-                $h .= '<p class="pomocka">Tu je jeden obrázok. Odstránite ho zaškrtnutím Odstrániť fotku. Pri výmene zaškrtnite Odstrániť fotku a nižšie vyberte nový obrázok.</p>';
+                $h .= '<p class="pomocka">Tu je jeden obrázok. Odstránite ho zaškrtnutím Odstrániť fotku. Pri výmene nižšie vyberte nový obrázok: nahradí starý.</p>';
                 if ($st) {
                     $h .= '<div class="riadky-bloku">';
                     foreach (bf_poradie($P, $st, false) as $k) { $fo = $st[(int)substr($k, 1)]; $h .= bf_foto($k, "f[$k]", $fo, bf($P, ['f', $k, 'popis'], (string)($fo['popis'] ?? '')), bf_zmazat($P, ['f', $k, 'zmazat']), 'Popis obrázka'); }
                     $h .= '</div>';
                 }
-                $h .= '<h2>' . ($st ? 'Nahradiť iným obrázkom' : 'Pridať obrázok') . '</h2><label class="pole subor"><span>Obrázok</span><input type="file" name="foto" accept="image/jpeg,image/png,image/webp,image/heic,image/*" data-fotka><small>Telefón ho pred odoslaním zmenší.</small></label>'
+                $h .= '<h2>' . ($st ? 'Nahradiť iným obrázkom' : 'Pridať obrázok') . '</h2>' . Ui::fotka('foto', $miesto, ['nadpis' => 'Obrázok z telefónu alebo počítača'])
                     . $pole('foto_popis', 'Popis nového obrázka', bf($P, ['foto_popis'], ''), ' placeholder="napr. Leták Schiedel – jesenná akcia"');
                 break;
             }
-            if ($st) {
-                $h .= '<p class="pomocka">Šípky ↑ ↓ posunú fotku. Popis pod fotkou je nepovinný.</p><div class="riadky-bloku">';
-                foreach (bf_poradie($P, $st, false) as $k) {
-                    $fo = $st[(int)substr($k, 1)];
-                    $h .= bf_foto($k, "f[$k]", $fo, bf($P, ['f', $k, 'popis'], (string)($fo['popis'] ?? '')), bf_zmazat($P, ['f', $k, 'zmazat']));
-                }
-                $h .= '</div>';
-            }
-            $h .= '<h2>Pridať fotku</h2><label class="pole subor"><span>Fotka</span><input type="file" name="foto" accept="image/jpeg,image/png,image/webp,image/heic,image/*" data-fotka><small>Telefón ju pred odoslaním zmenší.</small></label>'
-                . $pole('foto_popis', 'Popis pod novou fotkou (nepovinné)', bf($P, ['foto_popis'], ''));
+            // mriežka fotiek: ťuknutie otvorí hárok fotky (vymeniť, popis, poradie, odstrániť); nové fotky aj viac naraz
+            $mriezka = [];
+            foreach ($st as $fo) $mriezka[] = ['id' => Miesto::idFotky($fo), 'src' => Miesto::nahlad($fo), 'popis' => Bloky::bezTucneho(Miesto::popisFotky($fo)), 'pos' => ''];
+            $h .= Ui::fotky('foto', $miesto, ['fotky' => $mriezka, 'pomoc' => 'Môžete vybrať viac fotiek naraz. Popis pod fotkou doplníte ťuknutím na fotku.', 'povinne' => !$st]);
             break;
         case 'pdf':
             $st = $b['odkazy'] ?? [];
@@ -233,7 +228,7 @@ function formular_bloku(array $n, array $b, string $bid, ?array $P): string
                 foreach (bf_poradie($P, $st, false) as $k) { $p = $st[(int)substr($k, 1)]; $h .= bf_pdf($k, "o[$k]", $p, bf($P, ['o', $k, 'text'], (string)($p['text'] ?? '')), bf_zmazat($P, ['o', $k, 'zmazat'])); }
                 $h .= '</div>';
             }
-            $h .= '<h2>Pridať PDF</h2><label class="pole subor"><span>Súbor PDF (leták, technický list)</span><input type="file" name="pdf" accept="application/pdf,.pdf"><small>' . Ui::maxPdf() . '</small></label>'
+            $h .= '<h2>Pridať PDF</h2>' . Ui::subory('pdf', $miesto, ['nadpis' => 'Súbor PDF (leták, technický list)'])
                 . $pole('pdf_text', 'Text odkazu na nové PDF', bf($P, ['pdf_text'], ''), ' placeholder="napr. Technický list (PDF)"', isset($n['cast']) ? 'Napríklad Leták akcie: cement (PDF, 6. 11. 2024).' : 'Ak necháte prázdne, odkaz bude mať názov novinky.');
             break;
         case 'tabulka':
@@ -256,9 +251,9 @@ function formular_bloku(array $n, array $b, string $bid, ?array $P): string
             $clanok = ($b['styl'] ?? '') === 'arts';
             $kl = bf_poradie($P, $st, false);
             $rows = [];
-            foreach ($kl as $k) $rows[] = bf_vyrobok($k, $k[0] === 'r' ? ($st[(int)substr($k, 1)] ?? null) : null, $P, $clanok);
+            foreach ($kl as $k) $rows[] = bf_vyrobok($k, $k[0] === 'r' ? ($st[(int)substr($k, 1)] ?? null) : null, $P, $clanok, $miesto);
             $h .= '<p class="pomocka">Ťuknite na výrobok, ktorý chcete zmeniť. Šípky ↑ ↓ posunú výrobok. Tučné písmo: **takto**.</p>'
-                . bf_zoznam('vyrobky', $rows, bf_vyrobok('__N__', null, null, $clanok), bf_dalsi($kl), '+ Pridať výrobok');
+                . bf_zoznam('vyrobky', $rows, bf_vyrobok('__N__', null, null, $clanok, $miesto), bf_dalsi($kl), '+ Pridať výrobok');
             break;
     }
     // posledné pole: server pozná, že formulár prišiel celý (limit počtu polí servera by koniec potichu odrezal)
@@ -379,8 +374,7 @@ function akcia_blok_casti(string $a): void
         [$X, $e, $nb] = Obsah::blokCasti($D, $id, $bid, $_POST, $_FILES);
         if ($e) {
             if ($nb !== null) $znova();
-            $subor = array_filter($_FILES, fn($f) => is_array($f) && in_array(UPLOAD_ERR_OK, (array)($f['error'] ?? []), true));
-            Ui::presmeruj('blok', $q, $e . ($subor && $nb !== null ? ' Fotku alebo súbor vyberte znova.' : ''), 'chyba');
+            Ui::presmeruj('blok', $q, $e, 'chyba');
         }
         if ($e = Zmena::ulozKoncept($X, $popis, $spat)) { $znova(); Ui::presmeruj('blok', $q, preg_replace('/ Urobte úpravu znova\.$/u', '', $e) . ' To, čo ste napísali, ostalo vo formulári: skontrolujte to a uložte znova.', 'chyba'); }
         Ui::presmeruj('cast', ['cast' => $id], 'Uložené do rozpracovanej zmeny. Keď skončíte, ťuknite Pozrieť náhľad.');
@@ -436,15 +430,14 @@ function akcia_blok(string $a): void
     }
     if ($a === 'blok-ulozit') {
         $q = ['id' => $id, 'b' => preg_match('/^([a-f0-9]{6}|nova)$/', $bid) ? $bid : ''] + ($bid === 'nova' ? ['typ' => (string)($_POST['typ'] ?? '')] : []);
-        $znova = function () use ($id, $bid) {   // formulár po chybe ukáže, čo majiteľ napísal (súbory treba vybrať znova)
+        $znova = function () use ($id, $bid) {   // formulár po chybe ukáže, čo majiteľ napísal (vybrané fotky a PDF ostanú vybrané)
             $_SESSION['blok_formular'] = ['id' => $id, 'b' => $bid, 'post' => array_intersect_key($_POST, array_flip(['nadpis', 'podnadpis', 'poznamka', 'text', 'velkost', 'poradie', 'r', 't', 'f', 'o', 'v', 'foto_popis', 'pdf_text']))];
         };
         if (!isset($_POST['_cely'])) { $znova(); Ui::presmeruj('blok', $q, 'Formulár prišiel na server neúplný (priveľa polí naraz). Nič sa neuložilo. Rozdeľte obsah do dvoch blokov alebo zavolajte programátora.', 'chyba'); }
         [$X, $e, $var, $nb] = Obsah::blok($D, $id, $bid, $_POST, $_FILES);
         if ($e) {
             if ($nb !== null) $znova();
-            $subor = array_filter($_FILES, fn($f) => is_array($f) && in_array(UPLOAD_ERR_OK, array_merge([], ...array_map(fn($x) => (array)$x, (array)($f['error'] ?? []))), true));
-            Ui::presmeruj('blok', $q, $e . ($subor && $nb !== null ? ' Fotku alebo súbor vyberte znova.' : ''), 'chyba');
+            Ui::presmeruj('blok', $q, $e, 'chyba');
         }
         if ($e = Zmena::ulozKoncept($X, $popis, $spat)) { $znova(); Ui::presmeruj('blok', $q, preg_replace('/ Urobte úpravu znova\.$/u', '', $e) . ' To, čo ste napísali, ostalo vo formulári: skontrolujte to a uložte znova.', 'chyba'); }
         Ui::presmeruj('novinka', ['id' => $id], 'Uložené do rozpracovanej zmeny. Keď skončíte, ťuknite Pozrieť náhľad.' . ($var ? ' ' . implode(' ', $var) : ''));

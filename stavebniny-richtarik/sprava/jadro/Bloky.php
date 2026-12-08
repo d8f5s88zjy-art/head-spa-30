@@ -212,20 +212,10 @@ final class Bloky
     }
 
     // ---------- blok z formulára obrazovky bloku ----------
-    /** Jeden súbor z poľa súborov s menom v tvare pole[kľúč] (PHP ich dáva po vlastnostiach: name[kľúč], tmp_name[kľúč]…). */
-    private static function subor(array $files, string $pole, string $kluc): array
+    /** Nahratá fotka v bloku (z tvaru Subory::fotkaUcel): rovnaký tvar ako fotky v novinka-doplnok, bez polí galérie. */
+    public static function fotkaBloku(array $o, string $popis): array
     {
-        $f = $files[$pole] ?? null;
-        if (!is_array($f) || !is_array($f['name'] ?? null)) return [];
-        $von = [];
-        foreach (['name', 'type', 'tmp_name', 'error', 'size'] as $k) { $x = $f[$k][$kluc] ?? null; if (is_array($x)) return []; $von[$k] = $x; }
-        return $von;
-    }
-
-    /** Nahratá fotka v bloku: rovnaký tvar ako fotky v novinka-doplnok (Obsah::fotkaZNahravky), bez polí galérie. */
-    public static function fotkaBloku(array $f, string $popis): array
-    {
-        return ['zdroj' => 'sprava', 'velka' => $f['velka'], 'src' => end($f['sirky'])[1], 'w' => $f['w'], 'h' => $f['h'], 'webp' => $f['sirky'], 'avif' => $f['avif'] ?? [], 'popis' => $popis];
+        return ['zdroj' => 'sprava', 'velka' => $o['velka'], 'src' => $o['src'], 'w' => $o['w'], 'h' => $o['h'], 'webp' => $o['webp'], 'avif' => $o['avif'] ?? [], 'popis' => $popis];
     }
 
     /** Poradie riadkov z formulára (poradie[] = kľúče riadkov v poradí na obrazovke; JS ich posúva). Kľúč je r<číslo>
@@ -249,12 +239,16 @@ final class Bloky
     }
 
     /** Blok z formulára. $stary: blok v údajoch (pri novom len ['typ' => …]). Texty sa berú len z polí formulára; cesty
-     *  k obrázkom a PDF, rozmery a obaly obrázkov len zo $stary (podľa poradového čísla) alebo z novej nahrávky (Subory) –
-     *  z formulára nikdy. Súbory sa nahrávajú až po kontrole textov. Vráti [blok bez id, chyba]; blok aj pri chybe
-     *  (obrazovka ho ukáže znova s tým, čo majiteľ napísal). $prazdne: blok fotiek smie ostať bez fotky (leták Schiedel:
-     *  obrázok sa odstráni, blok ostane). */
-    public static function zFormulara(array $stary, array $post, array $files, string $nazov, bool $prazdne = false): array
+     *  k obrázkom a PDF, rozmery a obaly obrázkov len zo $stary (podľa poradového čísla) alebo z novej nahrávky (Subory,
+     *  Nahravky: značka už nahratej fotky alebo súbor poslaný priamo) – z formulára nikdy. Súbory sa berú až po kontrole
+     *  textov. Vráti [blok bez id, chyba]; blok aj pri chybe (obrazovka ho ukáže znova s tým, čo majiteľ napísal).
+     *  $prazdne: blok fotiek smie ostať bez fotky (leták Schiedel: obrázok sa odstráni, blok ostane) a nový obrázok
+     *  nahradí starý. $miesto: kľúč miesta (Miesto), pre ktoré boli fotky a PDF vybrané. Upozornenia k fotkám (malá
+     *  fotka) sú v $upozornenia. */
+    public static array $upozornenia = [];
+    public static function zFormulara(array $stary, array $post, array $files, string $nazov, bool $prazdne = false, string $miesto = ''): array
     {
+        self::$upozornenia = [];
         $typ = $stary['typ'] ?? '';
         $chyba = null;
         $e = function (?string $x, string $kde = '') use (&$chyba) { if ($x !== null && $chyba === null) $chyba = $kde . $x; };
@@ -327,24 +321,24 @@ final class Bloky
                 return [['typ' => 'tabulka', 'riadky' => $rows], $chyba];
             case 'fotky':
                 $fotky = self::fotkyZFormulara($stary['fotky'] ?? [], $post['f'] ?? [], self::poradie($post['poradie'] ?? []), true, $e);
-                $novy = $files['foto'] ?? [];
-                if (!empty($novy['name']) && count($fotky) >= self::FOTIEK) $e('Blok môže mať najviac ' . self::FOTIEK . ' fotiek. Novú fotku pridajte do nového bloku Fotky.');
                 [$p, $x] = self::pole(self::s($post, 'foto_popis'), null, 'Popis novej fotky', 0, self::POLOZKA); $e($x);
-                if ($chyba === null && !empty($novy['name'])) {
-                    $f = Subory::fotka($novy, $p !== '' ? $p : $nazov);
-                    if (is_string($f)) $e($f); else $fotky[] = self::fotkaBloku($f, $p);
+                if ($chyba === null) {
+                    // nové fotky (viac naraz): prvá dostane popis z poľa Popis novej fotky, ostatné sú bez popisu
+                    [$nove, $x, self::$upozornenia] = Nahravky::fotky($post, $files, 'foto', $miesto, 'clanok', $p !== '' ? $p : $nazov, $prazdne ? 1 : self::FOTIEK);
+                    $e($x);
+                    if ($chyba === null && $nove && $prazdne) $fotky = [];   // jeden obrázok (leták Schiedel): nový nahradí starý
+                    if ($chyba === null && count($fotky) + count($nove) > self::FOTIEK) $e('Blok môže mať najviac ' . self::FOTIEK . ' fotiek. Ďalšie fotky pridajte do novej časti Fotky.');
+                    if ($chyba === null) foreach ($nove as $i => $o) $fotky[] = self::fotkaBloku($o, $i === 0 ? $p : '');
                 }
                 if (!$fotky && !$prazdne) $e('Blok musí mať aspoň jednu fotku. Ak ho na stránke nechcete, ťuknite Odstrániť celý blok.');
                 return [['typ' => 'fotky', 'fotky' => $fotky], $chyba];
             case 'pdf':
                 $odkazy = self::pdfZFormulara($stary['odkazy'] ?? [], $post['o'] ?? [], self::poradie($post['poradie'] ?? []), $e);
-                $novy = $files['pdf'] ?? [];
                 [$p, $x] = self::poleT(self::s($post, 'pdf_text'), null, 'Text odkazu na nové PDF', 0, self::POLOZKA); $e($x);
-                if (!empty($novy['name']) && count($odkazy) >= self::ODKAZOV) $e('Blok môže mať najviac ' . self::ODKAZOV . ' odkazov na PDF.');
-                if ($chyba === null && !empty($novy['name'])) {
-                    $f = Subory::pdf($novy, $p !== '' ? $p : $nazov);
-                    if (is_string($f)) $e($f);
-                    else {
+                if ($chyba === null) {
+                    [$f, $x] = Nahravky::pdf($post, $files, 'pdf', $miesto, $p !== '' ? $p : $nazov); $e($x);
+                    if ($f !== null && count($odkazy) >= self::ODKAZOV) $e('Blok môže mať najviac ' . self::ODKAZOV . ' odkazov na PDF.');
+                    elseif ($f !== null) {
                         $dat = $f['datum'] ? Kontrola::datum($f['datum']) : null;
                         $odkazy[] = ['subor' => $f['subor'], 'text' => $p !== '' ? $p : Typografia::txt("$nazov (PDF" . ($dat ? ", $dat" : '') . ')')];
                     }
@@ -360,8 +354,9 @@ final class Bloky
                     $x = is_array($v[$k] ?? null) ? $v[$k] : [];
                     if (!empty($x['zmazat'])) continue;
                     $s = self::stary($k, $stare);
-                    $subor = self::subor($files, 'vf', $k);
-                    if ($s === null && trim(self::s($x, 'nazov') . self::s($x, 'text') . self::s($x, 'zoznam')) === '' && empty($subor['name'])) continue;
+                    // nová fotka výrobku: značka už nahratej fotky (vf_t[kľúč]) alebo súbor poslaný priamo (vf[kľúč])
+                    $subor = Nahravky::suboryPola($files, 'vf', $k) || (is_array($post['vf_t'] ?? null) && !empty($post['vf_t'][$k]));
+                    if ($s === null && trim(self::s($x, 'nazov') . self::s($x, 'text') . self::s($x, 'zoznam')) === '' && !$subor) continue;
                     $n++; $kde = "Výrobok $n: ";
                     $it = $s ?? ['druh' => $styl === 'arts' ? 'clanok' : 'karta', 'nazov' => null, 'nadpis' => $stare[0]['nadpis'] ?? 'h3', 'fotky' => [], 'texty' => [], 'zoznam' => [], 'parametre' => [], 'pdf' => []];
                     [$na, $y] = self::poleT(self::s($x, 'nazov'), $s !== null ? (string)($s['nazov'] ?? '') : null, 'Názov', 0, self::NADPIS); $e($y, $kde);
@@ -389,18 +384,20 @@ final class Bloky
                     $it['parametre'] = $par;
                     $it['fotky'] = self::fotkyZFormulara($it['fotky'], $x['f'] ?? [], null, $it['druh'] === 'clanok', $e, $kde);
                     $it['pdf'] = self::pdfZFormulara($it['pdf'], $x['pdf'] ?? [], null, $e, $kde);
-                    if (!empty($subor['name'])) {
+                    if ($subor) {
                         if (count($it['fotky']) >= self::FOTIEK) $e('Výrobok môže mať najviac ' . self::FOTIEK . ' fotiek.', $kde);
-                        $nahrat[] = [count($pol), $subor];
+                        $nahrat[] = [count($pol), $k];
                     }
                     $pol[] = $it;
                 }
                 if (!$pol) $e('Blok musí mať aspoň jeden výrobok. Ak ho na stránke nechcete, ťuknite Odstrániť celý blok.');
                 if (count($pol) > self::RIADKOV) $e('Blok môže mať najviac ' . self::RIADKOV . ' výrobkov.');
-                foreach ($nahrat as [$i, $subor]) {
+                foreach ($nahrat as [$i, $k]) {
                     if ($chyba !== null) break;
-                    $f = Subory::fotka($subor, (string)($pol[$i]['nazov'] ?? $nazov));
-                    if (is_string($f)) $e($f, 'Výrobok ' . ($i + 1) . ': '); else $pol[$i]['fotky'][] = self::fotkaBloku($f, self::bezTucneho((string)($pol[$i]['nazov'] ?? '')));
+                    [$nove, $x, $var] = Nahravky::fotky($post, $files, 'vf', $miesto, 'clanok', (string)($pol[$i]['nazov'] ?? $nazov), 1, $k);
+                    self::$upozornenia = array_merge(self::$upozornenia, $var);
+                    if ($x !== null) $e($x, 'Výrobok ' . ($i + 1) . ': ');
+                    foreach ($nove as $o) $pol[$i]['fotky'][] = self::fotkaBloku($o, self::bezTucneho((string)($pol[$i]['nazov'] ?? '')));
                 }
                 return [['typ' => 'vyrobky', 'styl' => $styl, 'polozky' => $pol], $chyba];
         }

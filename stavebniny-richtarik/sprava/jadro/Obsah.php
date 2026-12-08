@@ -117,20 +117,20 @@ final class Obsah
         $fotky = [];
         foreach ($n['fotky'] as $j => $f) if (empty($post['foto_zmazat'][$j])) { $f['popis'] = Kontrola::text($post['foto_popis'][$j] ?? ($f['popis'] ?? ''), 200); $fotky[] = $f; }
         foreach ($fotky as $f) if ($f['popis'] !== '' && ($e = Kontrola::chybaTextu($f['popis'], 'Popis fotky', 2, 120))) return [$D, $e, [], $id];
-        if (!empty($files['foto']['name'])) {
-            $pf = Kontrola::text($post['foto_popis_novy'] ?? '', 200);
-            if ($pf !== '' && ($e = Kontrola::chybaTextu($pf, 'Popis fotky', 2, 120))) return [$D, $e, [], $id];
-            if (count($fotky) >= 12) return [$D, 'Novinka môže mať najviac 12 fotiek.', [], $id];
-            $f = Subory::fotka($files['foto'], $nazov);
-            if (is_string($f)) return [$D, $f, [], $id];
-            $fotky[] = self::fotkaZNahravky($f, $pf, 'sprava');
-        }
+        // nové fotky (viac naraz; značky už nahratých fotiek alebo súbory poslané priamo): popis z poľa má prvá z nich
+        $pf = Kontrola::text($post['foto_popis_novy'] ?? '', 200);
+        if ($pf !== '' && ($e = Kontrola::chybaTextu($pf, 'Popis fotky', 2, 120))) return [$D, $e, [], $id];
+        $kde = 'novinka:' . ($id ?? 'nova');
+        [$nove, $e, $varFotky] = Nahravky::fotky($post, $files, 'foto', "$kde:fotky", 'clanok', $nazov, 12);
+        if ($e) return [$D, $e, [], $id];
+        if (count($fotky) + count($nove) > 12) return [$D, 'Novinka môže mať najviac 12 fotiek.', [], $id];
+        foreach ($nove as $j => $o) $fotky[] = Subory::naGaleriu($o, $j === 0 ? $pf : '', 'sprava');
         // PDF
         $pdf = [];
         foreach ($n['pdf'] as $j => $p) if (empty($post['pdf_zmazat'][$j])) $pdf[] = $p;
-        if (!empty($files['pdf']['name'])) {
-            $f = Subory::pdf($files['pdf'], $nazov);
-            if (is_string($f)) return [$D, $f, [], $id];
+        [$f, $e] = Nahravky::pdf($post, $files, 'pdf', "$kde:pdf", $nazov);
+        if ($e) return [$D, $e, [], $id];
+        if ($f !== null) {
             $dat = $f['datum'] ? Kontrola::datum($f['datum']) : null;
             $pdf[] = ['subor' => $f['subor'], 'text' => "Novinka – $nazov (PDF" . ($dat ? ", $dat" : '') . ')'];
         }
@@ -173,7 +173,7 @@ final class Obsah
         $D['novinky']['kategorie'] = array_filter($D['novinky']['kategorie']);
         ksort($D['novinky']['kategorie']);
         $na_uvode = !empty($post['na_uvode']);
-        $var = [];
+        $var = $varFotky;
         $n = array_merge($n, ['nazov' => $nazov, 'popis' => $popis, 'odseky' => $odseky, 'fotky' => $fotky, 'pdf' => $pdf, 'na_uvode' => $na_uvode, 'verzia' => $n['verzia'] + 1]);
         if ($i === null) array_unshift($D['novinky']['novinky'], $n); else $D['novinky']['novinky'][$i] = $n;
         if ($na_uvode && (!$stara || !$stara['na_uvode'])) {
@@ -319,12 +319,12 @@ final class Obsah
             if ($j === null) return [$D, 'Blok neexistuje. Otvorte novinku znova.', [], null, $bid];
             $stary = $n['bloky'][$j];
         }
-        [$nb, $e] = Bloky::zFormulara($stary, $post, $files, $n['nazov']);
+        [$nb, $e] = Bloky::zFormulara($stary, $post, $files, $n['nazov'], false, "blok:$id:$bid");
         if ($e) return [$D, $e, [], $nb, $bid];
         $nb = ['id' => $j === null ? Bloky::noveId(array_column($n['bloky'], 'id')) : $stary['id']] + $nb;
         if ($j === null) $n['bloky'][] = $nb; else $n['bloky'][$j] = $nb;
         $n = self::kartaAuto($n);
-        $var = self::varovanieKarty($n);
+        $var = array_merge(self::varovanieKarty($n), Bloky::$upozornenia);
         $n['verzia']++;
         $D['novinky']['novinky'][$i] = $n;
         return [$D, null, $var, $nb, $nb['id']];
@@ -451,12 +451,6 @@ final class Obsah
         return [$D, null, count($pary)];
     }
 
-    /** Fotka z nahrávky (Subory::fotka) do údajov galérie alebo novinky. */
-    public static function fotkaZNahravky(array $f, string $popis, string $id): array
-    {
-        return ['id' => $id . '-' . substr(md5($f['src']), 0, 8), 'popis' => $popis, 'velka' => $f['velka'], 'src' => end($f['sirky'])[1], 'w' => $f['w'], 'h' => $f['h'], 'pos' => '',
-                'webp' => $f['sirky'], 'avif' => $f['avif'] ?? [], 'viditelna' => true, 'zdroj' => 'sprava'];
-    }
 
     // ---------- galéria ----------
     /** Albumy Máriových grafík (rámiky s celým obrázkom; položka môže mať plati_pri – údaje, ktoré má v obrázku). */
@@ -468,48 +462,41 @@ final class Obsah
         return null;
     }
 
-    /** Úkon s fotkou galérie: pridat, nahradit, popis, skryt, zobrazit, vyssie, nizsie. */
+    /** Úkon s fotkou galérie: pridat (aj viac fotiek naraz; popis je nepovinný, bez neho „<album> – fotka N“), nahradit
+     *  (na tom istom mieste, s tým istým popisom), popis, skryt, zobrazit, vyssie, nizsie. Všetko ide cez miesto
+     *  galeria:<album> (Miesto), rovnako ako úkony hárka fotky. Vráti [$D, chyba, upozornenia]. */
     public static function galeria(array $D, string $ukon, array $post, array $files): array
     {
-        $ai = self::album($D, (string)($post['album'] ?? ''));
-        if ($ai === null) return [$D, 'Album neexistuje.'];
-        $fotky = &$D['galeria']['albumy'][$ai]['fotky'];
-        if ($ukon === 'pridat') {
-            $popis = Kontrola::text($post['popis'] ?? '', 200);
-            if ($e = Kontrola::chybaTextu($popis, 'Popis fotky', 10, 120)) return [$D, $e . ' Popis čítajú aj nevidiaci a Google, napríklad „Palety tehál v areáli predajne“.'];
-            if (count($fotky) >= 40) return [$D, 'Album môže mať najviac 40 fotiek. Najprv niektorú skryte.'];
-            $f = Subory::fotka($files['foto'] ?? [], $popis);
-            if (is_string($f)) return [$D, $f];
-            array_unshift($fotky, self::fotkaZNahravky($f, $popis, 'foto'));
-            return [$D, null];
-        }
-        $j = null;
-        foreach ($fotky as $k => $f) if ($f['id'] === (string)($post['foto'] ?? '')) $j = $k;
-        if ($j === null) return [$D, 'Fotka neexistuje.'];
+        $album = (string)($post['album'] ?? '');
+        $m = Miesto::najdi($D, 'galeria:' . $album);
+        if (!$m) return [$D, 'Album neexistuje.', []];
+        $id = $post['foto'] ?? null;
         switch ($ukon) {
-            case 'nahradit':
-                $f = Subory::fotka($files['foto'] ?? [], $fotky[$j]['popis']);
-                if (is_string($f)) return [$D, $f];
-                // nová položka nemá plati_pri: nahratý obrázok nesie nové údaje, podmienka starého obrázka zaniká
-                $fotky[$j] = array_merge(self::fotkaZNahravky($f, $fotky[$j]['popis'], 'foto'), ['viditelna' => $fotky[$j]['viditelna'] ?? true]);
-                break;
-            case 'popis':
+            case 'pridat':
                 $popis = Kontrola::text($post['popis'] ?? '', 200);
-                if ($e = Kontrola::chybaTextu($popis, 'Popis fotky', 10, 120)) return [$D, $e];
-                $fotky[$j]['popis'] = $popis;
-                break;
-            case 'skryt': case 'zobrazit':
-                $fotky[$j]['viditelna'] = $ukon === 'zobrazit';
-                // albumy grafiky (Letáky a bannery, Logo a firemná grafika) smú ostať prázdne: ich časť potom z webu zmizne celá
-                if (!in_array($D['galeria']['albumy'][$ai]['id'], self::ALBUMY_GRAFIKY, true) && !array_filter($fotky, fn($x) => $x['viditelna'] ?? true)) return [$D, 'V albume musí ostať aspoň jedna fotka.'];
-                break;
-            case 'vyssie': case 'nizsie':
-                $k = $j + ($ukon === 'vyssie' ? -1 : 1);
-                if ($k >= 0 && $k < count($fotky)) [$fotky[$j], $fotky[$k]] = [$fotky[$k], $fotky[$j]];
-                break;
-            default: return [$D, 'Neznámy úkon.'];
+                if ($popis !== '' && ($e = Kontrola::chybaTextu($popis, 'Popis fotky', 10, 120))) return [$D, $e . ' Popis čítajú aj nevidiaci a Google, napríklad „Palety tehál v areáli predajne“.', []];
+                [$nove, $e, $var] = Nahravky::fotky($post, $files, 'foto', $m['kluc'], $m['ucel'], $popis !== '' ? $popis : $m['album_nadpis'], $m['najviac']);
+                if ($e) return [$D, $e, []];
+                if (!$nove) return [$D, 'Nevybrali ste fotku.', []];
+                [$D, $e] = Miesto::pridaj($D, $m, $nove, $popis !== '' ? [$popis] : []);
+                return [$D, $e, $var];
+            case 'nahradit':
+                [$nove, $e, $var] = Nahravky::fotky($post, $files, 'foto', $m['kluc'], $m['ucel'], Miesto::popisFotky(self::fotkaAlbumu($D, $m, $id) ?? []) ?: $m['album_nadpis']);
+                if ($e) return [$D, $e, []];
+                if (!$nove) return [$D, 'Nevybrali ste fotku.', []];
+                [$D, $e] = Miesto::vymen($D, $m, $id, $nove[0]);
+                return [$D, $e, $var];
+            case 'popis': return [...Miesto::popis($D, $m, $id, $post['popis'] ?? ''), []];
+            case 'skryt': case 'zobrazit': return [...Miesto::viditelnost($D, $m, $id, $ukon === 'zobrazit'), []];
+            case 'vyssie': case 'nizsie': return [...Miesto::posun($D, $m, $id, $ukon === 'vyssie' ? -1 : 1), []];
         }
-        return [$D, null];
+        return [$D, 'Neznámy úkon.', []];
+    }
+
+    private static function fotkaAlbumu(array $D, array $m, $id): ?array
+    {
+        foreach (Miesto::fotky($D, $m) as $f) if (Miesto::idFotky($f) === $id) return $f;
+        return null;
     }
 
     // ---------- texty stránok ----------
@@ -640,7 +627,7 @@ final class Obsah
             if ($j === null) return [$D, 'Blok neexistuje. Otvorte časť stránky znova.', null, $bid];
             $stary = $o === 'kat-obr-571' ? self::altAkoPopis($bl[$j]) : $bl[$j];
         }
-        [$nb, $e] = Bloky::zFormulara($stary, $post, $files, $o === 'kat-obr-571' ? 'Leták Schiedel' : 'Akciový leták', $o === 'kat-obr-571');
+        [$nb, $e] = Bloky::zFormulara($stary, $post, $files, $o === 'kat-obr-571' ? 'Leták Schiedel' : 'Akciový leták', $o === 'kat-obr-571', "cast:$id:$bid");
         if ($e) return [$D, $e, $nb, $bid];
         if ($o === 'kat-obr-571') {
             if (count($nb['fotky'] ?? []) > 1) return [$D, 'Tu môže byť len jeden obrázok. Pri výmene zaškrtnite Odstrániť fotku pri starom obrázku a vyberte nový.', $nb, $bid];

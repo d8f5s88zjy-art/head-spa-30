@@ -21,6 +21,9 @@ final class Ui
 
     public static function presmeruj(string $s = '', array $q = [], ?string $sprava = null, string $druh = 'ok'): void
     {
+        // úprava sa neuložila: fotky a PDF, ktoré majiteľ vybral, ostanú vybrané vo formulári (netreba ich vyberať znova);
+        // len súbor, ktorý formulár poslal priamo a úprava sa k nemu nedostala, treba vybrať znova (veta to povie)
+        if ($druh === 'chyba') { $znova = Nahravky::nechaj(); if ($sprava !== null && $znova !== '') $sprava .= ' ' . $znova; }
         if ($sprava !== null) $_SESSION['sprava'] = [$druh, $sprava];
         header('Location: ' . self::url($s, $q), true, 303);
         exit;
@@ -147,6 +150,96 @@ final class Ui
 
     /** Nápoveď pri poli na PDF: aký veľký súbor správa prijme. */
     public static function maxPdf(): string { return 'Najviac ' . (int)floor(Subory::maxPdf() / 1048576) . ' MB.'; }
+
+    // ---------- spoločné časti obrazoviek: fotky, jedna fotka, súbory PDF, tlačidlá uloženia ----------
+    const PRIJMA_FOTKY = 'image/jpeg,image/png,image/webp,image/heic,image/*';
+    const VETA_BEZ_FRONTY = 'Naraz najviac 3 fotky.';
+
+    /** Fotky, ktoré ostali vybrané po neuloženom formulári: malý náhľad a značka nahrávky v zaškrtnutom políčku
+     *  „Použiť“ (bez JS sa ním fotka dá zrušiť; s JS je políčko skryté a fotku zruší tlačidlo ×). */
+    private static function cakajuceFotky(string $pole, string $miesto, bool $viac): string
+    {
+        $h = '';
+        foreach (Nahravky::cakajuce('fotka', $miesto, $pole) as [$t, $o])
+            $h .= '<li class="caka hotova"><img src="../' . self::e(Miesto::nahlad($o)) . '" alt="Vybraná fotka" width="104" height="104">'
+                . '<label class="prepinac maly pouzit bez-fronty"><input type="checkbox" name="' . self::e(self::menoZnacky($pole, $viac)) . '" value="' . self::e($t) . '" checked> <span>Použiť</span></label>'
+                . '<button type="button" class="zrus js-len" data-zrus aria-label="Zrušiť túto fotku">×</button></li>';
+        return $h;
+    }
+
+    /** Veta pod fotkami, ktoré ostali vybrané po neuloženom formulári ($caka: ich dlaždice). Pri ďalšom výbere ju
+     *  sprava.js prepíše stavom nahrávania. */
+    private static function vetaOstali(string $caka): string
+    {
+        $n = substr_count($caka, '<li ');
+        return $n === 0 ? '' : '<small class="fronta-stav" role="status">' . ($n === 1 ? 'Fotka ostala vybraná. Netreba ju vyberať znova.' : 'Fotky ostali vybrané. Netreba ich vyberať znova.') . '</small>';
+    }
+
+    /** Meno skrytého poľa so značkou nahrávky: pole_t, pole_t[] (viac fotiek), pole_t[kľúč] (pole[kľúč]). */
+    private static function menoZnacky(string $pole, bool $viac): string
+    {
+        // (kľúč môže byť aj vzor nového riadka __N__, ktorý sprava.js nahradí číslom n1, n2, …)
+        return preg_match('/^([a-z_]+)\[([A-Za-z0-9_]+)\]$/', $pole, $m) ? $m[1] . '_t[' . $m[2] . ']' : $pole . '_t' . ($viac ? '[]' : '');
+    }
+
+    /** Jedna fotka z telefónu alebo počítača (leták, obrázok na karte, fotka výrobku). $pole: meno poľa (aj pole[kľúč]);
+     *  $miesto: kľúč miesta (Miesto). $o: 'nadpis' (názov poľa), 'pomoc' (veta pod poľom), 'povinne'. S JS sa fotka
+     *  zmenší, nahrá hneď a formulár pošle len jej značku; bez JS ju pošle formulár sám. */
+    public static function fotka(string $pole, string $miesto, array $o = []): string
+    {
+        $caka = self::cakajuceFotky($pole, $miesto, false);
+        return '<div class="nahrat" data-nahrat="jedna" data-miesto="' . self::e($miesto) . '" data-pole="' . self::e($pole) . '" data-znacka="' . self::e(self::menoZnacky($pole, false)) . '">'
+            . '<label class="pole subor pridat-fotky"><span>' . self::e($o['nadpis'] ?? 'Fotka') . '</span><span class="tl druhe siroke">Vybrať fotku</span>'
+            . '<input type="file" name="' . self::e($pole) . '" accept="' . self::PRIJMA_FOTKY . '" data-fotka' . (!empty($o['povinne']) && $caka === '' ? ' required' : '') . '>'
+            . (($o['pomoc'] ?? '') !== '' ? '<small>' . self::e($o['pomoc']) . '</small>' : '') . '</label>'
+            . '<ul class="fotky-mriezka nove" aria-live="polite">' . $caka . '</ul>' . self::vetaOstali($caka) . '</div>';
+    }
+
+    /** Fotky: „+ Pridať fotky“ (viac naraz) a mriežka náhľadov (ťuknutie otvorí hárok fotky). $o: 'fotky' => [['id',
+     *  'src', 'popis', 'pos', 'znak' (napr. skrytá)], …] (len miesto so zoznamom), 'cele' (náhľad ukáže celý obrázok:
+     *  logá a letáky), 'pridat' (text tlačidla), 'pomoc', 'povinne'. Bez JS pošle fotky formulár sám (najviac 3 naraz). */
+    public static function fotky(string $pole, string $miesto, array $o = []): string
+    {
+        $fotky = $o['fotky'] ?? null;
+        $caka = self::cakajuceFotky($pole, $miesto, true);
+        $h = '<div class="nahrat" data-nahrat="viac" data-miesto="' . self::e($miesto) . '" data-pole="' . self::e($pole) . '" data-znacka="' . self::e(self::menoZnacky($pole, true)) . '">'
+            . '<label class="pole subor pridat-fotky"><span class="bez-fronty">Pridať fotky</span><span class="tl druhe siroke">' . self::e($o['pridat'] ?? '+ Pridať fotky') . '</span>'
+            . '<input type="file" name="' . self::e($pole) . '[]" multiple accept="' . self::PRIJMA_FOTKY . '" data-fotka' . (!empty($o['povinne']) && $caka === '' ? ' required' : '') . '>'
+            . (($o['pomoc'] ?? '') !== '' ? '<small>' . self::e($o['pomoc']) . '</small> ' : '') . '<small class="bez-fronty">' . self::VETA_BEZ_FRONTY . '</small></label>'
+            . '<ul class="fotky-mriezka nove" aria-live="polite">' . $caka . '</ul>' . self::vetaOstali($caka);
+        if ($fotky) {
+            $h .= '<ul class="fotky-mriezka' . (!empty($o['cele']) ? ' cele' : '') . '">';
+            foreach ($fotky as $f)
+                $h .= '<li' . (($f['znak'] ?? '') !== '' ? ' class="skryta"' : '') . '><a class="nahlad-fotky" href="' . self::e(self::url('foto', ['m' => $miesto, 'foto' => $f['id']])) . '"><img src="../' . self::e($f['src']) . '" alt="' . self::e($f['popis'] !== '' ? $f['popis'] : 'Fotka bez popisu') . '" width="104" height="104" loading="lazy"'
+                    . (($f['pos'] ?? '') !== '' ? ' data-pos="' . self::e($f['pos']) . '"' : '') . '>' . (($f['znak'] ?? '') !== '' ? '<span class="znak sivy">' . self::e($f['znak']) . '</span>' : '') . '</a></li>';
+            $h .= '</ul><p class="pomocka">Ťuknite na fotku: vymeniť, popis, poradie, odstrániť.</p>';
+        }
+        return $h . '</div>';
+    }
+
+    /** Súbory PDF: riadky už uložených súborov ($o['riadky'], hotové HTML od obrazovky: text odkazu, odstrániť…) a pole
+     *  na nový súbor. $o: 'nadpis', 'pomoc', 'povinne'. PDF, ktoré ostalo vybrané po neuloženom formulári, sa neposiela
+     *  znova (značka nahrávky v zaškrtnutom políčku; nový súbor má prednosť). */
+    public static function subory(string $pole, string $miesto, array $o = []): string
+    {
+        $caka = '';
+        foreach (Nahravky::cakajuce('pdf', $miesto, $pole) as [$t, $v])
+            $caka = '<label class="prepinac vybrane-pdf"><input type="checkbox" name="' . self::e($pole) . '_t" value="' . self::e($t) . '" checked> <span>Použiť PDF, ktoré ostalo vybrané ('
+                  . self::e(self::pocet((int)($v['strany'] ?? 1), '%d strana', '%d strany', '%d strán')) . '). Netreba ho vyberať znova.</span></label>';
+        $h = '<div class="subory" data-miesto="' . self::e($miesto) . '">';
+        if (!empty($o['riadky'])) $h .= '<div class="pdf-zoznam">' . implode('', $o['riadky']) . '</div>';
+        return $h . $caka . '<label class="pole subor"><span>' . self::e($o['nadpis'] ?? 'Pridať PDF') . '</span><input type="file" name="' . self::e($pole) . '" accept="application/pdf,.pdf"' . (!empty($o['povinne']) && $caka === '' ? ' required' : '') . '>'
+            . '<small>' . self::e(trim(($o['pomoc'] ?? '') . ' ' . self::maxPdf())) . '</small></label></div>';
+    }
+
+    /** Tlačidlá na konci úpravy: „Pozrieť a zverejniť“ uloží do rozpracovanej zmeny a otvorí náhľad, „Uložiť a zmeniť ešte
+     *  niečo“ uloží a vráti tam, odkiaľ sa úprava otvorila (pole po: nahlad alebo spat; obsah.php uloz_a_nahlad). */
+    public static function ulozit(bool $lepkave = true, string $form = ''): string
+    {
+        $f = $form !== '' ? ' form="' . self::e($form) . '"' : '';   // tlačidlá mimo formulára (lišta na konci obrazovky) patria k formuláru s týmto id
+        return '<div class="' . ($lepkave ? 'dole par' : 'ulozit par') . '"><button class="tl hlavne" type="submit" name="po" value="nahlad"' . $f . '>Pozrieť a zverejniť</button>'
+             . '<button class="tl druhe" type="submit" name="po" value="spat"' . $f . '>Uložiť a zmeniť ešte niečo</button></div>';
+    }
 
     /** Odtlačky vložených skriptov stránky pre hlavičku CSP náhľadu. Prehliadač ráta odtlačok z textu skriptu po tom, čo
      *  pri čítaní HTML zmení konce riadkov CRLF aj CR na LF, preto sa tu ráta z toho istého textu (stránka nahratá cez

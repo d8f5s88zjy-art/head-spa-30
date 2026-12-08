@@ -10,7 +10,8 @@
 // vysledok}]. S <ulohy-dnes.json> (sprava/testy/ulohy-dnes.json: dnešné počty namerané na správe opravy 3, commit
 // 1c76a831) porovná: úloha, ktorá sa dnes dá, sa musí dať aj teraz a nesmie mať viac ťuknutí ani obrazoviek. Inak kód 1.
 // Úlohy píšu do webu (zverejňujú), preto bežia na vlastnej kópii. Každá ďalšia etapa opravy 4 tu upraví kroky úloh
-// podľa nových obrazoviek; počty v ulohy-dnes.json sa nemenia.
+// podľa nových obrazoviek; počty v ulohy-dnes.json sa nemenia. Ciele etáp (LIMITY: najviac ťuknutí v úlohe) sa strážia
+// navyše; prvý je z etapy 1: tri fotky do galérie najviac 10 ťuknutiami.
 import { createRequire } from 'module';
 import fs from 'fs';
 import path from 'path';
@@ -24,6 +25,7 @@ const VW = TEL ? { width: 390, height: 844 } : { width: 1366, height: 768 };
 const F = (f) => path.join(VST, f);
 const UA_TEL = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 const UA_PC = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const LIMITY = { 7: { tuky: 10 } };   // úloha → najviac ťuknutí (ciele plánu opravy 4, pribúdajú s etapami)
 const ulohy = [], chyby = [];
 let U = null, s = null, kontext = null, prehliadac = null;
 
@@ -101,7 +103,11 @@ async function subor(loc, subory, popis) {
   U.subory += zoz.length;
   U.kroky.push(`vyberie súbor: ${popis} (${zoz.map((f) => path.basename(f)).join(', ')})${y >= 1 ? ` (posunúť ${y}×)` : ''}`);
   await l.first().setInputFiles(zoz);
-  await s.waitForTimeout(1500);   // sprava.js zmenší fotku
+  // sprava.js fotku zmenší a nahrá (fronta, každá fotka zvlášť): počká sa, kým žiadna nečaká; PDF ide s formulárom
+  await s.waitForTimeout(300);
+  for (let i = 0; i < 600 && (await s.locator('.fotky-mriezka.nove li.caka:not(.hotova):not(.zla)').count().catch(() => 0)) > 0; i++) await s.waitForTimeout(100);
+  const zle = await s.locator('.fotky-mriezka.nove li.zla').allInnerTexts().catch(() => []);   // (hárok fotky sa po výmene načíta znova)
+  if (zle.length) pozn('Fotka sa nenahrala: ' + zle.join(' | ').replace(/\s+/g, ' ').slice(0, 200));
 }
 
 function pozn(t) { U.poznamky.push(t); U.kroky.push('POZNÁMKA: ' + t); vypis('   pozn:', t); }
@@ -199,7 +205,7 @@ const ULOHY = {
     await pis('input[name=nazov]', meno, 'Názov novinky');
     await pis('textarea[name=popis]', 'Nová zámková dlažba v piatich farbách priamo na sklade v Nitre, aj s dovozom.', 'Krátky popis');
     await pis('textarea[name=text]', 'Dlažbu máme na sklade v piatich farbách.\n\nPri väčšom odbere vám pripravíme cenovú ponuku.', 'Text novinky');
-    await subor('input[name=foto]', F('foto-3.jpg'), 'Pridať fotku');
+    await subor('input[name="foto[]"]', [F('foto-3.jpg'), F('foto-4.jpg'), F('foto-5.jpg')], '+ Pridať fotky (3 naraz)');
     const m = await snimka('nova-novinka-vyplnena');
     pozn(`Formulár novej novinky nemá Cenník (Obsah stránky sa objaví až po prvom náhľade). Polia na obrazovke: ${m.polia}.`);
     await tuk(nahlad(), 'Pozrieť náhľad');
@@ -219,18 +225,13 @@ const ULOHY = {
       }
       await snimka('cennik-vyplneny');
       await tuk(s.locator('.dole button:has-text("Uložiť")'), 'Uložiť cenník');
-      await tuk(s.locator('.pridat button', { hasText: 'Fotky' }), '+ Pridať: Fotky');
-      await subor('input[name=foto]', F('foto-4.jpg'), 'Fotka (1 súbor)');
-      await tuk(s.locator('.dole button:has-text("Uložiť")'), 'Uložiť fotky');
-      // tretia fotka: otvoriť ten istý blok znova
-      await tuk(s.locator('ul.zoznam.bloky a.riadok', { hasText: 'Fotky' }).last(), 'Fotky (otvoriť blok znova)');
-      await subor('input[name=foto]', F('foto-5.jpg'), 'Fotka (ďalší 1 súbor)');
-      await tuk(s.locator('.dole button:has-text("Uložiť")'), 'Uložiť fotky');
       await tuk(nahlad(), 'Pozrieť náhľad');
     }
     const ok = await zverejni();
     const web = await verejna('novinky/index.html');
-    koniec(ok && web.includes(meno) ? 'hotovo, novinka s cenníkom a fotkami na webe' : 'nepodarilo sa');
+    const stranka = await verejna('novinky/' + (TEL ? 'zamkova-dlazba-premac' : 'obklad-stegu-novinka') + '.html');
+    const fotiek = new Set(stranka.match(/img\/s\/\d{4}\/\d{2}\/[a-z0-9-]+-600\.webp/g) || []).size;
+    koniec(ok && web.includes(meno) && fotiek === 3 && stranka.includes('12,90') ? 'hotovo, novinka s cenníkom a fotkami na webe' : `nepodarilo sa (fotiek na stránke ${fotiek})`);
   },
 
   async 5() {
@@ -253,26 +254,20 @@ const ULOHY = {
     await tuk(s.locator('a.riadok', { hasText: 'Magic Floor' }), 'Magic Floor');
     const m = await zmeraj();
     pozn(`Obrazovka novinky Magic Floor: ${m.vyska_obrazoviek} výšok okna; bloky sa volajú „Fotky · N“, bez náhľadu fotiek`);
-    await tuk(s.locator('ul.zoznam.bloky a.riadok', { hasText: 'Fotky' }).first(), 'prvý blok Fotky (hádať, ktorý to je)');
-    const pocet = await s.locator('.riadky-bloku img').count();
-    pozn(`Blok má ${pocet} fotiek; výmena = zaškrtnúť Odstrániť pri starej, pridať novú (pridá sa na koniec) a posunúť ju šípkami ↑`);
-    const zm = s.locator('.riadky-bloku input[type=checkbox][name$="[zmazat]"]').first();
-    if (await zm.count()) await tuk(zm, 'Odstrániť (stará fotka)', { nav: false });
-    else {
-      const zt = s.locator('.riadky-bloku button', { hasText: 'Odstrániť' }).first();
-      await tuk(zt, 'Odstrániť (stará fotka)', { nav: false });
-    }
-    await subor('input[name=foto]', F('foto-1.jpg'), 'Pridať fotku');
-    await tuk(s.locator('.dole button:has-text("Uložiť")'), 'Uložiť');
-    // nová fotka je na konci bloku – presunúť ju na miesto starej
-    await tuk(s.locator('ul.zoznam.bloky a.riadok', { hasText: 'Fotky' }).first(), 'otvoriť blok znova, posunúť novú fotku hore');
-    const hore = s.locator('.riadky-bloku [data-riadok]').last().locator('button', { hasText: '↑' });
-    const n = await s.locator('.riadky-bloku [data-riadok]').count();
-    for (let i = 0; i < n - 1 && (await hore.count()); i++) await tuk(s.locator('.riadky-bloku [data-riadok]').nth(n - 1 - i).locator('button', { hasText: '↑' }), `↑ (${i + 1})`, { nav: false });
-    await tuk(s.locator('.dole button:has-text("Uložiť")'), 'Uložiť poradie');
-    await tuk(nahlad(), 'Pozrieť náhľad');
+    await tuk(s.locator('ul.zoznam.bloky a.riadok', { hasText: 'Fotky' }).first(), 'prvá časť Fotky');
+    const pocet = await s.locator('.fotky-mriezka:not(.nove) li').count();
+    const prva = await s.locator('.fotky-mriezka:not(.nove) img').first().getAttribute('src');
+    pozn(`Časť má ${pocet} fotiek v mriežke náhľadov; výmena = ťuknúť na fotku a vybrať novú (ostane na tom istom mieste)`);
+    await tuk(s.locator('.fotky-mriezka:not(.nove) a.nahlad-fotky').first(), 'prvá fotka (hárok fotky)');
+    // výber novej fotky ju hneď vymení (formulár sa odošle sám) a hárok sa načíta znova
+    const nav = s.waitForNavigation({ waitUntil: 'load', timeout: 60000 });
+    await subor('form.vymenit input[type=file]', F('foto-1.jpg'), 'Vymeniť z telefónu alebo počítača');
+    await nav; U.obrazovky++; await snimka('harok-po-vymene');
+    await tuk(s.locator('.dole.par button[name=po][value=nahlad]'), 'Pozrieť a zverejniť');
     const ok = await zverejni();
-    koniec(ok ? 'hotovo (fotka v obsahu novinky vymenená)' : 'nepodarilo sa');
+    const web = await verejna('novinky/magic-floor-vynilova-podlaha.html');
+    const vymenena = /img\/s\/\d{4}\/\d{2}\/[a-z0-9-]+-600\.webp/.test(web) && !web.includes(prva.replace(/^\.\.\//, ''));
+    koniec(ok && vymenena ? 'hotovo (fotka v obsahu novinky vymenená)' : 'nepodarilo sa');
     // ostatné miesta: hlavičky, úvod, katalóg
     pozn('Fotku v hlavičke stránky akcie/novinky nemožno nahrať, len vybrať zo 44 pripravených. Fotky na úvode, v Službách, O nás, Kontakte, v katalógu a v piatich albumoch výstav v Galérii sa nedajú vymeniť vôbec.');
   },
@@ -280,16 +275,14 @@ const ULOHY = {
   async 7() {
     await zacni('7', 'Pridať 3 fotky do galérie (album Predajňa)');
     await tuk(s.locator('a.dlazdica', { hasText: 'Fotky v galérii' }), 'Fotky v galérii');
-    for (let i = 1; i <= 3; i++) {
-      const f = s.locator('form.nova-fotka').first();
-      await subor(f.locator('input[name=foto]'), F(`foto-${i}.jpg`), `Pridať fotku ${i} (len 1 súbor naraz)`);
-      await pis(f.locator('input[name=popis]'), `Nový tovar na sklade, paleta ${i}`, `Čo je na fotke ${i} (povinné)`);
-      await tuk(f.locator('button'), `Pridať fotku a pozrieť náhľad (${i})`);
-      if (i < 3) await tuk(s.locator('a:has-text("Upraviť ďalej")'), 'Upraviť ďalej (ďalšia fotka)');
-    }
+    const pocet = (x) => +((x.match(/<small>(\d+) fotograf/) || [0, 0])[1]);
+    const pred = pocet(await verejna('galeria/index.html'));
+    const f = s.locator('form.nove-fotky').first();
+    await subor(f.locator('input[type=file]'), [F('foto-1.jpg'), F('foto-2.jpg'), F('foto-3.jpg')], '+ Pridať fotky (3 naraz, popis je nepovinný)');
+    await tuk(f.locator('button[name=po][value=nahlad]'), 'Pozrieť a zverejniť');
     const ok = await zverejni();
     const web = await verejna('galeria/index.html');
-    koniec(ok && web.includes('paleta 3') ? 'hotovo, 3 fotky v galérii' : 'nepodarilo sa');
+    koniec(ok && pocet(web) === pred + 3 ? 'hotovo, 3 fotky v galérii' : `nepodarilo sa (fotiek ${pred} → ${pocet(web)})`);
   },
 
   async 8() {
@@ -379,6 +372,13 @@ const ULOHY = {
       vypis(`${horsie ? 'ZLE' : 'ok '} U8 úloha ${u.kod}: dnes ${d.mozne ? `${d.tuky} ťuknutí, ${d.obrazovky} obrazoviek` : 'nedá sa'}; teraz ${u.mozne ? `${u.tuky} ťuknutí, ${u.obrazovky} obrazoviek` : 'nedá sa'}`);
       if (horsie) zle = 1;
     }
+  }
+  for (const u of von) {
+    const l = LIMITY[u.kod];
+    if (!l) continue;
+    const nad = !u.mozne || u.tuky > l.tuky;
+    vypis(`${nad ? 'ZLE' : 'ok '} cieľ úlohy ${u.kod}: najviac ${l.tuky} ťuknutí; teraz ${u.mozne ? u.tuky : 'nedá sa'}`);
+    if (nad) zle = 1;
   }
   process.exit(zle);
 })().catch((e) => { console.error(e); process.exit(1); });

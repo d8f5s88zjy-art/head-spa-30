@@ -2,22 +2,25 @@
 // Obrazovky úprav obsahu: otváracie hodiny, akcie (zoznam, úprava, nová akcia), cenník akcií a letáky.
 defined('SPRAVA') || exit;
 
-function uloz_a_nahlad(array $D, ?string $chyba, string $popis, string $spat, array $q = [], array $varovania = []): void
+/** Uloží úpravu do rozpracovanej zmeny. Tlačidlo „Pozrieť a zverejniť“ (pole po = nahlad, aj bez poľa) otvorí náhľad,
+ *  „Uložiť a zmeniť ešte niečo“ (po = spat) vráti na obrazovku $spat, odkiaľ sa úprava otvorila ($hotovo: veta po uložení). */
+function uloz_a_nahlad(array $D, ?string $chyba, string $popis, string $spat, array $q = [], array $varovania = [], ?string $hotovo = null): void
 {
     if ($chyba) { $_SESSION['formular'] = $_POST; Ui::presmeruj($spat, $q, $chyba, 'chyba'); }
     if ($e = Zmena::ulozKoncept($D, $popis, [$spat, $q])) {   // S3: Späť z náhľadu vedie sem
         // úprava sa neuložila (napr. medzitým ju zmenilo iné okno alebo zariadenie): polia, ktoré majiteľ zmenil, vráti
         // sprava.js do formulára, ktorý už ukazuje aktuálny stav – ostatné polia ostanú aktuálne, takže druhé odoslanie
-        // cudziu zmenu neprepíše. Vybraný súbor prehliadač znova neodošle.
+        // cudziu zmenu neprepíše. Vybraná fotka alebo PDF ostane vybrané (Nahravky: značka platí ďalej).
         $polia = formular_zmenene();
         if ($polia) {
-            $_SESSION['obnovit'] = ['a' => (string)($_POST['a'] ?? ''), 'kluc' => array_filter(array_intersect_key($_POST, array_flip(['id', 'b', 'album', 'foto', 'i'])), 'is_string'), 'polia' => $polia];
-            $subor = array_filter($_FILES, fn($f) => is_array($f) && in_array(UPLOAD_ERR_OK, (array)($f['error'] ?? []), true));
-            $e = preg_replace('/ Urobte úpravu znova\.$/u', '', $e) . ' To, čo ste zmenili, ostalo vo formulári: skontrolujte to a odošlite znova.' . ($subor ? ' Fotku alebo súbor vyberte znova.' : '');
+            $_SESSION['obnovit'] = ['a' => (string)($_POST['a'] ?? ''), 'kluc' => array_filter(array_intersect_key($_POST, array_flip(['id', 'b', 'album', 'foto', 'i', 'miesto'])), 'is_string'), 'polia' => $polia];
+            $e = preg_replace('/ Urobte úpravu znova\.$/u', '', $e) . ' To, čo ste zmenili, ostalo vo formulári: skontrolujte to a odošlite znova.';
         }
         Ui::presmeruj($spat, $q, $e, 'chyba');
     }
     unset($_SESSION['formular']);
+    if (($_POST['po'] ?? '') === 'spat')
+        Ui::presmeruj($spat, $q, ($hotovo ?? 'Uložené do rozpracovanej zmeny. Na webe to bude, až keď ťuknete Pozrieť a zverejniť.') . ($varovania ? ' ' . implode(' ', $varovania) : ''));
     if ($varovania) $_SESSION['varovania'] = $varovania;
     Ui::presmeruj('nahlad');
 }
@@ -149,14 +152,15 @@ function obrazovka_akcia(): void
             . pole_karta_foto($a);
     } else {
         $h .= '<h2>3. Leták</h2>';
+        $kde = 'akcia:' . ($nova ? 'nova' : $a['id']);
         if ($a['letak']) $h .= '<figure class="nahlad-letaku"><img src="../' . Ui::e($a['letak']['src']) . '" alt="Súčasný leták" width="160"><figcaption>Súčasná fotka letáku</figcaption></figure><label class="prepinac"><input type="checkbox" name="letak_zmazat" value="1"> <span>Odstrániť fotku letáku</span></label>';
-        $h .= '<label class="pole subor"><span>' . ($a['letak'] ? 'Nová fotka letáku' : 'Fotka letáku') . '</span><input type="file" name="letak_foto" accept="image/jpeg,image/png,image/webp,image/heic,image/*" data-fotka><small>Odfoťte leták alebo vyberte fotku. Telefón ju pred odoslaním zmenší.</small></label>'
-            . '<div class="pdf-zoznam">';
-        foreach ($a['pdf'] as $j => $p) $h .= '<div class="blok-riadok"><label class="pole"><span>Text odkazu na PDF</span><input name="pdf_text[' . $j . ']" value="' . Ui::e(is_string($f['pdf_text'][$j] ?? null) ? $f['pdf_text'][$j] : Vykreslenie::pdf_text($a, $p)) . '" data-pocitadlo data-max="120"></label>'
+        $h .= Ui::fotka('letak_foto', "$kde:letak", ['nadpis' => $a['letak'] ? 'Nová fotka letáku' : 'Fotka letáku', 'pomoc' => 'Odfoťte leták alebo vyberte fotku z telefónu či počítača.']);
+        $riadky = [];
+        foreach ($a['pdf'] as $j => $p) $riadky[] = '<div class="blok-riadok"><label class="pole"><span>Text odkazu na PDF</span><input name="pdf_text[' . $j . ']" value="' . Ui::e(is_string($f['pdf_text'][$j] ?? null) ? $f['pdf_text'][$j] : Vykreslenie::pdf_text($a, $p)) . '" data-pocitadlo data-max="120"></label>'
             . '<p class="odkazy"><a href="../' . Ui::e($p['subor']) . '" target="_blank" rel="noopener">Otvoriť PDF ↗</a></p>'
             . '<label class="prepinac"><input type="checkbox" name="pdf_zmazat[' . $j . ']" value="1"> <span>Odstrániť toto PDF</span></label></div>';
-        if ($a['pdf']) $h .= '<p class="pomocka">Text odkazu prepíšte, ak chcete iný. Keď ho vymažete, bude znova „Leták akcie: názov (PDF, dátum)“.</p>';
-        $h .= '</div><label class="pole subor"><span>Pridať leták v PDF</span><input type="file" name="pdf_novy" accept="application/pdf,.pdf"><small>' . Ui::maxPdf() . '</small></label>'
+        if ($a['pdf']) $riadky[] = '<p class="pomocka">Text odkazu prepíšte, ak chcete iný. Keď ho vymažete, bude znova „Leták akcie: názov (PDF, dátum)“.</p>';
+        $h .= Ui::subory('pdf_novy', "$kde:pdf", ['nadpis' => 'Pridať leták v PDF', 'riadky' => $riadky])
             . '<label class="pole"><span>Dátum letáku v PDF</span><input type="date" name="pdf_datum" value="' . Ui::e(date('Y-m-d')) . '"></label>'
             . pole_karta_foto($a);
         // ceny
@@ -221,8 +225,8 @@ function pole_karta_foto(array $a): string
     $h = '<fieldset class="pole"><legend>Obrázok na karte akcie</legend>';
     if (!empty($a['nahlad']['foto'])) $h .= '<figure class="nahlad-letaku"><img src="../' . Ui::e($a['nahlad']['src']) . '" alt="Súčasný obrázok na karte" width="120"><figcaption>Súčasný obrázok na karte</figcaption></figure>'
         . '<label class="prepinac"><input type="checkbox" name="karta_foto_zmazat" value="1"> <span>Odstrániť obrázok na karte' . ($a['letak'] ?? null ? ' (karta znova ukáže leták)' : '') . '</span></label>';
-    return $h . '<label class="pole subor"><span>' . (!empty($a['nahlad']['foto']) ? 'Iná fotka na kartu' : 'Fotka tovaru na kartu') . '</span><input type="file" name="karta_foto" accept="image/jpeg,image/png,image/webp,image/heic,image/*" data-fotka>'
-        . '<small>Celá fotka sa zmenší, nič sa neoreže. Leták na stránke akcie ostane.</small></label></fieldset>';
+    return $h . Ui::fotka('karta_foto', 'akcia:' . (($a['id'] ?? '') !== '' ? $a['id'] : 'nova') . ':karta', ['nadpis' => !empty($a['nahlad']['foto']) ? 'Iná fotka na kartu' : 'Fotka tovaru na kartu',
+        'pomoc' => 'Celá fotka sa zmenší, nič sa neoreže. Leták na stránke akcie ostane.']) . '</fieldset>';
 }
 
 function akcia_akcia(): void
@@ -258,7 +262,7 @@ function obrazovka_cennik(): void
     $sCenami = count(array_filter($D['akcie']['akcie'], fn($a) => $a['ceny'] && $a['viditelna'] && empty($a['ceny_zadane']) && ($a['cennik'] ?? null) === $D['cennik']['aktualny']));
     $h = '<p class="vela">Aktuálny cenník akcií: <a href="../' . Ui::e($c['pdf']) . '" target="_blank" rel="noopener">z ' . Ui::e($c['datum']) . ' (' . Ui::e(Vykreslenie::strany((int)$c['strany'])) . ')</a>.</p>'
        . '<form method="post" action="index.php?s=cennik" enctype="multipart/form-data">' . Ui::csrf() . '<input type="hidden" name="a" value="cennik"><h2>Nahrať nový cenník akcií</h2>'
-       . '<label class="pole subor"><span>Cenník v PDF</span><input type="file" name="cennik_pdf" accept="application/pdf,.pdf" required><small>' . Ui::maxPdf() . '</small></label>'
+       . Ui::subory('cennik_pdf', 'cennik:pdf', ['nadpis' => 'Cenník v PDF', 'povinne' => true])
        . '<label class="pole"><span>Dátum cenníka</span><input type="date" name="datum" value="' . Ui::e(date('Y-m-d')) . '" required></label>'
        . '<label class="pole"><span>Počet strán (nepovinné)</span><input type="number" name="strany" min="1" max="200" inputmode="numeric" placeholder="zistí sa z PDF"></label>'
        . (!$sCenami ? '' : '<fieldset class="pole"><legend>' . Ui::pocet($sCenami, 'Ceny v tabuľke pri %d akcii', 'Ceny v tabuľkách pri %d akciách', 'Ceny v tabuľkách pri %d akciách') . ' sú z cenníka z ' . Ui::e($c['datum']) . '. Čo s nimi?</legend>'
@@ -270,7 +274,7 @@ function obrazovka_cennik(): void
     foreach ($D['cennik']['stare_letaky'] as $i => $l)
         $h .= '<li><a class="riadok" href="../' . Ui::e($l['pdf']) . '" target="_blank" rel="noopener">' . Ui::e($l['text']) . '</a><div class="posun">' . Ui::tlacidlo('letak-zmazat', 'Odstrániť', 'maly', ['i' => $i], 'cennik', 'Leták zmizne zo stránky Akcie (súbor ostane na hostingu). Pokračovať?') . '</div></li>';
     $h .= '</ul><form method="post" action="index.php?s=cennik" enctype="multipart/form-data">' . Ui::csrf() . '<input type="hidden" name="a" value="letak-pridat">'
-        . '<label class="pole subor"><span>Nový leták v PDF</span><input type="file" name="letak_pdf" accept="application/pdf,.pdf" required><small>' . Ui::maxPdf() . '</small></label>'
+        . Ui::subory('letak_pdf', 'cennik:letak', ['nadpis' => 'Nový leták v PDF', 'povinne' => true])
         . '<label class="pole"><span>Názov letáku</span><input name="text" required maxlength="90" placeholder="napr. Leták akcie: cement 325 a 425"></label>'
         . '<label class="pole"><span>Dátum letáku</span><input type="date" name="datum" value="' . Ui::e(date('Y-m-d')) . '"></label>'
         . '<button class="tl druhe siroke" type="submit">Pridať leták a pozrieť náhľad</button></form>';

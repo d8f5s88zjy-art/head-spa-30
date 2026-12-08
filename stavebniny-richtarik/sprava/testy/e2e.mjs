@@ -9,6 +9,10 @@
 // z cenníka, cena s medzerou medzi tisíckami, obrázok na karte, nová akcia s rovnakým názvom, nahrávanie (priveľké PDF a priveľa
 // súborov naraz bez odoslania, požiadavka nad limit servera, odoslanie až po príprave fotky, priehľadné pozadie, fotka HEIC),
 // záloha pre programátora, napísaný text pri dvoch zariadeniach naraz ostane vo formulári, neúplne nahratá správa (503).
+// Fotky z vlastného zariadenia (oprava 4, etapa 1): fronta nahrávania (každá fotka zvlášť, značka vo formulári), päť fotiek
+// naraz s jednou HEIC, hárok fotky (vymeniť na tom istom mieste, popis, poradie, čo musí byť vidieť, odstrániť; bez zmeny
+// nič nerozpracuje), fotky v časti stránky novinky, fotka k výrobku, pretiahnutie myšou a vloženie zo schránky na počítači, otočenie
+// pripravenej fotky, dve zariadenia naraz (vybraná fotka ostane vybraná) a to isté bez JavaScriptu (najviac 3 fotky naraz).
 // Web je pred aktualizáciou správy (e2e.sh: odmigruj.php): po prihlásení oznam o príprave starých noviniek, potom cena
 // v pôvodnej novinke (Ceny na tejto stránke → zmena ceny, nový riadok, posun riadka → Uložiť → náhľad so starou cenou
 // v texte pre Google a „Nahradiť starú cenu aj tam“ → Zverejniť; karta „od …“) a cenník v novinke pridanej v správe. Po každom úkone overí verejnú stránku,
@@ -69,6 +73,15 @@ async function obrazovka(meno) {
 }
 
 async function tuk(loc) { tuknutia++; await (typeof loc === 'string' ? s.locator(loc) : loc).first().click(); }
+// ťuknutie na prvok, ktorý môže byť práve pod lištou s tlačidlami dole: najprv sa posunie do stredu obrazovky (ako prstom)
+async function tukS(loc, strana = s) { const l = (typeof loc === 'string' ? strana.locator(loc) : loc).first(); await l.evaluate((e) => e.scrollIntoView({ block: 'center' })); if (strana === s) tuknutia++; await l.click(); }
+// vyberie fotky v poli na fotky (Ui::fotka, Ui::fotky) a počká, kým ich fronta nahrá; vráti počet pripravených fotiek
+async function vyberFotky(obal, subory, pripravenych = Array.isArray(subory) ? subory.length : 1, zlych = 0) {
+  await obal.locator('input[type=file][data-fotka]').first().setInputFiles(subory); tuknutia++;
+  const nove = obal.locator('.fotky-mriezka.nove');
+  for (let i = 0; i < 600 && ((await nove.locator('li.hotova').count()) < pripravenych || (await nove.locator('li.zla').count()) < zlych || (await nove.locator('li.caka:not(.hotova):not(.zla)').count()) > 0); i++) await cakaj(100);
+  return nove.locator('li.hotova').count();
+}
 async function pis(loc, text, pomaly) {
   const l = s.locator(loc).first();
   await l.fill('');
@@ -419,7 +432,7 @@ try {
   await pis('input[name=nazov]', 'Skúšobná novinka dlažba', TELEFON);
   await pis('textarea[name=popis]', 'Nová skúšobná dlažba v ponuke predajne, popis len na overenie správy webu.');
   await pis('textarea[name=text]', 'Prvý odsek skúšobnej novinky.\n\nDruhý odsek skúšobnej novinky.');
-  await s.locator('input[name=foto]').setInputFiles(`${VST}/letak.jpg`); tuknutia++;
+  await s.locator('input[name="foto[]"]').setInputFiles(`${VST}/letak.jpg`); tuknutia++;
   await s.waitForSelector('text=Fotka je pripravená', { timeout: 20000 }).catch(() => {});
   await pis('input[name=foto_popis_novy]', 'Skúšobná fotka dlažby');
   await tuk('label.prepinac:has-text("Ukázať na úvodnej stránke")');
@@ -521,12 +534,22 @@ try {
   await obrazovka('galeria');
   const gt = nb(await s.locator('main').innerText());
   t('galéria v správe: albumy grafiky a poznámka pri obrázku so starými hodinami', gt.includes('Letáky a bannery') && gt.includes('Logo a firemná grafika') && gt.includes('nie je na webe')
-    && (await s.locator('li.skryta:has-text("Leták Prečo nakupovať")').count()) === 1 && (await s.locator('li.skryta:has-text("Firemná tabuľa s adresou")').count()) === 1);
-  const fg = s.locator('form.nova-fotka').first();
-  await fg.locator('input[name=foto]').setInputFiles(`${VST}/letak.jpg`); tuknutia++;
-  await s.waitForSelector('text=Fotka je pripravená', { timeout: 20000 }).catch(() => {});
-  await fg.locator('input[name=popis]').fill('Skúšobná fotka regálu v predajni');
-  await tuk(fg.locator('button:has-text("Pridať fotku a pozrieť náhľad")'));
+    && (await s.locator('.fotky-mriezka li.skryta:has(img[alt^="Leták Prečo nakupovať"])').count()) === 1 && (await s.locator('.fotky-mriezka li.skryta:has(img[alt^="Firemná tabuľa s adresou"])').count()) === 1);
+  // fotka z telefónu: vybrať → pripraví a nahrá sa sama → Uložiť a zmeniť ešte niečo → ťuknúť na ňu a napísať, čo na nej je
+  const fg = s.locator('form.nove-fotky').first();
+  t('galéria: po výbere je fotka pripravená (zmenšená v telefóne) a ukážu sa dve tlačidlá uloženia', (await vyberFotky(fg, `${VST}/letak.jpg`)) === 1 && (await fg.locator('.fronta-stav').innerText()).includes('Fotka je pripravená')
+    && (await fg.locator('.dole button:visible').allInnerTexts()).join('|') === 'Pozrieť a zverejniť|Uložiť a zmeniť ešte niečo' && +(await fg.locator('li.hotova').getAttribute('data-kb')) > 20 && +(await fg.locator('li.hotova').getAttribute('data-kb')) < 1500, await fg.locator('.fronta-stav').innerText().catch(() => ''));
+  await tukS(fg.locator('button[name=po][value=spat]'));
+  await s.waitForSelector('.hlaska.ok');
+  t('galéria: Uložiť a zmeniť ešte niečo vráti na Fotky v galérii; fotka je prvá v albume s predvoleným popisom', (await s.locator('h1').innerText()) === 'Fotky v galérii' && (await s.locator('.hlaska.ok').innerText()).includes('pridaná do rozpracovanej zmeny')
+    && (await s.locator('.stav.cak').count()) === 1 && (await s.locator('.fotky-mriezka:not(.nove) img').first().getAttribute('alt')) === 'Naša predajňa a sklad – fotka 14', await s.locator('.fotky-mriezka:not(.nove) img').first().getAttribute('alt'));
+  await tukS(s.locator('.fotky-mriezka:not(.nove) a.nahlad-fotky').first());
+  await s.waitForSelector('h1:has-text("Fotka")');
+  t('hárok fotky: fotka 1 z 14, pole Čo je na fotke a dve tlačidlá uloženia', nb(await s.locator('p.vela').first().innerText()).includes('Naša predajňa a sklad. Fotka 1 z 14.') && (await s.locator('input[name=popis]').inputValue()) === 'Naša predajňa a sklad – fotka 14'
+    && (await s.locator('.dole.par button').allInnerTexts()).join('|') === 'Pozrieť a zverejniť|Uložiť a zmeniť ešte niečo');
+  await obrazovka('harok-fotky');
+  await pis('input[name=popis]', 'Skúšobná fotka regálu v predajni');
+  await tuk('.dole.par button[name=po][value=nahlad]');
   await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
   await zverejni('galeria');
   v = await verejna('galeria/index.html');
@@ -616,42 +639,47 @@ try {
   // ---------- 8g. obrázok pridaný do albumu grafiky: v rámiku má obe šírky, na Galérii sa vykreslí a otvorí ----------
   await s.goto(URL + 'sprava/');
   await tuk('a.dlazdica:has-text("Fotky v galérii")');
-  const fgg = s.locator('form.nova-fotka:has(input[name=album][value=grafika])');
-  await fgg.locator('input[name=foto]').setInputFiles(`${VST}/letak.jpg`); tuknutia++;
-  await s.waitForSelector('text=Fotka je pripravená', { timeout: 20000 }).catch(() => {});
-  await fgg.locator('input[name=popis]').fill('Skúšobný obrázok do albumu grafiky');
-  await tuk(fgg.locator('button:has-text("Pridať fotku a pozrieť náhľad")'));
+  const fgg = s.locator('form.nove-fotky:has(input[name=miesto][value="galeria:grafika"])');
+  await vyberFotky(fgg, `${VST}/letak.jpg`);
+  await tukS(fgg.locator('button[name=po][value=spat]'));
+  await s.waitForSelector('.hlaska.ok');
+  await tukS(s.locator('form.nove-fotky:has(input[name=miesto][value="galeria:grafika"]) .fotky-mriezka:not(.nove) a.nahlad-fotky').first());
+  await s.waitForSelector('h1:has-text("Fotka")');
+  await pis('input[name=popis]', 'Skúšobný obrázok do albumu grafiky');
+  await tuk('.dole.par button[name=po][value=nahlad]');
   await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
   await zverejni('galeria-grafika');
   v = await verejna('galeria/index.html');
-  const mg = v.text.match(/<img src="\.\.\/(img\/s\/[^"]+-1200\.webp)" srcset="\.\.\/(img\/s\/[^"]+-600\.webp) 600w, \.\.\/img\/s\/[^"]+-1200\.webp 1200w" sizes="[^"]+" alt="Skúšobný obrázok do albumu grafiky"/);
-  t('grafiky: pridaný obrázok je v albume so šírkami 600 a 1200 px', !!mg && v.text.includes('7 obrázkov'));
+  // účel grafika: v rámiku šírky 480, 720 a 960 px (a veľký obrázok v srcset), ťuk otvorí veľký obrázok
+  const mg = v.text.match(/<a href="\.\.\/(img\/s\/[^"]+-\d+\.webp)" data-lb="1"[^>]*><picture>(?:<source[^>]*>)?<img src="\.\.\/img\/s\/[^"]+-960\.webp" srcset="\.\.\/(img\/s\/[^"]+-480\.webp) 480w, \.\.\/img\/s\/[^"]+-720\.webp 720w, \.\.\/img\/s\/[^"]+-960\.webp 960w, \.\.\/img\/s\/[^"]+\.webp \d+w" sizes="[^"]+" alt="Skúšobný obrázok do albumu grafiky"/);
+  t('grafiky: pridaný obrázok je v albume so šírkami 480, 720 a 960 px a s veľkým obrázkom', !!mg && v.text.includes('7 obrázkov'));
   t('grafiky: súbory pridaného obrázka sa načítajú', !!mg && (await verejna(mg[1])).kod === 200 && (await verejna(mg[2])).kod === 200);
   await s.goto(URL + 'galeria/index.html');
   const ob = s.locator('img[alt="Skúšobný obrázok do albumu grafiky"]');
   await ob.scrollIntoViewIfNeeded();
   await s.waitForFunction(() => { const i = document.querySelector('img[alt="Skúšobný obrázok do albumu grafiky"]'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 10000 }).catch(() => {});
-  t('grafiky: pridaný obrázok sa na Galérii vykreslí (menší súbor do rámika)', await ob.evaluate((i) => i.naturalWidth > 0 && i.getBoundingClientRect().width > 40 && /-600\.(webp|avif)$/.test(i.currentSrc)), await ob.evaluate((i) => i.currentSrc.split('/').pop()));
+  t('grafiky: pridaný obrázok sa na Galérii vykreslí (menší súbor do rámika)', await ob.evaluate((i) => i.naturalWidth > 0 && i.getBoundingClientRect().width > 40 && /-(480|720)\.(webp|avif)$/.test(i.currentSrc)), await ob.evaluate((i) => i.currentSrc.split('/').pop()));
   await ob.click();
   await s.waitForSelector('#lb:not([hidden]) img', { timeout: 5000 }).catch(() => {});
-  t('grafiky: ťuk na pridaný obrázok otvorí veľký obrázok', (await s.locator('#lb:not([hidden]) img').count()) === 1 && /-1200\.webp$/.test(await s.locator('#lb img').getAttribute('src') || ''));
+  t('grafiky: ťuk na pridaný obrázok otvorí veľký obrázok', (await s.locator('#lb:not([hidden]) img').count()) === 1 && !!mg && (await s.locator('#lb img').getAttribute('src') || '').endsWith(mg[1].split('/').pop()) && !/-(480|720|960)\.webp$/.test(mg[1]));
   await s.keyboard.press('Escape');
 
   // ---------- 8h. skrytie všetkých letákov: časť Letáky a bannery zmizne aj s nadpisom, po zobrazení jedného je späť ----------
   for (const meno of ['Leták Prečo nakupovať', 'Leták so sortimentom', 'Reklamný banner so sortimentom', 'Široký reklamný banner']) {
     await s.goto(URL + 'sprava/index.php?s=galeria');
-    const li = s.locator(`ul.fotky li:has(input[name=album][value=letaky]):has(summary:has-text("${meno}"))`);
-    await tuk(li.locator('summary'));
-    await tuk(li.locator('button:has-text("Skryť")'));
+    await tukS(s.locator(`form.nove-fotky:has(input[name=miesto][value="galeria:letaky"]) a.nahlad-fotky:has(img[alt^="${meno}"])`));
+    await s.waitForSelector('h1:has-text("Fotka")');
+    await tukS('button:has-text("Skryť fotku z webu")');
     await s.waitForSelector('h1:has-text("Náhľad zmeny")');
   }
   await zverejni('letaky-skryte');
   v = await verejna('letak.html');
   t('letáky: po skrytí všetkých zmizne časť aj s nadpisom, stránka ostane', v.kod === 200 && !v.text.includes('Letáky a bannery') && (await pocetFig('letak.html')) === 0 && /<!--s:galeria-letaky--><!--\/s:galeria-letaky-->/.test(v.text) && v.text.includes('Staršie letáky'));
   await s.goto(URL + 'sprava/index.php?s=galeria');
-  const lz = s.locator('ul.fotky li:has(input[name=album][value=letaky]):has(summary:has-text("Široký reklamný banner"))');
-  await tuk(lz.locator('summary'));
-  await tuk(lz.locator('button:has-text("Zobraziť")'));
+  t('letáky: skryté letáky sú v správe označené „skrytá“', (await s.locator('form.nove-fotky:has(input[name=miesto][value="galeria:letaky"]) li.skryta .znak:has-text("skrytá")').count()) >= 3);
+  await tukS(s.locator('form.nove-fotky:has(input[name=miesto][value="galeria:letaky"]) a.nahlad-fotky:has(img[alt^="Široký reklamný banner"])'));
+  await s.waitForSelector('h1:has-text("Fotka")');
+  await tukS('button:has-text("Znova zobraziť fotku")');
   await s.waitForSelector('h1:has-text("Náhľad zmeny")');
   await zverejni('letaky-zobrazeny');
   v = await verejna('letak.html');
@@ -801,53 +829,65 @@ try {
       const x = await r.text();
       t('požiadavka nad limit servera: veta o veľkosti súborov na obrazovke Cenník, nie „Formulár vypršal“', r.status() === 200 && x.includes('<h1>Cenník a letáky</h1>') && x.includes('Odoslané súbory sú príliš veľké') && x.includes('PDF môže mať najviac 25 MB') && !x.includes('Formulár vypršal'),
         `${r.status()} ${(x.match(/<div class="hlaska[^>]*>[^<]*/) || x.match(/<p class="vela">[^<]*/) || [''])[0].slice(0, 200)}`); }
-    // viac súborov v jednom formulári: každý sa zmestí, spolu by ich server (Windows najviac 28 MB) neprijal
+    // fotka a veľké PDF v jednom formulári: fotka sa nahrá hneď a zvlášť (vlastná požiadavka), s formulárom ide len jej
+    // značka – spolu už nenarazia na 28 MB, ktoré prijme server Windows (predtým veta „Súbory sú spolu príliš veľké“)
     posty.length = 0;
     await s.goto(URL + 'sprava/index.php?s=akcia&id=nova');
     const fa = s.locator('form.akcia');
     await pis('input[name=nazov]', 'Skúšobná akcia so súbormi');
-    await pis('textarea[name=karta]', 'Skúšobná akcia na overenie, že priveľa súborov naraz správa neodošle a povie to vetou.');
+    await pis('textarea[name=karta]', 'Skúšobná akcia na overenie, že fotka ide zvlášť a veľké PDF s ňou už nenarazí na limit servera.');
     await fa.locator('input[name=pdf_novy]').setInputFiles({ name: 'letak.pdf', mimeType: 'application/pdf', buffer: Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(24 * MB, 32), Buffer.from('\n%%EOF\n')]) });
-    await fa.locator('input[name=letak_foto]').setInputFiles({ name: 'fotka.jpg', mimeType: 'image/jpeg', buffer: Buffer.alloc(5 * MB, 7) });   // prehliadač ju neotvorí, ostane pôvodná
-    await s.waitForFunction(() => !document.querySelector('form.akcia .dole button[type=submit]').disabled, null, { timeout: 40000 });
+    const fl2 = fa.locator('.nahrat[data-pole=letak_foto]');
+    await vyberFotky(fl2, `${VST}/velky.jpg`);
+    { const velkost = await fa.evaluate((f) => { let n = 0; for (const i of f.querySelectorAll('input[type=file]')) for (const x of i.files) n += x.size; return n; });
+      t('fotka a veľké PDF v jednom formulári: fotka sa nahrala zvlášť (značka v skrytom poli), s formulárom pôjde len PDF pod 28 MB', posty.length === 1 && posty[0].includes('s=fotka-nahrat') && (await fl2.locator('input[type=hidden][name=letak_foto_t]').count()) === 1
+        && /^[0-9a-f]{32}$/.test(await fl2.locator('input[name=letak_foto_t]').inputValue()) && velkost > 24 * MB && velkost < 25 * MB && (await fa.locator('input[name=letak_foto]').evaluate((i) => i.files.length)) === 0, `odoslaní ${posty.length}, vo formulári ${Math.round(velkost / MB)} MB`); }
+    posty.length = 0;
     await fa.locator('.dole button[type=submit]').click();
-    await cakaj(500);
-    t('súbory spolu nad 28 MB: veta hneď, bez odoslania, formulár ostal vyplnený', posty.length === 0 && (await vety(fa)).includes('Súbory sú spolu príliš veľké (najviac 28 MB naraz)') && (await s.locator('input[name=nazov]').inputValue()) === 'Skúšobná akcia so súbormi',
-      `${await vety(fa)} | odoslaní ${posty.length}`);
-    // kým sa fotka pripravuje, formulár sa nedá odoslať (odišla by pôvodná, nezmenšená fotka); príprava je tu spomalená o 1,5 s
+    await s.waitForLoadState('domcontentloaded');
+    t('fotka a veľké PDF v jednom formulári: formulár sa odošle (žiadna veta o veľkosti súborov spolu)', posty.length === 1 && !posty[0].includes('fotka-nahrat') && !(await s.locator('main').innerText()).includes('príliš veľké'), (await s.locator('.hlaska').allInnerTexts()).join(' ').slice(0, 200));
+    if (await s.locator('.stav.cak').count()) { await s.goto(URL + 'sprava/index.php?s=nahlad'); await tuk('button:has-text("Zahodiť zmenu")'); await s.waitForSelector('.dlazdice'); }
+    // kým sa fotka pripravuje a nahráva, formulár sa nedá odoslať (odišiel by bez nej); príprava je tu spomalená o 1,5 s
     posty.length = 0;
     await s.goto(URL + 'sprava/index.php?s=galeria');
     await s.evaluate(() => { const p = window.createImageBitmap; window.createImageBitmap = (...a) => new Promise((r) => setTimeout(r, 1500)).then(() => p(...a)); });
-    const fg = s.locator('form.nova-fotka').first();
-    await fg.locator('input[name=popis]').fill('Skúšobná fotka odoslaná priskoro');
-    await fg.locator('input[name=foto]').setInputFiles(`${VST}/velky.jpg`);
-    const pocas = await fg.evaluate((f) => { const b = f.querySelector('button[type=submit]'), von = { vypnute: b.disabled, stav: f.innerText.includes('Pripravujem fotku'), subor: f.querySelector('input[name=foto]').files[0].size }; f.requestSubmit(); return von; });
+    const fg = s.locator('form.nove-fotky').first();
+    await fg.locator('input[type=file]').setInputFiles(`${VST}/velky.jpg`);
+    const pocas = await fg.evaluate((f) => { const b = f.querySelector('button[type=submit]'), von = { vypnute: b.disabled, stav: f.innerText.includes('Pripravujem fotku'), dlazdic: f.querySelectorAll('.fotky-mriezka.nove li.caka').length }; f.requestSubmit(); return von; });
     await cakaj(300);
-    t('počas prípravy fotky je tlačidlo vypnuté a formulár sa neodošle', pocas.vypnute && pocas.stav && posty.length === 0 && (await s.locator('h1').innerText()) === 'Fotky v galérii', JSON.stringify(pocas) + ` | odoslaní ${posty.length}`);
-    await s.waitForSelector('text=Fotka je pripravená', { timeout: 20000 }).catch(() => {});
-    const po = await fg.evaluate((f) => ({ vypnute: f.querySelector('button[type=submit]').disabled, subor: f.querySelector('input[name=foto]').files[0].size, meno: f.querySelector('input[name=foto]').files[0].name }));
-    t('po príprave fotky sa tlačidlo zapne a v poli je zmenšená fotka', !po.vypnute && po.meno === 'velky.jpg' && po.subor < pocas.subor, JSON.stringify(po));
+    t('počas prípravy fotky je tlačidlo vypnuté a formulár sa neodošle', pocas.vypnute && pocas.stav && pocas.dlazdic === 1 && posty.length === 0 && (await s.locator('h1').innerText()) === 'Fotky v galérii', JSON.stringify(pocas) + ` | odoslaní ${posty.length}`);
+    await s.waitForSelector('text=Fotka je pripravená', { timeout: 30000 }).catch(() => {});
+    const po = await fg.evaluate((f) => ({ vypnute: f.querySelector('button[type=submit]').disabled, kb: +f.querySelector('li.hotova').getAttribute('data-kb'), znacka: (f.querySelector('input[name="foto_t[]"]') || {}).value || '', nahlad: f.querySelector('li.hotova img').src.slice(0, 5) }));
+    t('po príprave fotky sa tlačidlo zapne, fotka je zmenšená (menej než pôvodných ' + Math.round(fs.statSync(`${VST}/velky.jpg`).size / 1024) + ' kB) a formulár nesie jej značku', !po.vypnute && po.kb > 100 && po.kb < fs.statSync(`${VST}/velky.jpg`).size / 1024
+      && /^[0-9a-f]{32}$/.test(po.znacka) && po.nahlad === 'blob:' && posty.length === 1 && posty[0].includes('s=fotka-nahrat'), JSON.stringify(po));
+    // Zrušiť (×) vybranú fotku: dlaždica aj značka zmiznú, tlačidlá uloženia sa skryjú
+    await tukS(fg.locator('li.hotova button.zrus'));
+    t('Zrušiť vybranú fotku: značka zmizne z formulára a tlačidlá uloženia sa skryjú', (await fg.locator('input[name="foto_t[]"]').count()) === 0 && (await fg.locator('.dole button:visible').count()) === 0);
     // obrázok tovaru s priehľadným pozadím (PNG nad 400 kB): prehliadač ho mení na JPEG, pozadie musí byť biele, nie čierne
     await s.goto(URL + 'sprava/index.php?s=galeria');
     const png = await s.evaluate(() => { const c = document.createElement('canvas'); c.width = 1400; c.height = 1000; const x = c.getContext('2d'), o = x.createImageData(700, 500);
       for (let i = 0; i < o.data.length; i += 4) { o.data[i] = Math.random() * 256; o.data[i + 1] = Math.random() * 256; o.data[i + 2] = Math.random() * 256; o.data[i + 3] = 255; }
       x.putImageData(o, 350, 250); return c.toDataURL('image/png').split(',')[1]; });
-    const fg2 = s.locator('form.nova-fotka').first();
-    await fg2.locator('input[name=foto]').setInputFiles({ name: 'tovar-priehladny.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
-    await s.waitForSelector('text=Fotka je pripravená', { timeout: 20000 }).catch(() => {});
-    const roh = await fg2.evaluate(async (f) => { const s = f.querySelector('input[name=foto]').files[0], b = await createImageBitmap(s), c = document.createElement('canvas'); c.width = b.width; c.height = b.height;
-      const x = c.getContext('2d'); x.drawImage(b, 0, 0); return { typ: s.type, roh: [...x.getImageData(5, 5, 1, 1).data], stred: [...x.getImageData(700, 500, 1, 1).data].slice(3) }; });
-    t(`priehľadný obrázok PNG (${Math.round(Buffer.from(png, 'base64').length / 1024)} kB) pripravený v prehliadači má biele pozadie`, png.length * 0.75 > 400000 && roh.typ === 'image/jpeg' && Math.min(...roh.roh.slice(0, 3)) >= 250, JSON.stringify(roh));
-    // fotka z iPhonu vo formáte HEIC, ktorú prehliadač nevie otvoriť: veta, čo urobiť, hneď pri poli a nič sa neodošle
+    const fg2 = s.locator('form.nove-fotky').first();
+    // čo naozaj odišlo na server: meno a typ súboru v požiadavke nahrávania
+    await s.evaluate(() => { const p = XMLHttpRequest.prototype.send; window.__foto = null;
+      XMLHttpRequest.prototype.send = function (b) { try { const f = b && b.get && b.get('foto'); if (f) window.__foto = { meno: f.name, typ: f.type, kb: Math.round(f.size / 1024) }; } catch (e) {} return p.apply(this, arguments); }; });
+    await vyberFotky(fg2, { name: 'tovar-priehladny.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+    const odoslane = await s.evaluate(() => window.__foto) || {};
+    // náhľad dlaždice je presne to, čo sa nahralo (fotka pripravená v prehliadači)
+    const roh = await fg2.evaluate(async (f) => { const i = f.querySelector('li.hotova img'); await i.decode(); const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight;
+      const x = c.getContext('2d'); x.drawImage(i, 0, 0); return { nahlad: i.src.slice(0, 5), roh: [...x.getImageData(5, 5, 1, 1).data], stred: [...x.getImageData(700, 500, 1, 1).data].slice(3) }; });
+    t(`priehľadný obrázok PNG (${Math.round(Buffer.from(png, 'base64').length / 1024)} kB) pripravený v prehliadači ide na server ako JPEG s bielym pozadím`, png.length * 0.75 > 400000 && roh.nahlad === 'blob:' && Math.min(...roh.roh.slice(0, 3)) >= 250
+      && odoslane.meno === 'tovar-priehladny.jpg' && odoslane.typ === 'image/jpeg' && odoslane.kb > 0, JSON.stringify(roh) + ' ' + JSON.stringify(odoslane));
+    // fotka z iPhonu vo formáte HEIC, ktorú prehliadač nevie otvoriť: veta, čo urobiť, hneď pri fotke a nič sa neodošle
     posty.length = 0;
     await s.goto(URL + 'sprava/index.php?s=galeria');
-    const fg3 = s.locator('form.nova-fotka').first();
-    await fg3.locator('input[name=popis]').fill('Skúšobná fotka z iPhonu');
-    await fg3.locator('input[name=foto]').setInputFiles({ name: 'IMG_0001.HEIC', mimeType: 'image/heic', buffer: Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypheic'), Buffer.alloc(4), Buffer.from('mif1heic'), Buffer.alloc(2000)]) });
-    await fg3.locator('small.zle').waitFor({ timeout: 20000 }).catch(() => {});
-    { const veta = await vety(fg3);
-      t('fotka HEIC: veta povie, čo urobiť, pole sa vyprázdni a nič sa neodošle', veta.includes('HEIC') && veta.includes('iPhonu') && veta.includes('JPEG') && posty.length === 0
-        && await fg3.evaluate((f) => f.querySelector('input[name=foto]').files.length === 0 && !f.querySelector('button[type=submit]').disabled), veta); }
+    const fg3 = s.locator('form.nove-fotky').first();
+    await vyberFotky(fg3, { name: 'IMG_0001.HEIC', mimeType: 'image/heic', buffer: Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypheic'), Buffer.alloc(4), Buffer.from('mif1heic'), Buffer.alloc(2000)]) }, 0, 1);
+    { const veta = (await fg3.locator('li.zla .priebeh').allInnerTexts()).join(' ');
+      t('fotka HEIC: veta povie, čo urobiť, nič sa neodošle a formulár ostane bez fotky', veta.includes('HEIC') && veta.includes('iPhonu') && veta.includes('JPEG') && posty.length === 0
+        && await fg3.evaluate((f) => f.querySelector('input[type=file]').files.length === 0 && !f.querySelector('input[name="foto_t[]"]') && !f.querySelector('button[type=submit]').disabled)
+        && await fg3.evaluate((f) => { const i = f.querySelector('li.zla img'); return i.alt === '' && !i.getAttribute('src'); }), veta); }   // bez náhľadu nie je ani popis obrázka (len veta)
     await obrazovka('galeria-heic');
     s.off('request', pocuvaj);
     await s.goto(URL + 'sprava/');
@@ -1128,6 +1168,266 @@ try {
   await s.waitForSelector('.hlaska.chyba');
   t('texty pre Google: dlhý názov odmietnutý s vetou pre majiteľa', (await s.locator('.hlaska.chyba').innerText()).includes('Názov pre Google je dlhý (najviac 31 znakov).'));
   await bezKoduSpravy(['katalog/stresne-okna.html', 'letak.html', 'katalog/kominove-systemy.html', 'kontakt.html', 'index.html']);
+
+  // ---------- 8o. oprava 4, etapa 1: fotky z vlastného zariadenia ----------
+  {
+    const HEIC = { name: 'IMG_0002.HEIC', mimeType: 'image/heic', buffer: Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypheic'), Buffer.alloc(4), Buffer.from('mif1heic'), Buffer.alloc(2000)]) };
+    const galeriaWeb = async () => (await verejna('galeria/index.html')).text;
+    const pocetFotiek = (x) => +((x.match(/<small>(\d+) fotograf/) || [0, 0])[1]);
+    const novychNaWebe = (x) => (x.match(/<img src="\.\.\/img\/s\/\d{4}\/\d{2}\/[a-z0-9-]+-720\.webp" srcset="\.\.\/img\/s\/[^"]+-480\.webp 480w, \.\.\/img\/s\/[^"]+-720\.webp 720w, \.\.\/img\/s\/[^"]+-1290\.webp 1290w"/g) || []).length;
+    const predajna = () => s.locator('form.nove-fotky').first();
+    const mriezka = () => predajna().locator('.fotky-mriezka:not(.nove)');
+    const g0 = await galeriaWeb(), n0 = pocetFotiek(g0), s0 = novychNaWebe(g0);
+    // päť fotiek naraz, jedna z iPhonu vo formáte HEIC: štyri sa nahrajú (každá vlastnou požiadavkou), piata povie prečo nie
+    await s.goto(URL + 'sprava/index.php?s=galeria');
+    await s.evaluate(() => { window.__stav = []; new MutationObserver(() => { const x = document.querySelector('form.nove-fotky .fronta-stav'); if (x && window.__stav[window.__stav.length - 1] !== x.textContent) window.__stav.push(x.textContent); })
+      .observe(document.querySelector('form.nove-fotky'), { subtree: true, childList: true, characterData: true }); });
+    const nahrate = [];
+    const pocuvaj5 = (r) => { if (r.method() === 'POST' && r.url().includes('s=fotka-nahrat')) nahrate.push(r.url()); };
+    s.on('request', pocuvaj5);
+    const jpg = (m) => ({ name: m, mimeType: 'image/jpeg', buffer: fs.readFileSync(`${VST}/${m}`) });
+    const hotovych = await vyberFotky(predajna(), [jpg('foto-1.jpg'), jpg('foto-2.jpg'), HEIC, jpg('foto-3.jpg'), jpg('velky.jpg')], 4, 1);
+    s.off('request', pocuvaj5);
+    { const stavy = await s.evaluate(() => window.__stav), zla = (await predajna().locator('li.zla .priebeh').allInnerTexts()).join(' ');
+      t('5 fotiek naraz: priebeh „N z 5“ je vidieť, 4 sú pripravené (4 požiadavky, každá fotka zvlášť), fotka HEIC povie, čo urobiť', hotovych === 4 && nahrate.length === 4 && stavy.some((x) => /Nahrávam fotky: [2-5] z 5/.test(x))
+        && (stavy[stavy.length - 1] || '').includes('Pripravené fotky: 4 z 5') && zla.includes('HEIC') && zla.includes('iPhonu') && (await predajna().locator('input[name="foto_t[]"]').count()) === 4, JSON.stringify(stavy).slice(0, 300) + ' | ' + zla.slice(0, 80)); }
+    await obrazovka('galeria-5-fotiek');
+    await tukS(predajna().locator('button[name=po][value=nahlad]'));
+    await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
+    t('5 fotiek naraz: náhľad vymenuje 4 nové fotky', (nb(await s.locator('.zmeny').innerText()).match(/Galéria Naša predajňa a sklad: nová fotka/g) || []).length === 4 && (await s.locator('p.vela').first().innerText()).includes('Nové fotky v galérii'), nb(await s.locator('.zmeny').innerText()).slice(0, 300));
+    await zverejni('galeria-5-fotiek');
+    { const g = await galeriaWeb();
+      t('5 fotiek naraz: na webe pribudli 4 fotky so srcset (480, 720, 1290) a počet v albume sedí', pocetFotiek(g) === n0 + 4 && novychNaWebe(g) === s0 + 4, `${n0} → ${pocetFotiek(g)}, so srcset ${s0} → ${novychNaWebe(g)}`); }
+    // vymeniť tretiu fotku na tom istom mieste: po výbere sa hneď vymení, ostane tretia a s tým istým popisom
+    await s.goto(URL + 'sprava/index.php?s=galeria');
+    const tretia = { alt: await mriezka().locator('img').nth(2).getAttribute('alt'), src: await mriezka().locator('img').nth(2).getAttribute('src') };
+    const druha = await mriezka().locator('img').nth(1).getAttribute('alt');
+    await tukS(mriezka().locator('a.nahlad-fotky').nth(2));
+    await s.waitForSelector('h1:has-text("Fotka")');
+    // majiteľ si fotku len pozrel: Uložiť a zmeniť ešte niečo ho vráti späť a prázdna rozpracovaná zmena nevznikne
+    await tuk('.dole.par button[name=po][value=spat]');
+    await s.waitForSelector('h1:has-text("Fotky v galérii")');
+    t('hárok fotky bez zmeny: späť na Fotky v galérii, nič sa nerozpracovalo', (await s.locator('.stav.ok').count()) === 1 && (await s.locator('.hlaska').count()) === 0, (await s.locator('.stav').allInnerTexts()).join(' '));
+    await tukS(mriezka().locator('a.nahlad-fotky').nth(2));
+    await s.waitForSelector('h1:has-text("Fotka")');
+    const velkaPred = await s.locator('.foto-velka img').getAttribute('src');
+    await s.locator('form.vymenit input[type=file]').setInputFiles(`${VST}/foto-4.jpg`); tuknutia++;
+    await s.waitForSelector('.hlaska.ok', { timeout: 60000 });
+    t('vymeniť fotku: po výbere sa vymení sama, hárok ostane na tretej fotke s tým istým popisom', (await s.locator('.hlaska.ok').innerText()).includes('Fotka je vymenená') && nb(await s.locator('p.vela').first().innerText()).includes('Fotka 3 z ')
+      && (await s.locator('input[name=popis]').inputValue()) === tretia.alt && (await s.locator('.foto-velka img').getAttribute('src')) !== velkaPred, await s.locator('.hlaska').allInnerTexts().then((x) => x.join(' ')));
+    // čo musí byť na fotke vždy vidieť: ťuknutie na fotku označí miesto, galéria podľa neho fotku oreže
+    { const bx = await s.locator('.foto-velka img').boundingBox();
+      await s.mouse.click(bx.x + bx.width * 0.2, bx.y + bx.height * 0.7); tuknutia++;
+      t('čo musí byť na fotke vidieť: ťuknutie na fotku posunie bod a nastaví výber (dole, vľavo)', await s.evaluate(() => { const f = document.getElementById('f-popis'), b = document.querySelector('.foto-velka .bod');
+        return !b.hidden && Math.abs(parseFloat(b.style.left) - 20) <= 2 && Math.abs(parseFloat(b.style.top) - 70) <= 2 && f.elements.x.value === '0' && f.elements.y.value === '100' && Math.abs(+f.elements.bx.value - 20) <= 2; }));
+      await obrazovka('harok-miesto');
+      // miesto patrí k formuláru hárka: uloží ho aj tlačidlo uloženia dole (netreba ťuknúť Uložiť miesto)
+      await tuk('.dole.par button[name=po][value=spat]');
+      await s.waitForSelector('h1:has-text("Fotky v galérii")');
+      t('čo musí byť na fotke vidieť: uloží sa tlačidlom uloženia a náhľad v mriežke sa oreže okolo toho miesta', await mriezka().locator('img').nth(2).evaluate((i) => /^(1[89]|2[0-2])% (6[89]|7[0-2])%$/.test(i.getAttribute('data-pos') || '') && /^(1[89]|2[0-2])% (6[89]|7[0-2])%$/.test(i.style.objectPosition))
+        && (await s.locator('.hlaska.ok').count()) === 1, await mriezka().locator('img').nth(2).getAttribute('data-pos')); }
+    // odstrániť druhú fotku (naozaj zmizne z údajov; súbor ostane, kým ho drží záloha v Histórii)
+    await s.goto(URL + 'sprava/index.php?s=galeria');
+    const pred = await mriezka().locator('li').count();
+    await tukS(mriezka().locator('a.nahlad-fotky').nth(1));
+    await s.waitForSelector('h1:has-text("Fotka")');
+    await tukS('button:has-text("Odstrániť fotku")');
+    await s.waitForSelector('.hlaska.ok');
+    t('odstrániť fotku: späť na Fotky v galérii, v albume je o fotku menej a tretia je teraz druhá (vymenená, s pôvodným popisom)', (await s.locator('h1').innerText()) === 'Fotky v galérii' && (await s.locator('.hlaska.ok').innerText()).includes('Fotka je odstránená')
+      && (await mriezka().locator('li').count()) === pred - 1 && (await mriezka().locator('img').nth(1).getAttribute('alt')) === tretia.alt && (await mriezka().locator('img').nth(1).getAttribute('src')) !== tretia.src);
+    await tuk('a.stav.cak');
+    await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
+    { const z = nb(await s.locator('.zmeny').innerText());
+      t('náhľad: nahradená a odstránená fotka sú v zozname Čo sa zmení', z.includes('Galéria Naša predajňa a sklad: nahradená fotka „' + tretia.alt.slice(0, 20)) && z.includes('Galéria Naša predajňa a sklad: odstránená fotka „' + druha.slice(0, 20)), z.slice(0, 400)); }
+    await zverejni('galeria-vymena-odstranenie');
+    { const g = await galeriaWeb(), i = g.indexOf(`alt="${tretia.alt}"`), kus = g.slice(Math.max(0, i - 700), i + 200);
+      t('web: vymenená fotka je na svojom mieste s novým súborom a výrezom okolo označeného miesta, odstránená zmizla', pocetFotiek(g) === n0 + 3 && i > 0 && /src="\.\.\/img\/s\/[^"]+-720\.webp"/.test(kus) && /style="object-position:(1[89]|2[0-2])% (6[89]|7[0-2])%"/.test(kus)
+        && !g.includes(`alt="${druha}"`), kus.slice(-420)); }
+    // fotky v časti stránky novinky: nová časť Fotky s dvoma fotkami naraz, popis na hárku fotky
+    await s.goto(URL + 'sprava/index.php?s=novinka&id=skusobna-novinka-dlazba');
+    await tukS('.pridat button:has-text("Fotky")');
+    await s.waitForSelector('h1:has-text("Nové fotky")');
+    await vyberFotky(s.locator('form.blok'), [`${VST}/foto-1.jpg`, `${VST}/foto-2.jpg`]);
+    await obrazovka('blok-fotky-nove');
+    await tukS('form.blok .dole button[type=submit]');
+    await s.waitForSelector('h2:has-text("Obsah stránky")');
+    t('fotky v novinke: nová časť Fotky s 2 fotkami je v Obsahu stránky', nb(await s.locator('ul.zoznam.bloky').last().innerText()).includes('2 fotky'), nb(await s.locator('ul.zoznam.bloky').last().innerText()).slice(0, 200));
+    await tukS(s.locator('ul.zoznam.bloky a.riadok:has-text("Fotky")').last());
+    await s.waitForSelector('.fotky-mriezka a.nahlad-fotky');
+    // počítač: obrázok zo schránky (Ctrl+V) pribudne do poľa na fotky
+    if (!TELEFON) {
+      await s.evaluate(async (b64) => { const u = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), dt = new DataTransfer(); dt.items.add(new File([u], 'zo-schranky.jpg', { type: 'image/jpeg' }));
+        document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, fs.readFileSync(`${VST}/foto-3.jpg`).toString('base64'));
+      for (let i = 0; i < 300 && (await s.locator('form.blok .fotky-mriezka.nove li.hotova').count()) < 1; i++) await cakaj(100);
+      t('počítač: obrázok vložený zo schránky sa nahrá do poľa na fotky', (await s.locator('form.blok input[name="foto_t[]"]').count()) === 1);
+      await tukS('form.blok .dole button[type=submit]');
+      await s.waitForSelector('h2:has-text("Obsah stránky")');
+      await tukS(s.locator('ul.zoznam.bloky a.riadok:has-text("Fotky")').last());
+      await s.waitForSelector('.fotky-mriezka a.nahlad-fotky');
+    }
+    await tukS(s.locator('.fotky-mriezka:not(.nove) a.nahlad-fotky').first());
+    await s.waitForSelector('h1:has-text("Fotka")');
+    t('fotka v časti stránky: hárok bez výberu miesta (web ju neorezáva), popis je nepovinný', (await s.locator('.stred-pole').count()) === 0 && (await s.locator('select[name=x]').count()) === 0 && (await s.locator('input[name=popis][required]').count()) === 0 && nb(await s.locator('p.vela').first().innerText()).includes('Fotka 1 z ' + (TELEFON ? 2 : 3)));
+    await pis('input[name=popis]', 'Skúšobná dlažba na dvore predajne');
+    await tuk('.dole.par button[name=po][value=spat]');
+    await s.waitForSelector('h1:has-text("Fotky na stránke novinky")');
+    t('fotka v časti stránky: Uložiť a zmeniť ešte niečo vráti na fotky tejto časti', (await s.locator('.hlaska.ok').count()) === 1 && (await s.locator('.fotky-mriezka:not(.nove) img').first().getAttribute('alt')) === 'Skúšobná dlažba na dvore predajne');
+    await tuk('a.stav.cak');
+    await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
+    await zverejni('novinka-fotky');
+    { const x = nb((await verejna('novinky/skusobna-novinka-dlazba.html')).text);
+      const cast = (x.match(/<!--s:novinka-obsah-->[^]*?<!--\/s:novinka-obsah-->/) || [''])[0];
+      t('web: novinka má v obsahu stránky nové fotky v šírkach 600 a 1200 a popis pod prvou', new Set(cast.match(/img\/s\/\d{4}\/\d{2}\/skusobna-novinka-dlazba-[0-9a-f]{8}-600\.webp/g) || []).size === (TELEFON ? 2 : 3)
+        && new Set(cast.match(/img\/s\/\d{4}\/\d{2}\/skusobna-novinka-dlazba-[0-9a-f]{8}-1200\.webp/g) || []).size === (TELEFON ? 2 : 3) && cast.includes('Skúšobná dlažba na dvore predajne'), cast.slice(-500)); }
+    await bezKoduSpravy(['galeria/index.html', 'novinky/skusobna-novinka-dlazba.html']);
+    // počítač: fotka pretiahnutá myšou na pole fotiek albumu
+    if (!TELEFON) {
+      await s.goto(URL + 'sprava/index.php?s=galeria');
+      const dt = await s.evaluateHandle((b64) => { const u = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), dt = new DataTransfer(); dt.items.add(new File([u], 'pretiahnuta.jpg', { type: 'image/jpeg' })); return dt; }, fs.readFileSync(`${VST}/foto-5.jpg`).toString('base64'));
+      await predajna().locator('.nahrat').dispatchEvent('dragover', { dataTransfer: dt });
+      const nad = await predajna().locator('.nahrat.nad').count();
+      await predajna().locator('.nahrat').dispatchEvent('drop', { dataTransfer: dt });
+      for (let i = 0; i < 300 && (await predajna().locator('li.hotova').count()) < 1; i++) await cakaj(100);
+      t('počítač: fotka pretiahnutá myšou na album sa nahrá (pole sa pri ťahaní zvýrazní) a čaká na uloženie', nad === 1 && (await predajna().locator('input[name="foto_t[]"]').count()) === 1 && (await predajna().locator('.dole button:visible').count()) === 2);
+      await obrazovka('galeria-pretiahnuta');
+      await tukS(predajna().locator('li.hotova button.zrus'));
+    }
+    // fotka k výrobku v časti Výrobky pôvodnej novinky: pri výrobku, ktorý už je, aj pri novom riadku pridanom tlačidlom +
+    {
+      await s.goto(URL + 'sprava/index.php?s=novinka&id=magic-floor-vynilova-podlaha');
+      await tukS(s.locator('ul.zoznam.bloky a.riadok:has-text("Výrobky")').first());
+      await s.waitForSelector('details.vyrobok');
+      const prvy = s.locator('details.vyrobok').first(), vyrobkov = await s.locator('details.vyrobok').count();
+      await tukS(prvy.locator('summary'));
+      await vyberFotky(prvy, `${VST}/foto-1.jpg`);
+      await tukS('[data-pridaj=vyrobky]');
+      const novy = s.locator('details.vyrobok').last();
+      await novy.locator('input[name$="[nazov]"]').fill('Skúšobný výrobok s fotkou');
+      await vyberFotky(novy, `${VST}/foto-2.jpg`);
+      const znacky = [await prvy.locator('li.hotova input[name="vf_t[r0]"]').count(), await novy.locator('li.hotova input[name^="vf_t[n"]').count()];
+      await novy.locator('.nahrat').evaluate((e) => e.scrollIntoView({ block: 'center' }));
+      await obrazovka('vyrobok-fotka');
+      await tukS('form.blok .dole button[type=submit]');
+      await s.waitForSelector('h2:has-text("Obsah stránky")');
+      { const kon = JSON.parse(fs.readFileSync(`${DATA}/koncept/navrh.json`, 'utf8')).data.novinky.novinky.find((x) => x.id === 'magic-floor-vynilova-podlaha');
+        const vb = kon.bloky.find((x) => x.typ === 'vyrobky'), posl = vb.polozky[vb.polozky.length - 1], zoSpravy = (it) => (it.fotky || []).filter((f) => f.zdroj === 'sprava' && /^img\/s\/\d{4}\/\d{2}\/[a-z0-9-]+-1200\.webp$/.test(f.src));
+        t('fotka k výrobku: pole každého výrobku nesie vlastnú značku (aj nový riadok) a po uložení má prvý aj nový výrobok fotku zo správy', znacky.join() === '1,1' && vb.polozky.length === vyrobkov + 1 && zoSpravy(vb.polozky[0]).length === 1
+          && nb(posl.nazov || '') === 'Skúšobný výrobok s fotkou' && zoSpravy(posl).length === 1 && zoSpravy(posl)[0].src !== zoSpravy(vb.polozky[0])[0].src, `${znacky.join()} | výrobkov ${vb.polozky.length} | ${posl.nazov}`); }
+      await tuk('a.stav.cak');
+      await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
+      await tuk('button:has-text("Zahodiť zmenu")');
+      await s.waitForSelector('.dlazdice');
+    }
+    // otočiť pripravenú fotku (leták odfotený naležato): otočí sa v prehliadači a nahrá znova, formulár nesie novú značku
+    {
+      const lf = s.locator('.nahrat[data-pole=letak_foto]'), odp = [];
+      await s.goto(URL + 'sprava/index.php?s=akcia&id=porfix');
+      const pocuvajO = async (r) => { if (r.request().method() === 'POST' && r.url().includes('s=fotka-nahrat')) odp.push(await r.json().catch(() => null)); };
+      s.on('response', pocuvajO);
+      await vyberFotky(lf, `${VST}/foto-2.jpg`);
+      const zn1 = await lf.locator('input[name=letak_foto_t]').inputValue().catch(() => ''), veta = await lf.locator('.fronta-stav').innerText();
+      await tukS(lf.locator('li.hotova button.otoc'));
+      for (let i = 0; i < 300 && (odp.length < 2 || (await lf.locator('li.hotova input[name=letak_foto_t]').count()) < 1); i++) await cakaj(100);
+      s.off('response', pocuvajO);
+      const zn2 = await lf.locator('input[name=letak_foto_t]').inputValue().catch(() => '');
+      t('otočiť fotku: fotka na šírku je po ťuknutí na šípku na výšku (otočená v prehliadači, nahratá znova), formulár nesie len novú značku', veta.includes('otočte ju šípkou') && odp.length === 2 && !!odp[0] && !!odp[1] && odp[0].ok === true && odp[1].ok === true
+        && odp[0].w > odp[0].h && odp[1].h > odp[1].w && zn1 !== '' && zn2 !== '' && zn2 !== zn1 && (await lf.locator('li').count()) === 1 && (await lf.locator('input[name=letak_foto_t]').count()) === 1 && (await lf.locator('button.zrus').count()) === 1
+        && (await lf.locator('li.hotova img').evaluate((i) => i.naturalHeight > i.naturalWidth)), `${veta} | ${JSON.stringify(odp).slice(0, 200)}`);
+      await lf.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+      await obrazovka('akcia-letak-otoceny');
+    }
+    // dve zariadenia naraz: vybraná fotka letáku ostane vybraná, aj keď sa úprava neuloží (netreba ju vyberať znova)
+    {
+      const k2 = await prehliadac.newContext({ viewport: { width: 1280, height: 800 }, locale: 'sk-SK' });
+      const p2 = await k2.newPage();
+      p2.on('dialog', (d) => d.accept());
+      await p2.goto(URL + 'sprava/');
+      await p2.locator('input[name=meno]').fill('Mário'); await p2.locator('input[name=heslo]').fill(HESLO);
+      await p2.locator('button:has-text("Prihlásiť sa")').click();
+      await p2.waitForSelector('.dlazdice');
+      // značka nahratej fotky patrí prihláseniu, ktoré ju nahralo: druhé zariadenie (ten istý účet) ju nepoužije
+      await s.goto(URL + 'sprava/index.php?s=galeria');
+      await vyberFotky(predajna(), `${VST}/foto-5.jpg`);
+      const znacka = await predajna().locator('input[name="foto_t[]"]').inputValue();
+      await p2.goto(URL + 'sprava/index.php?s=galeria');
+      { const f2 = p2.locator('form.nove-fotky').first(), pocet2 = await f2.locator('.fotky-mriezka:not(.nove) li').count();
+        const r2 = await p2.request.post(URL + 'sprava/index.php?s=galeria', { form: { _t: await f2.locator('input[name=_t]').getAttribute('value'), _z: await f2.locator('input[name=_z]').getAttribute('value'), a: 'fotky-pridat', miesto: 'galeria:predajna', 'foto_t[]': znacka, po: 'spat' } });
+        const x2 = await r2.text();
+        await p2.goto(URL + 'sprava/index.php?s=galeria');
+        t('značka nahratej fotky z iného prihlásenia sa nepoužije (album ostane, ako bol, nič sa nerozpracuje)', r2.status() === 200 && x2.includes('Nevybrali ste fotku') && (await p2.locator('form.nove-fotky').first().locator('.fotky-mriezka:not(.nove) li').count()) === pocet2
+          && (await p2.locator('.stav.ok').count()) === 1, x2.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(200, 400)); }
+      const lf = s.locator('.nahrat[data-pole=letak_foto]');
+      await s.goto(URL + 'sprava/index.php?s=akcia&id=porfix');
+      await vyberFotky(lf, `${VST}/foto-2.jpg`);
+      await pis('input[name=plati_do]', '2031-06-30');
+      await p2.goto(URL + 'sprava/index.php?s=texty');
+      await p2.locator('textarea[name=sluzby_uvod]').fill('Veta Služieb z druhého zariadenia, kým prvé vyberalo fotku letáku akcie.');
+      await p2.locator('button:has-text("Pozrieť náhľad")').first().click();
+      await p2.waitForSelector('h1:has-text("Náhľad zmeny")');
+      await tukS('form.akcia .dole button[type=submit]');
+      await s.waitForLoadState('domcontentloaded');
+      { const ch = (await s.locator('.hlaska.chyba').allInnerTexts()).join(' ');
+        t('dve zariadenia a fotka: úprava sa neuloží, veta nežiada vybrať fotku znova a vybraná fotka ostala vo formulári', ch.includes('Medzitým') && ch.includes('ostalo vo formulári') && !ch.includes('vyberte znova') && (await s.locator('h1').innerText()) === 'Porfix'
+          && (await lf.locator('li.hotova input[name=letak_foto_t]').count()) === 1 && (await lf.locator('li.hotova img').getAttribute('src')).includes('img/s/')
+          && (await lf.locator('.fronta-stav').innerText()) === 'Fotka ostala vybraná. Netreba ju vyberať znova.', ch.slice(0, 200)); }
+      await obrazovka('akcia-fotka-ostala');
+      await tukS('form.akcia .dole button[type=submit]');
+      await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
+      { const z = nb(await s.locator('.zmeny').innerText());
+        t('dve zariadenia a fotka: druhé odoslanie bez nového výberu použije tú istú fotku (nová fotka letáku v zozname zmien)', z.includes('Akcia „Porfix“: nová fotka letáku') && z.includes('druhého zariadenia'), z.slice(0, 300)); }
+      await k2.close();
+      await tuk('button:has-text("Zahodiť zmenu")');
+      await s.waitForSelector('.dlazdice');
+    }
+    // bez JavaScriptu (starý prehliadač): fotky pošle formulár sám, najviac 3 naraz; vymeniť a odstrániť na hárku fotky
+    {
+      const kb = await prehliadac.newContext({ viewport: { width: +W, height: +H }, locale: 'sk-SK', javaScriptEnabled: false });
+      const b = await kb.newPage();
+      const stred = async (l) => { await l.first().evaluate((e) => e.scrollIntoView({ block: 'center' })).catch(() => {}); return l.first(); };
+      await b.goto(URL + 'sprava/');
+      await b.locator('input[name=meno]').fill('Mário'); await b.locator('input[name=heslo]').fill(HESLO);
+      await Promise.all([b.waitForNavigation(), b.locator('button:has-text("Prihlásiť sa")').click()]);
+      await b.goto(URL + 'sprava/index.php?s=galeria');
+      const fb = b.locator('form.nove-fotky').first(), mb = () => b.locator('form.nove-fotky').first().locator('.fotky-mriezka:not(.nove)');
+      const predB = await mb().locator('li').count();
+      t('bez JS: pole na fotky je obyčajné pole prehliadača s vetou o 3 fotkách a tlačidlá uloženia sú vidieť', (await fb.locator('input[type=file][multiple]').isVisible()) && (await fb.innerText()).includes('Naraz najviac 3 fotky.') && (await fb.locator('.dole button:visible').count()) === 2);
+      await fb.locator('input[type=file]').setInputFiles([`${VST}/foto-1.jpg`, `${VST}/foto-2.jpg`, `${VST}/foto-3.jpg`, `${VST}/foto-4.jpg`]);
+      await Promise.all([b.waitForNavigation(), (await stred(fb.locator('button[name=po][value=spat]'))).click()]);
+      t('bez JS: štvrtú fotku server odmietne vetou, prvé tri ostanú vybrané (netreba ich posielať znova)', (await b.locator('.hlaska.chyba').innerText()).includes('najviac 3 fotky') && (await fb.locator('input[name="foto_t[]"]').count()) === 3
+        && (await fb.locator('input[type=file]').evaluate((i) => !i.required)) && (await mb().locator('li').count()) === predB, (await b.locator('.hlaska').allInnerTexts()).join(' ').slice(0, 200));
+      await Promise.all([b.waitForNavigation(), (await stred(fb.locator('button[name=po][value=spat]'))).click()]);
+      t('bez JS: druhé odoslanie pridá tri vybrané fotky na začiatok albumu', (await b.locator('.hlaska.ok').innerText()).includes('pridané do rozpracovanej zmeny') && (await mb().locator('li').count()) === predB + 3
+        && (await mb().locator('img').first().getAttribute('alt')).startsWith('Naša predajňa a sklad – fotka '), (await b.locator('.hlaska').allInnerTexts()).join(' ').slice(0, 200));
+      // vymeniť tretiu fotku: vybrať súbor a ťuknúť Vymeniť
+      const alt3 = await mb().locator('img').nth(2).getAttribute('alt'), src3 = await mb().locator('img').nth(2).getAttribute('src');
+      await Promise.all([b.waitForNavigation(), (await stred(mb().locator('a.nahlad-fotky').nth(2))).click()]);
+      await b.locator('form.vymenit input[type=file]').setInputFiles(`${VST}/foto-5.jpg`);
+      await Promise.all([b.waitForNavigation(), (await stred(b.locator('form.vymenit button[type=submit]'))).click()]);
+      t('bez JS: vymeniť fotku tlačidlom Vymeniť; ostane tretia s tým istým popisom', (await b.locator('.hlaska.ok').innerText()).includes('Fotka je vymenená') && (await b.locator('p.vela').first().innerText()).replace(/\s+/g, ' ').includes('Fotka 3 z ')
+        && (await b.locator('input[name=popis]').inputValue()) === alt3 && (await b.locator('.foto-velka img').getAttribute('src')) !== src3);
+      // čo musí byť vidieť: bez JS dve výberové polia
+      await b.locator('.stred-pole select[name=y]').selectOption('0'); await b.locator('.stred-pole select[name=x]').selectOption('100');
+      await Promise.all([b.waitForNavigation(), (await stred(b.locator('.stred-pole button[type=submit]'))).click()]);
+      t('bez JS: čo musí byť na fotke vidieť sa vyberie dvoma poľami (hore, vpravo) a uloží tlačidlom Uložiť miesto', (await b.locator('.hlaska.ok').innerText()).includes('oreže okolo tohto miesta') && (await b.locator('h1').innerText()) === 'Fotka'
+        && (await b.locator('.stred-pole select[name=y]').inputValue()) === '0' && (await b.locator('.stred-pole select[name=x]').inputValue()) === '100' && (await b.locator('.foto-velka .bod').getAttribute('data-x')) === '100' && (await b.locator('.foto-velka .bod').getAttribute('data-y')) === '0');
+      // odstrániť: bez JS bez potvrdzovacieho okna, fotka zmizne zo zoznamu
+      await Promise.all([b.waitForNavigation(), (await stred(b.locator('button:has-text("Odstrániť fotku")'))).click()]);
+      t('bez JS: odstrániť fotku', (await b.locator('h1').innerText()) === 'Fotky v galérii' && (await mb().locator('li').count()) === predB + 2 && (await b.locator('.hlaska.ok').innerText()).includes('Fotka je odstránená'));
+      // leták akcie bez JS: fotku pošle formulár akcie sám (akcia Ytong je na webe; Porfix je v tomto scenári skrytý)
+      await b.goto(URL + 'sprava/index.php?s=akcia&id=ytong');
+      await b.locator('input[name=letak_foto]').setInputFiles(`${VST}/foto-1.jpg`);
+      await Promise.all([b.waitForNavigation({ timeout: 60000 }), (await stred(b.locator('form.akcia .dole button[type=submit]'))).click()]);
+      { const z = (await b.locator('.zmeny').innerText().catch(() => '')).replace(/ /g, ' ');
+        t('bez JS: leták akcie z vlastného zariadenia a fotky galérie sú v náhľade', (await b.locator('h1').innerText()) === 'Náhľad zmeny' && z.includes('Akcia „Ytong“: nová fotka letáku') && (z.match(/Galéria Naša predajňa a sklad: nová fotka/g) || []).length === 2 && (await b.locator('.hlaska.chyba').count()) === 0, z.slice(0, 300)); }
+      await Promise.all([b.waitForNavigation({ timeout: 60000 }), b.locator('button:has-text("Zverejniť na webe")').click()]);
+      { const g = await galeriaWeb(), ap = (await verejna('akcie/ytong.html')).text;
+        t('bez JS: zverejnené – v galérii pribudli 2 fotky, akcia Ytong má leták zo správy (600 a 1200 px)', (await b.locator('.hlaska.ok').innerText()).includes('Zmena je na webe') && pocetFotiek(g) === n0 + 5
+          && /img\/s\/\d{4}\/\d{2}\/ytong-[0-9a-f]{8}-600\.webp/.test(ap) && /img\/s\/\d{4}\/\d{2}\/ytong-[0-9a-f]{8}-1200\.webp/.test(ap), `${pocetFotiek(g)} fotiek, ${(ap.match(/img\/s\/[^" ]+/g) || []).slice(0, 2).join(' ')}`); }
+      await kb.close();
+      await s.goto(URL + 'sprava/');
+      t('po skúškach fotiek nič nezostalo rozpracované', (await s.locator('.stav.ok').count()) === 1);
+    }
+  }
 
   // ---------- 9. ostatné obrazovky ----------
   for (const [odkaz, meno] of [['Nastavenia', 'nastavenia'], ['Pomoc', 'pomoc']]) {

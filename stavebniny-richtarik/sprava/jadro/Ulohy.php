@@ -73,14 +73,10 @@ final class Ulohy
     public static function kartaFoto(array $a, array $post, array $files, string $nazov)
     {
         if (!empty($post['karta_foto_zmazat']) && !empty($a['nahlad']['foto'])) $a['nahlad'] = self::nahladLetaku($a['letak'] ?? null);
-        if (!empty($files['karta_foto']['name'])) {
-            $f = Subory::fotka($files['karta_foto'], $nazov . ' karta', [300, 600], false);
-            if (is_string($f)) return $f;
-            // src a rozmery: 300 px (karta na počítači); 600 px len v srcset pre telefón s hustotou 2–3 (ak je fotka aspoň 600 px)
-            $s0 = $f['sirky'][0][0];
-            $a['nahlad'] = ['src' => $f['sirky'][0][1], 'w' => $s0, 'h' => (int)round($f['h'] * $s0 / $f['w']), 'foto' => true];
-            if (count($f['sirky']) > 1) $a['nahlad']['sirky'] = $f['sirky'];
-        }
+        [$nove, $e] = Nahravky::fotky($post, $files, 'karta_foto', 'akcia:' . (($a['id'] ?? '') !== '' ? $a['id'] : 'nova') . ':karta', 'karta', $nazov . ' karta');
+        if ($e) return $e;
+        // src a rozmery: 300 px (karta na počítači); 600 px len v srcset pre telefón s hustotou 2–3 (ak je fotka aspoň 600 px)
+        if ($nove) $a['nahlad'] = Subory::naKartu($nove[0]);
         return $a;
     }
 
@@ -224,16 +220,20 @@ final class Ulohy
         // obrázok na karte: fotka tovaru (nahlad.foto) má prednosť pred miniatúrou letáku – nový ani zmazaný leták ju nemení
         $foto = !empty($a['nahlad']['foto']);
         if (!empty($post['letak_zmazat'])) { $a['letak'] = null; if (!$foto) $a['nahlad'] = null; }
-        if (!empty($files['letak_foto']['name'])) {
-            $f = Subory::fotka($files['letak_foto'], $nazov, [600, 1200], true);
-            if (is_string($f)) return [$D, $f, [], $id];
-            $vyrez = $f['karta'] ?? null; unset($f['karta']);   // výrez pre kartu (nie text akcie v $karta)
+        $kde = 'akcia:' . ($stara ? $stara['id'] : 'nova');
+        [$nove, $e, $varFotky] = Nahravky::fotky($post, $files, 'letak_foto', "$kde:letak", 'letak', $nazov);
+        if ($e) return [$D, $e, [], $id];
+        if ($nove) {
+            $f = Subory::naLetak($nove[0]);
             $a['letak'] = $f;
             // D8: fotka na šírku dostane na kartu výrez na výšku (ako ostatné letáky), inak by z nej bol tenký pásik
-            if (!$foto) $a['nahlad'] = $vyrez ?? ['src' => $f['sirky'][0][1], 'w' => $f['sirky'][0][0], 'h' => (int)round($f['h'] * $f['sirky'][0][0] / $f['w'])];
+            if (!$foto) $a['nahlad'] = $nove[0]['vyrezy']['karta'] ?? ['src' => $f['sirky'][0][1], 'w' => $f['sirky'][0][0], 'h' => (int)round($f['h'] * $f['sirky'][0][0] / $f['w'])];
+            $var = array_merge($var, $varFotky);
         }
+        $idPredKartou = $a['id']; $a['id'] = $stara ? $stara['id'] : '';   // miesto obrázka na karte: uložená akcia, alebo nová
         $a = self::kartaFoto($a, $post, $files, $nazov);
         if (is_string($a)) return [$D, $a, [], $id];
+        $a['id'] = $idPredKartou;
         // PDF letáky: odstránenie a text odkazu (prázdny text = predvolený „Leták akcie: názov (PDF, dátum)“)
         $pdf = [];
         foreach ($a['pdf'] as $j => $p) {
@@ -248,9 +248,9 @@ final class Ulohy
             }
             $pdf[] = $p;
         }
-        if (!empty($files['pdf_novy']['name'])) {
-            $f = Subory::pdf($files['pdf_novy'], $nazov);
-            if (is_string($f)) return [$D, $f, [], $id];
+        [$f, $e] = Nahravky::pdf($post, $files, 'pdf_novy', "$kde:pdf", $nazov);
+        if ($e) return [$D, $e, [], $id];
+        if ($f !== null) {
             $dat = Kontrola::datum((string)($post['pdf_datum'] ?? '')) ?? ($f['datum'] ? Kontrola::datum($f['datum']) : null);
             array_unshift($pdf, ['subor' => $f['subor'], 'datum' => $dat]);
         }
@@ -342,9 +342,9 @@ final class Ulohy
     public static function cennik(array $D, array $post, array $files): array
     {
         $dat = Kontrola::datum((string)($post['datum'] ?? ''));
-        if (empty($files['cennik_pdf']['name'])) return [$D, 'Vyberte súbor PDF s cenníkom.'];
-        $f = Subory::pdf($files['cennik_pdf'], 'cennik-akcii');
-        if (is_string($f)) return [$D, $f];
+        [$f, $e] = Nahravky::pdf($post, $files, 'cennik_pdf', 'cennik:pdf', 'cennik-akcii');
+        if ($e) return [$D, $e];
+        if ($f === null) return [$D, 'Vyberte súbor PDF s cenníkom.'];
         if ($dat === null) $dat = $f['datum'] ? Kontrola::datum($f['datum']) : null;
         if ($dat === null) return [$D, 'Zadajte dátum cenníka.'];
         $strany = (int)($post['strany'] ?? 0) ?: $f['strany'];
@@ -405,8 +405,9 @@ final class Ulohy
     {
         $text = Kontrola::text($post['text'] ?? '', 500);
         if ($e = Kontrola::chybaTextu($text, 'Názov letáku', 5, 90)) return [$D, $e];
-        $f = Subory::pdf($files['letak_pdf'] ?? [], $text);
-        if (is_string($f)) return [$D, $f];
+        [$f, $e] = Nahravky::pdf($post, $files, 'letak_pdf', 'cennik:letak', $text);
+        if ($e) return [$D, $e];
+        if ($f === null) return [$D, 'Nevybrali ste súbor.'];
         $dat = Kontrola::datum((string)($post['datum'] ?? '')) ?? ($f['datum'] ? Kontrola::datum($f['datum']) : null);
         if ($dat && !str_contains($text, '(PDF')) $text .= " (PDF, $dat)"; elseif (!str_contains($text, '(PDF')) $text .= ' (PDF)';
         array_unshift($D['cennik']['stare_letaky'], ['pdf' => $f['subor'], 'text' => $text]);

@@ -92,11 +92,13 @@ function obrazovka_novinka(): void
         . '<label class="pole"><span>' . ($n['zdroj'] === 'sprava' ? 'Text novinky' : 'Ďalší text na konci stránky (nepovinné)') . '</span><textarea name="text" rows="7" placeholder="Odseky oddeľte prázdnym riadkom.">' . Ui::e($v('text', implode("\n\n", $n['odseky']))) . '</textarea><small>Odseky oddeľte prázdnym riadkom.</small></label>';
     $h .= '<h2>Fotky</h2>';
     foreach ($n['fotky'] as $j => $x) $h .= '<div class="foto-riadok"><img src="../' . Ui::e($x['webp'][0][1]) . '" alt="" width="96" height="72"><label class="pole"><span>Popis fotky</span><input name="foto_popis[' . $j . ']" value="' . Ui::e($x['popis']) . '"></label><label class="prepinac"><input type="checkbox" name="foto_zmazat[' . $j . ']" value="1"> <span>Odstrániť fotku</span></label></div>';
-    $h .= '<label class="pole subor"><span>Pridať fotku</span><input type="file" name="foto" accept="image/jpeg,image/png,image/webp,image/heic,image/*" data-fotka><small>Telefón ju pred odoslaním zmenší.</small></label>'
-        . '<label class="pole"><span>Popis novej fotky (nepovinné)</span><input name="foto_popis_novy" value=""></label>';
-    $h .= '<h2>PDF (nepovinné)</h2><div class="pdf-zoznam">';
-    foreach ($n['pdf'] as $j => $p) $h .= '<label class="prepinac"><input type="checkbox" name="pdf_zmazat[' . $j . ']" value="1"> <span>Odstrániť: ' . Ui::e($p['text']) . '</span></label>';
-    $h .= '</div><label class="pole subor"><span>Pridať PDF (leták, technický list)</span><input type="file" name="pdf" accept="application/pdf,.pdf"><small>' . Ui::maxPdf() . '</small></label>';
+    $kde = 'novinka:' . ($nova ? 'nova' : $n['id']);
+    $h .= Ui::fotky('foto', "$kde:fotky", ['pomoc' => 'Môžete vybrať viac fotiek naraz.'])
+        . '<label class="pole"><span>Popis novej fotky (nepovinné)</span><input name="foto_popis_novy" value=""><small>Keď pridáte viac fotiek naraz, popis dostane prvá.</small></label>';
+    $h .= '<h2>PDF (nepovinné)</h2>';
+    $riadky = [];
+    foreach ($n['pdf'] as $j => $p) $riadky[] = '<label class="prepinac"><input type="checkbox" name="pdf_zmazat[' . $j . ']" value="1"> <span>Odstrániť: ' . Ui::e($p['text']) . '</span></label>';
+    $h .= Ui::subory('pdf', "$kde:pdf", ['nadpis' => 'Pridať PDF (leták, technický list)', 'riadky' => $riadky]);
     $h .= '<h2>Kde sa zobrazí</h2><label class="prepinac"><input type="checkbox" name="na_uvode" value="1"' . (($f ? !empty($f['na_uvode']) : !empty($n['na_uvode'])) ? ' checked' : '') . '> <span>Ukázať na úvodnej stránke (najviac 4 novinky)</span></label>'
         . '<details class="kat"><summary>Súvisí s kategóriou katalógu</summary><div class="stlpce">';
     $akt = [];
@@ -166,35 +168,24 @@ function akcia_vynimka(string $a): void
 }
 
 // ---------- galéria ----------
+/** Čo je kde: veta pod nadpisom albumu. */
+const GALERIA_KDE = ['letaky' => 'Stránka Akciový leták, časť Letáky a bannery. Opravený leták alebo banner nahráte tak, že naň ťuknete a zvolíte Vymeniť.',
+                     'grafika' => 'Stránka Galéria. Obrázok s telefónom, e-mailom alebo hodinami sa ukazuje, len kým sú údaje v správe rovnaké ako na ňom.'];
+
 function obrazovka_galeria(): void
 {
     $D = Zmena::pracovne(); $DK = Zmena::sKonstantami($D);
-    $h = '<p class="vela">Fotky v albumoch Predajňa a Areál na stránke Galéria, vaše letáky a bannery na stránke Akciový leták a logá a firemná grafika v Galérii. Nová fotka sa pridá na začiatok albumu.</p>';
-    $kde = ['letaky' => 'Stránka Akciový leták, časť Letáky a bannery. Opravený leták alebo banner nahrajte cez „Nahradiť inou fotkou“.',
-            'grafika' => 'Stránka Galéria. Obrázok s telefónom, e-mailom alebo hodinami sa ukazuje, len kým sú údaje v správe rovnaké ako na ňom.'];
+    $h = '<p class="vela">Fotky na stránke Galéria, vaše letáky a bannery na stránke Akciový leták a logá a firemná grafika. Fotky pridáte z telefónu aj z počítača, aj viac naraz. Nové fotky idú na začiatok albumu.</p>';
     foreach ($D['galeria']['albumy'] as $a) {
         $g = in_array($a['id'], Obsah::ALBUMY_GRAFIKY, true);
+        $m = Miesto::najdi($D, 'galeria:' . $a['id']);
+        if (!$m) continue;
         $vid = count(array_filter($a['fotky'], fn($x) => Vykreslenie::fotka_na_webe($DK, $x)));
-        $h .= '<h2>' . Ui::e($a['nadpis']) . ' <small>(' . Ui::e($g ? Vykreslenie::obrazky($vid) : Vykreslenie::fotografie($vid)) . ' na webe)</small></h2>'
-            . (isset($kde[$a['id']]) ? '<p class="pomocka">' . Ui::e($kde[$a['id']]) . '</p>' : '')
-            . '<form method="post" action="index.php?s=galeria" enctype="multipart/form-data" class="nova-fotka">' . Ui::csrf() . '<input type="hidden" name="a" value="galeria-pridat"><input type="hidden" name="album" value="' . Ui::e($a['id']) . '">'
-            . '<label class="pole subor"><span>Pridať fotku</span><input type="file" name="foto" required accept="image/jpeg,image/png,image/webp,image/heic,image/*" data-fotka></label>'
-            . '<label class="pole"><span>Čo je na fotke</span><input name="popis" required placeholder="napr. Palety tehál v areáli predajne" data-pocitadlo data-max="120"></label>'
-            . '<button class="tl druhe siroke" type="submit">Pridať fotku a pozrieť náhľad</button></form><ul class="zoznam fotky">';
-        foreach ($a['fotky'] as $x) {
-            $skr = !($x['viditelna'] ?? true);
-            $neplati = !$skr && !Vykreslenie::fotka_na_webe($DK, $x);   // údaje v obrázku sa líšia od údajov v správe
-            $pol = ['album' => $a['id'], 'foto' => $x['id']];
-            $h .= '<li class="' . ($skr || $neplati ? 'skryta' : '') . '"><img src="../' . Ui::e($x['src']) . '" alt="" width="96" height="72" loading="lazy"><details class="foto-uprava"><summary>' . Ui::e(mb_substr($x['popis'], 0, 60)) . ($skr ? ' <span class="znak sivy">skrytá</span>' : '') . ($neplati ? ' <span class="znak sivy">nie je na webe</span>' : '') . '</summary>'
-                . ($neplati ? '<p class="pomocka">Na webe sa neukazuje: údaje na obrázku sa líšia od údajov v správe. Nahrajte obrázok s novými údajmi cez „Nahradiť inou fotkou“.</p>' : '')
-                . '<form method="post" action="index.php?s=galeria">' . Ui::csrf() . '<input type="hidden" name="a" value="galeria-popis"><input type="hidden" name="album" value="' . Ui::e($a['id']) . '"><input type="hidden" name="foto" value="' . Ui::e($x['id']) . '">'
-                . '<label class="pole"><span>Čo je na fotke</span><input name="popis" value="' . Ui::e($x['popis']) . '" data-pocitadlo data-max="120"></label><button class="tl druhe siroke" type="submit">Uložiť popis</button></form>'
-                . '<form method="post" action="index.php?s=galeria" enctype="multipart/form-data">' . Ui::csrf() . '<input type="hidden" name="a" value="galeria-nahradit"><input type="hidden" name="album" value="' . Ui::e($a['id']) . '"><input type="hidden" name="foto" value="' . Ui::e($x['id']) . '">'
-                . '<label class="pole subor"><span>Nahradiť inou fotkou</span><input type="file" name="foto" required accept="image/jpeg,image/png,image/webp,image/heic,image/*" data-fotka></label><button class="tl druhe siroke" type="submit">Nahradiť</button></form>'
-                . '<div class="posun">' . Ui::tlacidlo('galeria-vyssie', '↑', 'maly', $pol, 'galeria') . Ui::tlacidlo('galeria-nizsie', '↓', 'maly', $pol, 'galeria')
-                . ($skr ? Ui::tlacidlo('galeria-zobrazit', 'Zobraziť', 'maly', $pol, 'galeria') : Ui::tlacidlo('galeria-skryt', 'Skryť', 'maly', $pol, 'galeria', 'Fotka zmizne z galérie (súbor ostane na hostingu). Pokračovať?')) . '</div></details></li>';
-        }
-        $h .= '</ul>';
+        $h .= '<h2 id="album-' . Ui::e($a['id']) . '">' . Ui::e($a['nadpis']) . ' <small>(' . Ui::e($g ? Vykreslenie::obrazky($vid) : Vykreslenie::fotografie($vid)) . ' na webe)</small></h2>'
+            . (isset(GALERIA_KDE[$a['id']]) ? '<p class="pomocka">' . Ui::e(GALERIA_KDE[$a['id']]) . '</p>' : '')
+            . '<form method="post" action="index.php?s=galeria" enctype="multipart/form-data" class="nove-fotky">' . Ui::csrf() . '<input type="hidden" name="a" value="fotky-pridat"><input type="hidden" name="miesto" value="' . Ui::e($m['kluc']) . '">'
+            . Ui::fotky('foto', $m['kluc'], ['fotky' => fotky_mriezky($DK, $m), 'cele' => $g, 'povinne' => true, 'pomoc' => 'Môžete vybrať viac fotiek naraz. Popis fotky je nepovinný, doplníte ho ťuknutím na fotku.'])
+            . Ui::ulozit() . '</form>';
     }
     Ui::stranka('Fotky v galérii', $h);
 }
@@ -202,12 +193,12 @@ function obrazovka_galeria(): void
 function akcia_galeria(string $a): void
 {
     $ukon = substr($a, 8);
-    [$D, $e] = Obsah::galeria(Zmena::pracovne(), $ukon, $_POST, $_FILES);
+    [$D, $e, $var] = Obsah::galeria(Zmena::pracovne(), $ukon, $_POST, $_FILES);
     if (in_array($ukon, ['vyssie', 'nizsie'], true) && !$e) {
         if ($e = Zmena::ulozKoncept($D, 'Poradie fotiek v galérii', ['galeria', []])) Ui::presmeruj('galeria', [], $e, 'chyba');
         Ui::presmeruj('galeria');
     }
-    uloz_a_nahlad($D, $e, ['pridat' => 'Nová fotka v galérii', 'nahradit' => 'Nahradená fotka v galérii', 'popis' => 'Popis fotky v galérii', 'skryt' => 'Skrytá fotka v galérii', 'zobrazit' => 'Zobrazená fotka v galérii'][$ukon] ?? 'Galéria', 'galeria');
+    uloz_a_nahlad($D, $e, ['pridat' => 'Nová fotka v galérii', 'nahradit' => 'Nahradená fotka v galérii', 'popis' => 'Popis fotky v galérii', 'skryt' => 'Skrytá fotka v galérii', 'zobrazit' => 'Zobrazená fotka v galérii'][$ukon] ?? 'Galéria', 'galeria', [], $var);
 }
 
 // ---------- texty stránok ----------

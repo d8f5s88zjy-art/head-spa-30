@@ -222,6 +222,61 @@ r+=['ceny[0][r][%d][polozka]=Vyrobok%%20%d&ceny[0][r][%d][cena]=1'%(i,i,i) for i
 open(sys.argv[2],'w').write('&'.join(r))" "$T1" "$T/velky.txt"
 curl -s -L -b "$C" -c "$C" -o "$T/velky.html" --data @"$T/velky.txt" "$B/sprava/index.php?s=akcia&id=nova"
 t "obrovský formulár odmietnutý, nič sa neuložilo" "$([ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
+echo "24. fotky z vlastného zariadenia: nahrávanie so značkou, miesta, úkony s fotkou"
+curl -s -b "$C" "$B/sprava/index.php?s=pomoc" | grep -q 'Ako to funguje' || { T1=$(tok "$C"); curl -s -L -b "$C" -c "$C" -o /dev/null --data-urlencode "heslo=$HESLO" -d "_t=$T1&a=prihlasit&meno=Mário" "$B/sprava/index.php"; }
+NAHRAT="$B/sprava/index.php?s=fotka-nahrat"; FOTO="$T/vstupy/foto-1.jpg"; KONCEPT="$T/host/sprava-data/koncept/navrh.json"
+T1=$(tok "$C" '?s=galeria')
+# nahr <súbor> [miesto] [pole]: nahratie jednej fotky ako sprava.js; vypíše odpoveď
+nahr() { curl -s -b "$C" -F "_t=$T1" -F "a=fotka-nahrat" --form-string "miesto=${2-galeria:predajna}" --form-string "pole=${3-foto}" -F "foto=@$1;type=image/jpeg;filename=fotka.jpg" "$NAHRAT"; }
+subory_s() { find "$T/host/www/img/s" -type f 2>/dev/null | wc -l; }
+t "fotka-nahrat bez prihlásenia a bez kontrolného poľa → 403, odpoveď je JSON s vetou" "$([ "$(curl -s -o "$T/n1.json" -w '%{http_code}' -F "a=fotka-nahrat" -F "miesto=galeria:predajna" -F "pole=foto" -F "foto=@$FOTO;type=image/jpeg" "$NAHRAT")" = 403 ] && grep -q '"ok":false' "$T/n1.json" && ! grep -qi '<html' "$T/n1.json" && echo 1)"
+T3=$(tok "$C3")
+t "fotka-nahrat bez prihlásenia (s platným kontrolným poľom) → 403, nič sa nenahrá" "$(S0=$(subory_s); [ "$(curl -s -o "$T/n2.json" -w '%{http_code}' -b "$C3" -F "_t=$T3" -F "a=fotka-nahrat" -F "miesto=galeria:predajna" -F "pole=foto" -F "foto=@$FOTO;type=image/jpeg" "$NAHRAT")" = 403 ] && grep -q '"ok":false' "$T/n2.json" && [ "$(subory_s)" = "$S0" ] && echo 1)"
+t "fotka-nahrat prihlásený bez kontrolného poľa → 403" "$([ "$(curl -s -o /dev/null -w '%{http_code}' -b "$C" -F "a=fotka-nahrat" -F "miesto=galeria:predajna" -F "pole=foto" -F "foto=@$FOTO;type=image/jpeg" "$NAHRAT")" = 403 ] && echo 1)"
+t "fotka-nahrat s cudzím Origin → 403" "$([ "$(curl -s -o /dev/null -w '%{http_code}' -b "$C" -H 'Origin: https://zly.example' -F "_t=$T1" -F "a=fotka-nahrat" -F "miesto=galeria:predajna" -F "pole=foto" -F "foto=@$FOTO;type=image/jpeg" "$NAHRAT")" = 403 ] && echo 1)"
+S0=$(subory_s); ODP=$(nahr "$FOTO"); ZN=$(echo "$ODP" | grep -o '"t":"[0-9a-f]\{32\}"' | cut -d'"' -f4)
+t "fotka-nahrat prihlásený: odpoveď ok so značkou (32 znakov) a náhľadom, súbory len WebP a AVIF v img/s" "$(echo "$ODP" | grep -q '"ok":true' && [ -n "$ZN" ] && echo "$ODP" | grep -q '"nahlad":"../img/s/[0-9]\{4\}/[0-9]\{2\}/[a-z0-9-]*\.webp"' && [ "$(subory_s)" -gt "$S0" ] && [ -z "$(find "$T/host/www/img/s" -type f ! -name '*.webp' ! -name '*.avif' ! -name 'web.config' ! -name '.htaccess')" ] && echo 1)" "$ODP"
+t "odpoveď nahrávania: Content-Type application/json a nosniff (prehliadač ju nečíta ako stránku)" "$(curl -s -D - -o /dev/null -b "$C" -F "_t=$T1" -F "a=fotka-nahrat" -F "miesto=galeria:predajna" -F "pole=foto" -F "foto=@$FOTO;type=image/jpeg" "$NAHRAT" | tr -d '\r' | grep -ci '^Content-Type: application/json\|^X-Content-Type-Options: nosniff\|^Cache-Control: no-store' | grep -q '^3$' && echo 1)"
+t "značky nahrávok sú v priečinku údajov mimo webu, v odpovedi nie je cesta na serveri" "$(grep -q "$ZN" "$T/host/sprava-data/nahravky.json" && ! grep -rqs "$ZN" "$T/host/www" && ! echo "$ODP" | grep -q "$T" && [ "$(kod "$B/sprava-data/nahravky.json")" != 200 ] && echo 1)"
+# SVG, GIF a HTML premenované na .jpg: odmietnuté vetou, na web sa nič nezapíše
+convert -size 300x300 xc:red "$T/obr.gif"; printf '<html><body><script>alert(1)</script></body></html>' > "$T/stranka.html"
+S0=$(subory_s); ZLE0=0
+for f in "$T/vstupy/obr.svg" "$T/obr.gif" "$T/stranka.html" "$T/vstupy/shell.jpg" "$T/vstupy/polyglot.jpg" "$T/vstupy/sonda.php"; do
+  O=$(nahr "$f"); echo "$O" | grep -q '"ok":false' || { [ "$(basename "$f")" = polyglot.jpg ] && echo "$O" | grep -q '"ok":true'; } || ZLE0=$((ZLE0+1))
+done
+t "SVG, GIF, HTML a PHP premenované na .jpg sa odmietnu vetou; fotka s pripojeným programom sa prekóduje bez neho" "$([ "$ZLE0" = 0 ] && ! grep -rqs 'BEZI\|<script\|<?php' "$T/host/www/img/s" && [ -z "$(find "$T/host/www/img/s" -type f ! -name '*.webp' ! -name '*.avif' ! -name 'web.config' ! -name '.htaccess')" ] && echo 1)" "zle $ZLE0"
+# priveľká fotka: nad 15 MB veta o veľkosti; nad limit servera (34 MB v teste) tiež JSON s vetou, nie stránka
+{ cat "$FOTO"; head -c 16000000 /dev/zero; } > "$T/velka.jpg"; head -c 36000000 /dev/zero > "$T/obrovska.jpg"
+t "fotka nad 15 MB: odmietnutá vetou o veľkosti" "$(nahr "$T/velka.jpg" | grep -q '"ok":false.*15 MB' && echo 1)"
+t "fotka nad limit servera: JSON s vetou (nie stránka, nie „Formulár vypršal“)" "$(O=$(nahr "$T/obrovska.jpg"); echo "$O" | grep -q '"ok":false' && echo "$O" | grep -q 'väčšia, než server prijme' && ! echo "$O" | grep -qi '<html\|vypršal' && echo 1)"
+# miesto: len kľúč zo zoznamu; cesta, neznámy kľúč, miesto len na PDF aj položka, ktorá neexistuje, sa odmietnu
+S0=$(subory_s); ZLE0=0
+for m in 'galeria:neexistuje' '../../sprava-data' 'galeria:predajna/../../x' 'img/s/2026' 'cennik:pdf' 'akcia:porfix:pdf' 'akcia:neexistuje:letak' 'blok:dekoracne-kamene:zzzzzz' 'kat:x:y' ''; do
+  nahr "$FOTO" "$m" | grep -q '"ok":false' || ZLE0=$((ZLE0+1))
+done
+for p in '../x' 'foto[../x]' 'foto<script>' 'a b'; do nahr "$FOTO" 'galeria:predajna' "$p" | grep -q '"ok":false' || ZLE0=$((ZLE0+1)); done
+t "nahrávanie na neznáme miesto, cestu, miesto len na PDF alebo s menom poľa mimo vzoru: odmietnuté, nič sa nezapíše" "$([ "$ZLE0" = 0 ] && [ "$(subory_s)" = "$S0" ] && echo 1)" "zle $ZLE0"
+# úkony s fotkou: id fotky z iného albumu, značka z iného miesta, podvrhnutá značka, miesto mimo zoznamu – nič sa neuloží
+uk() { curl -s -L -b "$C" -c "$C" -d "_t=$(tok "$C" '?s=galeria')" "$@" "$B/sprava/index.php?s=galeria"; }
+t "odstrániť fotku s id z iného albumu: Fotka neexistuje, nič sa nerozpracuje" "$(uk -d 'a=foto-zmazat&miesto=galeria:predajna&foto=vizitka' | grep -q 'Fotka neexistuje' && [ ! -f "$KONCEPT" ] && echo 1)"
+t "popis fotky s id z iného albumu: Fotka neexistuje" "$(uk -d 'a=foto-popis&miesto=galeria:grafika&foto=08-predajna-pult' --data-urlencode 'popis=Popis cudzej fotky z iného albumu' | grep -q 'Fotka neexistuje' && [ ! -f "$KONCEPT" ] && echo 1)"
+t "posun a výrez fotky s cudzím id: Fotka neexistuje" "$(uk -d 'a=foto-posun&miesto=galeria:letaky&foto=08-predajna-pult&smer=1' | grep -q 'Fotka neexistuje' && uk -d 'a=foto-stred&miesto=galeria:letaky&foto=08-predajna-pult&x=0&y=0' | grep -q 'Fotka neexistuje' && [ ! -f "$KONCEPT" ] && echo 1)"
+t "vymeniť fotku značkou nahratou pre iné miesto: značka neplatí, fotka ostane" "$(uk -d "a=foto-vymenit&miesto=galeria:grafika&foto=vizitka&foto_t=$ZN" | grep -q 'Nevybrali ste fotku' && [ ! -f "$KONCEPT" ] && echo 1)"
+t "pridať fotky podvrhnutou značkou a cestou namiesto značky: nič sa nepridá" "$(uk -d 'a=fotky-pridat&miesto=galeria:predajna&foto_t[]=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&foto_t[]=../../index.html&src=img/logo.png' | grep -q 'Nevybrali ste fotku' && [ ! -f "$KONCEPT" ] && echo 1)"
+t "úkon s fotkou na mieste mimo zoznamu (cesta): odmietnutý" "$(uk -d 'a=foto-zmazat&miesto=../../sprava-data&foto=x' | grep -q 'Toto miesto na fotky už neexistuje' && uk -d 'a=fotky-pridat&miesto=akcia:porfix:letak' | grep -q 'Toto miesto na fotky už neexistuje' && [ ! -f "$KONCEPT" ] && echo 1)"
+for a in fotky-pridat foto-vymenit foto-popis foto-posun foto-zmazat foto-stred; do
+  t "$a bez kontrolného poľa → 403" "$([ "$(kod -b "$C" -d "a=$a&miesto=galeria:predajna&foto=08-predajna-pult" $B/sprava/index.php)" = 403 ] && echo 1)"
+  curl -s -L -b "$C3" -c "$C3" -o "$T/anon.html" -d "_t=$T3&a=$a&miesto=galeria:predajna&foto=08-predajna-pult&popis=Popis%20fotky%20od%20neprihlaseneho&x=0&y=0" "$B/sprava/index.php"
+  t "$a bez prihlásenia (s platným kontrolným poľom): prihlasovacia stránka, nič sa neuloží" "$(grep -q 'name="heslo"' "$T/anon.html" && [ ! -f "$KONCEPT" ] && echo 1)"
+done
+t "hárok fotky: neznáme miesto alebo fotka presmeruje s vetou, značky z adresy sa na stránku nedostanú" "$(curl -s -L -b "$C" -c "$C" "$B/sprava/index.php?s=foto&m=../../x&foto=x" | grep -q 'Táto fotka sa tu už nedá upraviť' && O=$(curl -s -L -b "$C" -c "$C" "$B/sprava/index.php?s=foto&m=galeria:predajna&foto=%22%3E%3Cscript%3Ealert(1)%3C/script%3E") && echo "$O" | grep -q 'Táto fotka tu už nie je' && ! echo "$O" | grep -q '<script>alert' && echo 1)"
+t "hárok fotky bez prihlásenia: prihlasovacia stránka" "$(curl -s "$B/sprava/index.php?s=foto&m=galeria:predajna&foto=08-predajna-pult" | grep -q 'name="heslo"' && echo 1)"
+# značka použitá raz: pridanie fotky značkou prejde, druhé použitie tej istej značky už nie
+uk -d "a=fotky-pridat&miesto=galeria:predajna&foto_t[]=$ZN&po=spat" > "$T/pridat.html"
+t "pridať fotku platnou značkou: uložené do rozpracovanej zmeny" "$(grep -q 'pridaná do rozpracovanej zmeny' "$T/pridat.html" && [ -f "$KONCEPT" ] && echo 1)"
+t "tá istá značka druhýkrát neplatí" "$(uk -d "a=fotky-pridat&miesto=galeria:predajna&foto_t[]=$ZN&po=spat" | grep -q 'Nevybrali ste fotku' && echo 1)"
+curl -s -L -b "$C" -c "$C" -o /dev/null -d "_t=$(tok "$C" '?s=nahlad')&a=zahodit" "$B/sprava/index.php?s=nahlad"
+t "po skúškach fotiek nič nezostalo rozpracované" "$([ ! -f "$KONCEPT" ] && echo 1)"
 echo "23. vlny prípravy starých stránok: neprihlásený ani odoslaný formulár nikdy nepripravuje"
 # nová správa s ďalšími vlnami (skúšobné vlny 5 až 7, pomalý server: jedna vlna na jedno otvorenie) na webe, ktorý má vlnu 4.
 # Prihlásenie a token formulára sú ešte zo starej správy: každé prihlásené otvorenie novej by už pripravilo vlnu.

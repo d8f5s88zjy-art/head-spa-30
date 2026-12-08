@@ -572,12 +572,13 @@ $al = fn(array $X, string $id) => array_values(array_filter($X['galeria']['album
 $nv = array_values(array_filter($al($N, 'grafika')['fotky'], fn($f) => str_starts_with($f['src'], 'img/s/')));
 t('grafiky: nahradená vizitka nemá plati_pri, nechá si popis a je na webe aj s novým mobilom', $e === null && count($nv) === 1 && !isset($nv[0]['plati_pri']) && str_starts_with($nv[0]['popis'], 'Vizitka')
   && str_contains($obl('galeria-grafika', 'galeria/index.html', Zmena::sKonstantami($N)), $nv[0]['src']) && str_contains($obl('galeria-grafika', 'galeria/index.html', Zmena::sKonstantami($N)), '5 obrázkov'), (string)$e);
-// obrázok pridaný v správe: v rámiku albumu má obe šírky (600 a 1200 px) a sizes, veľký obrázok je 1200 px
+// obrázok pridaný v správe (účel grafika): v rámiku albumu má šírky 480, 720 a 960 px a sizes, veľký obrázok je 1920 px
 [$Pg, $e] = Obsah::galeria($D, 'pridat', ['album' => 'grafika', 'popis' => 'Skúšobný obrázok do albumu grafiky'], ['foto' => nahraj("$VST/letak.jpg")]);
 $np = $e === null ? array_values(array_filter($al($Pg, 'grafika')['fotky'], fn($f) => str_starts_with($f['src'], 'img/s/'))) : [];
 $gg = $e === null ? $obl('galeria-grafika', 'galeria/index.html', Zmena::sKonstantami($Pg)) : '';
-t('grafiky: pridaný obrázok má v albume srcset 600 a 1200 px a sizes', count($np) === 1 && count($np[0]['webp']) === 2 && substr_count($gg, '<figure') === 8
-  && (bool)preg_match('~<img src="\.\./' . preg_quote($np[0]['src'], '~') . '" srcset="\.\./' . preg_quote($np[0]['webp'][0][1], '~') . ' 600w, \.\./' . preg_quote($np[0]['webp'][1][1], '~') . ' 1200w" sizes="[^"]+"~', $gg), (string)$e . ' ' . json_encode($np[0]['webp'] ?? null));
+t('grafiky: pridaný obrázok má v albume srcset 480, 720 a 960 px a sizes, veľký obrázok 1920 px', count($np) === 1 && count($np[0]['webp']) === 4 && substr_count($gg, '<figure') === 8
+  && str_ends_with($np[0]['src'], '-960.webp') && str_ends_with($np[0]['velka'], '-1920.webp') && str_contains($gg, '<a href="../' . $np[0]['velka'] . '"')
+  && (bool)preg_match('~<img src="\.\./' . preg_quote($np[0]['src'], '~') . '" srcset="\.\./' . preg_quote($np[0]['webp'][0][1], '~') . ' 480w, \.\./' . preg_quote($np[0]['webp'][1][1], '~') . ' 720w, \.\./' . preg_quote($np[0]['webp'][2][1], '~') . ' 960w, \.\./' . preg_quote($np[0]['webp'][3][1], '~') . ' 1920w" sizes="[^"]+"~', $gg), (string)$e . ' ' . json_encode($np[0]['webp'] ?? null));
 t('grafiky: pôvodné obrázky albumu majú náhľad AVIF aj WebP so sizes', preg_match_all('~-n\.avif \d+w" sizes="~', $gg) === 7 && preg_match_all('~-n\.webp \d+w" sizes="~', $gg) === 7);
 [$S, $e] = Obsah::galeria($D, 'skryt', ['album' => 'letaky', 'foto' => 'banner-super-ceny'], []);
 t('grafiky: skrytý banner zmizne zo stránky Leták', $e === null && !str_contains($obl('galeria-letaky', 'letak.html', Zmena::sKonstantami($S)), 'banner-super-ceny') && substr_count($obl('galeria-letaky', 'letak.html', Zmena::sKonstantami($S)), '<figure') === 3, (string)$e);
@@ -2316,7 +2317,9 @@ t('leták Schiedel: odstránený na oboch stránkach, náhľad bez chýb (len ti
   && !array_diff($r['zmenene'], ['katalog/kominove-systemy.html', 'katalog/kominove-systemy/schiedel.html', 'assets/index.json', 'sitemap.xml']) && in_array('katalog/kominove-systemy/schiedel.html', $r['zmenene'], true), implode(' | ', array_merge($r['chyby'], $r['zmenene'])));
 Zmena::zahodKoncept();
 [$X, $e] = Obsah::blokCasti($D, $idK, $bk['id'], ['verzia' => $ck['verzia'], 'poradie' => ['r0'], 'f' => ['r0' => ['popis' => 'Leták Schiedel – jarná akcia']], 'foto_popis' => 'Leták Schiedel – jeseň'], ['foto' => nahraj("$VST/letak.jpg")]);
-t('leták Schiedel: druhý obrázok k prvému odmietnutý (len jeden)', str_contains((string)$e, 'Tu môže byť len jeden obrázok'), (string)$e);
+// nový obrázok starý nahradí (jedno miesto na obrázok): netreba najprv zaškrtnúť Odstrániť fotku
+$fk0 = $cast($X ?? [], 'katalog/kominove-systemy.html', 'kat-obr-571')['bloky'][0]['fotky'] ?? [];
+t('leták Schiedel: nový obrázok nahradí starý aj bez Odstrániť fotku (ostane jeden)', $e === null && count($fk0) === 1 && ($fk0[0]['zdroj'] ?? '') === 'sprava' && ($fk0[0]['popis'] ?? '') === 'Leták Schiedel – jeseň', (string)$e . json_encode($fk0));
 [$X, $e] = Obsah::blokCasti($D, $idK, $bk['id'], ['verzia' => $ck['verzia'], 'poradie' => ['r0'], 'f' => ['r0' => ['popis' => 'Leták Schiedel – jarná akcia', 'zmazat' => '1']], 'foto_popis' => 'Leták Schiedel – jeseň'], ['foto' => nahraj("$VST/letak.jpg")]);
 $fk = $cast($X ?? [], 'katalog/kominove-systemy.html', 'kat-obr-571')['bloky'][0]['fotky'] ?? [];
 $hk = $e === null ? Vykreslenie::vykresli('kat-obr-571', 'katalog/kominove-systemy.html', $DKz($X)) : '';
@@ -2898,6 +2901,315 @@ t('katalog.json: web so starším semenom (opravný balík bez semena) ho dostan
 $idK = Zmena::zalohy()[0]['id'];
 t('katalog.json: zverejnenie ho zálohuje a zapíše platný; vrátenie zálohy bez neho (staršia správa) ho nechá, ako je', $e1 === null && Zmena::suborZalohy($idK, 'd:data/katalog.json') !== null && is_array(json_decode((string)file_get_contents(Nastavenie::d('data/katalog.json')), true))
   && (function () use ($idK) { @unlink(Zmena::suborZalohy($idK, 'd:data/katalog.json')); @unlink(Zmena::suborZalohy($idK, 'd:data/stranky.json')); $e = Zmena::vratit($idK); $k = Zmena::koncept(); Zmena::zahodKoncept(); return $e === null && $k['data']['katalog'] === [] && $k['data']['stranky'] === Zmena::zive()['stranky']; })());
+
+echo "Oprava 4, etapa 1: fotky z vlastného zariadenia (účely, výrezy, nahrávky so značkou, miesta, hárok fotky)\n";
+if (Zmena::koncept()) Zmena::zahodKoncept();
+$D = Zmena::zive(); $DK1 = Zmena::sKonstantami($D);
+$nG = count($D['galeria']['albumy'][0]['fotky']);   // fotiek v albume Naša predajňa a sklad pred skúškami tejto časti
+$subor1 = fn(string $rel) => Nastavenie::w($rel);
+$rozmer = function (string $rel) use ($subor1): array { $i = @getimagesize($subor1($rel)); return $i ? [$i[0], $i[1]] : [0, 0]; };
+// --- účely: šírky, veľký súbor, upozornenie pod najmenšou rozumnou veľkosťou (nie odmietnutie) ---
+$ocak = ['clanok' => [600, 1200], 'galeria' => [480, 720, 1290], 'hlavicka' => [600, 1200, 2400], 'karta' => [300, 600], 'karta-novinka' => [320, 640], 'letak' => [600, 1200],
+         'grafika' => [480, 720, 960, 1920], 'ikona' => [240, 480], 'logo' => [160, 320], 'vyrobok' => [400, 800], 'pas' => [720, 960, 1290, 1720], 'uvod' => [1280, 1920]];
+t('účely fotiek: tabuľka má všetkých 12 účelov z plánu', array_keys(Subory::UCELY) === array_keys($ocak));
+$zleU = [];
+foreach ($ocak as $u => $sirky) {
+    if ($u === 'uvod') continue;   // tmavá fotka nižšie
+    $o = Subory::fotkaUcel(nahraj("$VST/letak.jpg"), "Skúška účelu $u", $u);   // 3000 × 4000 po otočení
+    if (!is_array($o)) { $zleU[] = "$u: $o"; continue; }
+    if (array_column($o['webp'], 0) !== $sirky) $zleU[] = "$u: šírky " . json_encode(array_column($o['webp'], 0));
+    foreach ($o['webp'] as [$w, $c]) if ($rozmer($c)[0] !== $w) $zleU[] = "$u: súbor $c má šírku " . $rozmer($c)[0];
+    if ($o['zdroj'] !== 'sprava' || $o['ucel'] !== $u || !preg_match('/^[0-9a-f]{8}$/', $o['id']) || !str_contains($o['src'], '-' . $o['id'] . '-') || $o['popis'] !== '' || isset($o['varovanie'])) $zleU[] = "$u: tvar";
+    if ($rozmer($o['src']) !== [$o['w'], $o['h']] || !is_file($subor1($o['velka'])) || $o['velka'] !== end($o['webp'])[1]) $zleU[] = "$u: src, velka alebo rozmery";
+    if (Prostredie::avif() && array_column($o['avif'] ?? [], 0) !== Subory::UCELY[$u]['sirky']) $zleU[] = "$u: avif " . json_encode(array_column($o['avif'] ?? [], 0));
+    foreach (array_merge(array_column($o['webp'], 1), array_column($o['avif'] ?? [], 1)) as $c) if (!preg_match('#^img/s/\d{4}/\d{2}/[a-z0-9-]+\.(webp|avif)$#', $c)) $zleU[] = "$u: meno $c";
+}
+t('účely fotiek: každý účel vyrobí svoje šírky (nikdy väčšie ako fotka), src je najväčšia šírka sady, velka najväčší súbor', !$zleU, implode(' | ', array_slice($zleU, 0, 4)));
+$o = Subory::fotkaUcel(nahraj("$VST/letak.jpg"), 'Hlavička', 'hlavicka');
+t('účel hlavicka: výrez pre telefón 720 × 468 (aj AVIF, ak ho server vie)', is_array($o) && ($o['vyrezy']['tel']['w'] ?? 0) === 720 && ($o['vyrezy']['tel']['h'] ?? 0) === 468 && $rozmer($o['vyrezy']['tel']['src']) === [720, 468]
+  && str_ends_with($o['vyrezy']['tel']['src'], '-' . $o['id'] . '-tel-720.webp'), json_encode($o['vyrezy'] ?? null));
+$o = Subory::fotkaUcel(nahraj("$VST/letak.jpg"), 'Karta novinky', 'karta-novinka');
+t('účel karta-novinka: celá sada je výrez 4:3 (320 × 240 a 640 × 480)', is_array($o) && $rozmer($o['webp'][0][1]) === [320, 240] && $rozmer($o['webp'][1][1]) === [640, 480] && [$o['w'], $o['h']] === [640, 480]);
+$o = Subory::fotkaUcel(nahraj("$VST/letak.jpg"), 'Grafika', 'grafika');
+t('účel grafika: malý obrázok mini 208 a 312 px, veľký súbor 1920 px len ako WebP', is_array($o) && array_column($o['vyrezy']['mini']['sirky'] ?? [], 0) === [208, 312] && $rozmer($o['vyrezy']['mini']['src'])[0] === 312
+  && array_column($o['avif'] ?? [[480], [720], [960]], 0) === [480, 720, 960] && !is_file($subor1(str_replace('.webp', '.avif', $o['velka']))));
+$sirka = tempnam(sys_get_temp_dir(), 'sir') . '.jpg'; $im = imagecreatetruecolor(1600, 900); imagefill($im, 0, 0, imagecolorallocate($im, 60, 70, 80)); imagejpeg($im, $sirka, 85); imagedestroy($im);
+$o = Subory::fotkaUcel(nahraj($sirka), 'Leták na šírku', 'letak');
+$oV = Subory::fotkaUcel(nahraj("$VST/letak.jpg"), 'Leták na výšku', 'letak');
+t('účel letak: fotka na šírku dostane kartu na výšku v pomere A4 (ako doteraz), fotka na výšku nie', is_array($o) && abs(($o['vyrezy']['karta']['h'] ?? 0) / max(1, $o['vyrezy']['karta']['w'] ?? 1) - M_SQRT2) < 0.01
+  && ($o['vyrezy']['karta']['w'] ?? 0) === 600 && str_ends_with($o['vyrezy']['karta']['src'], '-karta.webp') && is_array($oV) && !isset($oV['vyrezy']), json_encode($o['vyrezy'] ?? null));
+$mala = tempnam(sys_get_temp_dir(), 'mal') . '.jpg'; $im = imagecreatetruecolor(500, 400); imagefill($im, 0, 0, imagecolorallocate($im, 90, 90, 90)); imagejpeg($im, $mala, 85); imagedestroy($im);
+$o = Subory::fotkaUcel(nahraj($mala), 'Malá fotka hore', 'hlavicka');
+t('účely fotiek: fotka menšia, než účel potrebuje, sa prijme s upozornením (nie odmietnutie) a nikdy sa nezväčší', is_array($o) && str_contains($o['varovanie'] ?? '', 'Fotka je menšia, než treba na veľkú fotku hore')
+  && array_column($o['webp'], 0) === [500] && $rozmer($o['src']) === [500, 400] && $rozmer($o['vyrezy']['tel']['src'])[0] <= 500, json_encode($o));
+t('účely fotiek: neznámy účel sa odmietne, príliš malá fotka (pod 200 bodov) tiež, tvrdé limity ostali', is_string(Subory::fotkaUcel(nahraj($mala), 'x', 'nezmysel'))
+  && is_string(Subory::fotkaUcel(nahraj("$VST/bomba.png", 'image/png'), 'x', 'galeria')) && Subory::FOTKA_MAX === 15 << 20 && Subory::MAX_STRANA === 12000 && Subory::MAX_PIXELOV === 40000000);
+// --- výrez okolo najdôležitejšieho miesta: v štyroch rohoch ostane celý vnútri fotky ---
+$rohy = [];
+foreach (['0% 0%' => [0, 0], '100% 0%' => [1000, 0], '0% 100%' => [0, 800], '100% 100%' => [1000, 800], '' => [500, 400], '50% 50%' => [500, 400], '30% 80%' => [100, 800]] as $pos => [$x, $y]) {
+    $v = Subory::vyrez(2000, 1600, 1000 / 800, $pos);   // pomer 5:4 = pomer fotky → výrez celej fotky
+    $v2 = Subory::vyrez(2000, 1600, 1.0, $pos);           // štvorec 1600 × 1600: posúva sa len vodorovne
+    $v3 = Subory::vyrez(2000, 1600, 2.5, $pos);           // pás 2000 × 800: posúva sa len zvislo
+    if ($v !== [0, 0, 2000, 1600]) $rohy[] = "celá $pos";
+    if ($v2[2] !== 1600 || $v2[3] !== 1600 || $v2[1] !== 0 || $v2[0] < 0 || $v2[0] + 1600 > 2000 || $v2[0] !== max(0, min(400, (int)round(Subory::pos($pos)[0] * 2000 - 800)))) $rohy[] = "štvorec $pos " . json_encode($v2);
+    if ($v3[2] !== 2000 || $v3[3] !== 800 || $v3[0] !== 0 || $v3[1] < 0 || $v3[1] + 800 > 1600 || $v3[1] !== max(0, min(800, (int)round(Subory::pos($pos)[1] * 1600 - 400)))) $rohy[] = "pás $pos " . json_encode($v3);
+}
+t('výrez okolo najdôležitejšieho miesta: v rohoch aj v strede ostane celý vnútri fotky', !$rohy && Subory::vyrez(2000, 1600, 1.0, '0% 0%')[0] === 0 && Subory::vyrez(2000, 1600, 1.0, '100% 100%')[0] === 400
+  && Subory::vyrez(2000, 1600, 2.5, '100% 100%')[1] === 800 && Subory::vyrez(2000, 1600, 2.5, '0% 0%')[1] === 0, implode(' | ', array_slice($rohy, 0, 3)));
+t('najdôležitejšie miesto: zápis „50% 40%“, neplatný zápis = stred, z formulára len čísla 0 až 100', Subory::pos('50% 40%') === [0.5, 0.4] && Subory::pos('nezmysel') === [0.5, 0.5] && Subory::pos('150% 20%') === [0.5, 0.5]
+  && Subory::posText('30', '80') === '30% 80%' && Subory::posText('101', '5') === null && Subory::posText('5;', '5') === null && Subory::posText(['x'], '5') === null && !Subory::posPlati('50% 40%; x'));
+// fotka so štyrmi farebnými štvrtinami: výrez pre telefón okolo ľavého horného rohu je červený, okolo pravého dolného modrý
+$stvrt = tempnam(sys_get_temp_dir(), 'stv') . '.png'; $im = imagecreatetruecolor(2400, 2400);
+foreach ([[0, 0, 220, 30, 30], [1200, 0, 30, 200, 30], [0, 1200, 230, 220, 40], [1200, 1200, 30, 40, 220]] as [$x, $y, $r, $g, $b]) imagefilledrectangle($im, $x, $y, $x + 1199, $y + 1199, imagecolorallocate($im, $r, $g, $b));
+imagepng($im, $stvrt); imagedestroy($im);
+$farba = function (string $rel, float $kde) use ($subor1): string { $im = imagecreatefromwebp($subor1($rel)); $c = imagecolorsforindex($im, imagecolorat($im, (int)(imagesx($im) * $kde), (int)(imagesy($im) * $kde))); imagedestroy($im);
+    return $c['red'] > 150 && $c['green'] < 100 ? 'cervena' : ($c['blue'] > 150 ? 'modra' : ($c['red'] > 150 ? 'zlta' : 'zelena')); };
+$oA = Subory::fotkaUcel(nahraj($stvrt, 'image/png'), 'Štvrtiny', 'hlavicka', '0% 0%'); $oB = Subory::fotkaUcel(nahraj($stvrt, 'image/png'), 'Štvrtiny', 'hlavicka', '100% 100%');
+t('výrez pre telefón sa robí okolo najdôležitejšieho miesta (ľavý horný roh červený, pravý dolný modrý) a pos ostane v údajoch', is_array($oA) && is_array($oB) && $farba($oA['vyrezy']['tel']['src'], 0.25) === 'cervena' && $farba($oB['vyrezy']['tel']['src'], 0.75) === 'modra'
+  && $oA['pos'] === '0% 0%' && $oB['pos'] === '100% 100%' && $rozmer($oA['vyrezy']['tel']['src']) === [720, 468]);
+// --- úvod: jas časti pod bielym nadpisom ---
+$biela = tempnam(sys_get_temp_dir(), 'bie') . '.jpg'; $im = imagecreatetruecolor(2000, 1400); imagefill($im, 0, 0, imagecolorallocate($im, 250, 250, 250)); imagejpeg($im, $biela, 85); imagedestroy($im);
+$tmava = tempnam(sys_get_temp_dir(), 'tma') . '.jpg'; $im = imagecreatetruecolor(3000, 2400); imagefill($im, 0, 0, imagecolorallocate($im, 70, 80, 90)); imagejpeg($im, $tmava, 85); imagedestroy($im);
+$oT = Subory::fotkaUcel(nahraj($tmava), 'Úvod tmavá', 'uvod');
+$dnesne = array_filter(array_map(fn($f) => Subory::variantZoSuboru('img/uvod/' . basename($f), 'uvod'), glob("$WEB/img/uvod/uvod-*-1[0-9][0-9][0-9].webp") ?: []), 'is_string');
+t('účel uvod: biela fotka sa odmietne vetou o bielom nadpise, tmavá dostane výrez pre počítač 3:2 a pre telefón na výšku; dnešné fotky úvodu prejdú', Subory::fotkaUcel(nahraj($biela), 'Úvod biela', 'uvod') === Subory::VETA_SVETLA
+  && is_array($oT) && $rozmer($oT['webp'][0][1]) === [1280, 853] && array_column($oT['vyrezy']['tel']['sirky'] ?? [], 0) === [480, 750] && $rozmer($oT['vyrezy']['tel']['src']) === [750, 1600] && !$dnesne, json_encode($dnesne));
+// --- EXIF, priehľadnosť, HEIC ---
+$o1 = Subory::fotkaUcel(nahraj("$VST/letak.jpg"), 'Otočená', 'clanok'); Subory::$exif = false; $o2 = Subory::fotkaUcel(nahraj("$VST/letak.jpg"), 'Otočená bez exif', 'clanok'); Subory::$exif = true;
+t('fotkaUcel: otočenie podľa EXIF s rozšírením exif aj bez neho (fotka na výšku), EXIF ani GPS v súbore nie je', is_array($o1) && is_array($o2) && $o1['h'] > $o1['w'] && $o2['h'] > $o2['w'] && [$o1['w'], $o1['h']] === [$o2['w'], $o2['h']]
+  && !str_contains((string)file_get_contents($subor1($o1['src'])), 'Exif') && !str_contains((string)file_get_contents($subor1($o1['src'])), 'Telefon'));
+$biele = [];
+foreach (['png', 'webp'] as $typ) { $o = Subory::fotkaUcel($priehladna($typ), "Priehľadné logo $typ", 'logo'); $c = $roh($o); if ($c['red'] < 250 || $c['green'] < 250 || $c['blue'] < 250) $biele[] = $typ . json_encode($c); }
+t('fotkaUcel: priehľadné pozadie PNG aj WebP je na webe biele (logo)', !$biele, implode(' ', $biele));
+t('fotkaUcel: fotka HEIC sa odmietne vetou, čo urobiť; SVG a súbor s programom tiež', Subory::fotkaUcel(['name' => 'IMG_0001.HEIC', 'type' => 'image/heic', 'tmp_name' => $heic, 'error' => UPLOAD_ERR_OK, 'size' => filesize($heic)], 'iPhone', 'galeria') === Subory::VETA_HEIC
+  && is_string(Subory::fotkaUcel(nahraj("$VST/obr.svg"), 'x', 'galeria')) && is_string(Subory::fotkaUcel(nahraj("$VST/shell.jpg"), 'x', 'galeria')));
+// --- variantZoSuboru: z veľkej fotky galérie (1290 px), ktorá už na webe je ---
+$gal1290 = 'img/predajna/08-predajna-pult-1290.webp';
+$v = Subory::variantZoSuboru($gal1290, 'hlavicka', '50% 45%');
+$vv = Subory::variantZoSuboru($gal1290, 'hlavicka', '0% 0%', '', true);
+t('variantZoSuboru: z fotky galérie 1290 px vznikne sada pre veľkú fotku hore (600 a 1200, nie 2400) s výrezom pre telefón; pôvodný súbor ostane', is_array($v) && array_column($v['webp'], 0) === [600, 1200] && $rozmer($v['vyrezy']['tel']['src']) === [720, 468]
+  && str_contains($v['src'], '/08-predajna-pult-') && $v['pos'] === '50% 45%' && is_file($subor1($gal1290)), json_encode($v));
+t('variantZoSuboru: len nové výrezy (po zmene najdôležitejšieho miesta), šírky sa nevyrábajú znova; cesta mimo obrázkov webu sa odmietne', is_array($vv) && !isset($vv['webp']) && !isset($vv['src']) && $rozmer($vv['vyrezy']['tel']['src']) === [720, 468]
+  && is_string(Subory::variantZoSuboru('../sprava-data/nastavenie.json', 'hlavicka')) && is_string(Subory::variantZoSuboru('sprava/index.php', 'hlavicka')) && is_string(Subory::variantZoSuboru('img/neexistuje.webp', 'hlavicka'))
+  && is_string(Subory::variantZoSuboru('pdf/136.pdf', 'hlavicka')));
+// --- tvary v údajoch (ako doteraz) a vykreslenie existujúcimi šablónami ---
+$oG = Subory::fotkaUcel(nahraj("$VST/letak.jpg"), 'Regál v predajni', 'galeria', '40% 30%');
+$g = Subory::naGaleriu($oG, 'Regál s náradím v predajni');
+t('tvar fotky galérie: tie isté kľúče ako pôvodné fotky albumu (id, popis, velka, src, w, h, pos, webp, avif, viditelna, zdroj)', array_keys($g) === ['id', 'popis', 'velka', 'src', 'w', 'h', 'pos', 'webp', 'avif', 'viditelna', 'zdroj']
+  && $g['id'] === 'foto-' . $oG['id'] && $g['w'] === 720 && str_ends_with($g['src'], '-720.webp') && str_ends_with($g['velka'], '-1290.webp') && $g['pos'] === '40% 30%' && $g['zdroj'] === 'sprava');
+$Dg = $D; array_unshift($Dg['galeria']['albumy'][0]['fotky'], $g);
+$hg = Vykreslenie::vykresli('galeria-predajna', 'galeria/index.html', Zmena::sKonstantami($Dg));
+$avifG = Prostredie::avif() ? '<source type="image/avif" srcset="../' . $g['avif'][0][1] . ' 480w, ../' . $g['avif'][1][1] . ' 720w" sizes="(max-width:700px) 46vw, 300px">' : '';
+t('fotka galérie z nahrávky: šablóna galérie dá presne očakávané HTML (srcset 480, 720, 1290, veľká 1290, výrez okolo miesta)', str_contains($hg, '<a href="../' . $g['velka'] . '" data-lb="1" data-cap="Regál s náradím v predajni"><picture>' . $avifG
+  . '<img src="../' . $g['src'] . '" srcset="../' . $g['webp'][0][1] . ' 480w, ../' . $g['webp'][1][1] . ' 720w, ../' . $g['webp'][2][1] . ' 1290w" sizes="(max-width:700px) 46vw, 300px" width="720" height="' . $g['h'] . '" alt="Regál s náradím v predajni" style="object-position:40% 30%" loading="lazy" decoding="async"></picture></a>'), substr($hg, 0, 900));
+$oL = Subory::fotkaUcel(nahraj($sirka), 'Leták', 'letak'); $l = Subory::naLetak($oL); $stL = Subory::fotka(nahraj($sirka), 'Leták', [600, 1200], true);
+t('tvar letáku akcie: rovnaké kľúče a rozmery ako doterajšie nahratie (sirky, avif, w, h, src, velka) a rovnaký výrez na kartu', is_array($stL) && array_keys($l) === array_keys(array_diff_key($stL, ['karta' => 1]))
+  && [$l['w'], $l['h'], array_column($l['sirky'], 0)] === [$stL['w'], $stL['h'], array_column($stL['sirky'], 0)] && [$oL['vyrezy']['karta']['w'], $oL['vyrezy']['karta']['h']] === [$stL['karta']['w'], $stL['karta']['h']]);
+$oK = Subory::fotkaUcel(nahraj("$VST/foto-2.jpg"), 'Tvárnice karta', 'karta'); $k = Subory::naKartu($oK);
+t('tvar obrázka na karte akcie: src a rozmery 300 px, 600 px len v srcset, foto: true (celá fotka bez výrezu)', $k['foto'] === true && $k['w'] === 300 && $k['h'] === 225 && str_ends_with($k['src'], '-300.webp') && array_column($k['sirky'], 0) === [300, 600] && !isset($oK['vyrezy']));
+$oB1 = Subory::fotkaUcel(nahraj("$VST/foto-1.jpg"), 'Dlažba', 'clanok'); $b1 = Bloky::fotkaBloku($oB1, 'Dlažba na dvore');
+$hb = Vykreslenie::bloky_html([['id' => 'abcdef', 'typ' => 'fotky', 'fotky' => [$b1]]], 'novinky/x.html');
+t('tvar fotky v časti stránky: kľúče ako doteraz a šablóna dá fotku so srcset 600 a 1200 a popisom', array_keys($b1) === ['zdroj', 'velka', 'src', 'w', 'h', 'webp', 'avif', 'popis'] && $b1['src'] === $b1['velka'] && $b1['w'] === 1200
+  && str_contains($hb, '../' . $b1['webp'][0][1] . ' 600w, ../' . $b1['webp'][1][1] . ' 1200w') && str_contains($hb, 'Dlažba na dvore') && !str_contains($hb, 'abcdef'), $hb);
+// --- nahrávky so značkou ---
+$_SESSION['ucet'] = 'Mário'; Nahravky::$relaciaTest = 'relacia-a';
+$oN = Subory::fotkaUcel(nahraj("$VST/foto-3.jpg"), 'Značka', 'galeria');
+$tz = Nahravky::vytvor('fotka', 'galeria:predajna', 'foto', $oN);
+$subNahr = Nastavenie::d('nahravky.json');
+t('nahrávka: značka má 32 znakov, záznam je v priečinku údajov s účtom, prihlásením, miestom, poľom a účelom', (bool)preg_match('/^[0-9a-f]{32}$/', $tz) && is_file($subNahr)
+  && ($zz = array_values(array_filter(Ulozisko::citajJson($subNahr, []), fn($x) => $x['t'] === $tz))[0] ?? null) !== null && $zz['ucet'] === 'Mário' && $zz['relacia'] === 'relacia-a' && $zz['miesto'] === 'galeria:predajna'
+  && $zz['pole'] === 'foto' && $zz['ucel'] === 'galeria' && $zz['pouzity'] === false && $zz['vysledok']['src'] === $oN['src']);
+$_SESSION['ucet'] = 'Lajko'; $cudziUcet = Nahravky::zaznam($tz, 'fotka', 'galeria:predajna', 'foto'); $_SESSION['ucet'] = 'Mário';
+Nahravky::$relaciaTest = 'relacia-b'; $cudziaRel = Nahravky::zaznam($tz, 'fotka', 'galeria:predajna', 'foto'); Nahravky::$relaciaTest = 'relacia-a';
+t('nahrávka: značka iného účtu, iného prihlásenia, iného miesta, iného poľa a iného druhu neplatí; vymyslená a pokazená tiež', $cudziUcet === null && $cudziaRel === null && Nahravky::zaznam($tz, 'fotka', 'galeria:grafika', 'foto') === null
+  && Nahravky::zaznam($tz, 'fotka', 'galeria:predajna', 'letak_foto') === null && Nahravky::zaznam($tz, 'pdf', 'galeria:predajna', 'foto') === null && Nahravky::zaznam(str_repeat('a', 32), 'fotka', 'galeria:predajna') === null
+  && Nahravky::zaznam(['x'], 'fotka', 'galeria:predajna') === null && Nahravky::zaznam('../../x', 'fotka', 'galeria:predajna') === null && is_array(Nahravky::zaznam($tz, 'fotka', 'galeria:predajna', 'foto')));
+// podvrhnutá cesta vo formulári sa nepoužije: do údajov ide len to, čo si server zapísal pri nahratí
+$mG = Miesto::najdi($D, 'galeria:predajna');
+[$nove, $e] = Nahravky::fotky(['foto_t' => [$tz], 'src' => 'img/logo.png', 'foto' => ['src' => '../../../etc/passwd'], 'velka' => 'sprava/index.php'], [], 'foto', 'galeria:predajna', 'galeria', 'x', 40);
+[$Dn, $e2] = Miesto::pridaj($D, $mG, $nove);
+t('nahrávka vo formulári: cesty poslané formulárom sa ignorujú, fotka má cesty zapísané serverom', $e === null && $e2 === null && count($nove) === 1 && $Dn['galeria']['albumy'][0]['fotky'][0]['src'] === $oN['src']
+  && !str_contains(json_encode($Dn['galeria']), 'passwd') && !str_contains(json_encode($Dn['galeria']), 'logo.png'));
+[$znova] = Nahravky::fotky(['foto_t' => [$tz, $tz]], [], 'foto', 'galeria:predajna', 'galeria', 'x', 40);
+t('nahrávka: tá istá značka dvakrát v jednej požiadavke sa použije raz', count($znova) === 0 && count($nove) === 1);
+// úprava sa neuložila (napr. zmena z iného zariadenia): značka platí ďalej; po uložení už nie
+Nahravky::nechaj();
+[$nove2] = Nahravky::fotky(['foto_t' => $tz], [], 'foto', 'galeria:predajna', 'galeria', 'x', 40);
+$ePred = Zmena::ulozKoncept($Dn, 'Nová fotka v galérii');
+[$nove3] = Nahravky::fotky(['foto_t' => [$tz]], [], 'foto', 'galeria:predajna', 'galeria', 'x', 40);
+t('nahrávka: po neuloženom formulári platí ďalej (fotku netreba vyberať znova), po uložení úpravy je použitá a druhýkrát neplatí', count($nove2) === 1 && $ePred === null && count($nove3) === 0
+  && (array_values(array_filter(Ulozisko::citajJson($subNahr, []), fn($x) => $x['t'] === $tz))[0]['pouzity'] ?? null) === true);
+// vypršaná značka (24 hodín)
+$tStara = Nahravky::vytvor('fotka', 'galeria:predajna', 'foto', Subory::fotkaUcel(nahraj("$VST/foto-4.jpg"), 'Stará nahrávka', 'galeria'));
+$staraSubory = array_column(array_values(array_filter(Ulozisko::citajJson($subNahr, []), fn($x) => $x['t'] === $tStara))[0]['vysledok']['webp'], 1);
+Ulozisko::upravJson($subNahr, function ($d) use ($tStara) { foreach ($d as &$x) if ($x['t'] === $tStara) $x['cas'] = time() - 86401; return $d; }, []);
+t('nahrávka: po 24 hodinách neplatí', Nahravky::zaznam($tStara, 'fotka', 'galeria:predajna', 'foto') === null && is_file($subor1($staraSubory[0])));
+// upratanie: vypršaná nepoužitá nahrávka zmizne aj so súbormi; fotka v rozpracovanej zmene, platná nahrávka a fotka v zálohe ostanú
+$tCaka = Nahravky::vytvor('fotka', 'galeria:predajna', 'foto', $oCaka = Subory::fotkaUcel(nahraj("$VST/foto-5.jpg"), 'Čakajúca nahrávka', 'galeria'));
+Ulozisko::upravJson(Nastavenie::d('subory.json'), function ($d) { foreach ($d as &$x) if (in_array('pdf', [$x['druh']], true) === false && str_contains(json_encode($x['subory']), 'stara-nahravka')) $x['cas'] = time() - 86400; return $d; }, []);
+$zmazane = Nahravky::uprac();
+t('upratanie nahrávok: vypršaná nepoužitá zmizne zo zoznamu aj z webu; fotka rozpracovanej zmeny a fotka platnej nahrávky ostanú', $zmazane >= 3 && !is_file($subor1($staraSubory[0])) && !is_file($subor1($staraSubory[1]))
+  && !array_filter(Ulozisko::citajJson($subNahr, []), fn($x) => $x['t'] === $tStara) && is_file($subor1($oN['src'])) && is_file($subor1($oN['velka'])) && is_file($subor1($oCaka['src'])), "zmazaných $zmazane");
+$r = Zmena::priprav(); $ez = Zmena::zverejni();
+t('nová fotka galérie: zverejnenie prejde a galéria ju ukáže prvú, s popisom „Naša predajňa a sklad – fotka N“ (N = poradie v albume)', !$r['chyby'] && $ez === null && str_contains((string)file_get_contents("$WEB/galeria/index.html"), basename($oN['src']))
+  && Zmena::zive()['galeria']['albumy'][0]['fotky'][0]['popis'] === 'Naša predajňa a sklad – fotka ' . ($nG + 1), implode(' | ', $r['chyby']) . (string)$ez);
+// skutočné odstránenie: fotka zmizne z údajov; súbor ostane, kým ho drží záloha (Vrátiť v Histórii)
+$D2 = Zmena::zive(); $mG = Miesto::najdi($D2, 'galeria:predajna'); $idN = $D2['galeria']['albumy'][0]['fotky'][0]['id'];
+[$D3, $e] = Miesto::zmaz($D2, $mG, $idN);
+$vetyZ = Rozdiel::vety($D2, $D3);
+[$ez2] = $zverejniM($D3, 'Odstránená fotka v galérii');
+$poZmaz = Subory::upratNepouzite(0);
+t('odstránenie fotky galérie: zmizne z údajov aj z webu, zoznam zmien ju pomenuje; súbor ostáva, kým ho potrebuje záloha v Histórii', $e === null && $ez2 === null && count($D3['galeria']['albumy'][0]['fotky']) === $nG
+  && in_array('Galéria Naša predajňa a sklad: odstránená fotka „Naša predajňa a sklad – fotka ' . ($nG + 1) . '“', $vetyZ, true) && !in_array('Galéria Naša predajňa a sklad: iné poradie fotiek', $vetyZ, true)
+  && !str_contains((string)file_get_contents("$WEB/galeria/index.html"), basename($oN['src'])) && is_file($subor1($oN['src'])), json_encode($vetyZ, JSON_UNESCAPED_UNICODE));
+// zahodenie rozpracovanej zmeny nezmaže fotku, ktorá ešte čaká v platnej nahrávke (iný formulár)
+$oZ = Subory::fotkaUcel(nahraj("$VST/foto-1.jpg"), 'Zahodená zmena', 'galeria');
+[$Dz1] = Miesto::pridaj(Zmena::zive(), Miesto::najdi(Zmena::zive(), 'galeria:predajna'), [$oZ]);
+Zmena::ulozKoncept($Dz1, 'Nová fotka v galérii'); Zmena::zahodKoncept();
+t('zahodená zmena: jej fotka zmizne z webu, fotka čakajúca v platnej nahrávke ostane', !is_file($subor1($oZ['src'])) && is_file($subor1($oCaka['src'])) && is_array(Nahravky::zaznam($tCaka, 'fotka', 'galeria:predajna', 'foto')));
+t('základ mena nahratého súboru: všetky šírky, AVIF aj výrezy jednej fotky patria k sebe', Subory::zakladMena('img/s/2026/12/dvor-3a9c1e2b-720.webp') === 'img/s/2026/12/dvor-3a9c1e2b'
+  && Subory::zakladMena('img/s/2026/12/dvor-3a9c1e2b-tel-720.avif') === 'img/s/2026/12/dvor-3a9c1e2b' && Subory::zakladMena('img/s/2026/12/dvor-3a9c1e2b-karta.webp') === 'img/s/2026/12/dvor-3a9c1e2b'
+  && Subory::zakladMena('pdf/s/2026/12/letak-3a9c1e2b.pdf') === 'pdf/s/2026/12/letak-3a9c1e2b.pdf');
+// záloha pre programátora berie aj súbory výrezov (meno s -tel-720)
+$oH = Subory::fotkaUcel(nahraj("$VST/foto-2.jpg"), 'Do zálohy', 'hlavicka');
+t('záloha pre programátora: súbory výrezov (…-tel-720.webp) sú v nej', isset(Export::subory()[0][$oH['vyrezy']['tel']['src']]) && isset(Export::subory()[0][$oH['src']]));
+// --- bez JS: fotky poslané priamo vo formulári (najviac 3 naraz) ---
+$viac = function (array $subory): array { $f = ['name' => [], 'type' => [], 'tmp_name' => [], 'error' => [], 'size' => []]; foreach ($subory as $s) { $x = nahraj($s); foreach ($f as $k => $_) $f[$k][] = $x[$k]; } return ['foto' => $f]; };
+$Dv = Zmena::zive(); $mG = Miesto::najdi($Dv, 'galeria:predajna');
+[$n3, $e3] = Nahravky::fotky([], $viac(["$VST/foto-1.jpg", "$VST/foto-2.jpg", "$VST/foto-3.jpg"]), 'foto', 'galeria:predajna', 'galeria', 'Tri naraz', 40);
+[$Dv3, $e3b] = Miesto::pridaj($Dv, $mG, $n3);
+[$n4, $e4] = Nahravky::fotky([], $viac(["$VST/foto-1.jpg", "$VST/foto-2.jpg", "$VST/foto-3.jpg", "$VST/foto-4.jpg"]), 'foto', 'galeria:predajna', 'galeria', 'Štyri naraz', 40);
+Nahravky::nechaj(); $_SESSION['nahravky'] = $_SESSION['nahravky'] ?? [];
+t('bez JS: 3 fotky v jednej požiadavke sa pridajú (na začiatok albumu v poradí výberu, s predvoleným popisom), štvrtú server odmietne vetou', $e3 === null && $e3b === null && count($n3) === 3
+  && array_column(array_slice($Dv3['galeria']['albumy'][0]['fotky'], 0, 3), 'popis') === ['Naša predajňa a sklad – fotka ' . ($nG + 3), 'Naša predajňa a sklad – fotka ' . ($nG + 2), 'Naša predajňa a sklad – fotka ' . ($nG + 1)]
+  && $Dv3['galeria']['albumy'][0]['fotky'][0]['src'] === $n3[0]['src'] && $e4 === Nahravky::VETA_NARAZ && count($n4) === 3, (string)$e3 . (string)$e3b . ' | ' . (string)$e4);
+$cak = Nahravky::cakajuce('fotka', 'galeria:predajna', 'foto');
+t('bez JS: fotky z odmietnutého formulára ostali vybrané (značky), formulár ich ukáže a netreba ich posielať znova', count($cak) >= 3 && str_contains(Ui::fotky('foto', 'galeria:predajna'), 'Naraz najviac 3 fotky.')
+  && (function () use ($cak) { $_SESSION['nahravky'] = array_column($cak, 0); $h = Ui::fotky('foto', 'galeria:predajna'); return substr_count($h, 'name="foto_t[]"') === count($cak) && !str_contains($h, ' required')
+      && str_contains($h, '<small class="fronta-stav" role="status">Fotky ostali vybrané. Netreba ich vyberať znova.</small>') && !str_contains(Ui::fotky('foto', 'galeria:predajna'), 'fronta-stav'); })());
+// --- miesta: kľúče, účely, úkony s jednou fotkou ---
+$Dm = Zmena::zive();
+$neplatne = ['', 'galeria', 'galeria:neexistuje', 'galeria:predajna:x', 'akcia:nova:hlavicka', 'akcia:neexistuje:letak', 'novinka:../x:fotky', 'blok:dekoracne-kamene:zzzzzz', 'kat:x:y', 'GALERIA:predajna', "galeria:predajna\n", 'cennik:x'];
+t('miesta: neznámy kľúč, cesta namiesto kľúča aj položka, ktorá neexistuje, sa odmietnu', !array_filter($neplatne, fn($k) => Miesto::najdi($Dm, $k) !== null) && Miesto::najdi($Dm, ['galeria:predajna']) === null && Miesto::najdi($Dm, null) === null);
+$ucelyM = array_map(fn($k) => Miesto::najdi($Dm, $k)['ucel'] ?? null, ['galeria:predajna' => 'galeria:predajna', 'galeria:letaky' => 'galeria:letaky', 'galeria:grafika' => 'galeria:grafika', 'akcia:porfix:letak' => 'akcia:porfix:letak',
+    'akcia:nova:karta' => 'akcia:nova:karta', 'novinka:nova:fotky' => 'novinka:nova:fotky', 'novinka:dekoracne-kamene:fotky' => 'novinka:dekoracne-kamene:fotky']);
+t('miesta: každé miesto má svoj účel fotky; miesta len na PDF fotky neprijmú', $ucelyM === ['galeria:predajna' => 'galeria', 'galeria:letaky' => 'letak', 'galeria:grafika' => 'grafika', 'akcia:porfix:letak' => 'letak', 'akcia:nova:karta' => 'karta',
+    'novinka:nova:fotky' => 'clanok', 'novinka:dekoracne-kamene:fotky' => 'clanok'] && Miesto::najdi($Dm, 'cennik:pdf')['fotky'] === false && Miesto::najdi($Dm, 'akcia:porfix:pdf')['fotky'] === false
+  && Miesto::najdi($Dm, 'novinka:nova:pdf')['fotky'] === false && Miesto::najdi($Dm, 'galeria:predajna')['zoznam'] === true && Miesto::najdi($Dm, 'akcia:porfix:letak')['zoznam'] === false, json_encode($ucelyM));
+$mG = Miesto::najdi($Dm, 'galeria:predajna'); $f3 = $Dm['galeria']['albumy'][0]['fotky'][2];
+$oV = Subory::fotkaUcel(nahraj("$VST/foto-4.jpg"), 'Výmena', 'galeria');
+[$Dx, $e] = Miesto::vymen($Dm, $mG, $f3['id'], $oV); $n3f = $Dx['galeria']['albumy'][0]['fotky'][2];
+t('vymeniť fotku na tom istom mieste: ostane tretia, s tým istým id a popisom, súbory sú nové; zoznam zmien hovorí nahradená', $e === null && $n3f['id'] === $f3['id'] && $n3f['popis'] === $f3['popis'] && $n3f['src'] === $oV['src'] && $n3f['zdroj'] === 'sprava'
+  && count($Dx['galeria']['albumy'][0]['fotky']) === count($Dm['galeria']['albumy'][0]['fotky']) && count(Rozdiel::vety($Dm, $Dx)) === 1 && str_starts_with(Rozdiel::vety($Dm, $Dx)[0], 'Galéria Naša predajňa a sklad: nahradená fotka „' . mb_substr($f3['popis'], 0, 20)), json_encode(Rozdiel::vety($Dm, $Dx), JSON_UNESCAPED_UNICODE));
+[$Dp, $e] = Miesto::popis($Dm, $mG, $f3['id'], 'Nový popis tretej fotky v predajni'); [, $eKr] = Miesto::popis($Dm, $mG, $f3['id'], 'krátky'); [, $eNe] = Miesto::popis($Dm, $mG, 'neexistuje', 'Nový popis fotky, ktorá nie je');
+t('popis fotky galérie: zmení sa, krátky sa odmietne (čítajú ho nevidiaci a Google), fotka s cudzím id neexistuje', $e === null && $Dp['galeria']['albumy'][0]['fotky'][2]['popis'] === 'Nový popis tretej fotky v predajni' && is_string($eKr) && $eNe === 'Fotka neexistuje.');
+[$Dpo, $e] = Miesto::posun($Dm, $mG, $f3['id'], -1); [$Dpo2] = Miesto::posun($Dm, $mG, $Dm['galeria']['albumy'][0]['fotky'][0]['id'], -1);
+t('posun fotky: o jedno miesto dopredu, prvá dopredu ostane prvá', $e === null && $Dpo['galeria']['albumy'][0]['fotky'][1]['id'] === $f3['id'] && $Dpo['galeria']['albumy'][0]['fotky'][2]['id'] === $Dm['galeria']['albumy'][0]['fotky'][1]['id'] && Pomocne::rovnake($Dpo2, $Dm));
+[$Ds, $e] = Miesto::stred($Dm, $mG, $f3['id'], '20', '70'); [, $eS] = Miesto::stred($Dm, $mG, $f3['id'], '200', '70');
+t('čo musí byť na fotke vždy vidieť: uloží sa ako pos a galéria podľa neho fotku oreže; nezmysel sa odmietne', $e === null && $Ds['galeria']['albumy'][0]['fotky'][2]['pos'] === '20% 70%' && is_string($eS)
+  && str_contains(Vykreslenie::vykresli('galeria-predajna', 'galeria/index.html', Zmena::sKonstantami($Ds)), 'style="object-position:20% 70%"'));
+// hárok fotky: miesto z formulára. Ťuknutie (bx, by) má prednosť; výber hore / v strede / dole, ktorý majiteľ nezmenil,
+// presne označené miesto nemení (tlačidlá uloženia posielajú výber vždy, aj keď sa mení len popis)
+require_once "$WEB/sprava/obrazovky/fotky.php";
+$fS = $Ds['galeria']['albumy'][0]['fotky'][2];
+t('hárok fotky: nezmenený výber miesto nemení, zmenený ho nastaví, ťuknutie na fotku má prednosť; fotka bez miesta je „v strede“',
+  foto_stred_z_formulara(['x' => '0', 'y' => '100', 'bx' => '', 'by' => ''], $fS) === null && foto_stred_z_formulara(['x' => '0', 'y' => '0'], $fS) === ['0', '0']
+  && foto_stred_z_formulara(['x' => '0', 'y' => '100', 'bx' => '31', 'by' => '64'], $fS) === ['31', '64'] && foto_stred_z_formulara([], $fS) === null && foto_stred_z_formulara(['x' => ['0'], 'y' => '0'], $fS) === null
+  && foto_stred_z_formulara(['x' => '50', 'y' => '50'], ['pos' => '']) === null && foto_stred_z_formulara(['x' => '100', 'y' => '50'], ['pos' => '']) === ['100', '50']
+  && [foto_blizko(0.0), foto_blizko(0.33), foto_blizko(0.5), foto_blizko(0.67), foto_blizko(1.0)] === [0, 0, 50, 100, 100]);
+[$DsG, $eSG] = Miesto::stred($Dm, Miesto::najdi($Dm, 'galeria:grafika'), $Dm['galeria']['albumy'][2]['fotky'][0]['id'], '20', '70');
+t('čo musí byť na fotke vidieť sa dá označiť len tam, kde web fotku orezáva (obrázok v albume grafiky je celý: odmietnuté, údaje ostali)', is_string($eSG) && $DsG === $Dm
+  && Miesto::maStred($mG, $f3) && !Miesto::maStred(Miesto::najdi($Dm, 'galeria:letaky'), $f3) && Miesto::maStred(Miesto::najdi($Dm, 'galeria:letaky'), ['vyrezy' => ['tel' => ['src' => 'x']]]));
+t('zoznam zmien pomenuje aj iný výrez fotky (len miesto, popis a súbor ostali)', count(Rozdiel::vety($Dm, $Ds)) === 1 && str_starts_with(Rozdiel::vety($Dm, $Ds)[0], 'Galéria Naša predajňa a sklad: iný výrez fotky „' . mb_substr($f3['popis'], 0, 20)), implode(' | ', Rozdiel::vety($Dm, $Ds)));
+$jedna = $Dm; $jedna['galeria']['albumy'][0]['fotky'] = [$f3]; [, $eJ] = Miesto::zmaz($jedna, Miesto::najdi($jedna, 'galeria:predajna'), $f3['id']);
+$gr = Miesto::najdi($Dm, 'galeria:grafika'); $Dgr = $Dm; foreach ($Dm['galeria']['albumy'][2]['fotky'] as $x) [$Dgr] = Miesto::zmaz($Dgr, $gr, $x['id']);
+t('odstránenie: v albume fotiek musí ostať aspoň jedna, album grafiky smie ostať prázdny', $eJ === 'V albume musí ostať aspoň jedna fotka.' && $Dgr['galeria']['albumy'][2]['fotky'] === []);
+// fotky v časti stránky novinky (nemajú id v údajoch: odvodené z cesty, nikdy sa nevykresľuje)
+$iMF = Obsah::index($Dm, 'magic-floor-vynilova-podlaha'); $bMF = array_values(array_filter($Dm['novinky']['novinky'][$iMF]['bloky'], fn($b) => $b['typ'] === 'fotky'))[0];
+$mB = Miesto::najdi($Dm, 'blok:magic-floor-vynilova-podlaha:' . $bMF['id']); $fB = Miesto::fotky($Dm, $mB);
+$oV2 = Subory::fotkaUcel(nahraj("$VST/foto-5.jpg"), 'Magic Floor', 'clanok');
+[$Db, $e] = Miesto::vymen($Dm, $mB, Miesto::idFotky($fB[0]), $oV2); $fB2 = Miesto::fotky($Db, $mB);
+t('fotka v časti stránky novinky: výmena na tom istom mieste (prvá ostane prvá, popis ostane), počítadlo verzie novinky sa zvýši, id sa do údajov nepridáva', $mB !== null && $mB['zoznam'] && $e === null && count($fB2) === count($fB)
+  && $fB2[0]['src'] === $oV2['src'] && $fB2[0]['popis'] === Bloky::bezTucneho(Miesto::popisFotky($fB[0])) && !isset($fB2[0]['id']) && array_slice($fB2, 1) === array_slice($fB, 1)
+  && $Db['novinky']['novinky'][$iMF]['verzia'] === $Dm['novinky']['novinky'][$iMF]['verzia'] + 1 && (bool)preg_match('/^f[0-9a-f]{8}$/', Miesto::idFotky($fB[0])), (string)$e);
+[$Db2, $e] = Miesto::pridaj($Dm, $mB, [Subory::fotkaUcel(nahraj("$VST/foto-1.jpg"), 'Magic Floor', 'clanok'), Subory::fotkaUcel(nahraj("$VST/foto-2.jpg"), 'Magic Floor', 'clanok')]);
+[$Db3, $e3] = Obsah::blok($Dm, 'magic-floor-vynilova-podlaha', $bMF['id'], ['verzia' => $Dm['novinky']['novinky'][$iMF]['verzia']], $viac(["$VST/foto-1.jpg", "$VST/foto-2.jpg"]));
+t('fotky v časti stránky: viac naraz ide na koniec (cez miesto aj cez formulár časti bez ďalších polí), pôvodné ostanú v poradí', $e === null && count(Miesto::fotky($Db2, $mB)) === count($fB) + 2 && array_slice(Miesto::fotky($Db2, $mB), 0, count($fB)) === $fB
+  && $e3 === null && count(Miesto::fotky($Db3, $mB)) === count($fB) + 2 && array_slice(Miesto::fotky($Db3, $mB), 0, count($fB)) === $fB, (string)$e . (string)$e3);
+// fotka k výrobku v časti Výrobky: značka nahrávky pri výrobku, ktorý už je (vf_t[r0]), a súbor poslaný priamo pri
+// novom výrobku (vf[n1], bez JS); značka nahratá pre iný výrobok sa nepoužije
+$vMF = null; foreach ($Dm['novinky']['novinky'][$iMF]['bloky'] as $x) if ($x['typ'] === 'vyrobky') { $vMF = $x; break; }
+$mV = 'blok:magic-floor-vynilova-podlaha:' . $vMF['id'];
+$tV = Nahravky::vytvor('fotka', $mV, 'vf[r0]', Subory::fotkaUcel(nahraj("$VST/foto-3.jpg"), 'Výrobok', 'clanok'));
+$postV = $formV($vMF, (string)$Dm['novinky']['novinky'][$iMF]['verzia']);
+$postV['poradie'][] = 'n1'; $postV['v']['n1'] = ['nazov' => 'Nový výrobok s fotkou', 'text' => '', 'zoznam' => ''];
+$sV = nahraj("$VST/foto-4.jpg"); $filesV = ['vf' => array_map(fn($x) => ['n1' => $x], $sV)];
+[$Dv1, $eV, , $blV] = Obsah::blok($Dm, 'magic-floor-vynilova-podlaha', $vMF['id'], $postV + ['vf_t' => ['r0' => $tV, 'r1' => $tV]], $filesV);
+$pV = $blV['polozky'] ?? []; $f0 = end($pV[0]['fotky']); $fN = $pV[count($pV) - 1]['fotky'] ?? [];
+t('fotka k výrobku: značka pri výrobku, ktorý už je, a súbor poslaný priamo pri novom výrobku pridajú po jednej fotke (600 a 1200 px); značka iného výrobku sa nepoužije',
+  $eV === null && count($pV) === count($vMF['polozky']) + 1 && count($pV[0]['fotky']) === count($vMF['polozky'][0]['fotky']) + 1 && ($f0['zdroj'] ?? '') === 'sprava' && array_column($f0['webp'], 0) === [600, 1200]
+  && count($pV[1]['fotky']) === count($vMF['polozky'][1]['fotky']) && count($fN) === 1 && ($fN[0]['zdroj'] ?? '') === 'sprava' && $fN[0]['src'] !== $f0['src'] && Bloky::bezTucneho((string)$pV[count($pV) - 1]['nazov']) === Typografia::txt('Nový výrobok s fotkou'), (string)$eV);
+Nahravky::nechaj(); unset($_SESSION['nahravky']);
+// akcia: leták a obrázok na karte zo značky nahrávky (nová akcia má miesto akcia:nova:…)
+$tL = Nahravky::vytvor('fotka', 'akcia:nova:letak', 'letak_foto', Subory::fotkaUcel(nahraj($sirka), 'Akcia so značkou', 'letak'));
+$tK = Nahravky::vytvor('fotka', 'akcia:nova:karta', 'karta_foto', Subory::fotkaUcel(nahraj("$VST/foto-2.jpg"), 'Akcia so značkou karta', 'karta'));
+$tCudzia = Nahravky::vytvor('fotka', 'akcia:porfix:letak', 'letak_foto', Subory::fotkaUcel(nahraj($sirka), 'Cudzie miesto', 'letak'));
+$postA = ['nazov' => 'Akcia so značkou fotky', 'stitok' => 'Akciová cena', 'karta' => 'Skúšobná akcia, ktorej leták a obrázok na karte prišli ako značky nahrávok, nie ako súbory.'];
+[$Da, $e, , $idA] = Ulohy::akcia($Dm, null, $postA + ['letak_foto_t' => $tL, 'karta_foto_t' => $tK], []);
+$aN = $e === null ? $Da['akcie']['akcie'][Ulohy::index($Da, $idA)] : [];
+[$Da2, $e2, , $idA2] = Ulohy::akcia($Dm, null, $postA + ['letak_foto_t' => $tCudzia], []);
+t('akcia: leták a obrázok na karte zo značiek nahrávok (tvar údajov ako doteraz); značka z iného miesta sa nepoužije', $e === null && array_column($aN['letak']['sirky'] ?? [], 0) === [600, 1200] && ($aN['nahlad']['foto'] ?? false) === true
+  && ($aN['nahlad']['w'] ?? 0) === 300 && $e2 === null && $Da2['akcie']['akcie'][Ulohy::index($Da2, $idA2)]['letak'] === null, (string)$e . (string)$e2);
+// PDF: súbor poslaný priamo dostane značku, pri chybe formulára ostane vybraný
+[$pdf1, $e] = Nahravky::pdf([], ['pdf_novy' => nahraj("$VST/letak.pdf", 'application/pdf')], 'pdf_novy', 'akcia:porfix:pdf', 'Leták Porfix');
+Nahravky::nechaj(); $cakPdf = Nahravky::cakajuce('pdf', 'akcia:porfix:pdf', 'pdf_novy');
+[$pdf2] = Nahravky::pdf(['pdf_novy_t' => $cakPdf[0][0] ?? ''], [], 'pdf_novy', 'akcia:porfix:pdf', 'Leták Porfix');
+[$pdf3, $e3] = Nahravky::pdf([], ['pdf_novy' => nahraj("$VST/zly.pdf", 'application/pdf')], 'pdf_novy', 'akcia:porfix:pdf', 'Zlé PDF');
+t('PDF vo formulári: po chybe formulára ostane vybrané (značka), druhé odoslanie ho použije; PDF s programom sa odmietne', $e === null && is_array($pdf1) && count($cakPdf) === 1 && is_array($pdf2) && $pdf2['subor'] === $pdf1['subor'] && $pdf3 === null && is_string($e3));
+// spoločné časti obrazoviek
+$hF = Ui::fotka('letak_foto', 'akcia:nova:letak', ['nadpis' => 'Fotka letáku']); $hS = Ui::subory('cennik_pdf', 'cennik:pdf', ['povinne' => true]); $hU = Ui::ulozit();
+t('spoločné časti obrazoviek: jedna fotka, fotky (viac naraz), súbory PDF a dve tlačidlá uloženia', str_contains($hF, 'type="file" name="letak_foto"') && str_contains($hF, 'data-miesto="akcia:nova:letak"') && str_contains($hF, 'data-znacka="letak_foto_t"')
+  && str_contains(Ui::fotky('foto', 'galeria:predajna'), 'name="foto[]" multiple') && str_contains(Ui::fotka('vf[r2]', 'blok:x:abcdef'), 'data-znacka="vf_t[r2]"') && str_contains(Ui::fotka('vf[__N__]', 'blok:x:abcdef'), 'data-znacka="vf_t[__N__]"') && str_contains($hS, 'accept="application/pdf,.pdf" required')
+  && str_contains($hU, 'name="po" value="nahlad">Pozrieť a zverejniť</button>') && str_contains($hU, 'name="po" value="spat">Uložiť a zmeniť ešte niečo</button>'));
+$zdrojaky = '';
+foreach (array_merge(glob("$WEB/sprava/obrazovky/*.php"), glob("$WEB/sprava/jadro/*.php")) as $f) if (basename($f) !== 'Ui.php') $zdrojaky .= file_get_contents($f);
+t('pole na súbor je len v spoločných častiach (Ui::fotka, fotky, subory), obrazovky vlastné nemajú', !preg_match('/type="?file/', $zdrojaky) && substr_count((string)file_get_contents("$WEB/sprava/jadro/Ui.php"), 'type="file"') === 3);
+t('návrat z náhľadu na hárok fotky: len so známym kľúčom miesta a id fotky', Zmena::navrat(['navrat' => ['foto', ['m' => 'galeria:predajna', 'foto' => 'foto-ab12cd34']]]) === ['foto', ['m' => 'galeria:predajna', 'foto' => 'foto-ab12cd34']]
+  && Zmena::navrat(['navrat' => ['foto', ['m' => '../../x', 'foto' => '<script>']]]) === ['foto', []]);
+// --- neuložený formulár: čo ostane vybrané a čo treba vybrať znova ---
+$postPred = $_POST; $filesPred = $_FILES;
+Nahravky::nechaj(); unset($_SESSION['nahravky']);
+$oK = Subory::fotkaUcel(nahraj("$VST/foto-1.jpg"), 'Leták', 'letak'); $tK = Nahravky::vytvor('fotka', 'akcia:porfix:letak', 'letak_foto', $oK);
+$_POST = ['_t' => str_repeat('a', 32), 'letak_foto_t' => $tK, 'vf_t' => ['r1' => str_repeat('b', 32)], 'seo_t' => 'Titulok', 'nazov' => 'x']; $_FILES = [];
+$vetaK = Nahravky::nechaj(); $zozK = $_SESSION['nahravky'] ?? [];
+$hK = Ui::fotka('letak_foto', 'akcia:porfix:letak', ['povinne' => true]);
+t('neuložený formulár (chyba v texte, k fotke sa úprava nedostala): značka z formulára ostane vybraná; ochrana formulára ani obyčajný text medzi značky nejdú', $vetaK === '' && in_array($tK, $zozK, true)
+  && !in_array(str_repeat('a', 32), $zozK, true) && !in_array('Titulok', $zozK, true) && str_contains($hK, 'type="checkbox" name="letak_foto_t" value="' . $tK . '" checked')
+  && str_contains($hK, '<small class="fronta-stav" role="status">Fotka ostala vybraná. Netreba ju vyberať znova.</small>') && !str_contains($hK, ' required')
+  && !isset($_SESSION['nahravky']) && !str_contains(Ui::fotka('letak_foto', 'akcia:porfix:letak'), 'fronta-stav'), json_encode($zozK));
+$_POST = []; $_FILES = ['letak_foto' => nahraj("$VST/foto-2.jpg")];
+$veta1 = Nahravky::nechaj();
+[$nx, $ex] = Nahravky::fotky([], $_FILES, 'letak_foto', 'akcia:porfix:letak', 'letak', 'Leták');
+$veta2 = Nahravky::nechaj(); $cak2 = Nahravky::cakajuce('fotka', 'akcia:porfix:letak', 'letak_foto');
+$_FILES = ['pdf_novy' => ['name' => '', 'type' => '', 'tmp_name' => '', 'error' => UPLOAD_ERR_NO_FILE, 'size' => 0]];
+$veta3 = Nahravky::nechaj(); $_FILES = [];
+t('bez JS: súbor, ku ktorému sa úprava nedostala, treba vybrať znova (veta to povie); súbor, ktorý dostal značku, ostane vybraný; prázdne pole vetu nepridá',
+  $veta1 === 'Fotku alebo súbor vyberte znova.' && $ex === null && count($nx) === 1 && $veta2 === '' && count($cak2) === 1 && $veta3 === '', "$veta1|$veta2|$veta3");
+$tS = Nahravky::vytvor('fotka', 'akcia:porfix:letak', 'letak_foto', $oK);
+[$jed, $eJ] = Nahravky::fotky(['letak_foto_t' => $tS], ['letak_foto' => nahraj("$VST/foto-3.jpg")], 'letak_foto', 'akcia:porfix:letak', 'letak', 'Leták');
+[$pA] = Nahravky::pdf([], ['pdf_novy' => nahraj("$VST/letak.pdf", 'application/pdf')], 'pdf_novy', 'akcia:porfix:pdf', 'Leták A');
+Nahravky::nechaj(); unset($_SESSION['nahravky']); Nahravky::pdf([], ['pdf_novy' => nahraj("$VST/letak.pdf", 'application/pdf')], 'pdf_novy', 'akcia:porfix:pdf', 'Leták A'); Nahravky::nechaj();
+$hP = Ui::subory('pdf_novy', 'akcia:porfix:pdf', ['povinne' => true]);
+preg_match('/type="checkbox" name="pdf_novy_t" value="([0-9a-f]{32})" checked/', $hP, $mP);
+[$pB, $eB] = Nahravky::pdf(['pdf_novy_t' => $mP[1] ?? ''], ['pdf_novy' => nahraj("$VST/letak-akcia.pdf", 'application/pdf')], 'pdf_novy', 'akcia:porfix:pdf', 'Leták B');
+[$pC] = Nahravky::pdf(['pdf_novy_t' => $mP[1] ?? ''], [], 'pdf_novy', 'akcia:porfix:pdf', 'Leták A');
+Nahravky::nechaj(); unset($_SESSION['nahravky']);
+t('miesto s jednou fotkou: priamo poslaná fotka má prednosť pred značkou (majiteľ vybral inú); nové PDF má prednosť pred PDF, ktoré ostalo vybrané (to sa dá odškrtnúť)',
+  $eJ === null && count($jed) === 1 && $jed[0]['src'] !== $oK['src'] && isset($mP[1]) && str_contains($hP, 'Použiť PDF, ktoré ostalo vybrané (') && !str_contains($hP, ' required') && !str_contains($hP, 'data-zrus')
+  && $eB === null && is_array($pA) && is_array($pB) && $pB['subor'] !== $pA['subor'] && is_array($pC) && $pC['subor'] !== $pB['subor'], (string)$eJ . (string)$eB);
+$_POST = $postPred; $_FILES = $filesPred;
+unset($_SESSION['ucet'], $_SESSION['nahravky']); Nahravky::$relaciaTest = null;
+if (Zmena::koncept()) Zmena::zahodKoncept();
 
 echo "\nSpolu: $ok v poriadku, $zle zlých\n";
 exit($zle ? 1 : 0);

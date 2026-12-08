@@ -1509,6 +1509,66 @@ a spoločné časti):
   oblastí: dnes 1 548 rôznych textov, 26 646 slov a 421 obrázkov; ďalšie etapy zo zoznamu odoberajú) a `es5.cjs` (každý
   skript v `sprava/assets` sa musí dať prečítať ako ECMAScript 5).
 
+**Oprava 4, etapa 1: fotky z vlastného zariadenia všade** (plán `PLAN-4`, časť 4.1; žiadna príprava stránok, verejné
+stránky sa bez úpravy majiteľa nemenia, `Migracia::VERZIA` ostáva 4):
+- **Účely fotiek** (`Subory::UCELY`): každé miesto na webe má účel so šírkami, výrezmi a najmenšou rozumnou veľkosťou –
+  `clanok` 600/1200, `galeria` 480/720 a veľká 1290, `hlavicka` 600/1200/2400 s výrezom pre telefón `tel` 720 × 468,
+  `karta` 300/600 (celá fotka tovaru na karte akcie, bez výrezu ako doteraz), `karta-novinka` 320/640 v pomere 4:3,
+  `letak` 600/1200 s kartou na výšku A4 z fotky na šírku (ako doteraz), `grafika` 480/720/960, veľká 1920 a malý obrázok
+  `mini` 208/312, `ikona` 240/480, `logo` 160/320, `vyrobok` 400/800, `pas` 720/960/1290/1720 a `uvod` 1280/1920 v pomere
+  3:2 s výrezom pre telefón na výšku 480/750 a kontrolou jasu pod bielym nadpisom (`Subory::VETA_SVETLA`; prahy doladí
+  etapa 5). `Subory::fotkaUcel($súbor, $názov, $účel, $pos)` vráti jeden tvar pre všetky miesta (`zdroj`, `ucel`, `id`,
+  `src`, `velka`, `webp`, `avif`, `w`, `h`, `pos`, `popis`, `vyrezy`); fotka menšia, než účel potrebuje, sa prijme
+  s upozornením (`varovanie`), nikdy sa nezväčšuje. Výrezy sa robia okolo najdôležitejšieho miesta fotky (`pos`
+  „50% 40%“, `Subory::vyrez`, pri kraji ostane výrez celý vnútri fotky). `variantZoSuboru()` vyrobí sadu alebo len nové
+  výrezy zo súboru, ktorý už na webe je. Tvrdé limity (200 × 200 bodov, 15 MB, 12 000 bodov na stranu, 40 MP, pamäť)
+  a spracovanie (GD, otočenie podľa EXIF aj bez rozšírenia `exif`, biela pod priehľadnosťou, WebP q80, AVIF q55,
+  `img/s/RRRR/MM/…`, `subory.json`) sú rovnaké ako doteraz. Do údajov idú tvary, aké tam boli (`naGaleriu`, `naLetak`,
+  `naKartu`, `Bloky::fotkaBloku`), takže šablóny ani Python sa nemenili.
+- **Nahrávky so značkou** (`Nahravky.php`, `sprava-data/nahravky.json`, najviac 300 záznamov): `sprava.js` každú vybranú
+  fotku zmenší v prehliadači (najviac 2400 px, JPEG – zmizne EXIF aj GPS, HEIC sa zmení na JPEG, kde ju prehliadač vie
+  otvoriť) a nahrá ju zvlášť (`POST index.php?s=fotka-nahrat`, úkon `fotka-nahrat`, odpoveď JSON `{ok, t, nahlad, w, h,
+  kB, varovanie}` alebo `{ok: false, veta}`, 403 bez prihlásenia alebo kontrolného poľa). Formulár potom posiela len
+  značku (`pole_t`, `pole_t[]`, `pole_t[kľúč]`), nikdy cestu. Značka platí pre ten istý účet a to isté prihlásenie, pre
+  miesto a pole, na ktoré bola fotka vybraná, 24 hodín a raz: použitou sa stane až po uložení do rozpracovanej zmeny
+  (`Zmena::ulozKoncept` → `Nahravky::potvrd`). Keď sa formulár neuloží (chyba v texte, zmena z iného zariadenia), fotka
+  aj PDF ostanú vybrané (`Nahravky::nechaj`, `cakajuce`) – veta „vyberte znova“ zmizla. Staré záznamy upratuje
+  `Nahravky::uprac()` pri prihlásení; `Subory::upratNepouzite()` nemaže súbory platných nahrávok a všetky šírky, AVIF
+  a výrezy jednej fotky berie spolu (`zakladMena`).
+- **Miesta** (`Miesto.php`): fotky a súbory sa adresujú kľúčom zo zoznamu – `galeria:<album>`,
+  `novinka:<id|nova>:fotky|pdf`, `blok:<novinka>:<blok|nova>`, `cast:<časť>:<blok|nova>`, `akcia:<id|nova>:letak|karta|pdf`,
+  `cennik:pdf|letak` (ďalšie pridajú etapy 2 až 5). Miesto dáva účel, meno pre majiteľa, stránky, na ktorých fotka je,
+  a zápis do údajov; úkony `fotky-pridat`, `foto-vymenit`, `foto-popis`, `foto-posun`, `foto-zmazat`, `foto-stred` idú
+  cez neho (`obrazovky/fotky.php`). Fotky v častiach stránok nemajú v údajoch id: odvodí sa z cesty (`Miesto::idFotky`).
+- **Spoločné časti obrazoviek** (`Ui::fotky`, `Ui::fotka`, `Ui::subory`, `Ui::ulozit`): jediné miesta s poľom na súbor.
+  `Ui::fotky` je mriežka náhľadov 104 px s „+ Pridať fotky“ (viac naraz; na počítači aj pretiahnutím myšou alebo
+  Ctrl+V), priebeh „2 z 5“, pri fotke, ktorá sa nenahrala, veta a Skúsiť znova. Pripravená fotka má na náhľade × (zrušiť)
+  a šípku ↻ (otočiť o štvrť kruhu doprava – leták odfotený naležato; fotka sa otočí v prehliadači a nahrá znova, formulár
+  nesie novú značku). Ťuknutie na fotku otvorí **hárok fotky**
+  (`?s=foto&m=<miesto>&foto=<id>`, funguje aj bez JS): Vymeniť z telefónu alebo počítača (ostane na svojom mieste a s tým
+  istým popisom), Čo je na fotke, Posunúť dopredu a dozadu, Skryť (galéria), Odstrániť, pri fotkách, ktoré web orezáva,
+  aj „Čo musí byť na fotke vždy vidieť“ (ťuknutie na fotku alebo dve výberové polia). Popis a miesto sú jeden formulár
+  (úkon `foto-popis`; polia miesta k nemu patria atribútom `form`): uloží ich Uložiť miesto (ostane na hárku) aj obe
+  tlačidlá dole. Výber hore / v strede / dole, ktorý majiteľ nezmenil, presne označené miesto nemení
+  (`foto_stred_z_formulara`), a keď sa na hárku nič nezmenilo, prázdna rozpracovaná zmena nevznikne. `Ui::ulozit` sú dve
+  tlačidlá **Pozrieť a zverejniť** a **Uložiť a zmeniť ešte niečo** (pole `po`; `uloz_a_nahlad` pri `po=spat` vráti tam,
+  odkiaľ sa úprava otvorila). Nahradili polia na súbor pri letáku, obrázku na karte a PDF akcie, v častiach stránky (Fotky,
+  Výrobky, PDF, leták Schiedel – nový obrázok starý nahradí), v galérii, pri fotkách a PDF novinky a pri cenníku
+  a letáku PDF.
+- **Galéria:** viac fotiek naraz, popis je nepovinný (predvolene „<album> – fotka N“), skutočné odstránenie (fotka zmizne
+  z údajov; súbor ostane, kým ho drží záloha v Histórii), výmena na tom istom mieste, výrez dlaždice podľa označeného
+  miesta. Album Logo a firemná grafika má účel `grafika` (480/720/960 a veľký obrázok), Letáky a bannery `letak`.
+- **Bez JS** (alebo starý prehliadač bez `FormData`): obyčajné pole `multiple` pošle fotky s formulárom; server prijme
+  najviac 3 naraz (IIS odmieta požiadavky nad asi 28 MB), štvrtú odmietne vetou a prvé tri ostanú vybrané.
+- **Testy:** `jednotky.php` časť „Oprava 4, etapa 1“ (účely a šírky, výrez v štyroch rohoch, upozornenie, EXIF,
+  priehľadnosť, HEIC, `variantZoSuboru`, značky: iný účet, iné prihlásenie, vypršaná, použitá, podvrhnutá cesta,
+  upratanie s rozpracovanou zmenou a zálohou, tvary v údajoch proti očakávanému HTML, miesta a úkony), `e2e.mjs` časť 8o
+  (5 fotiek naraz s jednou HEIC, výmena tretej fotky, odstránenie, výrez uložený tlačidlom uloženia, hárok bez zmeny,
+  fotky v novinke, fotka k výrobku aj v novom riadku, pretiahnutie a schránka na počítači, otočenie pripravenej fotky,
+  dve zariadenia, to isté bez JS), `bezpecnost.sh` časť 24 (bez prihlásenia a kontrolného poľa, SVG, GIF, HTML
+  a PHP premenované na `.jpg`, priveľká fotka, neznáme miesto, cudzie id fotky, hlavičky odpovede JSON) a `ulohy.mjs`
+  (3 fotky do galérie 8 ťuknutí, cieľ najviac 10; výmena fotky 9 namiesto 14; nová novinka s 3 fotkami naraz).
+
 **Testy správy** (všetky na kópii v `/dev/shm`, nikdy na hostingu ani na repozitári – bez argumentov sa nespustia;
 jednotkové aj e2e testy musia prejsť na kópii balíka s koncami riadkov LF aj na kópii prevedenej na CRLF nástrojom
 `python3 -I sprava/testy/crlf.py <kópia balíka>`, ktorý urobí to isté čo FTP v textovom režime):

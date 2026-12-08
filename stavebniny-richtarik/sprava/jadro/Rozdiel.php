@@ -57,7 +57,7 @@ final class Rozdiel
         }
         $v = [];
         if ($skr) $v[] = 'Z webu sa skryjú obrázky so starým údajom: ' . implode(', ', $skr)
-            . '. Obrázky v Galérii a letáky nahradíte novými vo Fotkách v galérii (Nahradiť inou fotkou), obrázky na úvode, na Kontakte a v Službách vymení programátor.';
+            . '. Obrázky v Galérii a letáky nahradíte novými vo Fotkách v galérii (ťuknite na obrázok a zvoľte Vymeniť), obrázky na úvode, na Kontakte a v Službách vymení programátor.';
         if ($vrat) $v[] = 'Na web sa vrátia obrázky: ' . implode(', ', $vrat) . '.';
         return $v;
     }
@@ -309,8 +309,11 @@ final class Rozdiel
                 elseif ($o['src'] !== $f['src']) $v[] = "Galéria {$b['nadpis']}: nahradená fotka „" . self::kratko($f['popis'], 50) . '“';
                 elseif (($o['viditelna'] ?? true) !== ($f['viditelna'] ?? true)) $v[] = "Galéria {$b['nadpis']}: " . (($f['viditelna'] ?? true) ? 'zobrazená' : 'skrytá') . ' fotka „' . self::kratko($f['popis'], 50) . '“';
                 elseif ($o['popis'] !== $f['popis']) $v[] = "Galéria {$b['nadpis']}: popis „" . self::kratko($o['popis'], 40) . '“ → „' . self::kratko($f['popis'], 40) . '“';
+                // iné miesto, ktoré musí byť na fotke vždy vidieť (dlaždica v galérii sa oreže inak)
+                if ($o && $o['src'] === $f['src'] && ($o['pos'] ?? '') !== ($f['pos'] ?? '')) $v[] = "Galéria {$b['nadpis']}: iný výrez fotky „" . self::kratko($f['popis'], 50) . '“';
             }
-            if (array_keys($a) !== array_values(array_filter(array_keys($fb), fn($id) => isset($a[$id])))) $v[] = "Galéria {$b['nadpis']}: iné poradie fotiek";
+            foreach ($a as $id => $o) if (!isset($fb[$id])) $v[] = "Galéria {$b['nadpis']}: odstránená fotka „" . self::kratko($o['popis'], 50) . '“';
+            if (array_values(array_filter(array_keys($a), fn($id) => isset($fb[$id]))) !== array_values(array_filter(array_keys($fb), fn($id) => isset($a[$id])))) $v[] = "Galéria {$b['nadpis']}: iné poradie fotiek";
         }
         // texty
         foreach (Obsah::TEXTY as $k => [$n]) if (($A['texty'][$k] ?? null) !== ($B['texty'][$k] ?? null))
