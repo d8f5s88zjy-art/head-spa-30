@@ -31,7 +31,14 @@ def json_py(o, kompakt=False):
 
 
 def rel(cesta, ciel):
+    """Relatívna cesta zo stránky cesta k súboru ciel; celá adresa (https://…, web výrobcu, PDF mimo webu) ostáva."""
+    if re.match(r'https?://', ciel, re.I): return ciel
     return '../' * cesta.count('/') + ciel
+
+
+class ChybajuUdaje(Exception):
+    """Údaje oblasti v dátach chýbajú (rozpracovaná zmena zo staršej správy, staršia záloha): vykreslenie oblasti ju
+    vyhodí namiesto prázdneho obsahu a prepis oblasť nechá, ako je v súbore (to isté ako ChybajuUdaje v PHP)."""
 
 
 def datum_html(d):
@@ -361,8 +368,11 @@ BLOKY = ('nadpis', 'text', 'zoznam', 'cennik', 'fotky', 'pdf', 'tabulka', 'vyrob
 
 
 def tucne(t):
-    """Konečný text bloku pre HTML: escapovaný, **…** → <strong>…</strong>. Typografia sa robí pri uložení, nie tu."""
-    return re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', html.escape(t, quote=True))
+    """Konečný text bloku pre HTML: escapovaný, **…** → <strong>…</strong>. Typografia sa robí pri uložení, nie tu.
+    Hviezdička, ktorá má ostať hviezdičkou, je v údajoch ako \\* (Bloky::hviezdicky): schová sa, kým sa hľadá tučné písmo."""
+    t = html.escape(t, quote=True)
+    if '\\*' not in t: return re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', t)
+    return re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', t.replace('\\*', '\x01')).replace('\x01', '*')
 
 
 def blok_obrazok_vm(f, poz, cesta):
@@ -428,9 +438,10 @@ def blok_vm(b, cesta):
     return {}
 
 
-def bloky_html(bloky, cesta):
-    """Bloky spojené znakom nového riadka; medzera (a neznámy typ) je prázdny riadok."""
-    return '\n'.join(sablona('blok-' + b['typ'], blok_vm(b, cesta)) if b.get('typ') in BLOKY else '' for b in bloky)
+def bloky_html(bloky, cesta, spoj='\n'):
+    """Bloky spojené znakom nového riadka (spoj; stránky katalógu, ktoré mali bloky tesne za sebou, majú ''); medzera
+    (a neznámy typ) je prázdny riadok. Značky blokov pre obrazovku Upraviť stránku vyrába len správa (PHP), nikdy build."""
+    return spoj.join(sablona('blok-' + b['typ'], blok_vm(b, cesta)) if b.get('typ') in BLOKY else '' for b in bloky)
 
 
 def novinka_obsah_vm(D, cesta, aj_skryta=False):
@@ -814,11 +825,13 @@ def oblasti_v(text):
 
 def prepis(text, cesta, D):
     """Text súboru s oblasťami vykreslenými z dát. Oblasť, ktorá sa od vykreslenia líši len znakmi CR (súbor s koncami
-    riadkov CRLF, čítaný bez prevodu), ostáva, ako je; zmenená oblasť dostane konce riadkov súboru. To isté robí
+    riadkov CRLF, čítaný bez prevodu), ostáva, ako je; zmenená oblasť dostane konce riadkov súboru. Oblasť, ktorej údaje
+    chýbajú (ChybajuUdaje), ostáva tiež, ako je. To isté robí
     Vykreslenie::prepis v PHP (správa na hostingu, kam sa web nahral cez FTP v textovom režime)."""
     n = text.count('\r\n'); crlf = n > 0 and 2 * n > text.count('\n')
     def nahrad(m):
-        nove = vykresli(m.group(1), cesta, D)
+        try: nove = vykresli(m.group(1), cesta, D)
+        except ChybajuUdaje: return m.group(0)   # údaje oblasti chýbajú: ostáva, ako je (nikdy prázdny nadpis ani fotka)
         if m.group(2).replace('\r', '') == nove.replace('\r', ''): return m.group(0)
         return oblast(m.group(1), nove.replace('\r\n', '\n').replace('\n', '\r\n') if crlf else nove)
     return ZNACKA.sub(nahrad, text)

@@ -2,8 +2,9 @@
 
 data/ je jediný zdroj pravdy pre: firmu a otváracie hodiny (firma.json), cenník akcií a letáky na stránke Akcie
 (cennik.json), akcie s kartami, cenami, letákmi a väzbami na katalóg (akcie.json), časté otázky (caste.json), novinky
-(novinky.json), fotky galérie Predajňa a Areál (galeria.json), vybrané texty Služieb, O nás, Dopravy a úvodu (texty.json)
-a revíziu dát (verzia.json). Novinky, galéria a texty sa preniesli z build.py nástrojom nastroje/export_obsah.py. Na hostingu tie isté súbory mení správa (sprava/, kópia v sprava-data/data/); zmeny sa do repozitára
+(novinky.json), fotky galérie Predajňa a Areál (galeria.json), vybrané texty Služieb, O nás, Dopravy a úvodu (texty.json),
+časti stránok v blokoch (stranky.json), katalóg výrobkov (katalog.json; zatiaľ prázdny, napĺňa ho príprava starých stránok
+vo vlne 6) a revíziu dát (verzia.json). Novinky, galéria a texty sa preniesli z build.py nástrojom nastroje/export_obsah.py. Na hostingu tie isté súbory mení správa (sprava/, kópia v sprava-data/data/); zmeny sa do repozitára
 vracajú exportom zo správy a nástrojom nastroje/sprava_import.py (README, časť Správa webu).
 
 Pôvod faktov (pôvodný web zdroj/pages.json, cenník akcií pdf/662.pdf z 28. 1. 2026, údaje majiteľa) je opísaný
@@ -12,7 +13,8 @@ Texty v dátach sú bez typografie (nezlomiteľné medzery, pomlčky); doplní i
 """
 import json, os, re
 
-SUBORY = ('firma', 'cennik', 'akcie', 'caste', 'novinky', 'galeria', 'texty', 'stranky', 'verzia')   # Nastavenie::DATA
+SUBORY = ('firma', 'cennik', 'akcie', 'caste', 'novinky', 'galeria', 'texty', 'stranky', 'katalog', 'verzia')   # Nastavenie::DATA
+PRAZDNE = ('stranky', 'katalog')   # súbory, ktoré pribudli neskôr a správa ich vie založiť prázdne (Nastavenie::PRAZDNE)
 ID = re.compile(r'^[a-z0-9-]{1,60}$')
 
 
@@ -35,6 +37,7 @@ def nacitaj(koren):
 
 
 ZNACKY = re.compile(r'[<>{}\\]')                      # tie isté znaky odmieta správa (Kontrola::chybaTextu)
+HVIEZDICKA = '\\*'                                    # obyčajná hviezdička v texte bloku (Bloky::hviezdicky): jediná povolená lomka
 PREMENNE = re.compile(r'\{(hodiny_veta|Hodiny_veta|cennik_datum|datum|telefon|hotovost|karta|zlava_hotovost|zlava_karta)\}')   # premenné v textoch, ktoré dopĺňa vykreslenie
 DATUM = re.compile(r'\d{1,2}\. \d{1,2}\. \d{4}')                 # Kontrola::datum (napr. 28. 1. 2026)
 
@@ -53,7 +56,7 @@ def over_texty(D):
     for meno, obsah in D.items():
         if meno == 'verzia': continue
         for cesta, t in _texty(obsah):
-            if ZNACKY.search(PREMENNE.sub('', t)): raise ChybaDat(f'data/{meno}.json{cesta}: nepovolené znaky < > {{ }} \\')
+            if ZNACKY.search(PREMENNE.sub('', t).replace(HVIEZDICKA, '')): raise ChybaDat(f'data/{meno}.json{cesta}: nepovolené znaky < > {{ }} \\')
             if '\x00' in t or re.search(r'[\x01-\x08\x0b\x0c\x0e-\x1f]', t): raise ChybaDat(f'data/{meno}.json{cesta}: riadiace znaky')
             kluc = cesta.rsplit('.', 1)[-1]
             if kluc.startswith('datum') and t and not DATUM.fullmatch(t): raise ChybaDat(f'data/{meno}.json{cesta}: dátum „{t}“ nemá tvar 28. 1. 2026')
@@ -63,21 +66,38 @@ def over_texty(D):
 # s najnižšou cenou z cenníka (karta.auto), ručne písané texty pre Google (seo.rucne), odpoveď asistenta (asistent).
 BLOKY = ('nadpis', 'text', 'zoznam', 'cennik', 'fotky', 'pdf', 'tabulka', 'vyrobky', 'medzera')
 DLZKY = {'nadpis': 150, 'odsek': 2000, 'polozka': 300, 'cena': 60, 'parameter': 120, 'bunka': 200}   # Bloky.php
-CESTA_SUBORU = re.compile(r'(img|pdf)/[a-z0-9/_-]+\.(webp|avif|pdf)')
+# dĺžky textov podľa toho, kde blok je (Bloky::LIMITY): katalóg má dlhšie položky zoznamu a texty na karte značky
+LIMITY = {'novinka': DLZKY, 'katalog': {'polozka': 600, 'znacka_popis': 600, 'sortiment': 2000}}
+# cesta k súboru v údajoch (Bloky::CESTA): pôvodné súbory webu vrátane katalógu; nové nahrávky sú len img/s a pdf/s
+CESTA_SUBORU = re.compile(r'(img|pdf|subory)/[a-z0-9/_-]+\.(webp|avif|png|jpg|pdf|doc|mp4)')
+DOKUMENT = ('.pdf', '.doc', '.mp4')
+# odkaz mimo webu v údajoch (Bloky::URL): web výrobcu, PDF u výrobcu; javascript:, data: ani //server neprejdú
+URL = re.compile(r'https?://[a-z0-9.-]+(?:/[^\s"<>]*)?', re.I)
 
 
-def over_bloky(nid, bloky, kde=None):
+def limity(kontext):
+    """Dĺžky textov pre kontext novinka, cast alebo katalog (Bloky::limity)."""
+    return dict(LIMITY['novinka'], **(LIMITY['katalog'] if kontext == 'katalog' else {}))
+
+
+def je_url(u):
+    return isinstance(u, str) and len(u) <= 300 and bool(URL.fullmatch(u))
+
+
+def over_bloky(nid, bloky, kde=None, kontext='novinka'):
     """Bloky jednej novinky (alebo časti stránky v data/stranky.json, kde): typy, polia, dĺžky, cesty k súborom, jedinečné
-    id (6 šestnástkových znakov)."""
+    id (6 šestnástkových znakov). Dĺžka textu sa ráta tak, ako ho vidí majiteľ (\\* je jedna hviezdička)."""
+    L = limity(kontext)
     def chyba(t): raise ChybaDat(f'{kde or "data/novinky.json: novinka " + str(nid)}, bloky: {t}')
     def text(x, druh, prazdny=True):
-        if not isinstance(x, str) or len(x) > DLZKY[druh] or (not prazdny and not x): chyba(f'text „{str(x)[:40]}“ ({druh})')
-        if x.count('**') % 2: chyba(f'nespárované ** v „{x[:40]}“')
+        if not isinstance(x, str) or len(x.replace(HVIEZDICKA, '*')) > L[druh] or (not prazdny and not x): chyba(f'text „{str(x)[:40]}“ ({druh})')
+        if x.replace(HVIEZDICKA, '').count('**') % 2: chyba(f'nespárované ** v „{x[:40]}“')
     def zoznam(x, n=200):
         if not isinstance(x, list) or len(x) > n: chyba('zoznam')
         return x
     def cesta(c, pdf=False):
-        if not isinstance(c, str) or not CESTA_SUBORU.fullmatch(c) or '..' in c or c.endswith('.pdf') != pdf: chyba(f'cesta {c}')
+        if pdf and je_url(c): return   # dokument mimo webu (PDF u výrobcu)
+        if not isinstance(c, str) or not CESTA_SUBORU.fullmatch(c) or '..' in c or c.endswith(DOKUMENT) != pdf: chyba(f'cesta {c}')
     def foto(f):
         if not isinstance(f, dict) or not isinstance(f.get('w'), int) or not isinstance(f.get('h'), int) or f['w'] <= 0 or f['h'] <= 0: chyba('fotka bez rozmerov')
         cesta(f.get('src'))
@@ -289,12 +309,14 @@ def over(D):
         for f in a.get('fotky', []):   # údaje v obrázku (Máriove grafiky): len známe kľúče (vykreslenie.udaje_platia)
             if any(k not in ('hodiny', 'mobil', 'pevna', 'email', 'ulica', 'psc', 'mesto', 'majitel', 'zlava') for k in f.get('plati_pri') or []):
                 raise ChybaDat(f'data/galeria.json: fotka {f.get("id")}, plati_pri {f.get("plati_pri")}')
-    cesta = re.compile(r'(img|pdf)/[a-z0-9/_-]+\.(webp|avif|pdf)')
-    for meno in ('novinky', 'galeria', 'akcie'):
+    for meno in ('novinky', 'galeria', 'akcie', 'stranky', 'katalog'):
         for c, t in _texty(D[meno]):
             k = c.rsplit('.', 1)[-1].split('[')[0]
             if k in ('src', 'velka', 'subor') or (k in ('webp', 'avif', 'sirky') and t.startswith(('img/', 'pdf/'))):
-                if not cesta.fullmatch(t) or '..' in t: raise ChybaDat(f'data/{meno}.json{c}: cesta k súboru „{t}“')
+                if k == 'subor' and je_url(t): continue   # dokument mimo webu (PDF u výrobcu)
+                if not CESTA_SUBORU.fullmatch(t) or '..' in t: raise ChybaDat(f'data/{meno}.json{c}: cesta k súboru „{t}“')
+    K = D.get('katalog', {})
+    if not isinstance(K, (dict, list)) or (isinstance(K, list) and K): raise ChybaDat('data/katalog.json: nie je objekt')
     T = D['texty']
     for k in ('uvod_lede', 'sluzby_uvod'):
         if not isinstance(T.get(k), str) or not T[k]: raise ChybaDat(f'data/texty.json: {k}')

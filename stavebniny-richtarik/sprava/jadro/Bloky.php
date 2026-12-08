@@ -4,7 +4,8 @@
 // sprava/sablony/blok-*.html; to isté v nastroje/vykreslenie.py). Čokoľvek iné je chyba s dôvodom pre programátora
 // („pravidlo: začiatok kusu HTML (bajt N)“) a stránka sa nemení. Či rozbor sedí, overuje volajúci: vykreslenie
 // rozobraných blokov musí dať pôvodné bajty (Migracia, nastroje/migracia_repo.php).
-// Text v blokoch je konečný (typografia sa robí pri uložení, nie pri vykreslení); jediné značky sú **tučné**.
+// Text v blokoch je konečný (typografia sa robí pri uložení, nie pri vykreslení); jediné značky sú **tučné**. Hviezdička,
+// ktorá má na webe ostať hviezdičkou (UNI*** PLUS, DIN 5034-1*), je v údajoch ako \* (hviezdicky, naFormular).
 defined('SPRAVA') || exit;
 
 final class Bloky
@@ -13,8 +14,42 @@ final class Bloky
     const STYLY = ['prods', 'prods noimg', 'arts'];
     // dĺžky (rovnaké v data_sprava.py a pri uložení v správe)
     const NADPIS = 150, ODSEK = 2000, POLOZKA = 300, CENA = 60, PARAMETER = 120, BUNKA = 200, RIADKOV = 200, BLOKOV = 150;
-    /** Cesta k súboru v údajoch (od koreňa webu): rovnaký vzor ako data_sprava.over. */
-    const CESTA = '#\A(img|pdf)/[a-z0-9/_-]+\.(webp|avif|pdf)\z#';
+    /** Cesta k súboru v údajoch (od koreňa webu): rovnaký vzor ako data_sprava.over. Len pre údaje (pôvodné súbory webu
+     *  vrátane katalógu: obrázky png a jpg, dokumenty doc a video mp4 v subory/); nové nahrávky sú vždy len img/s/…webp,
+     *  avif a pdf/s/…pdf (Subory). */
+    const CESTA = '#\A(img|pdf|subory)/[a-z0-9/_-]+\.(webp|avif|png|jpg|pdf|doc|mp4)\z#';
+    /** Odkaz mimo webu v údajoch (web výrobcu, PDF u výrobcu): len http alebo https s menom servera; javascript:, data:,
+     *  //server ani adresa s medzerou, úvodzovkou či zátvorkou < > neprejdú. Rovnaký vzor ako data_sprava.URL. */
+    const URL = '#\Ahttps?://[a-z0-9.-]+(?:/[^\s"<>]*)?\z#i';
+    /** Dĺžky textov podľa toho, kde blok je (rovnaké v data_sprava.LIMITY): novinka a časť stránky majú základné dĺžky,
+     *  katalóg dlhšie položky zoznamu a texty na karte značky (popis, sortiment). */
+    const LIMITY = ['novinka' => ['nadpis' => self::NADPIS, 'odsek' => self::ODSEK, 'polozka' => self::POLOZKA, 'cena' => self::CENA, 'parameter' => self::PARAMETER, 'bunka' => self::BUNKA],
+                    'katalog' => ['polozka' => 600, 'znacka_popis' => 600, 'sortiment' => 2000]];
+
+    /** Dĺžky textov pre kontext novinka, cast (časť stránky) alebo katalog. */
+    public static function limity(string $kontext): array
+    {
+        return ($kontext === 'katalog' ? self::LIMITY['katalog'] : []) + self::LIMITY['novinka'];
+    }
+
+    /** Je $u povolený odkaz mimo webu? */
+    public static function jeUrl($u): bool
+    {
+        return is_string($u) && strlen($u) <= 300 && (bool)preg_match(self::URL, $u);
+    }
+
+    /** Text s hviezdičkami, ako ho napísal majiteľ → text do údajov: dve hviezdičky za sebou sú značka tučného písma,
+     *  jedna hviezdička a tri či viac za sebou sú obyčajné hviezdičky a uložia sa ako \*. */
+    public static function hviezdicky(string $t): string
+    {
+        return preg_replace_callback('/\*+/', fn($m) => strlen($m[0]) === 2 ? '**' : str_repeat('\\*', strlen($m[0])), $t);
+    }
+
+    /** Text z údajov → text do poľa formulára (\* je pre majiteľa obyčajná hviezdička). */
+    public static function naFormular(string $t): string
+    {
+        return str_replace('\\*', '*', $t);
+    }
 
     private const VOID = ['img', 'br', 'source', 'hr', 'input', 'wbr'];
     /** Obrázok pôvodného obsahu: rozmery bez úvodzoviek (novinky, width=640) alebo s nimi (Akciový leták, width="1024"). */
@@ -85,21 +120,30 @@ final class Bloky
     }
 
     /** Jedno pole bloku. Nezmenený text ($stary) ostane do bajtu, ako je uložený; zmenený dostane typografiu webu
-     *  (Typografia::txt – pri vykreslení sa text už nemení). Vráti [text, chyba alebo null]. */
-    public static function pole($v, ?string $stary, string $pole, int $min, int $max): array
+     *  (Typografia::txt – pri vykreslení sa text už nemení). $tucne: pole sa na webe vykresľuje s tučným písmom
+     *  (Vykreslenie::tucne) – obyčajná hviezdička sa uloží ako \* a formulár ju ukazuje bez lomky. Vráti [text, chyba
+     *  alebo null]. */
+    public static function pole($v, ?string $stary, string $pole, int $min, int $max, bool $tucne = false): array
     {
         $v = Kontrola::text($v, $max + 500);
-        if ($stary !== null && self::rovnake($v, $stary)) return [$stary, null];
+        if ($stary !== null && self::rovnake($v, $tucne ? self::naFormular($stary) : $stary)) return [$stary, null];
         if ($v === '') return ['', $min > 0 ? "Vyplňte pole $pole." : null];
         $t = Typografia::txt($v);
         if ($e = Kontrola::chybaTextu($t, $pole, $min, $max)) return [$t, $e];
-        if (substr_count($t, '**') % 2) return [$t, "Pole $pole: " . self::VETA_TUCNE];
+        if ($tucne) $t = self::hviezdicky($t);
+        if (substr_count(str_replace('\\*', '', $t), '**') % 2) return [$t, "Pole $pole: " . self::VETA_TUCNE];
         return [$t, null];
+    }
+
+    /** Pole, ktoré sa vykresľuje s tučným písmom (nadpis, odsek, položka, bunka, názov a parameter výrobku, text PDF). */
+    private static function poleT($v, ?string $stary, string $pole, int $min, int $max): array
+    {
+        return self::pole($v, $stary, $pole, $min, $max, true);
     }
 
     /** Odseky z textového poľa (prázdny riadok = nový odsek; $riadky: každý riadok zvlášť). Odsek, ktorý je rovnaký ako
      *  niektorý uložený, ostane uložený do bajtu. Vráti [odseky, chyba]. */
-    public static function odseky($text, array $stare, string $pole, int $max, int $pocet, bool $riadky = false): array
+    public static function odseky($text, array $stare, string $pole, int $max, int $pocet, bool $riadky = false, bool $tucne = false): array
     {
         $text = str_replace("\r", '', is_string($text) ? $text : '');
         $volne = $stare; $von = [];
@@ -107,9 +151,9 @@ final class Bloky
             $o = Kontrola::text(str_replace("\n", ' ', $o), $max + 500);
             if ($o === '') continue;
             $k = null;
-            foreach ($volne as $j => $s) if (is_string($s) && self::rovnake($o, $s)) { $k = $j; break; }
+            foreach ($volne as $j => $s) if (is_string($s) && self::rovnake($o, $tucne ? self::naFormular($s) : $s)) { $k = $j; break; }
             if ($k !== null) { $von[] = $volne[$k]; unset($volne[$k]); continue; }
-            [$t, $e] = self::pole($o, null, $pole, 1, $max);
+            [$t, $e] = self::pole($o, null, $pole, 1, $max, $tucne);
             if ($e) return [$von, $e];
             $von[] = $t;
         }
@@ -117,8 +161,11 @@ final class Bloky
         return [$von, null];
     }
 
-    /** Text bez značiek tučného písma (súhrny v správe). */
-    public static function bezTucneho(string $t): string { return str_replace('**', '', $t); }
+    /** Text bez značiek tučného písma, s obyčajnými hviezdičkami namiesto \* (súhrny v správe, popisy fotiek). */
+    public static function bezTucneho(string $t): string
+    {
+        return str_contains($t, '\\*') ? preg_replace_callback('/\\\\\*|\*\*/', fn($m) => $m[0] === '**' ? '' : '*', $t) : str_replace('**', '', $t);
+    }
 
     private static function skrat(string $t, int $n = 50): string
     {
@@ -215,26 +262,26 @@ final class Bloky
             case 'nadpis':
                 $v = (int)self::s($post, 'velkost');
                 if (!in_array($v, [1, 2, 3], true)) $v = (int)($stary['velkost'] ?? 1);
-                [$t, $x] = self::pole(self::s($post, 'text'), $stary['text'] ?? null, 'Nadpis', 1, self::NADPIS); $e($x);
+                [$t, $x] = self::poleT(self::s($post, 'text'), $stary['text'] ?? null, 'Nadpis', 1, self::NADPIS); $e($x);
                 $b = ['typ' => 'nadpis', 'velkost' => $v, 'text' => $t];
                 if ($v === 1) {
-                    [$p, $x] = self::pole(self::s($post, 'podnadpis'), $stary['podnadpis'] ?? null, 'Malý text vedľa nadpisu', 0, self::NADPIS); $e($x);
+                    [$p, $x] = self::poleT(self::s($post, 'podnadpis'), $stary['podnadpis'] ?? null, 'Malý text vedľa nadpisu', 0, self::NADPIS); $e($x);
                     if ($p !== '') $b['podnadpis'] = $p;
                 }
                 return [$b, $chyba];
             case 'text':
-                [$o, $x] = self::odseky(self::s($post, 'text'), $stary['odseky'] ?? [], 'Text', self::ODSEK, self::ODSEKOV); $e($x);
+                [$o, $x] = self::odseky(self::s($post, 'text'), $stary['odseky'] ?? [], 'Text', self::ODSEK, self::ODSEKOV, false, true); $e($x);
                 if (!$o) $e('Napíšte text. Ak ho na stránke nechcete, ťuknite Odstrániť celý blok.');
                 return [['typ' => 'text', 'obal' => ($stary['obal'] ?? 'div') === 'p' && count($o) === 1 ? 'p' : 'div', 'odseky' => $o], $chyba];
             case 'zoznam':
-                [$o, $x] = self::odseky(self::s($post, 'text'), $stary['polozky'] ?? [], 'Zoznam', self::POLOZKA, self::RIADKOV, true); $e($x);
+                [$o, $x] = self::odseky(self::s($post, 'text'), $stary['polozky'] ?? [], 'Zoznam', self::POLOZKA, self::RIADKOV, true, true); $e($x);
                 if (!$o) $e('Napíšte aspoň jednu položku. Ak zoznam na stránke nechcete, ťuknite Odstrániť celý blok.');
                 return [['typ' => 'zoznam', 'polozky' => $o], $chyba];
             case 'cennik':
-                [$nad, $x] = self::pole(self::s($post, 'nadpis'), $stary['nadpis'] ?? null, 'Nadpis', 0, self::NADPIS); $e($x);
-                [$pod, $x] = self::pole(self::s($post, 'podnadpis'), $stary['podnadpis'] ?? null, 'Malý text vedľa nadpisu', 0, self::NADPIS); $e($x);
+                [$nad, $x] = self::poleT(self::s($post, 'nadpis'), $stary['nadpis'] ?? null, 'Nadpis', 0, self::NADPIS); $e($x);
+                [$pod, $x] = self::poleT(self::s($post, 'podnadpis'), $stary['podnadpis'] ?? null, 'Malý text vedľa nadpisu', 0, self::NADPIS); $e($x);
                 if ($pod !== '' && $nad === '') $e('Malý text vedľa nadpisu sa ukáže len pri nadpise. Napíšte aj nadpis, alebo malý text vymažte.');
-                [$poz, $x] = self::pole(self::s($post, 'poznamka'), $stary['poznamka'] ?? null, 'Poznámka pod cenníkom', 0, self::POLOZKA); $e($x);
+                [$poz, $x] = self::poleT(self::s($post, 'poznamka'), $stary['poznamka'] ?? null, 'Poznámka pod cenníkom', 0, self::POLOZKA); $e($x);
                 $r = is_array($post['r'] ?? null) ? $post['r'] : [];
                 $rows = []; $n = 0;
                 foreach (self::poradie($post['poradie'] ?? []) as $k) {
@@ -244,8 +291,8 @@ final class Bloky
                     $na = self::s($x, 'nazov'); $po = self::s($x, 'pozn'); $ce = self::s($x, 'cena');
                     if (trim($na . $po . $ce) === '') continue;
                     $n++;
-                    [$na, $y] = self::pole($na, $s['nazov'] ?? null, 'Názov výrobku', 1, self::POLOZKA); $e($y, "Riadok $n: ");
-                    [$po, $y] = self::pole($po, $s['pozn'] ?? null, 'Text pod názvom', 0, self::POLOZKA); $e($y, "Riadok $n: ");
+                    [$na, $y] = self::poleT($na, $s['nazov'] ?? null, 'Názov výrobku', 1, self::POLOZKA); $e($y, "Riadok $n: ");
+                    [$po, $y] = self::poleT($po, $s['pozn'] ?? null, 'Text pod názvom', 0, self::POLOZKA); $e($y, "Riadok $n: ");
                     if ($s !== null && self::rovnake($ce, (string)($s['cena'] ?? ''))) $ce = $s['cena'];
                     elseif (($c = self::cena($ce)) === null) $e('Cenu pri „' . self::bezTucneho($na) . '“ sa nedá prečítať. ' . self::VETA_CENA);
                     else $ce = Typografia::txt($c);
@@ -270,7 +317,7 @@ final class Bloky
                     if ($s === null && trim(implode('', array_map(fn($i) => self::s($x, (string)$i), array_keys($vzor)))) === '') continue;
                     $n++; $riadok = [];
                     foreach ($vzor as $i => $c) {
-                        [$c['t'], $y] = self::pole(self::s($x, (string)$i), $s !== null ? ($c['t'] ?? '') : null, 'Bunka', 0, self::BUNKA); $e($y, "Riadok $n: ");
+                        [$c['t'], $y] = self::poleT(self::s($x, (string)$i), $s !== null ? ($c['t'] ?? '') : null, 'Bunka', 0, self::BUNKA); $e($y, "Riadok $n: ");
                         $riadok[] = $c;
                     }
                     $rows[] = $riadok;
@@ -292,7 +339,7 @@ final class Bloky
             case 'pdf':
                 $odkazy = self::pdfZFormulara($stary['odkazy'] ?? [], $post['o'] ?? [], self::poradie($post['poradie'] ?? []), $e);
                 $novy = $files['pdf'] ?? [];
-                [$p, $x] = self::pole(self::s($post, 'pdf_text'), null, 'Text odkazu na nové PDF', 0, self::POLOZKA); $e($x);
+                [$p, $x] = self::poleT(self::s($post, 'pdf_text'), null, 'Text odkazu na nové PDF', 0, self::POLOZKA); $e($x);
                 if (!empty($novy['name']) && count($odkazy) >= self::ODKAZOV) $e('Blok môže mať najviac ' . self::ODKAZOV . ' odkazov na PDF.');
                 if ($chyba === null && !empty($novy['name'])) {
                     $f = Subory::pdf($novy, $p !== '' ? $p : $nazov);
@@ -317,10 +364,10 @@ final class Bloky
                     if ($s === null && trim(self::s($x, 'nazov') . self::s($x, 'text') . self::s($x, 'zoznam')) === '' && empty($subor['name'])) continue;
                     $n++; $kde = "Výrobok $n: ";
                     $it = $s ?? ['druh' => $styl === 'arts' ? 'clanok' : 'karta', 'nazov' => null, 'nadpis' => $stare[0]['nadpis'] ?? 'h3', 'fotky' => [], 'texty' => [], 'zoznam' => [], 'parametre' => [], 'pdf' => []];
-                    [$na, $y] = self::pole(self::s($x, 'nazov'), $s !== null ? (string)($s['nazov'] ?? '') : null, 'Názov', 0, self::NADPIS); $e($y, $kde);
+                    [$na, $y] = self::poleT(self::s($x, 'nazov'), $s !== null ? (string)($s['nazov'] ?? '') : null, 'Názov', 0, self::NADPIS); $e($y, $kde);
                     $it['nazov'] = $na !== '' ? $na : null;
                     $stareT = array_map(fn($t) => (string)($t['t'] ?? ''), $it['texty']);
-                    [$od, $y] = self::odseky(self::s($x, 'text'), $stareT, 'Text', self::ODSEK, self::ODSEKOV); $e($y, $kde);
+                    [$od, $y] = self::odseky(self::s($x, 'text'), $stareT, 'Text', self::ODSEK, self::ODSEKOV, false, true); $e($y, $kde);
                     $texty = [];
                     foreach ($od as $o) {
                         $st = false;
@@ -328,15 +375,15 @@ final class Bloky
                         $texty[] = ['t' => $o] + ($st ? ['stitok' => true] : []);
                     }
                     $it['texty'] = $texty;
-                    [$it['zoznam'], $y] = self::odseky(self::s($x, 'zoznam'), $it['zoznam'], 'Zoznam', self::POLOZKA, self::RIADKOV, true); $e($y, $kde);
+                    [$it['zoznam'], $y] = self::odseky(self::s($x, 'zoznam'), $it['zoznam'], 'Zoznam', self::POLOZKA, self::RIADKOV, true, true); $e($y, $kde);
                     $par = []; $sp = $it['parametre'];
                     foreach (is_array($x['par'] ?? null) ? $x['par'] : [] as $pk => $pr) {
                         if (!is_array($pr) || !empty($pr['zmazat'])) continue;
                         $sv = preg_match('/^r(\d{1,3})$/', (string)$pk, $mm) ? ($sp[(int)$mm[1]] ?? null) : null;
                         $pn = self::s($pr, 'n'); $ph = self::s($pr, 'h');
                         if (trim($pn . $ph) === '') continue;
-                        [$pn, $y] = self::pole($pn, $sv[0] ?? null, 'Názov parametra', 1, self::PARAMETER); $e($y, $kde);
-                        [$ph, $y] = self::pole($ph, $sv[1] ?? null, 'Hodnota parametra', 0, self::PARAMETER); $e($y, $kde);
+                        [$pn, $y] = self::poleT($pn, $sv[0] ?? null, 'Názov parametra', 1, self::PARAMETER); $e($y, $kde);
+                        [$ph, $y] = self::poleT($ph, $sv[1] ?? null, 'Hodnota parametra', 0, self::PARAMETER); $e($y, $kde);
                         $par[] = [$pn, $ph];
                     }
                     $it['parametre'] = $par;
@@ -377,11 +424,13 @@ final class Bloky
             $pole = ($foto['zdroj'] ?? '') === 'sprava' ? 'popis' : ($popisok ? 'popis' : 'alt');
             if (array_key_exists('popis', $x)) {
                 $stary = isset($foto[$pole]) ? (string)$foto[$pole] : null;
-                [$p, $y] = self::pole(self::s($x, 'popis'), $stary, 'Popis fotky', 0, self::POLOZKA); $e($y, $kde);
+                // popis pod pôvodnou fotkou (figcaption) sa vykresľuje s tučným písmom; opis obrázka a popis nahratej fotky nie
+                $tucne = $pole === 'popis' && ($foto['zdroj'] ?? '') !== 'sprava';
+                [$p, $y] = self::pole(self::s($x, 'popis'), $stary, 'Popis fotky', 0, self::POLOZKA, $tucne); $e($y, $kde);
                 if ($pole === 'popis' && ($foto['zdroj'] ?? '') !== 'sprava' && $p === '') unset($foto['popis']); else $foto[$pole] = $p;
                 // pôvodná fotka s rovnakým textom v opise obrázka a v popise pre lupu (Akciový leták): nový popis platí aj tam
                 if ($pole === 'popis' && ($foto['zdroj'] ?? '') !== 'sprava' && $p !== '' && $p !== $stary)
-                    foreach (['alt', 'cap'] as $k) if (isset($foto[$k]) && $stary !== null && $foto[$k] === $stary) $foto[$k] = $p;
+                    foreach (['alt', 'cap'] as $k) if (isset($foto[$k]) && $stary !== null && $foto[$k] === self::naFormular($stary)) $foto[$k] = self::naFormular($p);
             }
             $von[] = $foto;
         }
@@ -401,7 +450,7 @@ final class Bloky
             $x = is_array($o[$k] ?? null) ? $o[$k] : [];
             if (!empty($x['zmazat'])) continue;
             $p = $stare[$i];
-            if (array_key_exists('text', $x)) { [$p['text'], $y] = self::pole(self::s($x, 'text'), (string)($p['text'] ?? ''), 'Text odkazu', 2, self::POLOZKA); $e($y, $kde); }
+            if (array_key_exists('text', $x)) { [$p['text'], $y] = self::poleT(self::s($x, 'text'), (string)($p['text'] ?? ''), 'Text odkazu', 2, self::POLOZKA); $e($y, $kde); }
             $von[] = $p;
         }
         foreach ($stare as $i => $p) if (!isset($pouzite[$i])) $von[] = $p;
@@ -530,11 +579,12 @@ final class Bloky
         return $a;
     }
 
-    /** Text z HTML: obyčajný text a <strong>…</strong> (→ **…**). Iná značka, hviezdička, znaky < > { } \ alebo riadiace
-     *  znaky v texte sú chyba (správa ich do textu nedovolí napísať, data_sprava.py ich odmietne). */
+    /** Text z HTML: obyčajný text a <strong>…</strong> (→ **…**), hviezdička v texte → \* (na webe ostane hviezdičkou).
+     *  Iná značka, znaky < > { } \ alebo riadiace znaky v texte sú chyba (správa ich do textu nedovolí napísať,
+     *  data_sprava.py ich odmietne). Dĺžka sa ráta tak, ako text vidí majiteľ (hviezdička je jeden znak). */
     private static function text(string $h, int $max): string
     {
-        if (preg_match('#<(?!/?strong>)#', $h) || str_contains($h, '*')) throw self::zle('nepovolená značka alebo znak * v texte', $h);
+        if (preg_match('#<(?!/?strong>)#', $h)) throw self::zle('nepovolená značka v texte', $h);
         $casti = preg_split('#(</?strong>)#', $h, -1, PREG_SPLIT_DELIM_CAPTURE);
         $von = ''; $otvorene = false;
         foreach ($casti as $k => $x) {
@@ -543,12 +593,12 @@ final class Bloky
                 $otvorene = !$otvorene; $von .= '**'; continue;
             }
             $t = html_entity_decode($x, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-            if (preg_match('/[<>{}\\\\*\x00-\x1F\x7F]/', $t) || !mb_check_encoding($t, 'UTF-8')) throw self::zle('nepovolený znak v texte', $h);
+            if (preg_match('/[<>{}\\\\\x00-\x1F\x7F]/', $t) || !mb_check_encoding($t, 'UTF-8')) throw self::zle('nepovolený znak v texte', $h);
             if ($k > 0 && $otvorene && $t === '') throw self::zle('prázdne tučné písmo', $h);
-            $von .= $t;
+            $von .= str_replace('*', '\\*', $t);
         }
         if ($otvorene) throw self::zle('nespárované <strong>', $h);
-        if (mb_strlen($von) > $max) throw self::zle("text dlhší ako $max znakov", $h);
+        if (mb_strlen(self::naFormular($von)) > $max) throw self::zle("text dlhší ako $max znakov", $h);
         return $von;
     }
 
@@ -601,7 +651,9 @@ final class Bloky
     {
         if ($s !== '' && !preg_match('#\A(?:' . self::PDF . ')+\z#', $s)) throw self::zle('odkazy na PDF', $ctx);
         preg_match_all('#' . self::PDF . '#', $s, $m, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL);
-        return array_map(fn($x) => ['subor' => self::cesta($x[2], $ctx), 'text' => self::text($x[3], self::POLOZKA)] + ($x[1] !== null ? ['typ' => $x[1]] : []), $m);
+        // odkaz na dokument mimo webu (PDF u výrobcu) ostáva celou adresou; inak cesta k súboru webu
+        $subor = fn(string $u) => self::jeUrl($d = html_entity_decode($u, ENT_QUOTES | ENT_HTML5, 'UTF-8')) ? $d : self::cesta($u, $ctx);
+        return array_map(fn($x) => ['subor' => $subor($x[2]), 'text' => self::text($x[3], self::POLOZKA)] + ($x[1] !== null ? ['typ' => $x[1]] : []), $m);
     }
 
     /** Telo výrobku: odseky (aj štítok p.lbl), potom najviac raz zoznam, parametre a PDF v tomto poradí. */

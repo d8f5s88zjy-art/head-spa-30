@@ -60,7 +60,64 @@ def pripady():
         P['quote'].append([s, quote(s)])
     P['oblasti'] = oblasti_varianty(D)
     P['asistent'] = asistent_varianty(D)
+    P['bloky'] = bloky_varianty()
+    P['pravidla'] = pravidla_blokov()
     return P
+
+
+def bloky_varianty():
+    """Rozšírenia blokov pre katalóg (oprava 4): hviezdička ako \\* vedľa tučného písma, odkaz na PDF mimo webu, celá
+    adresa v odkaze, spájanie blokov bez nového riadka. [[bloky, cesta, spoj, výstup Pythonu], …]"""
+    from nastroje import vykreslenie as V
+    hv = [{'id': 'aaaaaa', 'typ': 'nadpis', 'velkost': 2, 'text': 'UNI\\*\\*\\* PLUS'},
+          {'id': 'bbbbbb', 'typ': 'text', 'obal': 'div', 'odseky': ['Norma DIN 5034-1\\* a **tučné** slovo', '\\***tučné** hneď za hviezdičkou', 'Bez hviezdičky & „úvodzovky“']},
+          {'id': 'cccccc', 'typ': 'zoznam', 'polozky': ['5 \\* 3 = 15', '**a** \\* **b**', '\\*\\*\\*\\*']},
+          {'id': 'dddddd', 'typ': 'tabulka', 'riadky': [[{'t': '**Parameter**\\*', 'h': True}, {'t': 'hodnota\\*'}]]},
+          {'id': 'eeeeee', 'typ': 'cennik', 'nadpis': 'Cenník\\*', 'polozky': [{'nazov': 'Tvárnica\\*', 'pozn': '\\* bez palety', 'cena': '2,40 €/ks'}], 'poznamka': '\\* cena bez palety'}]
+    pdf = [{'id': 'ffffff', 'typ': 'pdf', 'odkazy': [{'subor': 'http://www.tondach.sk/obrazky/download/prehlad-produktov-2009.pdf', 'text': 'Prehľad výrobkov (PDF)'},
+                                                      {'subor': 'pdf/662.pdf', 'text': 'Cenník\\* (PDF)'}, {'subor': 'subory/navod.doc', 'typ': 'DOC', 'text': 'Návod'},
+                                                      {'subor': 'https://www.schiedel.sk/a?b=1&c=2', 'text': 'Adresa so znakom &'}]},
+           {'id': 'abcdef', 'typ': 'vyrobky', 'styl': 'arts', 'polozky': [{'druh': 'clanok', 'nazov': 'Komín UNI\\*\\*\\* PLUS', 'nadpis': 'h3', 'fotky': [], 'texty': [{'t': 'Text\\*'}], 'zoznam': ['bod\\*'],
+                                                                        'parametre': [['Norma\\*', 'DIN\\*']], 'pdf': [{'subor': 'http://www.tondach.sk/x.pdf', 'text': 'List'}]}]}]
+    von = []
+    for bl in (hv, pdf, hv + pdf):
+        for cesta in ('letak.html', 'katalog/stresne-kritiny/tondach.html', 'katalog/a/b/c.html'):
+            for spoj in ('\n', ''):
+                von.append([bl, cesta, spoj, V.bloky_html(bl, cesta, spoj)])
+    return von
+
+
+def pravidla_blokov():
+    """Dĺžky textov podľa kontextu a zoznamy ciest a adries, ktoré údaje prijmú alebo odmietnu (data_sprava = Bloky.php).
+    {'limity': {kontext: {…}}, 'cesty': [[cesta, prijatá], …], 'adresy': [[adresa, prijatá], …]}"""
+    import data_sprava
+    cesty = ['img/p/571.webp', 'img/s/2026/12/a-1a2b3c4d-1200.avif', 'img/loga/ytong.png', 'img/p/12.jpg', 'pdf/662.pdf', 'subory/navod.doc', 'subory/video.mp4',
+             '../img/p/1.webp', 'img/../sprava/index.php', 'img/a.php', 'img/a.svg', 'IMG/a.webp', 'img/a.WEBP', 'sprava/index.php', 'subory/a.exe', 'http://x.sk/img/a.webp',
+             'img/a b.webp', 'img/a.webp?x=1', '/img/a.webp', 'img/a.webp\n', '']
+    adresy = ['http://www.ytong.sk', 'https://www.murexin.com/', 'https://www.schiedel.sk/a?b=1&c=2', 'HTTPS://WWW.FAKRO.SK/x.pdf', 'http://www.tondach.sk/obrazky/download/prehlad-produktov-2009.pdf',
+              'javascript:alert(1)', 'JaVaScRiPt:alert(1)', ' javascript:alert(1)', 'data:text/html,<script>', '//evil.sk/x', 'http://x"onerror=alert(1)', 'https://x.sk/a b',
+              'https://x.sk/<script>', 'https://', 'ftp://x.sk/a', 'mailto:a@b.sk', 'www.ytong.sk', 'https://x.sk/a\n', 'http://x.sk/' + 'a' * 300, '']
+    return {'limity': {k: data_sprava.limity(k) for k in ('novinka', 'cast', 'katalog')},
+            'cesty': [[c, bool(data_sprava.CESTA_SUBORU.fullmatch(c))] for c in cesty], 'adresy': [[a, data_sprava.je_url(a)] for a in adresy]}
+
+
+def chybajuce_udaje():
+    """prepis: oblasť, ktorej údaje chýbajú (ChybajuUdaje), ostáva do bajtu, ako je; ostatné oblasti sa vykreslia. Vráti
+    zoznam chýb (to isté skúša v PHP sprava/testy/jednotky.php na skúšobnej oblasti)."""
+    from nastroje import vykreslenie as V
+    povodne = V.vykresli; zle = []
+    def vykresli(oid, cesta, D):
+        if oid == 'bez-udajov': raise V.ChybajuUdaje(oid)
+        return 'NOVÉ' if oid == 's-udajmi' else povodne(oid, cesta, D)
+    V.vykresli = vykresli
+    try:
+        for konce in ('\n', '\r\n'):
+            t = konce.join(['<h1>', '<!--s:bez-udajov--><span>Nadpis', 'ostáva</span><!--/s:bez-udajov-->', '<!--s:s-udajmi-->staré<!--/s:s-udajmi-->', '</h1>', ''])
+            n = V.prepis(t, 'x.html', {})
+            if n != t.replace('staré', 'NOVÉ'): zle.append('prepis zmenil oblasť bez údajov alebo nevykreslil oblasť s údajmi (' + repr(konce) + ')')
+    finally:
+        V.vykresli = povodne
+    return zle
 
 
 def velke_pismena(P):
@@ -331,10 +388,12 @@ def zhoda():
     finally:
         os.unlink(meno)
     n, zle = velke_pismena(P)
-    print('zhoda Python = PHP:', ' · '.join(r.stdout.strip().splitlines() + [f'veľké písmená z údajov: {n} kontrol, rozdielov {len(zle)}']))
+    chyb = chybajuce_udaje()
+    print('zhoda Python = PHP:', ' · '.join(r.stdout.strip().splitlines() + [f'veľké písmená z údajov: {n} kontrol, rozdielov {len(zle)}', f'oblasť bez údajov ostáva: rozdielov {len(chyb)}']))
     if r.returncode: print(r.stderr[-3000:])
     if zle: print('veľké písmená z údajov:\n  ' + '\n  '.join(zle[:10]))
-    return r.returncode or (1 if zle else 0)
+    if chyb: print('oblasť bez údajov:\n  ' + '\n  '.join(chyb))
+    return r.returncode or (1 if zle or chyb else 0)
 
 
 def referencia(ref):

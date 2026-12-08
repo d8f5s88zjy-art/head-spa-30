@@ -49,6 +49,25 @@ if (isset($argv[2])) {
         $chyby += $z;
         unset($P['asistent']);
     }
+    if (isset($P['bloky'])) {   // rozšírenia blokov: hviezdička \*, odkaz mimo webu, spájanie blokov ([bloky, cesta, spoj, výstup Pythonu])
+        $z = 0;
+        foreach ($P['bloky'] as [$bl, $c, $spoj, $ocak]) {
+            $v = Vykreslenie::bloky_html($bl, $c, $spoj);
+            if ($v !== $ocak) { $z++; if ($z <= 5) fwrite(STDERR, "ROZDIEL bloky ($c, spoj " . json_encode($spoj) . "):\n  py:  " . substr($ocak, 0, 400) . "\n  php: " . substr($v, 0, 400) . "\n"); }
+        }
+        echo 'bloky s hviezdičkou, odkazom mimo webu a spojením: ' . count($P['bloky']) . " prípadov, rozdielov $z\n";
+        $chyby += $z;
+        unset($P['bloky']);
+    }
+    if (isset($P['pravidla'])) {   // dĺžky textov, cesty a adresy: Bloky.php = data_sprava.py
+        $z = 0; $n = 0;
+        foreach ($P['pravidla']['limity'] as $k => $l) { $n++; if (!Pomocne::rovnake(Bloky::limity($k), $l)) { $z++; fwrite(STDERR, "ROZDIEL dĺžky textov ($k)\n"); } }
+        foreach ($P['pravidla']['cesty'] as [$c, $ok]) { $n++; if ((bool)preg_match(Bloky::CESTA, $c) !== $ok) { $z++; fwrite(STDERR, 'ROZDIEL cesta ' . json_encode($c) . "\n"); } }
+        foreach ($P['pravidla']['adresy'] as [$a, $ok]) { $n++; if (Bloky::jeUrl($a) !== $ok) { $z++; fwrite(STDERR, 'ROZDIEL adresa ' . json_encode($a) . "\n"); } }
+        echo "pravidlá blokov (dĺžky, cesty, adresy): $n prípadov, rozdielov $z\n";
+        $chyby += $z;
+        unset($P['pravidla']);
+    }
     foreach ($P as $druh => $pripady) {
         $z = 0; $k = 0;
         foreach ($pripady as $c) {

@@ -22,7 +22,10 @@ const { chromium } = require('playwright');
 const [URL, DATA, VST, W, H, SNIMKY] = process.argv.slice(2);
 const TELEFON = +W < 600;
 const PREFIX = `${W}`;
-const HESLO = 'tri-slova-' + Math.random().toString(36).slice(2, 10);   // náhodné heslo len pre tento beh
+// START=oprava3 (e2e.sh): web so správou opravy 3, ktorú majiteľ už používal (sprava/testy/stary.mjs: účet Mário, heslo
+// v súbore HESLO_SUBOR, jeho úpravy), a nová správa nahratá cez ňu. Scenár je ten istý, len bez prvého nastavenia.
+const START = process.env.START || 'schema1';
+const HESLO = START === 'oprava3' ? fs.readFileSync(process.env.HESLO_SUBOR, 'utf8').trim() : 'tri-slova-' + Math.random().toString(36).slice(2, 10);   // náhodné heslo len pre tento beh
 let ok = 0, zle = 0, tuknutia = 0, snimka = 0;
 const vysledky = [];
 const t = (nazov, podm, detail = '') => { if (podm) ok++; else zle++; vysledky.push(`${podm ? 'ok  ' : 'ZLE '} ${nazov}${detail ? ' – ' + detail : ''}`); console.log(`${podm ? '  ok ' : '  ZLE'} ${nazov} ${detail}`); };
@@ -108,6 +111,22 @@ async function zverejni(popis) {
 }
 
 try {
+  if (START === 'oprava3') {
+  // ---------- 1. nová správa nahratá cez správu opravy 3: účet, údaje aj úpravy majiteľa ostali ----------
+  await s.goto(URL + 'sprava/');
+  t('nová správa cez starú: prihlásenie tým istým účtom, žiadne prvé nastavenie ani „Správa sa aktualizuje“', (await s.locator('input[name=heslo]').count()) === 1 && (await s.locator('input[name=heslo2]').count()) === 0
+    && (await s.locator('h1').innerText()) !== 'Správa sa aktualizuje', await s.locator('h1').innerText());
+  await pis('input[name=meno]', 'Mário'); await pis('input[name=heslo]', HESLO);
+  await tuk('button:has-text("Prihlásiť sa")');
+  await s.waitForSelector('.dlazdice');
+  t('nová správa cez starú: Domov, staré stránky sú už pripravené (bez nového oznamu o príprave)', (await s.locator('h1').innerText()) === 'Správa webu' && !(await s.locator('.hlaska').allInnerTexts()).join(' ').includes('Správa je aktualizovaná'));
+  { const nov = (await verejna('novinky/index.html')).text;
+    t('nová správa cez starú: novinka, ktorú majiteľ pridal starou správou, je na webe a dá sa otvoriť v novej', nov.includes('Plotové tvárnice Premac') && (await (await s.request.get(URL + 'sprava/index.php?s=novinka&id=plotove-tvarnice-premac')).text()).includes('Cenník tvárnic')); }
+  await s.goto(URL + 'sprava/index.php?s=kontrola');
+  t('nová správa cez starú: kontrola servera bez chyby, príprava Hotovo', (await s.locator('ul.body li.chyba').count()) === 0 && /Hotovo: (\d+) z \1 strán/.test(await s.locator('main').innerText()), (await s.locator('ul.body li.chyba').allInnerTexts()).join(' | ').slice(0, 300));
+  await s.goto(URL + 'sprava/index.php');
+  await obrazovka('domov');
+  } else {
   // ---------- 1. prvé nastavenie s kódom zo súboru ----------
   await s.goto(URL + 'sprava/');
   t('bez účtu: obrazovka prvého nastavenia', (await s.locator('h1').innerText()) === 'Prvé nastavenie');
@@ -143,6 +162,7 @@ try {
   // web pred aktualizáciou správy (schéma 1, e2e.sh: odmigruj.php): prvé otvorenie po prihlásení pripraví staré novinky
   t('Domov po aktualizácii správy: oznam, že staré novinky sa dajú meniť celé', (await s.locator('.hlaska').allInnerTexts()).join(' ').includes('Správa je aktualizovaná. Staré novinky (napríklad Dekoračné kamene) teraz zmeníte celé'));
   await obrazovka('domov');
+  }
 
   // ---------- 2. odhlásenie a prihlásenie ----------
   await tuk('header button:has-text("Odhlásiť")');

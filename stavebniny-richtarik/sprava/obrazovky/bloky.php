@@ -43,7 +43,8 @@ function bf(?array $P, array $cesta, $ulozene): string
         foreach ($cesta as $k) $v = is_array($v) && array_key_exists($k, $v) ? $v[$k] : null;
         return is_string($v) ? $v : '';
     }
-    return is_string($ulozene) ? $ulozene : '';
+    // uložená hodnota: hviezdička, ktorá má na webe ostať hviezdičkou, je v údajoch ako \* (Bloky::hviezdicky)
+    return is_string($ulozene) ? Bloky::naFormular($ulozene) : '';
 }
 
 /** Zaškrtnuté „Odstrániť“ po chybe. */
@@ -108,12 +109,12 @@ function bf_foto(string $k, string $meno, array $foto, string $popis, bool $zmaz
          . bf_tlacidla($meno . '[zmazat]', $zmazat, 'Odstrániť fotku') . '</div>';
 }
 
-/** Odkaz na PDF: text, odkaz na súbor, ↑ ↓ Odstrániť. */
+/** Odkaz na PDF: text, odkaz na súbor (dokument mimo webu, napr. PDF u výrobcu, sa otvára celou adresou), ↑ ↓ Odstrániť. */
 function bf_pdf(string $k, string $meno, array $p, string $text, bool $zmazat, bool $poradie = true): string
 {
     return '<div class="blok-riadok' . ($zmazat ? ' zmazany' : '') . '" data-riadok>' . ($poradie ? '<input type="hidden" name="poradie[]" value="' . Ui::e($k) . '">' : '')
          . '<label class="pole"><span>Text odkazu</span><input name="' . Ui::e($meno) . '[text]" value="' . Ui::e($text) . '"></label>'
-         . '<p class="odkazy"><a href="../' . Ui::e($p['subor'] ?? '') . '" target="_blank" rel="noopener">Otvoriť PDF ↗</a></p>' . bf_tlacidla($meno . '[zmazat]', $zmazat) . '</div>';
+         . '<p class="odkazy"><a href="' . Ui::e((Bloky::jeUrl($p['subor'] ?? null) ? '' : '../') . ($p['subor'] ?? '')) . '" target="_blank" rel="noopener">Otvoriť PDF ↗</a></p>' . bf_tlacidla($meno . '[zmazat]', $zmazat) . '</div>';
 }
 
 /** Polia výrobku (v zozname blokov Výrobky). */

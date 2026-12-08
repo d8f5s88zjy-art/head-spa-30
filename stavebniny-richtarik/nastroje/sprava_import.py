@@ -15,7 +15,7 @@
 import hashlib, json, os, re, shutil, subprocess, sys, tarfile, tempfile, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-POVOLENE = re.compile(r'^(data/(firma|cennik|akcie|caste|novinky|galeria|texty|stranky|verzia)\.json|img/s/\d{4}/\d{2}/[a-z0-9-]+\.(webp|avif)|pdf/s/\d{4}/\d{2}/[a-z0-9-]+\.pdf|odtlacky\.json|profil\.json|verzia\.json)$')
+POVOLENE = re.compile(r'^(data/(firma|cennik|akcie|caste|novinky|galeria|texty|stranky|katalog|verzia)\.json|img/s/\d{4}/\d{2}/[a-z0-9-]+\.(webp|avif)|pdf/s/\d{4}/\d{2}/[a-z0-9-]+\.pdf|odtlacky\.json|profil\.json|verzia\.json)$')
 HLAVICKY = {'.webp': lambda b: b[:4] == b'RIFF' and b[8:12] == b'WEBP', '.avif': lambda b: b[4:12] in (b'ftypavif', b'ftypavis'), '.pdf': lambda b: b[:5] == b'%PDF-'}
 
 
@@ -73,7 +73,9 @@ def main():
         mena = rozbal(archiv, tmp)
         sys.path.insert(0, ROOT)
         import data_sprava
-        D = {m: json.load(open(os.path.join(tmp, 'data', m + '.json'), encoding='utf-8')) for m in data_sprava.SUBORY}
+        # export zo staršej správy nemá súbory údajov, ktoré pribudli neskôr (data_sprava.PRAZDNE): platia prázdne
+        D = {m: json.load(open(os.path.join(tmp, 'data', m + '.json'), encoding='utf-8')) if m not in data_sprava.PRAZDNE or os.path.exists(os.path.join(tmp, 'data', m + '.json')) else {}
+             for m in data_sprava.SUBORY}
         data_sprava.over(D)
         nahravky = [m for m in mena if m.startswith(('img/s/', 'pdf/s/'))]
         print(f'export: revízia {D["verzia"]["revizia"]}, {len(D["akcie"]["akcie"])} akcií, {len(nahravky)} nahratých súborov – cesty a obsah v poriadku')

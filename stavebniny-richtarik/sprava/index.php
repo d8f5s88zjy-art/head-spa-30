@@ -111,6 +111,7 @@ if ($post) {
         case 'vratit': akcia_vratit();
         case 'heslo': case 'zariadenie-odhlasit': case 'zariadenia-vsetky': case 'obnovit-web': case 'export': akcia_nastavenia($a);
         case 'migracia-znova': akcia_migracia();
+        case 'migracia-vratit-opravu': akcia_vratit_opravu();
         case 'otazka': case 'otazka-zmazat': case 'otazka-vyssie': case 'otazka-nizsie': case 'tema': case 'tema-vyssie': case 'tema-nizsie': akcia_caste($a);
         case 'zlavy': akcia_zlavy();
         case 'doprava-akcie': akcia_doprava_akcie();
@@ -122,8 +123,11 @@ if ($post) {
     Ui::chyba('Neznámy úkon.');
 }
 // príprava starých stránok na úpravy po aktualizácii správy: len prihlásený a len pri otvorení obrazovky (nie pri
-// odoslaní formulára), aby bola vždy pod účtom a neprekážala rozpracovanej zmene (Migracia::automaticky)
-Migracia::automaticky();
+// odoslaní formulára), aby bola vždy pod účtom a neprekážala rozpracovanej zmene (Migracia::automaticky). Web so staršou
+// správou prejde viac vĺn prípravy: kým ďalšie čakajú, namiesto obrazovky ide malá stránka „Pripravujem správu“, ktorá sa
+// o sekundu načíta znova sama (GET, bez JS) a pripraví ďalšiu vlnu
+$priprava = Migracia::automaticky();
+if ($priprava['pokracuje']) obrazovka_pripravujem($priprava['krok'], $priprava['z']);
 switch ($s) {
     case 'hodiny': obrazovka_hodiny();
     case 'novinky': obrazovka_novinky();

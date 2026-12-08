@@ -1421,7 +1421,7 @@ sa dá vypnúť (`akcie_letaky`). `kat-obr`: leták Schiedel (`img/p/571.webp`) 
 neho len logo) a vedľa loga na stránke Schiedel → oblasť `kat-obr-571` s blokom fotiek (jeden obrázok, popis je jeho
 alternatívny text; odstrániť alebo nahradiť). Editor časti stránok: dlaždica **Ďalšie časti stránok** (`?s=casti`,
 `?s=cast&cast=<stránka>--<oblasť>`, obrazovka bloku `?s=blok&cast=…`; `Obsah::blokCasti`, verzia časti proti súbehu).
-`stranky.json` je v `Nastavenie::DATA`, `Zmena::MENA`, `data_sprava.SUBORY`, semene `balik.sh` a `sprava_import.py`
+`stranky.json` (a od opravy 4 `katalog.json`) je v `Nastavenie::DATA`, `Zmena::MENA`, `data_sprava.SUBORY`, semene `balik.sh` a `sprava_import.py`
 (POVOLENE); keď ho údaje správy nemajú (opravný balík bez semena na webe so staršou správou), `Nastavenie::zabezpecData`
 ho založí ako `{}` (`Nastavenie::PRAZDNE`), takže sa správa nezamkne. `kontakt-platby`: spôsoby platby v karte Firemné
 údaje a platba na Kontakte → `firma.platby` [{`nazov`, `pozn`}]. Dlaždica **Kontakt a firma** (predtým Telefón a e-mail):
@@ -1456,6 +1456,58 @@ v častých otázkach, zľava v hotovosti, doprava pri akcii, veta v katalógu, 
 vrátený v Histórii, kontrola servera bez chyby. Stará správa 7c2e3cd6 nechávala na webe s CRLF pred koncovou značkou oblasti osamotené CR
 (`</script>\r<!--/s:ld-firma-->`); nové vykreslenie oblasti ho už nedá (neviditeľné, porovnanie stránok ho ignoruje). Ostáva (P3): oblasť `faq-pata` (veta „Nenašli ste odpoveď?…“ pod otázkami) a ďalšie časti
 plánu (G11 zvyšok, G12 až G18).
+
+**Oprava 4, etapa 0: základy** (plán `PLAN-4`, časť 4.0; na webe ani v správe sa nič viditeľné nemení, `Migracia::VERZIA`
+ostáva 4). Pripravuje rámec, do ktorého ďalšie etapy pridajú vlny 5 (vrch stránok, galéria, služby), 6 (katalóg) a 7 (úvod
+a spoločné časti):
+- **Vlny prípravy** (`Migracia::VLNY`, `VLNA_KROKU`, `kroky($do)`): jedno spustenie pripraví jednu vlnu, zapíše jeden záznam
+  Histórie („Príprava starých stránok na úpravy: <meno vlny>“; vlna 4 má meno bez dovetku ako v oprave 3) s číslom vlny
+  v manifeste zálohy. Web so staršou správou prejde po prihlásení vlny, ktoré mu chýbajú, jednu po druhej: ďalšia vlna sa
+  v tej istej požiadavke začne len do 5 s od začiatku (`CAS_VLNY`; starý IIS ukončí PHP po 30 s, jedna vlna smie trvať
+  najviac 8 s), zvyšok pri ďalšom otvorení. Kým vlny čakajú, správa namiesto obrazovky pošle malú stránku „Pripravujem
+  správu na novú verziu (krok 2 z 4). Nič netreba robiť, pokračuje sama.“ s `<meta http-equiv="refresh" content="1">`
+  (obyčajné otvorenie stránky, bez JS; `obrazovka_pripravujem` vo `web.php`). Kroky starších vĺn sa pri novšej vlne spustia
+  len na stránkach, ktoré svoju oblasť nemajú alebo sa predtým nepripravili (lacný test na značku oblasti); ručné
+  „Skúsiť znova“ prejde všetko. Oznam na Domove sa pri ďalšej vlne dopĺňa, neprepisuje (`Zmena::oznamMigracie`).
+- **Reťazové vrátenie** (`Migracia::vratit`): prípravu vlny možno vrátiť, keď sú novšie vlny už vrátené (7, potom 6, potom
+  5), súbory vlny sú presne v stave po nej a nič nečaká; vráti sa aj číslo hotovej vlny a správa krokov (`stav: vratena`).
+  Zverejnenie majiteľa medzi vlnami vrátenie zastaví vetou prečo – okrem zverejnenia, ktoré majiteľ potom celé vrátil
+  tlačidlom Vrátiť bez ďalších úprav (záznam si pamätá `vracia`). História má pri prípravách opravy 4 časť Technické
+  záznamy s tlačidlom **Vrátiť prípravu opravy 4** (`Migracia::vratitOpravu4`: vlny od najnovšej, každá vlastný záznam,
+  zastaví sa pri prvej, ktorá sa vrátiť nedá). Vety o vrátení a riadok kontroly servera sa skladajú z opisu krokov
+  (`popisKrokov`), nie z pevných zoznamov. Kým je príprava vrátená, sama sa nespustí a Domov aj Skontrolovať server
+  hovoria, čo sa zatiaľ nedá upravovať a kde ju spustiť znova (Pripraviť znova).
+- **Pravidlá oblastí:** `NOVE_OBLASTI` je mapa oblasť → vzor stránok, na ktorých smie chýbať (`null` = všade);
+  `NAHRADENE` hovorí, ktoré staršie oblasti nová prevezme. `Migracia::ocakavane($ids, $zivy, $stranka)` (volá ho
+  `overStranku`, `Kontrola::vystup`, `Zmena::stavWebu`) tak prejde stránku v každom medzistave a `stratenaOblast` ráta
+  prevzatú oblasť za prítomnú. `doplnStare` dopĺňa aj polia vnorené do existujúcich objektov (`DOPLN`, `doplnCestu`).
+- **Chýbajúce údaje nikdy nevyprázdnia časť:** vykreslenie oblasti bez údajov hodí `ChybajuUdaje` a `Vykreslenie::prepis`
+  (aj `vykreslenie.prepis` v Pythone) oblasť nechá do bajtu, ako je na stránke. Rozpracovaná zmena zo staršej správy bez
+  novších súborov údajov (`Zmena::NOVSIE`) ich dostane z terajších údajov.
+- **`KrokObal.php`** (základ krokov od vlny 5): text bez znakov CR s mapou na bajty súboru (začiatok oblasti na prvý bajt,
+  koniec za posledný – CRLF, osamelý CR aj zmiešané konce riadkov ostávajú mimo značiek), prvok podľa kotvy počítaním
+  hĺbky značiek (nikdy `(.*)` cez celú stránku), odstránenie značiek prevzatých oblastí presným rozsahom bajtov a jedno
+  `uprav()` na stránku pre všetky jej oblasti.
+- **Bloky:** obyčajná hviezdička je v údajoch `\*` (`Bloky::hviezdicky`, `naFormular`; `**…**` ostáva tučné písmo),
+  `Bloky::CESTA` prijme aj `subory/` a prípony png, jpg, doc, mp4 (len údaje; nahrávky sú ďalej len `img/s` a `pdf/s`),
+  odkaz mimo webu len `http(s)://server/…` (`Bloky::URL`, `jeUrl`; `javascript:`, `data:`, `//server` nie),
+  `Vykreslenie::rel` celú adresu nemení, `Bloky::limity($kontext)` (katalóg: položka a popis značky 600, sortiment 2000),
+  `bloky_html(…, $spoj)` a značky blokov `<!--b:id-->`, `<!--v:id-->` len s `Vykreslenie::$znackyBlokov` (predvolene
+  vypnuté; `Kontrola::vystup` aj `overStranku` ich na webe odmietnu, Python ich nevyrába). To isté v `nastroje/vykreslenie.py`
+  a `data_sprava.py`. Odkaz na dokument mimo webu sa v správe otvára celou adresou a príprava ho neráta medzi chýbajúce
+  súbory.
+- **`data/katalog.json`** (zatiaľ `{}`): v `Nastavenie::DATA` a `PRAZDNE`, `Zmena::MENA`, zálohe pre programátora,
+  `data_sprava.SUBORY`, `sprava_import.py` a semene `balik.sh`. Opravný balík ho nenesie; správa ho na hostingu založí prázdny.
+- **Nástroje testov** (nejdú do balíka): `sprava/testy/skusobne-vlny.php` (tri skúšobné vlny 5 až 7 pre jednotkové testy,
+  `vlny.mjs` a `bezpecnost.sh`; v prevádzke je `Migracia::$testoveVlny` prázdne), `predchodca.sh <commit> <priečinok>`
+  (balík staršieho commitu cez `git archive`), `stary.mjs` (prvé nastavenie a úpravy majiteľa staršou správou),
+  `e2e.sh START=schema1|oprava3` (nová správa nahratá cez správu opravy 3 presne ako opravný balík), `vlny.mjs` (vlny na
+  pomalom serveri, rozpracovaná zmena medzi vlnami, Vrátiť prípravu opravy 4), `ulohy.mjs` a `ulohy-dnes.json` (ťuknutia
+  a obrazovky 11 úloh majiteľa; dnešné počty namerané na správe opravy 3: cena v akcii 5 ťuknutí, nová akcia 22, cena
+  v novinke 7, nová novinka 36 a 13 obrazoviek, výmena fotky 14, 3 fotky do galérie 19, hodiny a telefón 9, vrátenie 3,
+  výmena letáku 11; text v katalógu a nový výrobok sa nedajú), `staticke.py` a `staticke.json` (každý text a obrázok mimo
+  oblastí: dnes 1 548 rôznych textov, 26 646 slov a 421 obrázkov; ďalšie etapy zo zoznamu odoberajú) a `es5.cjs` (každý
+  skript v `sprava/assets` sa musí dať prečítať ako ECMAScript 5).
 
 **Testy správy** (všetky na kópii v `/dev/shm`, nikdy na hostingu ani na repozitári – bez argumentov sa nespustia;
 jednotkové aj e2e testy musia prejsť na kópii balíka s koncami riadkov LF aj na kópii prevedenej na CRLF nástrojom
@@ -1501,7 +1553,13 @@ limit servera dá vetu o veľkosti, formulár sa neodošle skôr, než je fotka 
 veta pre fotku HEIC – a zálohy pre programátora, s overením verejných stránok a toho, že obrázky so starými hodinami,
 telefónom alebo e-mailom po zmene zmiznú a po vrátení sa vrátia – aj 3D vizitka v päte úvodu, Kontaktu, Dlažieb a 404),
 `bash sprava/testy/bezpecnost.sh`, `python3 sprava/testy/vstupy.py <priečinok>`
-(testovacie súbory). Lokálny server: `php -S 127.0.0.1:<port> -t <kópia> sprava/testy/router.php` (napodobní zákazy
+(testovacie súbory). Od opravy 4 navyše: `START=oprava3 bash sprava/testy/e2e.sh <snímky>` (ten istý scenár na webe so
+správou opravy 3 a úpravami majiteľa, cez ktorú sa nahrala nová správa), `e2e.sh` po hlavnom scenári spustí aj
+`vlny.mjs` (v tých istých veľkostiach; `VLNY=0` vynechá) a `ulohy.mjs` proti `ulohy-dnes.json` (`ULOHY=0` vynechá) a pred ním
+`node --expose-internals sprava/testy/es5.cjs sprava/assets` a `python3 -I sprava/testy/staticke.py . --presne`
+(zoznam statických častí musí presne sedieť so stránkami; po etape, ktorá časť sprístupnila, ho prepíše `--zapis`).
+Počítač v predajni má starší monitor 4:3: `VELKOSTI="1280 1024" bash sprava/testy/e2e.sh <snímky>` spustí scenár aj vlny
+v tejto veľkosti. Lokálny server: `php -S 127.0.0.1:<port> -t <kópia> sprava/testy/router.php` (napodobní zákazy
 z `.htaccess`; bez HTTPS funguje len pod `php -S`; premenná `RS_SERVER="Microsoft-IIS/10.0"` napodobní meno servera
 IIS). Na skutočnom Apache s obmedzením ako Forpsi správu skúša
 `bash nasadenie/test-forpsi.sh` (časť Balík pre Forpsi).

@@ -13,7 +13,15 @@ final class Vykreslenie
     const SKONCILA = 'Táto akcia sa už skončila. Aktuálne akcie nájdete na stránke Akcie.';
 
     private static function txt(?string $s): string { return Typografia::txt($s); }
-    private static function rel(string $c, string $z): string { return Pomocne::rel($c, $z); }
+    /** Relatívna cesta zo stránky $c k súboru $z; celá adresa (https://…, odkaz na web výrobcu alebo PDF mimo webu) ostáva. */
+    private static function rel(string $c, string $z): string { return preg_match('#\Ahttps?://#i', $z) ? $z : Pomocne::rel($c, $z); }
+
+    /** Len obrazovka Upraviť stránku (správa): pred každý blok ide značka <!--b:id--> a pred každý výrobok s id
+     *  <!--v:id-->, aby sa dali na stránke ukázať ako časti na ťuknutie. Predvolene vypnuté; na web sa značky nikdy
+     *  nedostanú (Kontrola::vystup ich odmietne) a Python ich nevyrába. */
+    public static bool $znackyBlokov = false;
+    /** Len testy (v prevádzke prázdne): oblasti skúšobných vĺn prípravy, id => fn(string $cesta, array $D): string. */
+    public static array $testoveOblasti = [];
 
     public static function datum_html(string $d): string
     {
@@ -392,7 +400,10 @@ final class Vykreslenie
     /** Konečný text bloku pre HTML: escapovaný, **…** → <strong>…</strong>. Typografia sa robí pri uložení, nie tu. */
     public static function tucne(string $t): string
     {
-        return preg_replace('/\*\*(.+?)\*\*/u', '<strong>$1</strong>', Pomocne::e($t));
+        $t = Pomocne::e($t);
+        // hviezdička, ktorá má ostať hviezdičkou, je v údajoch ako \* (Bloky::hviezdicky): schová sa, kým sa hľadá tučné písmo
+        if (!str_contains($t, '\\*')) return preg_replace('/\*\*(.+?)\*\*/u', '<strong>$1</strong>', $t);
+        return str_replace("\x01", '*', preg_replace('/\*\*(.+?)\*\*/u', '<strong>$1</strong>', str_replace('\\*', "\x01", $t)));
     }
 
     /** Obrázok vo výrobku: pôvodný (tri obaly podľa lupa) alebo nahratý v správe (odkaz na veľkú fotku). */
@@ -466,15 +477,22 @@ final class Vykreslenie
                 return ['riadky' => array_map(fn($r) => ['bunky' => array_map(fn($c) => ['tag' => !empty($c['h']) ? 'th' : 'td', 'cs' => !empty($c['cs']) ? (int)$c['cs'] : null,
                         'rs' => !empty($c['rs']) ? (int)$c['rs'] : null, 't' => self::tucne($c['t'] ?? '')], $r)], $b['riadky'] ?? [])];
             case 'vyrobky':
-                return ['styl' => $b['styl'] ?? 'prods', 'polozky' => array_map(fn($it) => ['html' => Sablona::sablona('blok-vyrobok', self::vyrobok_vm($it, $cesta))], $b['polozky'] ?? [])];
+                return ['styl' => $b['styl'] ?? 'prods', 'polozky' => array_map(fn($it) => ['html' => self::znacka('v', $it) . Sablona::sablona('blok-vyrobok', self::vyrobok_vm($it, $cesta))], $b['polozky'] ?? [])];
         }
         return [];
     }
 
-    /** Bloky spojené znakom nového riadka; medzera (a neznámy typ) je prázdny riadok. */
-    public static function bloky_html(array $bloky, string $cesta): string
+    /** Značka bloku (b) alebo výrobku (v) pre obrazovku Upraviť stránku; bez $znackyBlokov a bez platného id prázdna. */
+    private static function znacka(string $druh, array $x): string
     {
-        return implode("\n", array_map(fn($b) => in_array($b['typ'] ?? '', self::BLOKY, true) ? Sablona::sablona('blok-' . $b['typ'], self::blok_vm($b, $cesta)) : '', array_values($bloky)));
+        return self::$znackyBlokov && is_string($x['id'] ?? null) && preg_match('/\A[a-z0-9]{1,12}\z/', $x['id']) ? '<!--' . $druh . ':' . $x['id'] . '-->' : '';
+    }
+
+    /** Bloky spojené znakom nového riadka ($spoj; stránky katalógu, ktoré mali bloky tesne za sebou, majú ''); medzera
+     *  (a neznámy typ) je prázdny riadok. */
+    public static function bloky_html(array $bloky, string $cesta, string $spoj = "\n"): string
+    {
+        return implode($spoj, array_map(fn($b) => in_array($b['typ'] ?? '', self::BLOKY, true) ? self::znacka('b', $b) . Sablona::sablona('blok-' . $b['typ'], self::blok_vm($b, $cesta)) : '', array_values($bloky)));
     }
 
     /** Obsah stránky novinky (oblasť novinka-obsah): bloky v <div class="content">; bez blokov alebo pri skrytej novinke
@@ -897,7 +915,14 @@ final class Vykreslenie
             case 'kat-obr-571': return $S('kat-obr', self::kat_obr_vm($D, $cesta));
             case 'kontakt-platby': return $S('kontakt-platby', self::platby_vm($D));
         }
+        if (isset(self::$testoveOblasti[$oid])) return (self::$testoveOblasti[$oid])($cesta, $D);
         throw new RuntimeException('neznáma oblasť ' . $oid);
+    }
+
+    /** Vykreslenie oblasti, alebo null, keď jej údaje v $D chýbajú (ChybajuUdaje). */
+    public static function vykresli_alebo_nic(string $oid, string $cesta, array $D): ?string
+    {
+        try { return self::vykresli($oid, $cesta, $D); } catch (ChybajuUdaje $e) { return null; }
     }
 
     public static function oblast(string $oid, string $obsah): string
@@ -908,18 +933,21 @@ final class Vykreslenie
     /** [[id, obsah], …] v poradí výskytu. */
     public static function oblasti_v(string $text): array
     {
-        preg_match_all(self::ZNACKA, $text, $m, PREG_SET_ORDER);
+        if (preg_match_all(self::ZNACKA, $text, $m, PREG_SET_ORDER) === false) throw new RuntimeException('oblasti_v: chyba regulárneho výrazu (' . preg_last_error_msg() . ')');
         return array_map(fn($x) => [$x[1], $x[2]], $m);
     }
 
     /** Text súboru s oblasťami vykreslenými z dát. Oblasť, ktorá sa od vykreslenia líši len znakmi CR (stránka nahratá
      *  cez FTP v textovom režime má konce riadkov CRLF, môže mať aj osamelý CR pred koncom oblasti), ostáva do bajtu, ako
-     *  je. Zmenená oblasť dostane konce riadkov stránky; všetko mimo oblastí sa nemení. To isté robí prepis v Pythone. */
+     *  je. Zmenená oblasť dostane konce riadkov stránky; všetko mimo oblastí sa nemení. Oblasť, ktorej údaje v $D chýbajú
+     *  (rozpracovaná zmena zo staršej správy, vrátená staršia záloha: vykreslenie hlási ChybajuUdaje), ostáva do bajtu, ako
+     *  je na stránke – chýbajúce údaje nikdy nevyprázdnia nadpis ani fotku. To isté robí prepis v Pythone. */
     public static function prepis(string $text, string $cesta, array $D): string
     {
         $crlf = Pomocne::crlf($text);
         $von = preg_replace_callback(self::ZNACKA, function ($m) use ($cesta, $D, $crlf) {
-            $nove = self::vykresli($m[1], $cesta, $D);
+            $nove = self::vykresli_alebo_nic($m[1], $cesta, $D);
+            if ($nove === null) return $m[0];
             if (Pomocne::bezCr($m[2]) === Pomocne::bezCr($nove)) return $m[0];
             return self::oblast($m[1], $crlf ? str_replace("\n", "\r\n", str_replace("\r\n", "\n", $nove)) : $nove);
         }, $text);

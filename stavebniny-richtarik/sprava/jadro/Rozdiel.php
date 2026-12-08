@@ -6,6 +6,7 @@ final class Rozdiel
 {
     private static function kratko(string $t, int $n = 70): string
     {
+        $t = Bloky::naFormular($t);   // hviezdička z blokov (\*) tak, ako ju vidí majiteľ
         return mb_strlen($t) > $n ? mb_substr($t, 0, $n - 1) . '…' : $t;
     }
 

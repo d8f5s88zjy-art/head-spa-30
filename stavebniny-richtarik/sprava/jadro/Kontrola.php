@@ -97,8 +97,10 @@ final class Kontrola
             $zivy = is_file(Nastavenie::w($p)) ? (string)file_get_contents(Nastavenie::w($p)) : $t;   // nová stránka: výstup z kostry
             $mali = (in_array($p, $nove, true) || (Zmena::spravovana($p) && !isset($ocak[$p]))) ? $vzor : ($ocak[$p] ?? array_column(Vykreslenie::oblasti_v($zivy), 0));
             // oblasť, ktorú pridáva príprava starých stránok (Migracia::NOVE_OBLASTI), sa nečaká, kým na živej stránke nie je
-            $mali = Migracia::ocakavane($mali, $zivy);
+            $mali = Migracia::ocakavane($mali, $zivy, $p);
             if ($ids !== $mali) $chyby[] = "Stránka $p by stratila označené miesta. Zmena sa nedá zverejniť; zavolajte programátora.";
+            // značky blokov a výrobkov sú len v obrazovke Upraviť stránku (Vykreslenie::$znackyBlokov), na web nesmú nikdy
+            if (preg_match('/<!--[bv]:/', $t)) $chyby[] = "Stránka $p obsahuje značky správy. Zmena sa nedá zverejniť; zavolajte programátora.";
             if (substr_count($t, '<!--s:') !== substr_count($t, '<!--/s:')) $chyby[] = "Stránka $p má poškodené označenie.";
             $h1 = self::h1($t);
             if (count($h1) !== 1) $chyby[] = 'Stránka ' . $nazov($p) . ' musí mať práve jeden hlavný nadpis.';

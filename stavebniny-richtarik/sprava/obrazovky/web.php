@@ -13,6 +13,13 @@ function obrazovka_domov(): void
             $upoz .= '<div class="hlaska var">Akcia „' . Ui::e($a['nazov']) . '“ mala platiť do ' . Ui::e(Kontrola::datum($a['plati_do'])) . '. <a href="' . Ui::e(Ui::url('akcia', ['id' => $a['id']])) . '">Otvoriť a skryť</a></div>';
     // nová verzia správy chce pripraviť staré stránky, ale čaká rozpracovaná zmena (Migracia::spusti)
     if (Zmena::koncept() && Migracia::stav()['treba']) $upoz .= '<div class="hlaska var">' . Ui::e(Migracia::VETA_CAKA) . '</div>';
+    // príprava starých stránok je vrátená (v Histórii, na pokyn programátora): sama sa znova nespustí. Domov povie, čo sa
+    // zatiaľ nedá upravovať, a kde ju spustiť znova – to isté ako Nastavenia → Skontrolovať server (Migracia::riadokKontroly)
+    if (Migracia::stav()['stav'] === 'vratena') {
+        $veta = 'Príprava je vrátená.';
+        try { $veta = Migracia::riadokKontroly()[1]; } catch (Throwable $e) { Dennik::chyba($e); }
+        $upoz .= '<div class="hlaska var">' . Ui::e($veta) . ' Znova ju spustíte v Nastavenia → Skontrolovať server. <a href="' . Ui::e(Ui::url('kontrola')) . '">Otvoriť</a></div>';
+    }
     $bal = Ulozisko::citajJson(Nastavenie::w('sprava/verzia.json'), []);
     if (isset($bal['revizia']) && $bal['revizia'] < $zive['verzia']['revizia']) {
         $st = Zmena::stavWebu();
@@ -45,6 +52,21 @@ function obrazovka_domov(): void
        . $dlazdica('pomoc', 'Pomoc', 'Návod krok za krokom') . '</nav>'
        . '<p class="odkazy"><a href="' . Ui::e(Ui::web('index.html')) . '" target="_blank" rel="noopener">Otvoriť web ↗</a></p>';
     Ui::stranka('Správa webu', $h);
+}
+
+/** Príprava starých stránok ešte pokračuje (Migracia::automaticky): táto požiadavka pripravila aspoň jednu vlnu a ďalšie
+ *  čakajú. Stránka sa o sekundu načíta znova sama (meta refresh je obyčajné otvorenie stránky, bez JS) a pripraví ďalšiu
+ *  vlnu; po poslednej sa otvorí obrazovka, ktorú majiteľ chcel. Majiteľ tak medzi vlnami nič nerozpracuje. */
+function obrazovka_pripravujem(int $krok, int $z): void
+{
+    Pristup::hlavicky();
+    header('Content-Type: text/html; charset=utf-8');
+    echo '<!doctype html><html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
+       . '<meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#1c1a1b"><meta http-equiv="refresh" content="1"><title>Pripravujem správu – správa webu</title>'
+       . '<link rel="icon" href="assets/ikona-192.png"><link rel="stylesheet" href="assets/sprava.css"></head><body><header class="hore"><span class="meno">Správa webu</span></header>'
+       . '<main id="obsah"><h1>Pripravujem správu</h1><p class="vela" role="status">Pripravujem správu na novú verziu (krok ' . $krok . ' z ' . $z . '). Nič netreba robiť, pokračuje sama.</p>'
+       . '<p class="pomocka">Na webe sa pri tom nič nemení. Ak sa táto stránka do minúty nezmení, ťuknite sem:</p><p><a class="tl druhe siroke" href="' . Ui::e(Ui::url()) . '">Pokračovať</a></p></main></body></html>';
+    exit;
 }
 
 function obrazovka_nahlad(): void
@@ -163,8 +185,26 @@ function obrazovka_historia(): void
         $h .= '<li><span class="riadok"><b>' . Ui::e(Ui::datumCas($m['cas'])) . '</b><small>' . Ui::e(implode(', ', $m['popis'])) . ' · ' . Ui::e($m['ucet'] ?? '') . '</small>'
             . (!empty($m['zmeny']) ? '<small class="zmeny-h">' . Ui::e(implode(' · ', array_slice($m['zmeny'], 0, 4)) . (count($m['zmeny']) > 4 ? ' · …' : '')) . '</small>' : '') . '</span>'
             . '<div class="posun">' . Ui::tlacidlo('vratit', ($m['druh'] ?? '') === 'migracia-vratenie' ? 'Pripraviť znova' : 'Vrátiť', 'maly', ['id' => $m['id']], 'historia',
-                ($m['druh'] ?? '') === 'migracia' ? 'Staré novinky sa znova nebudú dať upravovať celé. Na webe sa nič nezmení. Pokračovať?' : '') . '</div></li>';
-    Ui::stranka('História a Vrátiť späť', $h . '</ul>');
+                ($m['druh'] ?? '') !== 'migracia' ? '' : ((int)($m['vlna'] ?? 4) <= 4 ? 'Staré novinky sa znova nebudú dať upravovať celé. Na webe sa nič nezmení. Pokračovať?'
+                                                                                 : 'Časti webu, ktoré táto príprava pridala do správy, sa znova nebudú dať upravovať. Na webe sa nič nezmení. Pokračovať?')) . '</div></li>';
+    $h .= '</ul>';
+    // prípravy opravy 4 (vlny od 5): jedno tlačidlo ich vráti všetky, od najnovšej (len na pokyn programátora)
+    $n4 = 0;
+    try { $n4 = Migracia::pripravOpravy4(); } catch (Throwable $e) { Dennik::chyba($e); }
+    if ($n4) $h .= '<h2>Technické záznamy</h2><p class="pomocka">Prípravu starých stránok z poslednej aktualizácie správy vrátite naraz. Na webe sa nič nezmení, len tieto časti sa znova nebudú dať upravovať. Robte to iba na pokyn programátora.</p>'
+        . Ui::tlacidlo('migracia-vratit-opravu', 'Vrátiť prípravu opravy 4', 'druhe siroke', [], 'historia', 'Časti webu, ktoré pridala posledná aktualizácia správy, sa znova nebudú dať upravovať. Na webe sa nič nezmení. Pokračovať?');
+    Ui::stranka('História a Vrátiť späť', $h);
+}
+
+/** „Vrátiť prípravu opravy 4“: vráti prípravy vĺn 5 až 7 od najnovšej, každú ako vlastný záznam; pri prvej, ktorá sa
+ *  vrátiť nedá, sa zastaví a povie prečo (Migracia::vratitOpravu4). */
+function akcia_vratit_opravu(): void
+{
+    if (Zmena::koncept()) Ui::presmeruj('nahlad', [], Zmena::VETA_NAJPRV, 'var');
+    [$n, $e] = Migracia::vratitOpravu4();
+    $kolko = Ui::pocet($n, 'Vrátená je %d časť prípravy', 'Vrátené sú %d časti prípravy', 'Vrátených je %d častí prípravy') . '. Na webe sa nič nezmenilo.';
+    if ($e) Ui::presmeruj('historia', [], ($n ? $kolko . ' ' : '') . 'Ďalšia časť sa vrátiť nedá. ' . $e, Migracia::jeVetaNeda($e) ? 'var' : 'chyba');
+    Ui::presmeruj('historia', [], $n ? $kolko . ' Znova ju spustíte v Nastavenia → Skontrolovať server.' : 'Príprava opravy 4 je už vrátená.');
 }
 
 function akcia_vratit(): void
@@ -176,7 +216,7 @@ function akcia_vratit(): void
     $druh = Zmena::druhZalohy($id);
     if ($druh === 'migracia' || $druh === 'migracia-vratenie') {
         $e = Zmena::vratit($id);
-        if ($e) Ui::presmeruj('historia', [], $e, $e === Migracia::VETA_NEDA ? 'var' : 'chyba');
+        if ($e) Ui::presmeruj('historia', [], $e, Migracia::jeVetaNeda($e) ? 'var' : 'chyba');
         if ($druh === 'migracia') Ui::presmeruj('historia', [], 'Príprava starých stránok je vrátená. Na webe sa nič nezmenilo. Znova ju spustíte v Nastavenia → Skontrolovať server.');
         Ui::presmeruj('historia');   // nová príprava povie výsledok sama (oznam)
     }

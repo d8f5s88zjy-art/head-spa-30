@@ -11,10 +11,10 @@ final class Nastavenie
 {
     /** Súbory údajov webu (data/*.json); rovnaký zoznam má data_sprava.SUBORY, nasadenie/balik.sh (semeno)
      *  a nastroje/sprava_import.py (POVOLENE). */
-    const DATA = ['firma', 'cennik', 'akcie', 'caste', 'novinky', 'galeria', 'texty', 'stranky', 'verzia'];
+    const DATA = ['firma', 'cennik', 'akcie', 'caste', 'novinky', 'galeria', 'texty', 'stranky', 'katalog', 'verzia'];
     /** Súbory údajov, ktoré pribudli v novšej verzii správy a ktoré správa vie založiť prázdne (obsah), keď ich nemá ani
      *  semeno: opravný balík nesie len sprava/ bez semena. Napĺňa ich príprava starých stránok (Migracia). */
-    const PRAZDNE = ['stranky' => "{}\n"];
+    const PRAZDNE = ['stranky' => "{}\n", 'katalog' => "{}\n"];
 
     public static string $web = '';     // koreň webu (priečinok s index.html)
     public static string $data = '';    // priečinok dát správy

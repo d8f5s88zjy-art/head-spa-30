@@ -222,6 +222,34 @@ r+=['ceny[0][r][%d][polozka]=Vyrobok%%20%d&ceny[0][r][%d][cena]=1'%(i,i,i) for i
 open(sys.argv[2],'w').write('&'.join(r))" "$T1" "$T/velky.txt"
 curl -s -L -b "$C" -c "$C" -o "$T/velky.html" --data @"$T/velky.txt" "$B/sprava/index.php?s=akcia&id=nova"
 t "obrovský formulár odmietnutý, nič sa neuložilo" "$([ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
+echo "23. vlny prípravy starých stránok: neprihlásený ani odoslaný formulár nikdy nepripravuje"
+# nová správa s ďalšími vlnami (skúšobné vlny 5 až 7, pomalý server: jedna vlna na jedno otvorenie) na webe, ktorý má vlnu 4.
+# Prihlásenie a token formulára sú ešte zo starej správy: každé prihlásené otvorenie novej by už pripravilo vlnu.
+curl -s -b "$C" "$B/sprava/index.php?s=pomoc" | grep -q 'Ako to funguje' || { T1=$(tok "$C"); curl -s -L -b "$C" -c "$C" -o /dev/null --data-urlencode "heslo=$HESLO" -d "_t=$T1&a=prihlasit&meno=Mário" "$B/sprava/index.php"; }
+PRIHLASENY=$(curl -s -b "$C" "$B/sprava/index.php?s=pomoc" | grep -c 'Ako to funguje'); TP=$(tok "$C" '?s=pomoc')
+stop
+php "$R/sprava/testy/skusobne-vlny.php" "$T/host/www" > /dev/null
+start "RS_VLNY=1 RS_CAS_VLNY=0"
+vlna() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("migracia",{}).get("verzia"))' "$T/host/sprava-data/data/verzia.json"; }
+uvod() { sha256sum "$T/host/www/index.html" "$T/host/www/sluzby.html" | cut -c1-64 | tr -d '\n'; }
+t "pred skúškou: web má vlnu 4 a majiteľ je prihlásený" "$([ "$(vlna)" = 4 ] && [ "$PRIHLASENY" -ge 1 ] && [ -n "$TP" ] && echo 1)" "vlna $(vlna)"
+Z0=$(zaloh); U0=$(uvod); V0=$(vlna)
+CA="$T/c-anonym.txt"
+for A in "/sprava/" "/sprava/index.php" "/sprava/index.php?s=historia" "/sprava/index.php?s=kontrola" "/sprava/index.php?s=obnova"; do curl -s -b "$CA" -c "$CA" -o /dev/null "$B$A"; done
+t "neprihlásené otvorenie správy nepripraví žiadnu vlnu (verzia, História aj stránky bez zmeny)" "$([ "$(vlna)" = "$V0" ] && [ "$(zaloh)" = "$Z0" ] && [ "$(uvod)" = "$U0" ] && echo 1)"
+t "neprihlásená stránka nie je obrazovka Pripravujem správu" "$(curl -s -b "$CA" "$B/sprava/" | grep -q 'Pripravujem správu' || echo 1)"
+t "Vrátiť prípravu opravy 4 bez tokenu → 403" "$([ "$(kod -b "$C" -d 'a=migracia-vratit-opravu' $B/sprava/index.php)" = 403 ] && echo 1)"
+TA=$(tok "$CA"); curl -s -L -b "$CA" -c "$CA" -o "$T/vrat.html" -d "_t=$TA&a=migracia-vratit-opravu" "$B/sprava/index.php"
+t "Vrátiť prípravu opravy 4 bez prihlásenia (s platným tokenom): prihlasovacia stránka, nič sa nevráti" "$(grep -q 'name="heslo"' "$T/vrat.html" && [ "$(zaloh)" = "$Z0" ] && [ "$(uvod)" = "$U0" ] && echo 1)"
+# odoslaný formulár prihláseného (POST) nikdy nepripravuje: príprava beží len pri otvorení obrazovky
+t "odoslaný formulár prihláseného (platný token) nepripraví žiadnu vlnu: odpoveď je presmerovanie, verzia ostáva" "$([ "$(kod -b "$C" -d "_t=$TP&a=nahlad" "$B/sprava/index.php")" = 303 ] && [ "$(vlna)" = "$V0" ] && [ "$(zaloh)" = "$Z0" ] && [ "$(uvod)" = "$U0" ] && echo 1)"
+# prihlásený majiteľ otvorí správu: vlny idú po jednej, medzi nimi obrazovka Pripravujem správu (GET, bez skriptu)
+P1=$(curl -s -b "$C" -c "$C" "$B/sprava/index.php")
+t "prihlásené otvorenie správy pripraví ďalšiu vlnu a ukáže Pripravujem správu (meta refresh, bez formulára)" "$([ "$(vlna)" = 5 ] && echo "$P1" | grep -q 'Pripravujem správu na novú verziu (krok 3 z 4)' && echo "$P1" | grep -q '<meta http-equiv="refresh" content="1">' && ! echo "$P1" | grep -q '<form\|<script' && echo 1)" "vlna $(vlna)"
+t "obrazovka Pripravujem má bezpečnostné hlavičky (bez rámov, bez indexovania, bez kešu)" "$(curl -s -D - -o /dev/null -b "$C" "$B/sprava/index.php" | tr -d '\r' | grep -ci '^X-Frame-Options: DENY\|^X-Robots-Tag: noindex\|^Cache-Control: no-store' | grep -q '^3$' && echo 1)"
+curl -s -o /dev/null -b "$C" "$B/sprava/index.php"; curl -s -o /dev/null -b "$C" "$B/sprava/index.php"
+t "po poslednej vlne je správa na Domove a verejné stránky nemajú značky správy" "$([ "$(vlna)" = 7 ] && curl -s -b "$C" "$B/sprava/index.php" | grep -q 'class="dlazdice"' && ! curl -s "$B/index.html" | grep -q '<!--[bv]:' && echo 1)" "vlna $(vlna)"
+stop; start
 echo "7. HTTP bez HTTPS na hostingu"
 t "kód vyžaduje HTTPS mimo php -S (nie podľa IP)" "$(grep -q "PHP_SAPI === 'cli-server'" "$R/sprava/jadro/Nastavenie.php" && ! grep -q 'REMOTE_ADDR.*127' "$R/sprava/jadro/Nastavenie.php" && echo 1)"
 echo "Ochrana údajov bez .htaccess (údaje vo webe): správa sa zastaví"
