@@ -347,7 +347,9 @@ def over_katalog(D, hlavicky=None):
         d = s.get('dlazdica')
         if d is not None:
             il = d.get('ilustracia') if isinstance(d, dict) else None
-            if not isinstance(d, dict) or set(d) - {'popis', 'znacky', 'ilustracia'} or (il is not None and (not isinstance(il, dict) or not re.fullmatch(r'[a-z0-9-]{1,40}', str(il.get('meno'))) or not isinstance(il.get('alt'), str) or set(il) != {'meno', 'alt'})):
+            # opis ilustrácie (alt) je z výzvy Cenová ponuka na stránke kategórie: kategória, ktorá sa pri príprave vlny 6
+            # nepripravila, ho nemá (KrokKatalog ho doplní, keď sa stránka po oprave pripraví)
+            if not isinstance(d, dict) or set(d) - {'popis', 'znacky', 'ilustracia'} or (il is not None and (not isinstance(il, dict) or not re.fullmatch(r'[a-z0-9-]{1,40}', str(il.get('meno'))) or not isinstance(il.get('alt', ''), str) or set(il) - {'meno', 'alt'})):
                 chyba(f'{kde}: dlaždica')
             text(d.get('popis'), KAT_DLZKY['dlazdica_popis'], f'{kde}: popis dlaždice')
             text(d.get('znacky'), KAT_DLZKY['dlazdica_znacky'], f'{kde}: značky v dlaždici', True)

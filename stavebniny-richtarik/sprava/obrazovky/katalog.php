@@ -430,7 +430,7 @@ function obrazovka_kat_vyrobok(): void
         $h .= '</div></fieldset>';
     }
     $h .= Ui::fotky('kf', $miesto, ['pridat' => $x && $x['fotky'] ? '+ Pridať ďalšie fotky' : '+ Pridať fotky', 'pomoc' => 'Môžete vybrať viac fotiek naraz.'])
-        . '<label class="pole"><span>Text</span><textarea name="v[' . $kl . '][text]" rows="5">' . $c(['text'], implode("\n\n", array_map(fn($t) => (string)($t['t'] ?? ''), $x['texty'] ?? []))) . '</textarea><small>Odseky oddeľte prázdnym riadkom. Tučné písmo: **slovo**.</small></label>'
+        . Ui::text("v[$kl][text]", bf($P, ['v', $kl, 'text'], implode("\n\n", array_map(fn($t) => (string)($t['t'] ?? ''), $x['texty'] ?? []))), ['nadpis' => 'Text', 'riadky' => 5, 'tucne' => true, 'pomoc' => 'Odseky oddeľte prázdnym riadkom.'])
         . '<label class="pole"><span>Zoznam v bodoch (nepovinné)</span><textarea name="v[' . $kl . '][zoznam]" rows="3">' . $c(['zoznam'], implode("\n", $x['zoznam'] ?? [])) . '</textarea><small>Každý bod na nový riadok.</small></label>';
     $par = $x['parametre'] ?? [];
     $kluce = $P !== null ? array_values(array_filter(array_keys((array)($P['v'][$kl]['par'] ?? [])), fn($y) => is_string($y) && preg_match('/^[rn]\d{1,3}$/', $y))) : array_merge(array_map(fn($i) => "r$i", array_keys($par)), $par ? [] : ['n0']);
@@ -514,7 +514,7 @@ function obrazovka_kat_znacka(): void
     $h .= '<label class="pole"><span>Stránka značky v katalógu</span><select name="stranka"><option value="">Bez odkazu</option>';
     foreach (Katalog::moznosti($D) as $p => $mz) if ($p !== $s['cesta']) $h .= '<option value="' . Ui::e($p) . '"' . ($p === $akt ? ' selected' : '') . '>' . str_repeat('– ', max(0, $mz[1] - 1)) . Ui::e(Katalog::nazovVyberu($mz)) . '</option>';
     $h .= '</select><small>Tlačidlo Podrobnosti a výrobky na karte.</small></label>'
-        . '<label class="pole"><span>Web výrobcu</span><input name="web" type="url" inputmode="url" value="' . $v('web', $x['web'] ?? '') . '" placeholder="https://www.vyrobca.sk"><small>Prázdne = bez odkazu.</small></label>'
+        . '<label class="pole"><span>Web výrobcu</span><input name="web" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" value="' . $v('web', $x['web'] ?? '') . '" placeholder="www.vyrobca.sk"><small>Stačí napríklad www.vyrobca.sk. Prázdne = bez odkazu.</small></label>'
         . '<input type="hidden" name="_cely" value="1"></form>';
     if ($x) $h .= '<div class="skryt">' . Ui::tlacidlo('kat-znacka-zmazat', 'Odstrániť kartu značky', 'nebezpecne siroke', ['id' => $id, 'b' => $bid, 'p' => $zid, 'verzia' => (int)$s['verzia']], 'kat-znacka', 'Karta značky zmizne zo stránky. Pokračovať?') . '</div>';
     $h .= Ui::ulozit(true, 'f-znacka');

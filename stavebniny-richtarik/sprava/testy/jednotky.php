@@ -3724,7 +3724,7 @@ t('náhľad: zmena mobilu vymenuje obrázky s číslom, ktoré sa skryjú; obrá
   && Rozdiel::obrazky($Dz, $Dz) === [] && (bool)array_filter(Rozdiel::vety($Dz, $Xo), fn($v) => str_starts_with($v, Rozdiel::VETA_SKRYJU)), json_encode($ob, JSON_UNESCAPED_UNICODE));
 // U2: na obrazovkách nie sú slová, ktoré plán zakazuje (texty bez HTML značiek, s medzerou; technické dôvody prípravy
 // starých stránok v kontrole servera sú pre programátora a do kontroly nepatria)
-$zakazane = '/\b[Bb]lok(u|y|ov|om|mi|och)?\b|\b[Oo]blas[tť]|[Kk]oncept|[Šš]títok|[Šš]títk|[Hh]lavičk|\bSEO\b|\*\*takto|Stĺpec 1|[Rr]ozpracovan|Pozrieť náhľad|Upraviť ďalej|[Tt]exty pre Google|Ďalšie časti stránok|História|Histórii|Ustálené vety|Fotky v galérii|Fotkách v galérii|Vety v katalógu|náhľad ↗|Textoch stránok|Nastavenia → Skontrolovať/u';
+$zakazane = '/\b[Bb]lok(u|y|ov|om|mi|och)?\b|\b[Oo]blas[tť]|[Kk]oncept|[Šš]títok|[Šš]títk|[Hh]lavičk|\bSEO\b|\*\*takto|\*\*slovo|Stĺpec 1|[Rr]ozpracovan|Pozrieť náhľad|Upraviť ďalej|[Tt]exty pre Google|Ďalšie časti stránok|História|Histórii|Ustálené vety|Fotky v galérii|Fotkách v galérii|Vety v katalógu|náhľad ↗|Textoch stránok|Nastavenia → Skontrolovať/u';
 $vyn = ['priveľa blokov (', 'oddeľovače blokov ', 'neznámy blok', 'neznáma oblasť ', 'oblasti_v: chyba regulárneho výrazu (', 'texty pre Google chýbajú: '];   // výnimky v kóde, nie vety na obrazovke
 $najdene = [];
 foreach (array_merge(glob("$WEB/sprava/obrazovky/*.php"), array_diff(glob("$WEB/sprava/jadro/*.php"), ["$WEB/sprava/jadro/Migracia.php", "$WEB/sprava/jadro/KrokObal.php"]), ["$WEB/sprava/index.php"]) as $f)
@@ -3770,6 +3770,7 @@ $vlny4(null);
 // ostanú do bajtu (aj bez stĺpca Katalóg v päte) a kontrola servera povie dôvod
 $zleStr = ['katalog/sypke-zmesy.html', 'katalog/stresne-kritiny/blachotrapez/plech-vzor-skridla.html', 'katalog/sypke-zmesy/holcim.html'];
 $tz = []; foreach ($zleStr as $p) $tz[$p] = (string)file_get_contents($wM($p));
+$tz0 = $tz;
 $tz[$zleStr[0]] = preg_replace('#(<div class="content">)#', '$1<iframe src="https://example.com/"></iframe>', $tz[$zleStr[0]], 1);
 $tz[$zleStr[1]] = preg_replace('#(<div class="content"><h2 class="sh rv">.*?</h2>)#s', "\$1\n", $tz[$zleStr[1]], 1);
 $bocH = substr_count($tz[$zleStr[2]], '>Calmit</a></li>');
@@ -3781,6 +3782,16 @@ t('pokazené stránky katalógu: pripraví sa 40 z 43, dôvody neznámy blok, od
   && str_contains($dov[$zleStr[0]] ?? '', 'neznámy blok') && str_contains($dov[$zleStr[1]] ?? '', 'oddeľovače blokov') && str_contains($dov[$zleStr[2]] ?? '', 'bočný zoznam sa líši') && $bocH === 1
   && !array_filter($zleStr, fn($p) => (string)file_get_contents($wM($p)) !== $tz[$p]) && !array_intersect($zleStr, $krz['pata-katalog']['ok'] ?? []) && count($krz['pata-katalog']['ok'] ?? []) === count(Zmena::subory(Zmena::zive())) - 3
   && str_contains(implode(' ', Migracia::riadokKontroly()), 'bočný zoznam sa líši'), json_encode([$dov, count($krz['katalog']['ok'] ?? []), $bocH], JSON_UNESCAPED_UNICODE));
+// revízia B: programátor stránky opraví a majiteľ ťukne Skúsiť znova → pripravia sa aj tie tri. Kategória Sypké zmesi pri prvom
+// vytvorení údajov nedala text na kartách Podrobnejšie (karta podstránok) ani opis ilustrácie vo výzve: doplní ich teraz,
+// inak by sa nepripravila nikdy („karty Podrobnejšie sa líšia od údajov“)
+foreach ($tz0 as $p => $t) file_put_contents($wM($p), $t);
+$rzz = Migracia::spusti(true); $krz = Migracia::stav()['migracia']['kroky'] ?? []; $Dz = Zmena::zive();
+$szm = Vykreslenie::kat_stranka($Dz, 'katalog/sypke-zmesy.html'); $deti = Katalog::deti($Dz, (string)($szm['id'] ?? ''));
+t('Skúsiť znova po oprave pokazených stránok katalógu: 43 z 43, kategória dostala text na kartách podstránok a opis ilustrácie, web = údaje', $rzz['stav'] === 'hotova' && count($krz['katalog']['ok'] ?? []) === 43 && !($krz['katalog']['zle'] ?? [])
+  && is_array($szm['bloky'] ?? null) && $deti && !array_filter($deti, fn($x) => !array_key_exists('karta', $x)) && is_string($szm['dlazdica']['ilustracia']['alt'] ?? null) && $szm['dlazdica']['ilustracia']['alt'] !== ''
+  && !array_filter($zleStr, fn($p) => !str_contains((string)file_get_contents($wM($p)), '<!--s:kat-obsah-->')) && !Zmena::stavWebu()['rozdielne'] && !Zmena::stavWebu()['chybajuce'],
+  json_encode([$rzz['stav'], $krz['katalog']['zle'] ?? null, $rozdielWebu(Zmena::stavWebu())], JSON_UNESCAPED_UNICODE));
 $obnov4($e4aPred); $vlny4(null);
 $pred6 = $str4();
 $r = Migracia::automaticky(); Zmena::oznam();
@@ -4077,8 +4088,28 @@ $D = Zmena::zive();
 t('nová stránka, ktorá ešte nie je na webe: odstránenie ju len zahodí z údajov (texty pre Google tiež)', $e === null && $e2 === null && Katalog::index($X2, $nid2) === null && !isset($X2['texty']['stranky']['katalog/stresne-kritiny/tegola.html']) && !Zmena::zmazaneStranky($D, $X2), json_encode([$e, $e2], JSON_UNESCAPED_UNICODE));
 $D = Zmena::zive();
 t('údaje: nová stránka má texty pre Google (oblasť meta sa vykreslí) a hĺbku 2', Vykreslenie::vykresli('meta', $bp, Zmena::sKonstantami($D)) !== '' && Katalog::hlbka($D, Katalog::naUpravu($D, 'k43')[1]) === 2);
+// revízia B: id odstránenej stránky sa nepoužije znova. Nová stránka Tegola (najvyššie id), skryť, odstrániť a zverejniť,
+// potom ďalšia nová stránka Onduline Plus: dostane iné id, takže Vrátiť odstránenia vráti Tegolu a Onduline Plus ostane
+// v údajoch aj na webe (predtým dostala id Tegoly a vrátenie ju vzalo za Tegolu: „názov v menu … → Tegola“ a jej súbor zmazalo)
+$tg = 'katalog/stresne-kritiny/tegola.html'; $op = 'katalog/stresne-kritiny/onduline-plus.html';
+[$X, $e, $tgId] = Katalog::novaStranka(Zmena::zive(), ['rodic' => $skId, 'menu' => 'Tegola', 'nadpis' => 'Tegola – asfaltové šindle'], []);
+$eT = $e ?? $pub($X, 'Katalóg: nová stránka Tegola')[0];
+$D = Zmena::zive(); $tgs = Katalog::naUpravu($D, (string)$tgId)[1] ?? ['verzia' => 0];
+[$X, $e] = Katalog::viditelnost($D, $tgId, false, $tgs['verzia']); $eT = $eT ?? $e ?? $pub($X, 'Katalóg: skryť Tegola')[0];
+$D = Zmena::zive(); $tgs = Katalog::naUpravu($D, (string)$tgId)[1] ?? ['verzia' => 0];
+[$X, $e] = Katalog::zmazStranku($D, $tgId, $tgs['verzia'], true); $eT = $eT ?? $e ?? $pub($X, 'Katalóg: odstrániť Tegola')[0];
+clearstatcache(); $zZ = Zmena::zalohy()[0]['id'] ?? ''; $maxPred = max(array_map(fn($x) => (int)substr($x['id'], 1), Zmena::zive()['katalog']['stranky']));
+[$X, $e, $opId] = Katalog::novaStranka(Zmena::zive(), ['rodic' => $skId, 'menu' => 'Onduline Plus', 'nadpis' => 'Onduline Plus – ľahké krytiny'], []);
+$eT = $eT ?? $e ?? $pub($X, 'Katalóg: nová stránka Onduline Plus')[0];
+$eV = Zmena::vratit($zZ); $rV = $eV === null ? Zmena::priprav() : []; if ($eV === null) $eV = $rV['chyby'] ? implode(' ', $rV['chyby']) : Zmena::zverejni();
+clearstatcache(); $Kv = Zmena::zive()['katalog'];
+t('id odstránenej stránky sa nezopakuje: nová stránka po odstránení tej s najvyšším id dostane iné id, Vrátiť odstránenia vráti Tegolu a Onduline Plus ostane v údajoch aj na webe', $eT === null && $eV === null
+  && (int)substr((string)$tgId, 1) > $maxPred && $opId !== $tgId && is_file($wM($tg)) && is_file($wM($op)) && in_array($tg, array_column($Kv['stranky'], 'cesta'), true) && in_array($op, array_column($Kv['stranky'], 'cesta'), true)
+  && count(array_unique(array_column($Kv['stranky'], 'id'))) === count($Kv['stranky']) && !in_array($op, $rV['zmazane'] ?? [], true) && !Zmena::stavWebu()['rozdielne'], json_encode([$eT, $eV, $tgId, $opId, $maxPred, $rV['zmazane'] ?? null], JSON_UNESCAPED_UNICODE));
+// revízia B: prehľad Katalóg má v správe meno (Vrch stránok, Kontrola servera, zoznam zmien), nie cestu k súboru
+t('stránka katalog/index.html sa v správe volá Katalóg', Kontrola::nazovStranky('katalog/index.html', Zmena::sKonstantami(Zmena::zive())) === 'Katalóg');
 // koniec: nové súbory preč a stav pred touto časťou
-foreach (['katalog/stresne-kritiny/bramac.html', 'katalog/zahrada.html'] as $p) @unlink($wM($p));
+foreach (['katalog/stresne-kritiny/bramac.html', 'katalog/zahrada.html', $tg, $op] as $p) @unlink($wM($p));
 $obnov4($e4bPred); Ulozisko::zmazStrom(Nastavenie::d('zalohy')); rename($e4bZal, Nastavenie::d('zalohy'));
 if (is_string($e4bOznam)) file_put_contents(Nastavenie::d('oznam.json'), $e4bOznam); else @unlink(Nastavenie::d('oznam.json'));
 $vlny4(4);

@@ -2190,6 +2190,8 @@ if __name__ == '__main__':
     # úvod (index.html) je ručne udržiavaný, build.py ho neprepisuje (kontrola_uvodu na konci)
     build_katalog_index()
     if KATALOG:
+        bez = [s['cesta'] for s in KATALOG['stranky'] if not isinstance(s.get('bloky'), list)]
+        if bez: raise SystemExit('build.py: stránky katalógu bez obsahu v data/katalog.json (na webe sa nepripravili): ' + ', '.join(bez[:10]) + ' – opravte ich na webe, v správe Skúsiť znova a export znova')
         for s in KATALOG['stranky']: build_katalog_z_dat(s)
     else:
         for s in PAGES:

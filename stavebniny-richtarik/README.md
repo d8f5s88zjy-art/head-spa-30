@@ -1840,6 +1840,28 @@ novej vlny, `Migracia::VERZIA` ostáva 6; adresa stránky sa nikdy nemení a pre
   poradie, doprava so skrytým cieľom); `katalog.mjs` (Bramac s náhľadom 9 stránok a verejnou stránkou bez vodorovného
   posúvania, skryť Calmit, poradie kategórií, hľadanie v strome); `bezpecnost.sh` bod 28b.
 
+**Oprava 4, revízia B** (nezávislá kontrola etáp 3, 4a a 4b na živých kópiách 7c2e3cd6, oprava-2.zip a oprava-3.zip
+s CRLF, úpravami majiteľa starou správou a ručne pokazenými stránkami: iframe v obsahu, prázdny riadok medzi časťami,
+zmenený bočný zoznam, päta a vrch stránky; BOM, zmiešané konce riadkov a osamelý CR prejdú):
+- **Id stránky katalógu sa nikdy nezopakuje** (`Katalog::noveIdStranky` berie najvyššie id aj zo živých údajov a zo
+  záloh v Zmenách). Nová stránka po odstránení stránky s najvyšším id dostala jej id a Vrátiť odstránenia ju potom vzalo
+  za tú odstránenú („názov v menu Velux → Roto“) a jej súbor z webu zmazalo.
+- **Skúsiť znova po oprave stránky katalógu**, ktorá sa pri prvej príprave vlny 6 nepripravila: krok `katalog` doplní
+  údaje, ktoré vtedy chýbali a patria iným uzlom stromu (text a nadpis na kartách Podrobnejšie podstránok, opis
+  ilustrácie vo výzve Cenová ponuka kategórie). Predtým sa kategória s podstránkami už nepripravila nikdy.
+- **Údaje živého webu s nepripravenou stránkou** prejdú do repozitára: `data_sprava.over_katalog` prijme ilustráciu
+  dlaždice bez opisu; `sprava_import.py` stránku katalógu bez obsahu odmietne vetou ešte pred zápisom (nič v repozitári
+  nezmení) a `build.py` tiež; `sprava_zhoda.py` na údajoch bez celej vlny 5 alebo 6 vynechá svoje varianty s upozornením
+  (oblasti na stránkach skontroluje aj tak). Overené spiatočnou cestou údajov z repliky C (export → import → build.py:
+  0 rozdielov, zhoda 0).
+- **Web výrobcu na karte značky** je obyčajné pole (`inputmode="url"`): prehliadač už neodmietne „www.ytong.sk“ bez
+  https:// vlastnou (anglickou) bublinou, správa https:// doplní sama.
+- **Text výrobku** má spoločnú časť Text s tlačidlom B (namiesto vety „**slovo**“); prehľad Katalóg sa v správe volá
+  Katalóg (nie `katalog/index.html`).
+- **Testy:** `jednotky.php` (id odstránenej stránky, Skúsiť znova po oprave troch pokazených stránok katalógu, meno
+  stránky Katalóg, „**slovo**“ medzi zakázanými slovami), `sprava_zhoda.py` (kategória bez opisu ilustrácie: údaje
+  prijaté, výzva a dlaždice v PHP rovnako), `katalog.mjs` (web výrobcu bez https://).
+
 **Testy správy** (všetky na kópii v `/dev/shm`, nikdy na hostingu ani na repozitári – bez argumentov sa nespustia;
 jednotkové aj e2e testy musia prejsť na kópii balíka s koncami riadkov LF aj na kópii prevedenej na CRLF nástrojom
 `python3 -I sprava/testy/crlf.py <kópia balíka>`, ktorý urobí to isté čo FTP v textovom režime):

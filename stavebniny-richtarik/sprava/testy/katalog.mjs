@@ -125,9 +125,12 @@ try {
   await tuk(s.locator('a.riadok', { has: s.locator('b', { hasText: /^Značky/ }) }), 'znacky');
   await tuk(s.locator('ul.zoznam a.riadok', { hasText: 'Cemmac' }), 'cemmac');
   await s.locator('textarea[name=popis]').fill('Cementy **CEM II** a CEM I vo vreciach aj na palete.');
+  // web výrobcu bez https:// (ako ho majiteľ napíše): prehliadač ho nesmie odmietnuť, správa doplní https://
+  await s.locator('input[name=web]').fill('www.cemmac.sk');
   [je, nah] = await zverejni('cemmac');
   w = await web('katalog/sypke-zmesy.html');
   t('karta značky Cemmac: nový krátky popis na webe', je && w.includes('Cementy <strong>CEM II</strong> a CEM I vo vreciach') && nah.includes('zmenená karta značky „Cemmac“'), nah.slice(0, 300));
+  t('karta značky Cemmac: web výrobcu napísaný bez https:// sa uloží s https://', je && w.includes('href="https://www.cemmac.sk"'), (w.match(/href="[^"]*cemmac[^"]*"/g) || []).join(' '));
 
   // 5. nové logo v páse značiek na úvode
   await katalog();

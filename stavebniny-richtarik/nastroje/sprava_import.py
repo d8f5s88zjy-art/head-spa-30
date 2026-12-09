@@ -83,6 +83,11 @@ def main():
             stary = json.load(open(repo_kat, encoding='utf-8'))
             if stary: D['katalog'] = stary; print('katalóg: export ho nemá (web pred prípravou vlny 6), ostáva katalóg z repozitára')
         data_sprava.over(D)
+        # stránka katalógu, ktorej sa na webe príprava nepodarila, nemá v údajoch obsah: build.py by ju nemal z čoho vykresliť
+        # (katalóg je len z údajov). Nič sa nezapíše; najprv treba stránku na webe opraviť a v správe ťuknúť Skúsiť znova.
+        bez = [s.get('cesta') for s in (D['katalog'].get('stranky') or []) if isinstance(s, dict) and 'bloky' not in s] if isinstance(D['katalog'], dict) else []
+        if bez: raise Chyba('stránky katalógu bez obsahu v údajoch (na webe sa nepripravili, Kontrola servera ich vymenuje): ' + ', '.join(map(str, bez[:10]))
+                            + '. Opravte ich na webe, v správe ťuknite Skúsiť znova (Viac → Skontrolovať server) a export urobte znova.')
         nahravky = [m for m in mena if m.startswith(('img/s/', 'pdf/s/'))]
         print(f'export: revízia {D["verzia"]["revizia"]}, {len(D["akcie"]["akcie"])} akcií, {len(nahravky)} nahratých súborov – cesty a obsah v poriadku')
         for m in nahravky:

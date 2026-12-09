@@ -434,9 +434,28 @@ def oblasti_varianty(D):
         for oid, c2 in [('hlavicka', 'akcie/krytina-blachotrapez.html'), ('akcia-telo', 'akcie/krytina-blachotrapez.html'), ('akcia-telo', 'akcie/porfix.html'), ('akcia-telo', 'akcie/cement-325-r.html'),
                         ('hlavicka', 'novinky/dekoracne-kamene.html'), ('novinky-index', 'novinky/index.html'), ('uvod-novinky', 'index.html')]:
             von.append([oid, c2, V.vykresli(oid, c2, E2), E2])
-    von += varianty_etapy3(D, K)
-    von += varianty_katalogu(D, K)
+    e3, e4 = uplne_udaje(D)
+    if e3: von += varianty_etapy3(D, K)
+    else: VYNECHANE.append('vrch stránok, albumy, služby a fotky na stránkach (etapa 3)')
+    if e4: von += varianty_katalogu(D, K)
+    else: VYNECHANE.append('katalóg (etapa 4)')
     return [von, X]
+
+
+VYNECHANE = []   # varianty vynechané pre neúplné údaje (oblasti_varianty), vypíšu sa v zhoda()
+
+
+def uplne_udaje(D):
+    """Majú údaje všetko, na čom stoja varianty etapy 3 a etáp 4a a 4b (vlny 5 a 6 prešli všetkými stránkami)? Údaje
+    živého webu, na ktorom sa niektorá stránka nepripravila (export zo správy → sprava_import.py → build.py), také nie sú:
+    varianty sa vtedy vynechajú a skontrolujú sa len oblasti na stránkach (kód variantov skúšajú údaje repozitára).
+    Údaje pred vlnou 5 alebo 6 varianty vynechajú samy (prázdny zoznam)."""
+    T = D['texty']
+    e3 = not isinstance(T.get('uvod_sluzby'), list) or (isinstance(T.get('sluzby_doprava'), dict)
+         and all(m in (T.get('foto_stranok') or {}) for m in ('kontakt-dvor', 'onas-foto', 'onas-tabula', 'doprava-foto')))
+    K = D.get('katalog')
+    e4 = not isinstance(K, dict) or not isinstance(K.get('stranky'), list) or all(isinstance(s, dict) and isinstance(s.get('bloky'), list) for s in K['stranky'])
+    return e3, e4
 
 
 def varianty_etapy3(D, K):
@@ -534,6 +553,14 @@ def varianty_katalogu(D, K):
                    ('uvod-znacky', 'index.html'), ('hlava-stranky', 'katalog/murovaci-material.html'), ('hlava-stranky', 'katalog/murovaci-material/ytong.html'),
                    ('ld-omrvinky', 'katalog/murovaci-material/ytong.html'), ('meta', 'katalog/murovaci-material/ytong.html')]:
         von.append([oid, c, V.vykresli(oid, c, X), X])
+    # kategória, ktorá sa pri príprave vlny 6 nepripravila, nemá opis ilustrácie (alt je z výzvy na jej stránke): údaje ju
+    # prijmú (inak by sprava_import.py odmietol export zo živého webu) a výzva aj dlaždice sa vykreslia v PHP rovnako
+    import data_sprava
+    Z = copy.deepcopy(E)
+    S(Z, 'katalog/murovaci-material.html')['dlazdica']['ilustracia'].pop('alt', None)
+    data_sprava.over_katalog(Z)
+    for oid, c in [('kat-cta', 'katalog/murovaci-material.html'), ('kat-dlazdice', 'index.html'), ('kat-dlazdice', 'katalog/index.html')]:
+        von.append([oid, c, V.vykresli(oid, c, Z), Z])
     von += varianty_struktury(E)
     return von
 
@@ -596,6 +623,7 @@ def zhoda():
     n, zle = velke_pismena(P)
     chyb = chybajuce_udaje()
     print('zhoda Python = PHP:', ' · '.join(r.stdout.strip().splitlines() + [f'veľké písmená z údajov: {n} kontrol, rozdielov {len(zle)}', f'oblasť bez údajov ostáva: rozdielov {len(chyb)}']))
+    if VYNECHANE: print('UPOZORNENIE: údaje majú stránky, ktoré sa na webe nepripravili; vynechané varianty:', '; '.join(VYNECHANE))
     if r.returncode: print(r.stderr[-3000:])
     if zle: print('veľké písmená z údajov:\n  ' + '\n  '.join(zle[:10]))
     if chyb: print('oblasť bez údajov:\n  ' + '\n  '.join(chyb))

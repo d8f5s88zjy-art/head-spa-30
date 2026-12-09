@@ -437,12 +437,17 @@ final class Katalog
         return null;
     }
 
-    /** Id novej stránky: k + číslo o jedno väčšie ako najväčšie doteraz (aj stránok v zálohách nižšie neberie: id sa
-     *  nikdy nevykresľuje, rozhoduje len v údajoch). */
+    /** Id novej stránky: k + číslo o jedno väčšie ako najväčšie doteraz – v rozpracovanej zmene, na webe aj v každej
+     *  zálohe v Zmenách. Id odstránenej stránky sa tak nikdy nepoužije znova: Vrátiť staršieho zverejnenia spozná stránky
+     *  podľa id, a keby nová stránka dostala id odstránenej, vrátenie by ju vzalo za tú odstránenú a zmazalo by ju z webu. */
     private static function noveIdStranky(array $D): string
     {
         $max = 0;
         foreach (Vykreslenie::katalog($D)['stranky'] ?? [] as $x) if (preg_match('/\Ak([0-9]{2,4})\z/', (string)($x['id'] ?? ''), $m)) $max = max($max, (int)$m[1]);
+        // id stránok v súbore katalógu (bloky majú 6 šestnástkových znakov, výrobky v…, karty značiek z…: k + číslice je len stránka)
+        $subory = [Nastavenie::d('data/katalog.json')];
+        foreach (Zmena::zalohy() as $z) if (($f = Zmena::suborZalohy((string)($z['id'] ?? ''), 'd:data/katalog.json')) !== null) $subory[] = $f;
+        foreach ($subory as $f) if (is_file($f) && preg_match_all('/"id":\s*"k([0-9]{2,4})"/', (string)file_get_contents($f), $m)) foreach ($m[1] as $c) $max = max($max, (int)$c);
         return sprintf('k%02d', $max + 1);
     }
 

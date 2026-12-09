@@ -400,10 +400,22 @@ final class KrokKatalog extends KrokObal
         } else $menu = Vykreslenie::kat_stranka($D, $p)['menu'] ?? '';
         $o = ['nadpis' => $r['hlava']['nadpis'], 'lede' => $r['hlava']['lede'], 'foto' => $r['hlava']['foto'], 'spoj' => $r['spoj'], 'bloky' => $r['bloky']];
         if ($r['cta']['predmet'] !== $menu) $o['predmet'] = $r['cta']['predmet'];
-        return [function (array &$X) use ($p, $o, $zaklad): void {
+        // stránka, ktorá sa pri prvom vytvorení údajov nepripravila (a teraz po oprave áno), vtedy nedala ani údaje, ktoré
+        // ukazuje sama, hoci patria iným uzlom stromu: text na kartách Podrobnejšie (karta a nadpis podstránky) a opis
+        // ilustrácie vo výzve Cenová ponuka kategórie. Doplnia sa teraz (len chýbajúce kľúče), inak by sa nepripravila nikdy.
+        $subs = $r['subs']; $ilu = $r['cta']['ilu'];
+        return [function (array &$X) use ($p, $o, $zaklad, $subs, $ilu): void {
             if (!Vykreslenie::katalog($X) && $zaklad !== null) $X['katalog'] = (is_array($X['katalog'] ?? null) ? $X['katalog'] : []) + $zaklad;
             if (!is_array($X['katalog']['uvod'] ?? null)) $X['katalog']['uvod'] = [];
-            foreach ($X['katalog']['stranky'] as &$s) if (($s['cesta'] ?? null) === $p && !array_key_exists('bloky', $s)) foreach ($o as $k => $v) if (!array_key_exists($k, $s)) $s[$k] = $v;
+            foreach ($X['katalog']['stranky'] as &$s) {
+                $c = $s['cesta'] ?? null;
+                if ($c === $p && !array_key_exists('bloky', $s)) {
+                    foreach ($o as $k => $v) if (!array_key_exists($k, $s)) $s[$k] = $v;
+                    if ($ilu && is_array($s['dlazdica']['ilustracia'] ?? null) && !array_key_exists('alt', $s['dlazdica']['ilustracia']) && ($s['dlazdica']['ilustracia']['meno'] ?? null) === $ilu['meno'])
+                        $s['dlazdica']['ilustracia']['alt'] = $ilu['alt'];
+                }
+                foreach ($subs as [$sc, $nz, $tx]) if ($c === $sc) { if (!array_key_exists('karta', $s)) $s['karta'] = $tx; if (!array_key_exists('nadpis', $s)) $s['nadpis'] = $nz; }
+            }
             unset($s);
         }, null];
     }

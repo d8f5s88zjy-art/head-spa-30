@@ -203,7 +203,7 @@ final class Kontrola
         foreach ($DK['akcie']['akcie'] as $a) if ($a['stranka'] === $p) return 'akcie „' . $a['nazov'] . '“';
         foreach ($DK['novinky']['novinky'] ?? [] as $n) if ($n['stranka'] === $p) return 'novinky „' . $n['nazov'] . '“';
         $n = ['404.html' => 'Stránka sa nenašla', 'index.html' => 'Úvod', 'kontakt.html' => 'Kontakt', 'akcie/index.html' => 'Akcie', 'letak.html' => 'Akciový leták', 'doprava.html' => 'Doprava', 'caste-otazky.html' => 'Časté otázky',
-              'novinky/index.html' => 'Novinky', 'galeria/index.html' => 'Galéria', 'sluzby.html' => 'Služby', 'o-nas.html' => 'O nás'];
+              'novinky/index.html' => 'Novinky', 'galeria/index.html' => 'Galéria', 'sluzby.html' => 'Služby', 'o-nas.html' => 'O nás', 'katalog/index.html' => 'Katalóg'];
         if (Vykreslenie::je_kat_podstranka($p) && Vykreslenie::kat_stranka($DK, $p)) return Bloky::bezTucneho(Vykreslenie::kat_nazov($DK, $p));   // názov zo stromu katalógu
         return $n[$p] ?? ($DK['k']['nazvy'][$p] ?? $p);
     }
