@@ -16,7 +16,8 @@
 #   --presne: nič statické nepribudlo a etapa, ktorá časť sprístupnila, ju zo zoznamu odobrala).
 # Po hlavnom scenári: vlny prípravy starých stránok na skúšobných vlnách, pomalý server s jednou vlnou na jedno otvorenie
 #   a rozpracovaná zmena medzi vlnami (sprava/testy/vlny.mjs, v tých istých veľkostiach; VLNY=0 vynechá) a počítanie práce majiteľa proti dnešným
-#   počtom (sprava/testy/ulohy.mjs a ulohy-dnes.json, pravidlo „nikdy nie horšie než dnes“; ULOHY=0 vynechá).
+#   počtom (sprava/testy/ulohy.mjs a ulohy-dnes.json, pravidlo „nikdy nie horšie než dnes“; ULOHY=0 vynechá); katalóg
+#   v správe po príprave vlny 6 (sprava/testy/katalog.mjs; KATALOG=0 vynechá).
 set -euo pipefail
 R="$(cd "$(dirname "$0")/../.." && pwd)"; SNIMKY="$(mkdir -p "$1" && cd "$1" && pwd)"; PORT="${2:-9411}"; START="${START:-schema1}"
 case "$START" in schema1|oprava3) ;; *) echo "CHYBA: START môže byť schema1 alebo oprava3"; exit 2;; esac
@@ -69,6 +70,17 @@ if [ "${VLNY:-1}" = 1 ]; then
     crlf
     node "$R/sprava/testy/vlny.mjs" "$T/host/www" "$T/host/sprava-data" "$PORT" "$1" "$2" "$SNIMKY" || VYSLEDOK=1
     pkill -f "php .* -S 127.0.0.1:$PORT" 2>/dev/null || true; sleep 0.5
+  done
+fi
+# katalóg v správe (oprava 4, etapa 4a; sprava/testy/katalog.mjs; KATALOG=0 vynechá): po príprave vlny 6, v tých istých veľkostiach
+if [ "${KATALOG:-1}" = 1 ]; then
+  for V in "${SIRKY[@]}"; do
+    set -- $V
+    kopia
+    server "katalog-$1"
+    if [ "$START" != oprava3 ]; then node "$R/sprava/testy/stary.mjs" "$URL" "$T/host/sprava-data" "$T/vstupy" "$T/host/heslo.txt" > /dev/null; fi
+    node "$R/sprava/testy/katalog.mjs" "$URL" "$T/host/heslo.txt" "$T/vstupy" "$1" "$2" "$SNIMKY" || VYSLEDOK=1
+    stop
   done
 fi
 # práca majiteľa v 11 úlohách proti dnešným počtom (U8): telefón aj počítač v predajni

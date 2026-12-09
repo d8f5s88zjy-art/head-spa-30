@@ -199,8 +199,8 @@ function bf_vyrobok(string $k, ?array $s, ?array $P, bool $clanok, string $miest
 function formular_bloku(array $n, array $b, string $bid, ?array $P): string
 {
     $typ = $b['typ'];
-    $kto = isset($n['cast']) ? ['cast' => $n['cast']] : ['id' => $n['id']];
-    $miesto = (isset($n['cast']) ? 'cast:' . $n['cast'] : 'blok:' . $n['id']) . ':' . $bid;   // kľúč miesta na fotky a PDF (Miesto)
+    $kto = isset($n['kat']) ? ['kat' => $n['kat']] : (isset($n['cast']) ? ['cast' => $n['cast']] : ['id' => $n['id']]);
+    $miesto = (isset($n['kat']) ? 'kat:' . $n['kat'] : (isset($n['cast']) ? 'cast:' . $n['cast'] : 'blok:' . $n['id'])) . ':' . $bid;   // kľúč miesta na fotky a PDF (Miesto)
     $q = $kto + ['b' => $bid] + ($bid === 'nova' ? ['typ' => $typ] : []);
     $h = '<form id="f-cast" method="post" action="' . Ui::e(Ui::url('blok', $q)) . '" enctype="multipart/form-data" class="blok">' . Ui::csrf()
        . '<input type="hidden" name="a" value="blok-ulozit"><input type="hidden" name="' . key($kto) . '" value="' . Ui::e(current($kto)) . '"><input type="hidden" name="b" value="' . Ui::e($bid) . '">'
@@ -262,7 +262,7 @@ function formular_bloku(array $n, array $b, string $bid, ?array $P): string
                 $h .= '</div>';
             }
             $h .= '<h2>Pridať PDF</h2>' . Ui::subory('pdf', $miesto, ['nadpis' => 'Súbor PDF (leták, technický list)'])
-                . $pole('pdf_text', 'Text odkazu na nové PDF', bf($P, ['pdf_text'], ''), ' placeholder="napr. Technický list (PDF)"', isset($n['cast']) ? 'Napríklad Leták akcie: cement (PDF, 6. 11. 2024).' : 'Ak necháte prázdne, odkaz bude mať názov novinky.');
+                . $pole('pdf_text', 'Text odkazu na nové PDF', bf($P, ['pdf_text'], ''), ' placeholder="napr. Technický list (PDF)"', isset($n['cast']) ? 'Napríklad Leták akcie: cement (PDF, 6. 11. 2024).' : (isset($n['kat']) ? 'Ak necháte prázdne, odkaz bude mať názov stránky.' : 'Ak necháte prázdne, odkaz bude mať názov novinky.'));
             break;
         case 'tabulka':
             $st = $b['riadky'] ?? [];
@@ -299,7 +299,7 @@ function formular_bloku(array $n, array $b, string $bid, ?array $P): string
     // posledné pole: server pozná, že formulár prišiel celý (limit počtu polí servera by koniec potichu odrezal)
     $h .= '<input type="hidden" name="_cely" value="1">';
     $zmazat = $bid !== 'nova' && ($n['oblast'] ?? '') !== 'kat-obr-571'
-        ? '<div class="skryt">' . Ui::tlacidlo('blok-zmazat', 'Odstrániť túto časť', 'nebezpecne siroke', $kto + ['b' => $bid, 'verzia' => $n['verzia']], isset($n['cast']) ? 'cast' : 'novinka', 'Táto časť zmizne zo stránky. Pokračovať?') . '</div>' : '';
+        ? '<div class="skryt">' . Ui::tlacidlo('blok-zmazat', 'Odstrániť túto časť', 'nebezpecne siroke', $kto + ['b' => $bid, 'verzia' => $n['verzia']], isset($n['kat']) ? 'kat' : (isset($n['cast']) ? 'cast' : 'novinka'), 'Táto časť zmizne zo stránky. Pokračovať?') . '</div>' : '';
     // dve tlačidlá uloženia v lište dole (patria k formuláru atribútom form: pod formulárom je ešte Odstrániť túto časť)
     return $h . '</form>' . $zmazat . Ui::ulozit(true, 'f-cast');
 }
@@ -416,6 +416,7 @@ function akcia_blok_casti(string $a): void
 
 function obrazovka_blok(): void
 {
+    if (isset($_GET['kat'])) obrazovka_blok_kat();
     if (isset($_GET['cast'])) obrazovka_blok_casti();
     $D = Zmena::pracovne();
     $id = (string)($_GET['id'] ?? ''); $bid = (string)($_GET['b'] ?? '');
@@ -444,6 +445,7 @@ function obrazovka_blok(): void
 /** Úkony obrazovky bloku: blok-ulozit, blok-pridat, blok-zmazat, blok-vyssie, blok-nizsie. */
 function akcia_blok(string $a): void
 {
+    if (isset($_POST['kat'])) akcia_blok_kat($a);
     if (isset($_POST['cast'])) akcia_blok_casti($a);
     $id = (string)($_POST['id'] ?? ''); $bid = (string)($_POST['b'] ?? '');
     if (!preg_match('/^[a-z0-9-]{1,80}$/', $id)) Ui::presmeruj('novinky', [], 'Novinka neexistuje.', 'chyba');

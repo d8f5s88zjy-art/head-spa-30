@@ -185,7 +185,8 @@ final class Ulohy
             if ($stara['letak'] || $stara['pdf']) $var[] = 'Cena na fotke letáku a v letákoch PDF sa sama nezmení. Ak je na nich stará cena, odfoťte nový leták alebo ho pri akcii odstráňte.';
         }
         // katalóg
-        $kat = array_values(array_filter((array)($post['katalog'] ?? []), fn($k) => is_string($k) && isset($K['nazvy'][$k])));
+        $moz = Katalog::moznosti($D);   // stránky katalógu v každej hĺbke stromu
+        $kat = array_values(array_filter((array)($post['katalog'] ?? []), fn($k) => is_string($k) && isset($moz[$k])));
         // ten istý výber v inom poradí (formulár ho posiela v poradí katalógu, údaje ho môžu mať inak) nie je zmena
         if ($stara && !array_diff($kat, (array)$a['katalog']) && !array_diff((array)$a['katalog'], $kat)) $kat = $a['katalog'];
         // na úvode

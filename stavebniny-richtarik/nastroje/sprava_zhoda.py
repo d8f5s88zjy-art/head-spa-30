@@ -435,6 +435,7 @@ def oblasti_varianty(D):
                         ('hlavicka', 'novinky/dekoracne-kamene.html'), ('novinky-index', 'novinky/index.html'), ('uvod-novinky', 'index.html')]:
             von.append([oid, c2, V.vykresli(oid, c2, E2), E2])
     von += varianty_etapy3(D, K)
+    von += varianty_katalogu(D, K)
     return [von, X]
 
 
@@ -451,9 +452,9 @@ def varianty_etapy3(D, K):
         'avif': [[600, f'img/s/2026/12/{meno}-1a2b3c4d-600.avif']]}, **({'vyrezy': {'mini': {'src': f'img/s/2026/12/{meno}-1a2b3c4d-mini-312.webp', 'w': 312, 'h': 234,
         'sirky': [[208, f'img/s/2026/12/{meno}-1a2b3c4d-mini-208.webp'], [312, f'img/s/2026/12/{meno}-1a2b3c4d-mini-312.webp']], 'avif': []}}} if mini else {}))
     E = copy.deepcopy(dict(D, k=K)); E.pop('verzia', None)
-    E['k']['omrvinky']['katalog/x/y.html'] = [['index.html', 'Úvod'], ['katalog/index.html', 'Katalóg'], [None, 'Skúška „Y“']]
+    E['k']['omrvinky']['galeria/x/y.html'] = [['index.html', 'Úvod'], ['katalog/index.html', 'Katalóg'], [None, 'Skúška „Y“']]
     fotky = [list(K['hlavicky'])[0], NAHRATA_HLAVICKA, None]
-    for i, p in enumerate(['sluzby.html', 'akcie/index.html', 'novinky/index.html', 'letak.html', 'kontakt.html', 'galeria/index.html', 'katalog/x/y.html']):
+    for i, p in enumerate(['sluzby.html', 'akcie/index.html', 'novinky/index.html', 'letak.html', 'kontakt.html', 'galeria/index.html', 'galeria/x/y.html']):
         for j, lede in enumerate(['auto', 'Vlastná „veta“ & <b>tučná</b> – 3,5 t', None]):
             X = copy.deepcopy(E)
             X['texty']['stranky'].setdefault(p, {})['hlava'] = {'nad': 'Malý „nápis“', 'h1': f'Nadpis {i} & <spol.> 3,5 t', 'lede': lede, 'foto': fotky[(i + j) % 3]}
@@ -486,6 +487,54 @@ def varianty_etapy3(D, K):
             von.append([oid, c, V.vykresli(oid, c, X), X])
     return von
 
+
+
+def varianty_katalogu(D, K):
+    """Oprava 4, etapa 4a: katalóg z údajov – hviezdička a tučné písmo, PDF u výrobcu, každý tvar karty značky (fotka
+    cover a contain, AVIF, logo na fotke, len logo, bez obrázka, fotka a logo nahraté v správe), dlaždica výrobku s logom
+    a s písmenom, skrytá stránka (nikam na ňu nevedie odkaz), premenovaná kategória so znakmi &, úvodzovkami, päta stránky
+    404, pás značiek s logom nahratým v správe, veta pod výrobkami a text pod dlaždicami."""
+    import copy
+    from nastroje import vykreslenie as V
+    if not V.katalog(D): return []
+    von = []
+    E = copy.deepcopy(dict(D, k=K)); E.pop('verzia', None)
+    S = lambda X, c: next(x for x in X['katalog']['stranky'] if x['cesta'] == c)
+    nah = lambda meno, w=800, h=600: {'zdroj': 'sprava', 'velka': f'img/s/2026/12/{meno}-1a2b3c4d-{w}.webp', 'src': f'img/s/2026/12/{meno}-1a2b3c4d-{w}.webp', 'w': w, 'h': h,
+                                      'webp': [[160, f'img/s/2026/12/{meno}-1a2b3c4d-160.webp'], [320, f'img/s/2026/12/{meno}-1a2b3c4d-320.webp'], [w, f'img/s/2026/12/{meno}-1a2b3c4d-{w}.webp']],
+                                      'avif': [[320, f'img/s/2026/12/{meno}-1a2b3c4d-320.avif']], 'popis': f'Logo „{meno}“ & spol.'}
+    X = copy.deepcopy(E)
+    yt = S(X, 'katalog/murovaci-material/ytong.html')
+    vb = next(b for b in yt['bloky'] if b['typ'] == 'vyrobky')
+    vb['polozky'][0]['nazov'] = 'Ytong **Lambda** a 5 \\* hviezdička & „úvodzovky“'
+    vb['polozky'][0]['texty'] = [{'t': 'Text s **tučným** slovom, \\* hviezdičkou a 3,5 t & <x>.'}]
+    vb['polozky'][0]['pdf'] = [{'subor': 'https://www.ytong.sk/dokumenty/technicky-list.pdf', 'text': 'Technický list u výrobcu (PDF)'}, {'subor': 'pdf/s/2026/12/list-1a2b3c4d.pdf', 'text': 'Náš **list**'}]
+    vb['polozky'].append({'id': 'v0a0b0c', 'druh': 'karta', 'nazov': 'Nový výrobok', 'nadpis': vb['polozky'][0]['nadpis'], 'fotky': [dict(nah('vyrobok'), popis='Nový výrobok')], 'texty': [{'t': 'Krátky text.'}], 'zoznam': ['bod „1“', 'bod 2'], 'parametre': [['Hrúbka', '37,5 cm'], ['Balenie', '']], 'pdf': []})
+    sz = S(X, 'katalog/sypke-zmesy.html')
+    zb = next(b for b in sz['bloky'] if b['typ'] == 'znacky')
+    f0 = next(z['foto'] for z in zb['polozky'] if z.get('foto')); l0 = next(z['logo'] for z in zb['polozky'] if z.get('logo'))
+    tvary = [dict(foto=dict(f0, fit='cover'), logo=None), dict(foto=dict(f0, fit='contain'), logo=l0), dict(foto=dict(f0, avif='img/p/162.avif'), logo=None), dict(foto=None, logo=l0),
+             dict(foto=None, logo=None), dict(foto=nah('znacka'), logo=nah('logo', 320, 120)), dict(foto=None, logo=nah('logo2', 320, 120))]
+    for k, t in enumerate(tvary):
+        if k < len(zb['polozky']): zb['polozky'][k].update(t); zb['polozky'][k].pop('bez', None)
+    zb['polozky'][0]['popis'] = 'Popis s **tučným** & „úvodzovkami“'; zb['polozky'][1]['popis'] = None; zb['polozky'][2]['web'] = 'https://www.example.sk/cesta?a=1&b=2'
+    zb['polozky'][3]['stranka'] = 'katalog/sypke-zmesy/holcim.html'
+    S(X, 'katalog/sypke-zmesy/holcim.html')['viditelna'] = False   # skrytá: bez odkazu z karty, z bočného menu ani z kariet
+    ba = S(X, 'katalog/sypke-zmesy/baumit.html')
+    for b in ba['bloky']:
+        for it in (b.get('polozky') or []) if b['typ'] == 'vyrobky' else []:
+            if it.get('druh') == 'dlazdica': it['logo'] = None; it['pozadie'] = None; it['nazov'] = '**Zmes** „X“ & spol.'; break
+    mm = S(X, 'katalog/murovaci-material.html'); mm['menu'] = 'Murivo & „tvárnice“'; mm['nadpis'] = 'Murovací „materiál“ & tvárnice'
+    X['katalog']['cta_veta'] = 'Zavolajte „nám“ & poradíme – 3,5 t.'; X['katalog']['uvod']['sortiment'] = 'Sortiment „všetkého“ & spol.'; X['katalog']['pata'] = 5
+    X['katalog']['uvod']['znacky_pas'] = X['katalog']['uvod']['znacky_pas'][:3] + [{'z': None, 'nazov': 'Nová „značka“ & spol.', 'logo': nah('pas', 640, 240)}]
+    for oid, c in [('kat-obsah', 'katalog/murovaci-material/ytong.html'), ('kat-obsah', 'katalog/sypke-zmesy.html'), ('kat-obsah', 'katalog/sypke-zmesy/baumit.html'),
+                   ('kat-bocny', 'katalog/sypke-zmesy/cemmac.html'), ('kat-bocny', 'katalog/murovaci-material/ytong.html'), ('kat-podstranky', 'katalog/sypke-zmesy.html'),
+                   ('kat-cta', 'katalog/sypke-zmesy.html'), ('kat-dlazdice', 'index.html'), ('kat-dlazdice', 'katalog/index.html'), ('kat-sortiment', 'katalog/index.html'),
+                   ('pata-katalog', 'index.html'), ('pata-katalog', '404.html'), ('pata-katalog', 'katalog/murovaci-material/ytong.html'), ('pata-katalog', 'novinky/dekoracne-kamene.html'),
+                   ('uvod-znacky', 'index.html'), ('hlava-stranky', 'katalog/murovaci-material.html'), ('hlava-stranky', 'katalog/murovaci-material/ytong.html'),
+                   ('ld-omrvinky', 'katalog/murovaci-material/ytong.html'), ('meta', 'katalog/murovaci-material/ytong.html')]:
+        von.append([oid, c, V.vykresli(oid, c, X), X])
+    return von
 
 
 def zhoda():

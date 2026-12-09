@@ -1166,18 +1166,23 @@ try {
   { const rychlo = (await s.locator('.rychlo a').allInnerTexts()).join('|');
     await s.goto(URL + 'sprava/index.php?s=viac'); const viac = (await s.locator('main a.riadok b').allInnerTexts()).join('|');
     await s.goto(URL + 'sprava/index.php?s=dalsie'); const dalsie = (await s.locator('main a.riadok b').allInnerTexts()).join('|');
-    t('Domov: Telefón a adresa v Rýchlo; Viac: Ako stránky ukáže Google; Ďalšie stránky: staršie letáky, reklama a leták Schiedel', rychlo.includes('Telefón a adresa') && viac.includes('Ako stránky ukáže Google')
-      && dalsie.includes('Akciový leták – Staršie letáky') && dalsie.includes('Akciový leták – Reklama') && dalsie.includes('Komínové systémy'), `${rychlo} / ${viac} / ${dalsie}`); }
-  // vety v katalógu: pri Strešných oknách zmizne stará veta o akcii Fakro so zľavou 20 %
-  t('katalóg na webe pred zmenou: veta o akcii Fakro 20 % je v oblasti kat-lede', /<!--s:kat-lede--><p class=lede>[^<]*Fakro so zľavou 20/.test(nh((await verejna('katalog/stresne-okna.html')).text)));
-  await dom('Texty stránok');
-  await tuk('a:has-text("Veta pod nadpisom v katalógu")');
+    // leták Schiedel je po vlne 6 v obsahu stránky katalógu (Katalóg → Komínové systémy), v Ďalších stránkach už nie je
+    t('Domov: Telefón a adresa v Rýchlo; Viac: Ako stránky ukáže Google; Ďalšie stránky: staršie letáky a reklama (leták Schiedel je v Katalógu)', rychlo.includes('Telefón a adresa') && viac.includes('Ako stránky ukáže Google')
+      && dalsie.includes('Akciový leták – Staršie letáky') && dalsie.includes('Akciový leták – Reklama') && !dalsie.includes('Komínové systémy'), `${rychlo} / ${viac} / ${dalsie}`); }
+  // veta pod nadpisom v katalógu (po vlne 6 vo vrchu stránky katalógu): pri Strešných oknách zmizne stará veta o akcii Fakro so zľavou 20 %
+  t('katalóg na webe pred zmenou: veta o akcii Fakro 20 % je vo vrchu stránky', /<!--s:hlava-stranky-->[^]*?<p class=lede>[^<]*Fakro so zľavou 20[^]*?<!--\/s:hlava-stranky-->/.test(nh((await verejna('katalog/stresne-okna.html')).text)));
+  await s.goto(URL + 'sprava/');
+  await tuk('.stranky-webu a:has-text("Katalóg")');
   await s.waitForSelector('h1:text-is("Katalóg")');
-  await obrazovka('katalog-vety');
-  await pis('label:has-text("Strešné okná") textarea', 'Strešné okná Velux, Fakro a RoofLITE. Poradíme vám s výberom.', TELEFON);
-  await tuk(NAHLAD);
+  await obrazovka('katalog-strom');
+  await tuk('ul.strom a.riadok:has(b:text-is("Strešné okná"))');
+  await s.waitForSelector('h1:text-is("Strešné okná")');
+  await s.locator('summary:has-text("Vrch stránky")').click();
+  await obrazovka('katalog-stranka');
+  await pis('textarea[name=lede]', 'Strešné okná Velux, Fakro a RoofLITE. Poradíme vám s výberom.', TELEFON);
+  await tuk('details[open] button[name=po][value=nahlad]');
   await s.waitForSelector('h1:has-text("Náhľad zmeny")');
-  t('vety v katalógu: náhľad pomenuje kategóriu a mení jednu stránku', nb(await s.locator('.zmeny').innerText()).includes('Veta v katalógu – Strešné okná: „Strešné okná Velux, Fakro a RoofLITE') && nb(await s.locator('main').innerText()).includes('Zmení sa 1 stránka'));
+  t('veta v katalógu: náhľad pomenuje stránku a mení jednu stránku', nb(await s.locator('.zmeny').innerText()).includes('Katalóg – Strešné okná: veta pod nadpisom „Strešné okná Velux, Fakro a RoofLITE') && nb(await s.locator('main').innerText()).includes('Zmení sa 1 stránka'), nb(await s.locator('main').innerText()).slice(0, 300));
   await zverejni('katalog-veta');
   { const x = nh((await verejna('katalog/stresne-okna.html')).text);
     t('katalóg na webe: nová veta, bez Fakro 20 %, rámček V akcii ostal', x.includes('<p class=lede>Strešné okná Velux, Fakro a RoofLITE. Poradíme vám s výberom.</p>') && !x.includes('so zľavou 20') && x.includes('<!--s:v-akcii-->')); }
@@ -1225,23 +1230,21 @@ try {
   { const z = nb(await s.locator('.zmeny').innerText()); t('reklama: náhľad – nová časť Text (veľké písmeno textu ostane)', z.includes('Akciový leták – Reklama: nová časť Text „Reklamu pripravujeme aj do Nitrianskych novín.“'), z); }
   await zverejni('reklama');
   t('Akciový leták na webe: text v Reklame pred fotkami, tučné písmo', (await verejna('letak.html')).text.replace(/\r/g, '').includes('<span>Reklama</span></span></h2>\n<div class="txt rv"><p>Reklamu pripravujeme aj do <strong>Nitrianskych novín</strong>.</p></div>\n<div class="figs rv n2">'));
-  // leták Schiedel v katalógu: odstrániť obrázok
-  await s.goto(URL + 'sprava/index.php?s=casti');
-  await tuk('a.riadok:has-text("Komínové systémy – leták Schiedel")');
-  await s.waitForSelector('h1:has-text("Leták Schiedel")');
+  // leták Schiedel (po vlne 6 fotka karty značky Schiedel na stránke Komínové systémy): odstrániť obrázok
+  await s.goto(URL + 'sprava/index.php?s=katalog');
+  await tuk('ul.strom a.riadok:has(b:text-is("Komínové systémy"))');
+  await s.waitForSelector('h1:text-is("Komínové systémy")');
+  await tuk('a.riadok:has(b:has-text("Značky ·"))');
+  await tuk('ul.zoznam a.riadok:has-text("Schiedel")');
+  await s.waitForSelector('input[name=foto_zmazat]');
   await obrazovka('schiedel');
-  await tuk('a:has-text("Odstrániť alebo nahradiť obrázok")');
-  await s.waitForSelector('input[name="f[r0][zmazat]"]');
-  await obrazovka('schiedel-obrazok');
-  await s.locator('input[name="f[r0][zmazat]"]').check();
-  await tuk('button:has-text("Uložiť")');
-  await s.waitForSelector('h1:has-text("Leták Schiedel")');
-  await tukNahlad();
+  await s.locator('input[name=foto_zmazat]').check();
+  await tuk(NAHLAD);
   await s.waitForSelector('h1:has-text("Náhľad zmeny")');
-  t('leták Schiedel: náhľad – obrázok odstránený', nb(await s.locator('.zmeny').innerText()).includes('Komínové systémy – leták Schiedel na karte značky: obrázok odstránený'));
+  t('leták Schiedel: náhľad – zmenená karta značky Schiedel', nb(await s.locator('.zmeny').innerText()).includes('Katalóg – Komínové systémy: zmenená karta značky „Schiedel“'), nb(await s.locator('.zmeny').innerText()));
   await zverejni('schiedel');
   { const x = (await verejna('katalog/kominove-systemy.html')).text;
-    t('Komínové systémy na webe: karta Schiedel len s logom, bez letáku', !x.includes('img/p/571.webp') && x.includes('<!--s:kat-obr-571--><div class="zm logo"><img class="lg" src="../img/p/53.webp"')); }
+    t('Komínové systémy na webe: karta Schiedel len s logom, bez letáku', !x.includes('img/p/571.webp') && x.includes('<div class="zm logo"><img class="lg" src="../img/p/53.webp"')); }
   // Kontakt a firma: nová ulica a spôsob platby; adresa sa zmení všade, potom Vrátiť v Histórii
   await s.goto(URL + 'sprava/');
   await dom('Kontakt a firma');

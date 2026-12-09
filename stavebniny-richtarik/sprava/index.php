@@ -73,7 +73,7 @@ $nahrat = $post && $s === 'fotka-nahrat';
 if ($post && Prostredie::privelkaPoziadavka()) {
     if ($nahrat) odpoved_json(['ok' => false, 'veta' => 'Fotka je väčšia, než server prijme (najviac ' . (int)floor(Subory::maxFotka() / 1048576) . ' MB). Vyberte menšiu fotku.']);
     $q = [];
-    foreach (['id' => '/^[a-z0-9-]{1,80}$/', 'cast' => '/^[a-z0-9-]{1,80}$/', 'b' => '/^([a-f0-9]{6}|nova)$/', 'typ' => '/^[a-z]{1,12}$/', 'druh' => '/^karta$/', 'm' => Miesto::KLUC, 'foto' => Miesto::ID_FOTKY, 'krok' => '/^[23]$/', 'otvor' => '/^[a-z]{1,10}$/', 'z' => '/^[a-z]$/'] as $k => $vz) if (is_string($_GET[$k] ?? null) && preg_match($vz, $_GET[$k])) $q[$k] = $_GET[$k];
+    foreach (['id' => '/^[a-z0-9-]{1,80}$/', 'cast' => '/^[a-z0-9-]{1,80}$/', 'b' => '/^([a-f0-9]{6}|nova)$/', 'typ' => '/^[a-z]{1,12}$/', 'druh' => '/^karta$/', 'm' => Miesto::KLUC, 'foto' => Miesto::ID_FOTKY, 'krok' => '/^[23]$/', 'otvor' => '/^[a-z]{1,10}$/', 'z' => '/^[a-z]$/', 'kat' => '/^k[0-9]{2,4}$/', 'v' => '/^(v[a-f0-9]{6}|nova)$/', 'zn' => '/^(z[a-f0-9]{6}|nova)$/'] as $k => $vz) if (is_string($_GET[$k] ?? null) && preg_match($vz, $_GET[$k])) $q[$k] = $_GET[$k];
     Ui::presmeruj($s, $q, Prostredie::vetaPrivelke(), 'chyba');
 }
 if ($post && !Pristup::overPost()) {
@@ -135,6 +135,12 @@ if ($post) {
         case 'hlava': akcia_hlava();
         case 'foto-miesto': akcia_foto_miesto();
         case 'album-novy': case 'album-nazov': case 'album-vyssie': case 'album-nizsie': case 'album-zmazat': akcia_album($a);
+        case 'kat-hlava': akcia_kat_hlava();
+        case 'kat-posun': akcia_kat_posun();
+        case 'kat-vyrobok': case 'kat-vyrobok-zmazat': akcia_kat_vyrobok($a);
+        case 'kat-znacka': case 'kat-znacka-zmazat': akcia_kat_znacka($a);
+        case 'kat-pas': akcia_kat_pas();
+        case 'kat-texty': akcia_kat_texty();
     }
     Ui::chyba('Neznámy úkon.');
 }
@@ -175,7 +181,12 @@ switch ($s) {
     case 'caste': obrazovka_caste();
     case 'otazka': obrazovka_otazka();
     case 'doprava': obrazovka_doprava();
-    case 'katalog': obrazovka_katalog();
+    case 'katalog': case 'katalog-vety': Katalog::je(Zmena::pracovne()) ? obrazovka_kat_strom() : obrazovka_katalog();   // pred vlnou 6 Vety v katalógu
+    case 'kat': obrazovka_kat();
+    case 'kat-vyrobok': obrazovka_kat_vyrobok();
+    case 'kat-znacka': obrazovka_kat_znacka();
+    case 'kat-pas': obrazovka_kat_pas();
+    case 'kat-texty': obrazovka_kat_texty();
     case 'google': obrazovka_google();
     case 'casti': obrazovka_casti();
     case 'cast': obrazovka_cast();

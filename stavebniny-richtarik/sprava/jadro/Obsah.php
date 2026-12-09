@@ -178,7 +178,7 @@ final class Obsah
             if ($novaHl) $n['hlavicka'] = Subory::naHlavicku($novaHl[0]);
         }
         // kategórie katalógu
-        $kat = array_values(array_filter((array)($post['kategorie'] ?? []), fn($k) => is_string($k) && isset($K['nazvy'][$k]) && substr_count($k, '/') === 1));
+        $kat = array_values(array_filter((array)($post['kategorie'] ?? []), fn($k) => is_string($k) && isset(Katalog::moznosti($D)[$k])));   // stránka katalógu v každej hĺbke
         foreach ($D['novinky']['kategorie'] as $k => $zoz) $D['novinky']['kategorie'][$k] = array_values(array_filter($zoz, fn($x) => $x !== $n['id'] || in_array($k, $kat, true)));
         foreach ($kat as $k) if (!in_array($n['id'], $D['novinky']['kategorie'][$k] ?? [], true)) $D['novinky']['kategorie'][$k][] = $n['id'];
         $D['novinky']['kategorie'] = array_filter($D['novinky']['kategorie']);
@@ -282,7 +282,7 @@ final class Obsah
         // kde sa zobrazí: úvod a kategórie katalógu (polia len z rozbalených Ďalších nastavení; bez nich ostáva, ako je)
         if (!empty($post['nastavenia'])) {
             $n['na_uvode'] = !empty($post['na_uvode']);
-            $kat = array_values(array_filter((array)($post['kategorie'] ?? []), fn($k) => is_string($k) && isset($K['nazvy'][$k]) && substr_count($k, '/') === 1));
+            $kat = array_values(array_filter((array)($post['kategorie'] ?? []), fn($k) => is_string($k) && isset(Katalog::moznosti($D)[$k])));   // stránka katalógu v každej hĺbke
             foreach ($D['novinky']['kategorie'] as $k => $zoz) $D['novinky']['kategorie'][$k] = array_values(array_filter($zoz, fn($x) => $x !== $n['id'] || in_array($k, $kat, true)));
             foreach ($kat as $k) if (!in_array($n['id'], $D['novinky']['kategorie'][$k] ?? [], true)) $D['novinky']['kategorie'][$k][] = $n['id'];
             $D['novinky']['kategorie'] = array_filter($D['novinky']['kategorie']);
@@ -759,8 +759,11 @@ final class Obsah
     public static function casti(array $D): array
     {
         $von = [];
-        foreach (Vykreslenie::CASTI as $o => $str) foreach ($str as $p => $n)
+        foreach (Vykreslenie::CASTI as $o => $str) foreach ($str as $p => $n) {
+            // leták Schiedel na stránke pripravenej vlnou 6 je v obsahu stránky katalógu (upravuje sa v Katalógu)
+            if ($o === 'kat-obr-571' && is_array(Vykreslenie::kat_stranka($D, $p)['bloky'] ?? null)) continue;
             if (Vykreslenie::cast($D, $p, $o)) $von[self::idCasti($p, $o)] = [$p, $o, $n];
+        }
         return $von;
     }
 

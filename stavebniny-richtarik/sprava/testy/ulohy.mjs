@@ -17,6 +17,7 @@
 // výmena letáku akcie (fotka aj PDF) najviac ako dnes (11). Etapa 7a (nový Domov, Zmeny, Pridať fotky): hodiny a telefón
 // v jednom zverejnení najviac 8 ťuknutí a 6 obrazoviek (Uložiť a zmeniť ešte niečo vráti na Domov), vrátenie omylu
 // z Domova (Naposledy zmenené → Vrátiť → Zverejniť) najviac 2 ťuknutiami; tri fotky do galérie cez Pridať fotky.
+// Etapa 4a (katalóg): text výrobku Spracovanie na Ytongu najviac 9 ťuknutiami, nový výrobok s 2 fotkami najviac 14.
 import { createRequire } from 'module';
 import fs from 'fs';
 import path from 'path';
@@ -31,7 +32,7 @@ const F = (f) => path.join(VST, f);
 const UA_TEL = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 const UA_PC = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 // úloha → ciele plánu opravy 4 (pribúdajú s etapami): najviac ťuknutí, najviac obrazoviek, krok bez posunu (jeho popis)
-const LIMITY = { 1: { tuky: 5, bezPosunu: 'cena v 3. riadku tabuľky' }, 2: { tuky: 20 }, 4: { tuky: 26, obrazovky: 6 }, 7: { tuky: 10 }, 8: { tuky: 8, obrazovky: 6 }, 9: { tuky: 2 }, 10: { tuky: 11 } };
+const LIMITY = { 1: { tuky: 5, bezPosunu: 'cena v 3. riadku tabuľky' }, 2: { tuky: 20 }, 4: { tuky: 26, obrazovky: 6 }, 5: { tuky: 9 }, 7: { tuky: 10 }, 8: { tuky: 8, obrazovky: 6 }, 9: { tuky: 2 }, 10: { tuky: 11 }, 11: { tuky: 14 } };
 const ulohy = [], chyby = [];
 let U = null, s = null, kontext = null, prehliadac = null;
 
@@ -233,13 +234,15 @@ const ULOHY = {
   async 5() {
     await zacni('5', 'Zmeniť text alebo fotku výrobku v katalógu (Ytong / Porfix)');
     await tuk(cip('Katalóg'), 'Katalóg (Domov)');
-    const t = await text();
-    pozn(`Obrazovka Katalóg ponúka len vety pod nadpisom kategórie (${(t.match(/pozrieť ↗/g) || []).length} polí). Text výrobku (napr. Ytong), fotky výrobkov, logá značiek ani PDF technické listy sa nedajú zmeniť.`);
-    await domov(); U.obrazovky++; U.tuky++; U.kroky.push('tuk: Späť na Domov');
-    await tuk(cip('Ďalšie stránky'), 'Ďalšie stránky (druhý pokus)');
-    pozn('Ďalšie stránky: v katalógu len leták Schiedel. Slepá ulička – Mário musí volať programátora (oprava 4, etapa 4a).');
+    await tuk(s.locator('ul.strom a.riadok', { hasText: 'Ytong' }), 'Ytong');
+    await tuk(s.locator('a.riadok', { has: s.locator('b', { hasText: /^Výrobky/ }) }), 'časť Výrobky');
+    await tuk(s.locator('ul.zoznam a.riadok', { hasText: 'Spracovanie' }), 'výrobok Spracovanie');
+    const novy = 'Jednoduché spracovanie skracuje dobu výstavby. Tvárnice sa ľahko režú bežnou pílou ' + (TEL ? 'na stavbe.' : 'aj ručne.');
+    await pis('textarea[name="v[r0][text]"]', novy, 'text výrobku');
+    await tuk(zverejnitTl(), 'Pozrieť a zverejniť');
+    const ok = await zverejni();
     const web = await verejna('katalog/murovaci-material/ytong.html');
-    koniec('NEDÁ SA (slepá ulička)');
+    koniec(ok && web.includes(novy.slice(-30)) ? 'hotovo, nový text výrobku Spracovanie na webe' : 'nepodarilo sa');
   },
 
   async 6() {
@@ -321,8 +324,19 @@ const ULOHY = {
   async 11() {
     await zacni('11', 'Nový výrobok s 2 fotkami v katalógu (Ytong)');
     await tuk(cip('Katalóg'), 'Katalóg (Domov)');
-    pozn('Obrazovka Katalóg má len vety pod nadpisom kategórie: nový výrobok sa pridať nedá (oprava 4, etapa 4a).');
-    koniec('NEDÁ SA (slepá ulička)');
+    await tuk(s.locator('ul.strom a.riadok', { hasText: 'Ytong' }), 'Ytong');
+    await tuk(s.locator('a.riadok', { has: s.locator('b', { hasText: /^Výrobky/ }) }), 'časť Výrobky');
+    await tuk(s.locator('a.tl', { hasText: '+ Pridať výrobok' }), '+ Pridať výrobok');
+    const meno = TEL ? 'Ytong Lambda YQ 37,5' : 'Ytong Statik 30';
+    await pis('input[name="v[n0][nazov]"]', meno, 'názov výrobku');
+    await subor('input[name="kf[]"]', [F('foto-1.jpg'), F('foto-2.jpg')], '2 fotky výrobku');
+    await pis('textarea[name="v[n0][text]"]', 'Tvárnica pre obvodové murivo bez ďalšieho zateplenia.', 'text výrobku');
+    await tuk(zverejnitTl(), 'Pozrieť a zverejniť');
+    const ok = await zverejni();
+    const web = await verejna('katalog/murovaci-material/ytong.html');
+    const i = web.indexOf(meno), kus = i < 0 ? '' : web.slice(Math.max(0, i - 3000), i + 500);
+    const fotiek = new Set(kus.match(/img\/s\/\d{4}\/\d{2}\/[a-z0-9-]+-(?:400|800)\.webp/g) || []).size;
+    koniec(ok && i >= 0 && fotiek >= 2 ? 'hotovo, nový výrobok s 2 fotkami na webe' : `nepodarilo sa (fotiek pri výrobku ${fotiek})`);
   },
 };
 

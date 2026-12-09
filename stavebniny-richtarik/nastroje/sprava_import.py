@@ -76,6 +76,12 @@ def main():
         # export zo staršej správy nemá súbory údajov, ktoré pribudli neskôr (data_sprava.PRAZDNE): platia prázdne
         D = {m: json.load(open(os.path.join(tmp, 'data', m + '.json'), encoding='utf-8')) if m not in data_sprava.PRAZDNE or os.path.exists(os.path.join(tmp, 'data', m + '.json')) else {}
              for m in data_sprava.SUBORY}
+        # web, na ktorom príprava vlny 6 ešte neprebehla (alebo export staršej správy), má katalóg prázdny: katalóg
+        # z repozitára ostane (build.py ho vykresľuje len z údajov a prázdny by vrátil starú cestu zo zdroja pôvodného webu)
+        repo_kat = os.path.join(ROOT, 'data', 'katalog.json')
+        if not D['katalog'] and os.path.exists(repo_kat):
+            stary = json.load(open(repo_kat, encoding='utf-8'))
+            if stary: D['katalog'] = stary; print('katalóg: export ho nemá (web pred prípravou vlny 6), ostáva katalóg z repozitára')
         data_sprava.over(D)
         nahravky = [m for m in mena if m.startswith(('img/s/', 'pdf/s/'))]
         print(f'export: revízia {D["verzia"]["revizia"]}, {len(D["akcie"]["akcie"])} akcií, {len(nahravky)} nahratých súborov – cesty a obsah v poriadku')

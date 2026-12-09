@@ -17,6 +17,9 @@
 // Vlastnej dopravy a fotiek na stránkach; veta pod nadpisom Služieb, Akcií a Letáku dostane späť svoju staršiu oblasť
 // (sluzby-lede, zlava-lede, letak-lede); z údajov zmiznú staré albumy, album na-webe, uvod_sluzby, sluzby_doprava,
 // foto_stranok a obrázky pri službách.
+// Vždy aj pred vlnou 6 (oprava 4): bez oblastí katalógu (omrvinky pre Google, vrch, bočný zoznam, obsah, karty, výzva
+// a prázdna oblasť noviniek na stránkach značiek), dlaždíc kategórií, textu o sortimente, pásu značiek a stĺpca Katalóg
+// v päte; data/katalog.json sa zmaže (živý web pred aktualizáciou ho nemá; správa ho založí prázdny).
 // Údaje: sprava/semeno/ v kópii a priečinok údajov správy vedľa nej (<rodič>/sprava-data/data alebo
 // <kópia>/sprava-data-<32 hex>/data), ak už existuje. Jednotkové testy volajú funkciu odmigruj() priamo.
 
@@ -42,11 +45,16 @@ function odmigruj(string $web, ?array $data = null, bool $faza1 = false, bool $f
         // vetu pod nadpisom z vlny 4 prevzal vrch stránky (vlna 5): v zozname oblastí už nie je, ale stránka, ktorej vrch sa
         // už raz vrátil a vlna 4 ju potom pripravila znova, ju má
         if (in_array('hlava-stranky', $ids, true)) { $znacky[$p][] = 'kat-lede'; $znacky[$p][] = 'novinky-lede'; }
+        if (in_array('kat-obsah', $ids, true)) $znacky[$p][] = 'kat-obr-571';   // leták Schiedel prevzal obsah katalógu (vlna 6)
     }
     // vlna 5: nové oblasti preč, veta pod nadpisom späť vo svojej staršej oblasti (vrch stránky ju prevzal)
     $vlna5 = ['hlava-stranky', 'galeria-albumy', 'uvod-sluzby', 'sluzby-doprava', 'kontakt-dvor', 'onas-foto', 'onas-tabula', 'doprava-foto'];
     $lede5 = ['sluzby.html' => 'sluzby-lede', 'akcie/index.html' => 'zlava-lede', 'letak.html' => 'letak-lede'];
     foreach ($obl as $p => $ids) foreach ($ids as $id) if (in_array($id, $vlna5, true)) $znacky[$p][] = $id;
+    // vlna 6: oblasti katalógu (ld-omrvinky len v katalógu, novinky-kat len na stránkach značiek: inde sú od začiatku)
+    $vlna6 = ['kat-bocny', 'kat-obsah', 'kat-podstranky', 'kat-cta', 'kat-dlazdice', 'kat-sortiment', 'uvod-znacky', 'pata-katalog'];
+    foreach ($obl as $p => $ids) foreach ($ids as $id)
+        if (in_array($id, $vlna6, true) || (str_starts_with($p, 'katalog/') && $id === 'ld-omrvinky') || (preg_match('#\Akatalog/[^/]+/#', $p) && $id === 'novinky-kat')) $znacky[$p][] = $id;
     // letáky zo stránky Akcie, ktoré príprava pridala na začiatok zoznamu PDF v Starších letákoch (oblasť letak-stare)
     $letaky = [];
     foreach ($data as $d) if (is_file("$d/cennik.json")) { $letaky = array_column(json_decode(file_get_contents("$d/cennik.json"), true)['stare_letaky'] ?? [], 'pdf'); break; }
@@ -97,6 +105,7 @@ function odmigruj(string $web, ?array $data = null, bool $faza1 = false, bool $f
         $F = json_decode(file_get_contents("$d/firma.json"), true, 512, JSON_THROW_ON_ERROR);
         unset($F['platby']);
         if (is_file("$d/stranky.json")) unlink("$d/stranky.json");
+        if (is_file("$d/katalog.json")) unlink("$d/katalog.json");
         $V = json_decode(file_get_contents("$d/verzia.json"), true, 512, JSON_THROW_ON_ERROR);
         if ($faza1 || $faza2) {
             $V['schema'] = 2;

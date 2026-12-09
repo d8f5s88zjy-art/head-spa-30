@@ -1336,7 +1336,9 @@ $_SESSION = ['ucet' => 'Test'];
 if (Zmena::koncept()) Zmena::zahodKoncept();
 Ulozisko::$zlyhajPri = 0;
 // po odmigrovaní chýba stranky.json (živý web pred aktualizáciou ho nemá): prvá požiadavka ho založí (index.php → zabezpecData)
-$naMig = function () use ($WEB) { $r = odmigruj($WEB, [Nastavenie::d('data')]); @unlink("$WEB/sprava/semeno/stranky.json"); Nastavenie::zabezpecData(); return $r; };
+$semK0 = json_decode((string)@file_get_contents("$WEB/sprava/semeno/katalog.json"), true);
+t('semeno celého balíka (prázdny hosting): celý katalóg z tých istých stránok, 42 stránok a 27 lôg v páse na úvode', count($semK0['stranky'] ?? []) === 42 && count($semK0['uvod']['znacky_pas'] ?? []) === 27);
+$naMig = function () use ($WEB) { $r = odmigruj($WEB, [Nastavenie::d('data')]); @unlink("$WEB/sprava/semeno/stranky.json"); @unlink("$WEB/sprava/semeno/katalog.json"); Nastavenie::zabezpecData(); return $r; };
 $ZN = ['<!--s:novinka-obsah-->', '<!--/s:novinka-obsah-->'];
 $bezZn = fn(string $x) => str_replace($ZN, '', $x);
 // značky oblastí, ktoré pridávajú kroky fázy 2 a 2e až 2g na úvode, v O nás a na Doprave (meta, veta o novinkách)
@@ -1386,7 +1388,8 @@ $poM = $strankyNov();
 t('migrácia: 8 pôvodných stránok noviniek má oblasť novinka-obsah', count(array_filter($stare8, fn($p) => $obal((string)$poM[$p]))) === 8);
 t('migrácia: každá stránka novinky bez značiek je rovnaká ako pred prípravou', !array_filter(array_keys($predM), fn($p) => $predM[$p] !== null && Vykreslenie::bez_znaciek((string)$poM[$p]) !== Vykreslenie::bez_znaciek($predM[$p])));
 t('migrácia: mimo dvoch značiek je každý bajt rovnaký (aj konce riadkov)', !array_filter($stare8, fn($p) => $bezZn((string)$poM[$p]) !== $predM[$p] || substr_count((string)$poM[$p], $ZN[0]) !== 1 || substr_count((string)$poM[$p], $ZN[1]) !== 1));
-t('migrácia: stránky sú rovnaké ako v balíku pripravenom na repozitári', !array_filter($stare8, fn($p) => $poM[$p] !== $balikM[$p]));
+// balík z repozitára má aj stĺpec Katalóg v päte z vlny 6 (táto časť skúša správu opravy 3 s vlnou 4)
+t('migrácia: stránky sú rovnaké ako v balíku pripravenom na repozitári', !array_filter($stare8, fn($p) => $poM[$p] !== str_replace(['<!--s:pata-katalog-->', '<!--/s:pata-katalog-->'], '', (string)$balikM[$p])));
 $st = Zmena::stavWebu();
 t('migrácia: web zodpovedá údajom, žiadne chýbajúce značky', !$st['rozdielne'] && !$st['chybajuce'], implode(', ', array_merge($st['chybajuce'], $st['rozdielne'])));
 t('migrácia: schéma 2, stav hotová', Migracia::stav()['schema'] === 2 && Migracia::stav()['stav'] === 'hotova' && !Migracia::stav()['treba']);
@@ -1837,7 +1840,7 @@ echo "Fáza 2: zľavy so zákazníckou kartou, doprava pri akciách, časté ot�
 // je živý web, ktorý už pripravila správa z predošlej opravy (verzia 1: novinky v blokoch), bez krokov fázy 2.
 if (Zmena::koncept()) Zmena::zahodKoncept();
 Ulozisko::$zlyhajPri = 0;
-$naMig1 = function () use ($WEB) { $r = odmigruj($WEB, [Nastavenie::d('data')], true); @unlink("$WEB/sprava/semeno/stranky.json"); Nastavenie::zabezpecData(); return $r; };
+$naMig1 = function () use ($WEB) { $r = odmigruj($WEB, [Nastavenie::d('data')], true); @unlink("$WEB/sprava/semeno/stranky.json"); @unlink("$WEB/sprava/semeno/katalog.json"); Nastavenie::zabezpecData(); return $r; };
 $F2 = ['index.html' => 'karta-zlavy', 'o-nas.html' => 'karta-zlavy', 'doprava.html' => 'doprava-akcie'];
 $str2 = function () use ($F2, $wM): array { $o = []; foreach ($F2 as $p => $id) $o[$p] = (string)file_get_contents($wM($p)); return $o; };
 $bezZn2 = fn(string $p, string $x) => preg_replace($ZN3, '', $x);   // aj značky krokov verzie 4 (texty pre Google, veta o novinkách)
@@ -2181,7 +2184,7 @@ $F3 = array_merge(array_values(array_filter(array_keys(Nastavenie::konstanty()['
 $ZN4 = '/<!--\/?s:(kat-lede|novinky-lede|uvod-novinky-lede|letak-stare|letak-reklama|kat-obr-571|kontakt-platby|meta)-->/';
 $str3 = function () use ($F3, $wM): array { $o = []; foreach (array_unique($F3) as $p) $o[$p] = (string)file_get_contents($wM($p)); ksort($o); return $o; };
 $vsetkyStr = function () use ($WEB): array { $o = []; foreach (Kontrola::vsetkyStranky() as $p) $o[$p] = (string)file_get_contents("$WEB/$p"); return $o; };
-$naMig2 = function () use ($WEB) { $r = odmigruj($WEB, [Nastavenie::d('data')], false, true); @unlink("$WEB/sprava/semeno/stranky.json"); Nastavenie::zabezpecData(); return $r; };
+$naMig2 = function () use ($WEB) { $r = odmigruj($WEB, [Nastavenie::d('data')], false, true); @unlink("$WEB/sprava/semeno/stranky.json"); @unlink("$WEB/sprava/semeno/katalog.json"); Nastavenie::zabezpecData(); return $r; };
 $castId = fn(string $p, string $o) => Obsah::idCasti($p, $o);
 $cast = fn(array $D, string $p, string $o) => Vykreslenie::cast($D, $p, $o);
 
@@ -2501,9 +2504,10 @@ t('stará stránka katalógu: pripravená znova len o značky kat-lede a meta, H
   && str_contains(implode(' ', Zmena::zalohy()[0]['zmeny']), 'Stránky nahraté zo staršej verzie webu sú znova pripravené: Stránka Strešné okná') && !Migracia::stav()['treba']);
 
 echo "Oprava 4, základy: vlny prípravy, reťazové vrátenie, pravidlá oblastí, krok s mapou bajtov, rozšírenia blokov, katalog.json\n";
-// Správa má v prevádzke vlny prípravy 4 a 5. Postup cez viac vĺn sa skúša so skutočnou vlnou 5 (vrch stránok prevezme
-// staršie oblasti viet pod nadpisom, údaje vnorené vedľa textov pre Google) a s dvoma skúšobnými vlnami 6 a 7
-// (sprava/testy/skusobne-vlny.php): obalia statickú časť novou oblasťou, obsah uložia do údajov a dajú sa vrátiť.
+// Správa má v prevádzke vlny prípravy 4, 5 a 6. Postup cez viac vĺn sa skúša so skutočnými vlnami 5 (vrch stránok
+// prevezme staršie oblasti viet pod nadpisom, údaje vnorené vedľa textov pre Google) a 6 (katalóg, päta všetkých stránok)
+// a s dvoma skúšobnými vlnami 7 a 8 (sprava/testy/skusobne-vlny.php): obalia statickú časť novou oblasťou, obsah uložia do
+// údajov a dajú sa vrátiť.
 // Správa opravy 3 (pozná len vlnu 4) je Migracia::$poVlnu = 4.
 require_once __DIR__ . '/skusobne-vlny.php';
 require_once "$WEB/sprava/obrazovky/bloky.php";   // bf(): hodnota poľa formulára bloku
@@ -2529,7 +2533,7 @@ $obnov4 = function (array $sn) use ($WEB): void {
     Migracia::$casVlny = null; KrokSkuska::$volania = [];
 };
 $str4 = fn(): array => $snimka4()['w'];
-// správa po vlnu $po (null = všetky vlny v prevádzke, 4 = správa opravy 3), skúšobné vlny $ktore (z 6, 7) a ich oblasti v
+// správa po vlnu $po (null = všetky vlny v prevádzke, 4 = správa opravy 3), skúšobné vlny $ktore (z 7, 8) a ich oblasti v
 // oblasti.json kópie – kód a zoznam oblastí idú na web vždy spolu
 $oblOrig = (string)file_get_contents("$WEB/sprava/kostry/oblasti.json");
 $vlny4 = function (?int $po, array $ktore = []) use ($WEB, $oblOrig): array {
@@ -2539,6 +2543,16 @@ $vlny4 = function (?int $po, array $ktore = []) use ($WEB, $oblOrig): array {
     return $ktore ? skusobne_oblasti($WEB, false, $ktore) : [];
 };
 $hlavaD = fn(array $D, string $p) => $D['texty']['stranky'][$p]['hlava'] ?? null;
+$bezPaty = fn(?string $t) => $t === null ? null : str_replace(['<!--s:pata-katalog-->', '<!--/s:pata-katalog-->'], '', $t);   // stĺpec Katalóg v päte z vlny 6
+// pri chybe: prvé miesto, kde sa stránka líši od vykreslenia z údajov (stavWebu rozdielne)
+$rozdielWebu = function (array $st): string {
+    foreach ($st['rozdielne'] ?? [] as $p) {
+        $t = (string)@file_get_contents(Nastavenie::w($p)); $n = Vykreslenie::prepis($t, $p, Zmena::sKonstantami(Zmena::zive()));
+        $i = strspn($t ^ $n, "\0");
+        return "$p @$i web: " . substr($t, max(0, $i - 200), 320) . ' ||| údaje: ' . substr($n, max(0, $i - 200), 320);
+    }
+    return '';
+};
 $verzia4 = fn(): int => (int)(Migracia::stav()['migracia']['verzia'] ?? 0);
 $vlnyH = fn(): array => array_map(fn($m) => ($m['druh'] ?? 'zverejnenie') . ':' . ($m['vlna'] ?? ''), Zmena::zalohy());
 $bezTest = fn(string $t): string => preg_replace('/<!--\/?s:test-[a-z]+-->/', '', $t);
@@ -2576,39 +2590,42 @@ Migracia::$testoveVlny = [];
 file_put_contents($wM($pd), $td);
 t('stratená oblasť: stránka s oblasťou, ktorá starú prevzala, sa neráta; bez prevzatia sa ráta', $maLede && $s1 === null && $s2 === $pd && Migracia::stratenaOblast($mk) === null, json_encode([$maLede, $s1, $s2]));
 $vlny4(null);
-t('vlny v prevádzke: vlny 4 a 5, verzia ' . Migracia::VERZIA . ', žiadne skúšobné vlny ani oblasti, čas na ďalšiu vlnu 5 s', Migracia::vlny() === Migracia::VLNY && Migracia::verzia() === Migracia::VERZIA && Migracia::VERZIA === 5
-  && array_keys(Migracia::VLNY) === [4, 5] && Migracia::$testoveVlny === [] && Vykreslenie::$testoveOblasti === [] && Migracia::CAS_VLNY === 5.0 && Migracia::$casVlny === null && count(Migracia::kroky()) === count(Migracia::VLNA_KROKU)
-  && count(array_filter(Migracia::kroky(), fn($k) => Migracia::vlnaKroku($k->id()) === 5)) === 6 && !array_filter(Migracia::kroky(), fn($k) => !in_array(Migracia::vlnaKroku($k->id()), [4, 5], true))
-  && Migracia::dalsiaVlna(0) === 4 && Migracia::dalsiaVlna(3) === 4 && Migracia::dalsiaVlna(4) === 5 && Migracia::dalsiaVlna(5) === null);
+t('vlny v prevádzke: vlny 4, 5 a 6, verzia ' . Migracia::VERZIA . ', žiadne skúšobné vlny ani oblasti, čas na ďalšiu vlnu 5 s', Migracia::vlny() === Migracia::VLNY && Migracia::verzia() === Migracia::VERZIA && Migracia::VERZIA === 6
+  && array_keys(Migracia::VLNY) === [4, 5, 6] && Migracia::$testoveVlny === [] && Vykreslenie::$testoveOblasti === [] && Migracia::CAS_VLNY === 5.0 && Migracia::$casVlny === null && count(Migracia::kroky()) === count(Migracia::VLNA_KROKU)
+  && count(array_filter(Migracia::kroky(), fn($k) => Migracia::vlnaKroku($k->id()) === 5)) === 6 && count(array_filter(Migracia::kroky(), fn($k) => Migracia::vlnaKroku($k->id()) === 6)) === 4
+  && !array_filter(Migracia::kroky(), fn($k) => !in_array(Migracia::vlnaKroku($k->id()), [4, 5, 6], true))
+  && Migracia::dalsiaVlna(0) === 4 && Migracia::dalsiaVlna(3) === 4 && Migracia::dalsiaVlna(4) === 5 && Migracia::dalsiaVlna(5) === 6 && Migracia::dalsiaVlna(6) === null);
 $vlny4(4);
 t('správa opravy 3 (len vlna 4): kroky vlny 5 nebežia', Migracia::verzia() === 4 && !array_filter(Migracia::kroky(), fn($k) => Migracia::vlnaKroku($k->id()) !== 4) && Migracia::dalsiaVlna(4) === null);
 
 // ---------- B. S1 (web so starou správou): všetky vlny v jednej požiadavke ----------
 $naMig();
-$oblZmenene = $vlny4(null, [6, 7]);
+$oblZmenene = $vlny4(null, [7, 8]);
 $S1 = $snimka4();
 $pred = $str4(); $h0 = count(Zmena::zalohy());
-t('skúšobné vlny: 4 vlny (4 až 7), oblasti doplnené do oblasti.json dvoch stránok, web pred prípravou = údaje', array_keys(Migracia::vlny()) === [4, 5, 6, 7] && Migracia::verzia() === 7 && $oblZmenene === ['index.html', 'galeria/index.html']
+t('skúšobné vlny: 5 vĺn (4 až 8), oblasti doplnené do oblasti.json dvoch stránok, web pred prípravou = údaje', array_keys(Migracia::vlny()) === [4, 5, 6, 7, 8] && Migracia::verzia() === 8 && $oblZmenene === ['index.html', 'galeria/index.html']
   && Migracia::stav()['treba'] && !Zmena::stavWebu()['chybajuce'] && !Zmena::stavWebu()['rozdielne'], implode(', ', array_merge($oblZmenene, Zmena::stavWebu()['chybajuce'], Zmena::stavWebu()['rozdielne'])));
-$obnov4($S1); $vlny4(null, [6, 7]);
+$obnov4($S1); $vlny4(null, [7, 8]);
 $r = Migracia::automaticky();
 $po = $str4(); $z = Zmena::zalohy();
-t('S1: prvé otvorenie pripraví všetky vlny v jednej požiadavke (rýchly stroj), bez obrazovky Pripravujem', $r['bezala'] === 4 && !$r['pokracuje'] && $verzia4() === 7 && Migracia::stav()['stav'] === 'hotova' && !Migracia::stav()['treba'], json_encode($r));
-t('S1: každá vlna je jeden záznam Histórie so svojím menom a číslom vlny', $vlnyH() === ['migracia:7', 'migracia:6', 'migracia:5', 'migracia:4'] && $z[3]['popis'] === [Migracia::POPIS]
-  && $z[2]['popis'] === [Migracia::POPIS . ': ' . Migracia::VLNY[5]] && $z[1]['popis'] === [Migracia::POPIS . ': skúška: menu na úvode'] && $z[0]['popis'] === [Migracia::POPIS . ': skúška: päta galérie']
-  && str_contains(implode(' ', $z[2]['zmeny']), KrokHlavaStranky::VETA) && str_contains(implode(' ', $z[2]['zmeny']), KrokGaleriaAlbumy::VETA) && str_contains(implode(' ', $z[1]['zmeny']), 'Skúška: menu na úvode')
-  && !str_contains(implode(' ', $z[2]['zmeny']), 'Staré novinky'), json_encode([$vlnyH(), array_column($z, 'popis')], JSON_UNESCAPED_UNICODE));
+t('S1: prvé otvorenie pripraví všetky vlny v jednej požiadavke (rýchly stroj), bez obrazovky Pripravujem', $r['bezala'] === 5 && !$r['pokracuje'] && $verzia4() === 8 && Migracia::stav()['stav'] === 'hotova' && !Migracia::stav()['treba'], json_encode($r));
+t('S1: každá vlna je jeden záznam Histórie so svojím menom a číslom vlny', $vlnyH() === ['migracia:8', 'migracia:7', 'migracia:6', 'migracia:5', 'migracia:4'] && $z[4]['popis'] === [Migracia::POPIS]
+  && $z[3]['popis'] === [Migracia::POPIS . ': ' . Migracia::VLNY[5]] && $z[2]['popis'] === [Migracia::POPIS . ': ' . Migracia::VLNY[6]] && $z[1]['popis'] === [Migracia::POPIS . ': skúška: menu na úvode'] && $z[0]['popis'] === [Migracia::POPIS . ': skúška: päta galérie']
+  && str_contains(implode(' ', $z[3]['zmeny']), KrokHlavaStranky::VETA) && str_contains(implode(' ', $z[3]['zmeny']), KrokGaleriaAlbumy::VETA) && str_contains(implode(' ', $z[2]['zmeny']), KrokKatalog::VETA) && str_contains(implode(' ', $z[1]['zmeny']), 'Skúška: menu na úvode')
+  && !str_contains(implode(' ', $z[3]['zmeny']), 'Staré novinky'), json_encode([$vlnyH(), array_column($z, 'popis')], JSON_UNESCAPED_UNICODE));
 t('S1: mimo značiek je každá stránka do bajtu ako pred prípravou (okrem letákov na Akciovom letáku z vlny 4)', !array_filter(array_keys($pred), fn($p) => str_ends_with($p, '.html') && $p !== 'letak.html' && Vykreslenie::bez_znaciek($po[$p]) !== Vykreslenie::bez_znaciek($pred[$p])));
 $st = Zmena::stavWebu();
 t('S1: web = údaje, žiadne chýbajúce značky; vrch stránky prevzal sluzby-lede', !$st['rozdielne'] && !$st['chybajuce'] && !str_contains($po['sluzby.html'], 'sluzby-lede') && substr_count($po['sluzby.html'], '<!--s:hlava-stranky-->') === 1
   && substr_count($po['index.html'], '<!--s:test-pas-->') === 1 && substr_count($po['galeria/index.html'], '<!--s:test-vrch-->') === 1 && substr_count($po['galeria/index.html'], '<!--s:galeria-albumy-->') === 1
-  && substr_count($po['index.html'], '<!--s:uvod-sluzby-->') === 1, implode(', ', array_merge($st['rozdielne'], $st['chybajuce'])));
+  && substr_count($po['index.html'], '<!--s:uvod-sluzby-->') === 1 && substr_count($po['index.html'], '<!--s:kat-dlazdice-->') === 1 && substr_count($po['index.html'], '<!--s:uvod-znacky-->') === 1
+  && substr_count($po['katalog/murovaci-material/ytong.html'], '<!--s:kat-obsah-->') === 1 && substr_count($po['galeria/index.html'], '<!--s:pata-katalog-->') === 1, implode(', ', array_merge($st['rozdielne'], $st['chybajuce'])) . ' ' . $rozdielWebu($st));
 $Dz = Zmena::zive();
 t('S1: údaje nových oblastí sú vnorené vedľa textov pre Google a na vrchu textov', isset($Dz['texty']['stranky']['doprava.html']['titulok']) && is_array($hlavaD($Dz, 'doprava.html')) && ($hlavaD($Dz, 'doprava.html')['h1'] ?? '') !== ''
   && count(array_filter($Dz['texty']['stranky'], fn($s) => isset($s['hlava']))) === 10 && str_starts_with((string)($Dz['texty']['test_pas'] ?? ''), '<nav class="nav"') && isset($Dz['texty']['test_vrch'])
-  && is_array($Dz['texty']['uvod_sluzby'] ?? null) && !empty($Dz['galeria']['dalsie_albumy']), json_encode($hlavaD($Dz, 'doprava.html'), JSON_UNESCAPED_UNICODE));
+  && is_array($Dz['texty']['uvod_sluzby'] ?? null) && !empty($Dz['galeria']['dalsie_albumy']) && count(Vykreslenie::katalog($Dz)['stranky'] ?? []) === 42
+  && count(array_filter(Vykreslenie::katalog($Dz)['stranky'] ?? [], fn($s) => isset($s['bloky']))) === 42 && count(Vykreslenie::katalog($Dz)['uvod']['znacky_pas'] ?? []) === 27, json_encode($hlavaD($Dz, 'doprava.html'), JSON_UNESCAPED_UNICODE));
 $oz = Zmena::oznam();
-t('S1: jeden oznam na Domove za všetky vlny, vety sa pridávajú, záverečná veta raz', is_array($oz) && $oz[0] === 'ok' && str_contains($oz[1], 'Správa je aktualizovaná. Staré novinky') && substr_count($oz[1], KrokHlavaStranky::OZNAM) === 1
+t('S1: jeden oznam na Domove za všetky vlny, vety sa pridávajú, záverečná veta raz', is_array($oz) && $oz[0] === 'ok' && str_contains($oz[1], 'Správa je aktualizovaná. Staré novinky') && substr_count($oz[1], KrokHlavaStranky::OZNAM) === 1 && substr_count($oz[1], KrokKatalog::OZNAM) === 1
   && str_contains($oz[1], 'menu na úvode (skúška)') && str_contains($oz[1], 'päta stránky Galéria (skúška)') && substr_count($oz[1], 'Správa je aktualizovaná') === 1
   && substr_count($oz[1], 'na webe nič nezmenilo.') === 1 && str_ends_with($oz[1], 'Inak sa na webe nič nezmenilo.') && Zmena::oznam() === null, (string)($oz[1] ?? ''));
 $rk = Migracia::riadokKontroly();
@@ -2619,13 +2636,13 @@ t('druhé prihlásenie nič nezapíše (žiadny súbor, žiadny záznam Históri
 $PO = $str4();   // stránky po všetkých vlnách (porovnanie v ďalších scenároch)
 
 // ---------- C. pomalý server: jedna vlna na jedno otvorenie, obrazovka Pripravujem ----------
-$obnov4($S1); $vlny4(null, [6, 7]); Migracia::$casVlny = 0.0;
+$obnov4($S1); $vlny4(null, [7, 8]); Migracia::$casVlny = 0.0;
 $kroky = []; $casy = [];
 for ($i = 0; $i < 6; $i++) { $t0 = microtime(true); $r = Migracia::automaticky(); $casy[] = round(microtime(true) - $t0, 2); $kroky[] = [$r['bezala'], $r['pokracuje'], $r['krok'], $r['z'], $verzia4()]; }
-t('CAS_VLNY = 0: jedna vlna na jedno otvorenie, obrazovka Pripravujem krok 2, 3, 4 zo 4, potom koniec a nič ďalšie', $kroky === [[1, true, 2, 4, 4], [1, true, 3, 4, 5], [1, true, 4, 4, 6], [1, false, 0, 4, 7], [0, false, 0, 4, 7], [0, false, 0, 4, 7]], json_encode($kroky));
+t('CAS_VLNY = 0: jedna vlna na jedno otvorenie, obrazovka Pripravujem krok 2 až 5 z 5, potom koniec a nič ďalšie', $kroky === [[1, true, 2, 5, 4], [1, true, 3, 5, 5], [1, true, 4, 5, 6], [1, true, 5, 5, 7], [1, false, 0, 5, 8], [0, false, 0, 5, 8]], json_encode($kroky));
 t('každá vlna sama trvá menej než 8 s (limit pre starý server IIS je 30 s na požiadavku; ďalšia vlna sa začne len do 5 s)', max($casy) < 8.0 && Migracia::CAS_VLNY + 8.0 < 30, 'časy vĺn v sekundách: ' . implode(', ', $casy));
-echo '       časy vĺn (s): ' . implode(', ', array_slice($casy, 0, 4)) . "\n";
-t('CAS_VLNY = 0: výsledok je do bajtu rovnaký ako pri všetkých vlnách naraz, v Histórii 4 záznamy', $str4() === $PO && $vlnyH() === ['migracia:7', 'migracia:6', 'migracia:5', 'migracia:4']);
+echo '       časy vĺn (s): ' . implode(', ', array_slice($casy, 0, 5)) . "\n";
+t('CAS_VLNY = 0: výsledok je do bajtu rovnaký ako pri všetkých vlnách naraz, v Histórii 5 záznamov', $str4() === $PO && $vlnyH() === ['migracia:8', 'migracia:7', 'migracia:6', 'migracia:5', 'migracia:4']);
 $wf = (string)file_get_contents("$WEB/sprava/obrazovky/web.php") . (string)file_get_contents("$WEB/sprava/obrazovky/navigacia.php"); $ix = (string)file_get_contents("$WEB/sprava/index.php");
 t('obrazovka Pripravujem: veta s krokom, sama sa načíta znova (meta refresh, bez JS), index.php ju ukáže len pri otvorení obrazovky', str_contains($wf, 'Pripravujem správu na novú verziu (krok ')
   && str_contains($wf, 'Nič netreba robiť, pokračuje sama.') && str_contains($wf, '<meta http-equiv="refresh" content="1">') && str_contains($ix, "if (\$priprava['pokracuje']) obrazovka_pripravujem(")
@@ -2637,23 +2654,24 @@ $r = Migracia::automaticky();
 $po4 = $str4(); $nov4 = $strankyNov();
 t('S3: so správou opravy 3 je hotová vlna 4 a nič ďalšie sa nečaká', $r['bezala'] === 1 && $verzia4() === 4 && !Migracia::stav()['treba'] && $vlnyH() === ['migracia:4']);
 $S3 = $snimka4();
-$vlny4(null, [6, 7]); KrokSkuska::$volania = []; Zmena::oznam();
+$vlny4(null, [7, 8]); KrokSkuska::$volania = []; Zmena::oznam();
 $r = Migracia::automaticky(); $z = Zmena::zalohy();
-t('S3: po nahratí novej správy bežia len nové vlny (3 záznamy), stránky noviniek a údaje vlny 4 bez zmeny', $r['bezala'] === 3 && $verzia4() === 7 && $vlnyH() === ['migracia:7', 'migracia:6', 'migracia:5', 'migracia:4']
-  && $strankyNov() === $nov4 && $str4() === $PO && !str_contains(implode(' ', array_merge($z[0]['zmeny'], $z[1]['zmeny'], $z[2]['zmeny'])), 'novinky'), json_encode([$r, $vlnyH()]));
+t('S3: po nahratí novej správy bežia len nové vlny (4 záznamy), stránky noviniek (okrem päty) a údaje vlny 4 bez zmeny', $r['bezala'] === 4 && $verzia4() === 8 && $vlnyH() === ['migracia:8', 'migracia:7', 'migracia:6', 'migracia:5', 'migracia:4']
+  && array_map($bezPaty, $strankyNov()) === array_map($bezPaty, $nov4) && $str4() === $PO && !str_contains(implode(' ', array_merge($z[0]['zmeny'], $z[1]['zmeny'], $z[2]['zmeny'], $z[3]['zmeny'])), 'novinky'), json_encode([$r, $vlnyH()]));
 $kr = Migracia::stav()['migracia']['kroky'];
 t('S3: kroky vlny 4 sa na hotových stránkach znova nespúšťajú; každý nový krok prešiel svoje stránky raz', KrokSkuska::$volania === [['skuska-pas', 'index.html'], ['skuska-galeria', 'galeria/index.html']]
   && count($kr['hlava-stranky']['ok']) === 10 && $kr['galeria-albumy']['ok'] === ['galeria/index.html'] && $kr['uvod-sluzby']['ok'] === ['index.html'] && $kr['sluzby-doprava']['ok'] === ['sluzby.html']
-  && count($kr['fotky-stranok']['ok']) === 3 && !array_filter(array_column($kr, 'zle')), json_encode([KrokSkuska::$volania, array_map(fn($x) => $x['zle'], $kr)], JSON_UNESCAPED_UNICODE));
+  && count($kr['fotky-stranok']['ok']) === 3 && count($kr['katalog']['ok']) === 43 && count($kr['pata-katalog']['ok']) === count(Zmena::subory(Zmena::zive())) && !array_filter(array_column($kr, 'zle')),
+  json_encode([KrokSkuska::$volania, count($kr['hlava-stranky']['ok']), count($kr['fotky-stranok']['ok']), count($kr['katalog']['ok']), count($kr['pata-katalog']['ok']), count(Zmena::subory(Zmena::zive())), array_map(fn($x) => $x['zle'], $kr)], JSON_UNESCAPED_UNICODE));
 $oz = Zmena::oznam();
 t('S3: oznam hovorí len o nových častiach', is_array($oz) && str_contains($oz[1], KrokHlavaStranky::OZNAM) && str_contains($oz[1], 'menu na úvode (skúška)') && !str_contains($oz[1], 'Staré novinky') && str_ends_with($oz[1], 'Na webe sa nič nezmenilo.'), (string)($oz[1] ?? ''));
 $obnov4($S3); $vlny4(null);
 $r = Migracia::automaticky(); $a = [$r['bezala'], $verzia4(), count(Zmena::zalohy())];
-$vlny4(null, [6]); KrokSkuska::$volania = [];
+$vlny4(null, [7]); KrokSkuska::$volania = [];
 $r = Migracia::automaticky(); $b = [$r['bezala'], $verzia4(), count(Zmena::zalohy())]; $vol = KrokSkuska::$volania;
-$vlny4(null, [6, 7]);
+$vlny4(null, [7, 8]);
 $r = Migracia::automaticky(); $c = [$r['bezala'], $verzia4(), count(Zmena::zalohy())];
-t('vlna pridaná neskôr beží sama: 5, potom len 6 (krok vlny 5 sa nespustí), potom len 7', $a === [1, 5, 1] && $b === [1, 6, 2] && $c === [1, 7, 3] && $vol === [['skuska-pas', 'index.html']] && $str4() === $PO, json_encode([$a, $b, $c, $vol]));
+t('vlna pridaná neskôr beží sama: 5 a 6 (vlny v prevádzke), potom len 7 (kroky vĺn 5 a 6 sa nespustia), potom len 8', $a === [2, 6, 2] && $b === [1, 7, 3] && $c === [1, 8, 4] && $vol === [['skuska-pas', 'index.html']] && $str4() === $PO, json_encode([$a, $b, $c, $vol]));
 // stránka znova nahratá zo staršieho balíka (bez novej oblasti): starší krok sa spustí len na nej
 $dp = (string)file_get_contents($wM('doprava.html'));
 file_put_contents($wM('doprava.html'), str_replace(['<!--s:hlava-stranky-->', '<!--/s:hlava-stranky-->'], '', $dp));
@@ -2671,73 +2689,81 @@ file_put_contents($wM('kontakt.html'), str_replace('<br>Nákup na splátky (Quat
 $ktZla = (string)file_get_contents($wM('kontakt.html'));
 Migracia::automaticky(); Zmena::oznam();
 $zle4 = array_column(Migracia::stav()['migracia']['kroky']['kontakt-platby']['zle'] ?? [], 'stranka');
-$vlny4(null, [6, 7]); KrokSkuska::$volania = [];
+$vlny4(null, [7, 8]); KrokSkuska::$volania = [];
 $r = Migracia::automaticky(); Zmena::oznam();
 $kr = Migracia::stav()['migracia']['kroky']; $rk = Migracia::riadokKontroly();
-t('S3-f: stránka, ktorá sa v oprave 3 nepripravila, ostáva do bajtu aj po nových vlnách a kontrola servera ju vymenuje; nové vlny prebehnú', $ktZla !== $ktDobra && $zle4 === ['kontakt.html'] && $r['bezala'] === 3 && $verzia4() === 7
+t('S3-f: stránka, ktorá sa v oprave 3 nepripravila, ostáva do bajtu aj po nových vlnách a kontrola servera ju vymenuje; nové vlny prebehnú', $ktZla !== $ktDobra && $zle4 === ['kontakt.html'] && $r['bezala'] === 4 && $verzia4() === 8
   && (string)file_get_contents($wM('kontakt.html')) === $ktZla && array_column($kr['kontakt-platby']['zle'], 'stranka') === ['kontakt.html'] && count($kr['hlava-stranky']['ok']) === 9 && !in_array('kontakt.html', $kr['hlava-stranky']['ok'], true) && $rk[2] === 'Skúsiť znova'
   && str_contains($rk[1], 'kontakt.html'), json_encode([$zle4, $r, $rk[1]], JSON_UNESCAPED_UNICODE));
 $obnov4($S1); $vlny4(4);
 file_put_contents($wM('kontakt.html'), $ktZla);
 Migracia::automaticky(); Zmena::oznam();
 file_put_contents($wM('kontakt.html'), $ktDobra);   // programátor stránku opravil, potom sa nahrala nová správa
-$vlny4(null, [6, 7]);
+$vlny4(null, [7, 8]);
 $r = Migracia::automaticky(); Zmena::oznam();
 $kr = Migracia::stav()['migracia']['kroky']; $tk = (string)file_get_contents($wM('kontakt.html'));
-t('S3-f: opravenú stránku pripraví prvá nová vlna aj krokmi vlny 4 (spôsoby platby, texty pre Google); kontrola servera je v poriadku', $r['bezala'] === 3 && !$kr['kontakt-platby']['zle'] && in_array('kontakt.html', $kr['kontakt-platby']['ok'], true)
-  && str_contains($tk, '<!--s:kontakt-platby-->') && str_contains($tk, '<!--s:hlava-stranky-->') && str_contains($tk, '<!--s:kontakt-dvor-->') && Vykreslenie::bez_znaciek($tk) === Vykreslenie::bez_znaciek($ktDobra) && Migracia::riadokKontroly()[0] === 'ok' && !Zmena::stavWebu()['rozdielne'] && !Zmena::stavWebu()['chybajuce'],
+t('S3-f: opravenú stránku pripraví prvá nová vlna aj krokmi vlny 4 (spôsoby platby, texty pre Google); kontrola servera je v poriadku', $r['bezala'] === 4 && !$kr['kontakt-platby']['zle'] && in_array('kontakt.html', $kr['kontakt-platby']['ok'], true)
+  && str_contains($tk, '<!--s:kontakt-platby-->') && str_contains($tk, '<!--s:hlava-stranky-->') && str_contains($tk, '<!--s:kontakt-dvor-->') && str_contains($tk, '<!--s:pata-katalog-->') && Vykreslenie::bez_znaciek($tk) === Vykreslenie::bez_znaciek($ktDobra) && Migracia::riadokKontroly()[0] === 'ok' && !Zmena::stavWebu()['rozdielne'] && !Zmena::stavWebu()['chybajuce'],
   json_encode([$r, $kr['kontakt-platby']], JSON_UNESCAPED_UNICODE));
 
-// ---------- E. reťazové vrátenie: vlna 7, potom 6, potom 5 (a 4); Pripraviť znova ----------
-$obnov4($S1); $vlny4(null, [6, 7]);
+// ---------- E. reťazové vrátenie: vlna 8, potom 7, 6, 5 (a 4); Pripraviť znova ----------
+// stránky po vlnách 4 a 5 (pred katalógom vlny 6): po vrátení vlny 6 musia byť web do bajtu takéto
+$obnov4($S1); $vlny4(5); Migracia::automaticky(); Zmena::oznam(); $PO5 = $str4();
+$obnov4($S1); $vlny4(null, [7, 8]);
 Migracia::automaticky(); Zmena::oznam();
-[$m7, $m6, $m5, $m4] = array_column(Migracia::platnePripravy(), 'id');
+[$m8, $m7, $m6, $m5, $m4] = array_column(Migracia::platnePripravy(), 'id');
 $e = Migracia::vratit($m5);
-t('reťazové vrátenie: staršia vlna sa nedá vrátiť pred novšou, veta povie prečo', is_string($e) && str_starts_with($e, 'Najprv treba vrátiť novšiu prípravu') && str_contains($e, 'skúška: päta galérie') && Migracia::jeVetaNeda($e) && $str4() === $PO && $verzia4() === 7, (string)$e);
-t('Technické záznamy: tlačidlo Vrátiť prípravu opravy 4 je len vtedy, keď je čo vrátiť (3 prípravy vĺn 5 až 7)', Migracia::pripravOpravy4() === 3 && str_contains($wf, "'Vrátiť prípravu opravy 4'") && str_contains($ix, "case 'migracia-vratit-opravu': akcia_vratit_opravu();"));
-$e7 = Migracia::vratit($m7); $v7 = [$verzia4(), Migracia::stav()['stav'], Migracia::stav()['schema']]; $p7 = $str4();
-$e6 = Migracia::vratit($m6); $v6 = [$verzia4(), Migracia::stav()['stav']]; $p6 = $str4();
+t('reťazové vrátenie: staršia vlna sa nedá vrátiť pred novšou, veta povie prečo', is_string($e) && str_starts_with($e, 'Najprv treba vrátiť novšiu prípravu') && str_contains($e, 'skúška: päta galérie') && Migracia::jeVetaNeda($e) && $str4() === $PO && $verzia4() === 8, (string)$e);
+t('Technické záznamy: tlačidlo Vrátiť prípravu opravy 4 je len vtedy, keď je čo vrátiť (4 prípravy vĺn 5 až 8)', Migracia::pripravOpravy4() === 4 && str_contains($wf, "'Vrátiť prípravu opravy 4'") && str_contains($ix, "case 'migracia-vratit-opravu': akcia_vratit_opravu();"));
+$e8 = Migracia::vratit($m8); $v8 = [$verzia4(), Migracia::stav()['stav'], Migracia::stav()['schema']]; $p8 = $str4();
+$e7 = Migracia::vratit($m7); $v7 = [$verzia4(), Migracia::stav()['stav']]; $p7 = $str4();
+$e6 = Migracia::vratit($m6); $v6 = [$verzia4(), Migracia::stav()['stav']]; $p6 = $str4(); $D6 = Zmena::zive();
 $e5 = Migracia::vratit($m5); $v5 = [$verzia4(), Migracia::stav()['stav']]; $p5 = $str4();
-t('reťazové vrátenie: vlna 7, potom 6, potom 5; každá vráti svoju verziu a stav je vrátená', $e7 === null && $e6 === null && $e5 === null && $v7 === [6, 'vratena', 2] && $v6 === [5, 'vratena'] && $v5 === [4, 'vratena'], json_encode([$e7, $e6, $e5, $v7, $v6, $v5], JSON_UNESCAPED_UNICODE));
-t('reťazové vrátenie: po každom vrátení sú stránky do bajtu ako pred tou vlnou (po vlne 5 znova s oblasťou sluzby-lede)', $p7['galeria/index.html'] === $bezTest($PO['galeria/index.html']) && $p7['index.html'] === $PO['index.html']
-  && $p6['index.html'] === $bezTest($PO['index.html']) && $p6['sluzby.html'] === $PO['sluzby.html'] && $p5 === $po4 && str_contains($p5['sluzby.html'], '<!--s:sluzby-lede-->'));
+t('reťazové vrátenie: vlna 8, potom 7, 6 a 5; každá vráti svoju verziu a stav je vrátená', $e8 === null && $e7 === null && $e6 === null && $e5 === null && $v8 === [7, 'vratena', 2] && $v7 === [6, 'vratena'] && $v6 === [5, 'vratena'] && $v5 === [4, 'vratena'],
+  json_encode([$e8, $e7, $e6, $e5, $v8, $v7, $v6, $v5], JSON_UNESCAPED_UNICODE));
+t('reťazové vrátenie: po každom vrátení sú stránky do bajtu ako pred tou vlnou (po vlne 6 bez katalógu, po vlne 5 znova s oblasťou sluzby-lede)', $p8['galeria/index.html'] === $bezTest($PO['galeria/index.html']) && $p8['index.html'] === $PO['index.html']
+  && $p7['index.html'] === $bezTest($PO['index.html']) && $p6 === $PO5 && !str_contains($p6['index.html'], 'kat-dlazdice') && $p6['sluzby.html'] !== $PO['sluzby.html'] && $p5 === $po4 && str_contains($p5['sluzby.html'], '<!--s:sluzby-lede-->'),
+  json_encode(array_values(array_filter(array_keys($PO5), fn($p) => ($p6[$p] ?? null) !== $PO5[$p]))));
+t('reťazové vrátenie vlny 6: katalóg je znova prázdny, stránky katalógu majú zase vetu v oblasti kat-lede a leták Schiedel v kat-obr-571', ($D6['katalog'] ?? null) === [] && str_contains($p6['katalog/stresne-okna.html'], '<!--s:kat-lede-->')
+  && str_contains($p6['katalog/kominove-systemy.html'], '<!--s:kat-obr-571-->') && !str_contains($p6['katalog/kominove-systemy.html'], 'kat-obsah'));
 $Dz = Zmena::zive(); $z = Zmena::zalohy();
-t('reťazové vrátenie: údaje bez polí vrátených vĺn, texty pre Google z vlny 4 ostali', !isset($Dz['texty']['test_pas']) && !isset($Dz['texty']['test_vrch']) && $hlavaD($Dz, 'doprava.html') === null && isset($Dz['texty']['stranky']['doprava.html']['titulok'])
+t('reťazové vrátenie: údaje bez polí vrátených vĺn, texty pre Google z vlny 4 ostali', !isset($Dz['texty']['test_pas']) && !isset($Dz['texty']['test_vrch']) && $hlavaD($Dz, 'doprava.html') === null && isset($Dz['texty']['stranky']['doprava.html']['titulok']) && ($Dz['katalog'] ?? null) === []
   && !isset($Dz['texty']['uvod_sluzby']) && !isset($Dz['texty']['sluzby_doprava']) && !isset($Dz['texty']['foto_stranok']) && empty($Dz['galeria']['dalsie_albumy'])
   && !array_filter($Dz['galeria']['albumy'], fn($a) => (($a['zdroj'] ?? '') === 'stary-web' || ($a['id'] ?? '') === 'na-webe')));
-t('reťazové vrátenie: tri záznamy vrátenia s menom vlny, číslom vlny a záznamom, ktorý vracajú; veta povie, čo sa znova nedá upravovať', array_slice($vlnyH(), 0, 3) === ['migracia-vratenie:5', 'migracia-vratenie:6', 'migracia-vratenie:7']
-  && $z[0]['vracia'] === $m5 && $z[2]['vracia'] === $m7 && $z[0]['popis'] === [Migracia::POPIS_VRATENIE . ': ' . Migracia::VLNY[5]] && count($z[0]['zmeny']) === 1
+t('reťazové vrátenie: štyri záznamy vrátenia s menom vlny, číslom vlny a záznamom, ktorý vracajú; veta povie, čo sa znova nedá upravovať', array_slice($vlnyH(), 0, 4) === ['migracia-vratenie:5', 'migracia-vratenie:6', 'migracia-vratenie:7', 'migracia-vratenie:8']
+  && $z[0]['vracia'] === $m5 && $z[3]['vracia'] === $m8 && $z[0]['popis'] === [Migracia::POPIS_VRATENIE . ': ' . Migracia::VLNY[5]] && count($z[0]['zmeny']) === 1
+  && str_starts_with($z[1]['zmeny'][0], 'Znova sa nedajú upravovať: katalóg výrobkov, dlaždice kategórií na úvode, pás značiek na úvode, stĺpec Katalóg v päte')
   && str_starts_with($z[0]['zmeny'][0], 'Znova sa nedajú upravovať: nadpis a veľká fotka hore na hlavných stránkach, staré albumy výstav v Galérii') && str_ends_with($z[0]['zmeny'][0], '. Stránky sú ako pred prípravou')
-  && $z[2]['zmeny'] === ['Znova sa nedajú upravovať: päta stránky Galéria (skúška). Stránky sú ako pred prípravou']
+  && $z[3]['zmeny'] === ['Znova sa nedajú upravovať: päta stránky Galéria (skúška). Stránky sú ako pred prípravou']
   && Migracia::pripravOpravy4() === 0 && array_column(Migracia::platnePripravy(), 'id') === [$m4], json_encode([$vlnyH(), $z[0]['zmeny']], JSON_UNESCAPED_UNICODE));
-t('reťazové vrátenie: už vrátená príprava sa druhý raz nevráti', Migracia::vratit($m5) === Migracia::VETA_NEDA && Migracia::vratit($m7) === Migracia::VETA_NEDA && $str4() === $po4);
+t('reťazové vrátenie: už vrátená príprava sa druhý raz nevráti', Migracia::vratit($m5) === Migracia::VETA_NEDA && Migracia::vratit($m8) === Migracia::VETA_NEDA && $str4() === $po4);
 $rk = Migracia::riadokKontroly(); $s0 = $snimka4();
 $r = Migracia::automaticky();
 t('po vrátení sa príprava sama nespustí; kontrola servera vymenuje, čo sa nedá upravovať, a ponúkne Pripraviť znova', $r['bezala'] === 0 && $snimka4() === $s0 && $rk[0] === 'upozornenie' && str_contains($rk[1], 'Príprava je vrátená')
-  && str_contains($rk[1], 'nadpis a veľká fotka hore na hlavných stránkach') && str_contains($rk[1], 'menu na úvode (skúška)') && !str_contains($rk[1], 'staré novinky') && $rk[2] === 'Pripraviť znova', $rk[1]);
+  && str_contains($rk[1], 'nadpis a veľká fotka hore na hlavných stránkach') && str_contains($rk[1], 'katalóg výrobkov') && str_contains($rk[1], 'menu na úvode (skúška)') && !str_contains($rk[1], 'staré novinky') && $rk[2] === 'Pripraviť znova', $rk[1]);
 t('po vrátení to povie aj Domov: veta kontroly servera a kde prípravu spustiť znova', str_contains($wf, "if (Migracia::stav()['stav'] === 'vratena') {") && str_contains($wf, 'Migracia::riadokKontroly()[1]')
   && str_contains($wf, 'Znova ju spustíte vo Viac → Skontrolovať server.') && Migracia::stav()['stav'] === 'vratena');
 $r = Migracia::spusti(true); $a = [$r['stav'], $r['vlna'] ?? null, $r['dalsia'] ?? null, $verzia4()];
 $r2 = Migracia::automaticky();
-t('Pripraviť znova po reťazovom vrátení: ručne vlna 5, ďalšie vlny samy pri ďalšom otvorení; stránky ako po prvej príprave', $a === ['hotova', 5, true, 5] && $r2['bezala'] === 2 && $verzia4() === 7 && $str4() === $PO && !Zmena::stavWebu()['rozdielne'], json_encode([$a, $r2]));
-// celá cesta späť: tlačidlo vráti vlny 7, 6, 5 naraz, potom ide vrátiť aj vlna 4 a web je do bajtu ako so starou správou
+t('Pripraviť znova po reťazovom vrátení: ručne vlna 5, ďalšie vlny samy pri ďalšom otvorení; stránky ako po prvej príprave', $a === ['hotova', 5, true, 5] && $r2['bezala'] === 3 && $verzia4() === 8 && $str4() === $PO && !Zmena::stavWebu()['rozdielne'], json_encode([$a, $r2]));
+// celá cesta späť: tlačidlo vráti vlny 8, 7, 6, 5 naraz, potom ide vrátiť aj vlna 4 a web je do bajtu ako so starou správou
 [$n, $e] = Migracia::vratitOpravu4();
 $a = [$n, $e, $verzia4(), Migracia::pripravOpravy4()];
 $e4 = Migracia::vratit((string)(array_column(Migracia::platnePripravy(), 'id')[0] ?? ''));
 $po0 = $str4();
-t('Vrátiť prípravu opravy 4: tri vlny naraz od najnovšej, každá vlastný záznam; potom ide vrátiť aj vlna 4 a celý web je do bajtu ako pred nahratím správy', $a === [3, null, 4, 0] && $e4 === null && Migracia::stav()['schema'] === 1
-  && $po0 === $pred && array_slice($vlnyH(), 0, 4) === ['migracia-vratenie:4', 'migracia-vratenie:5', 'migracia-vratenie:6', 'migracia-vratenie:7'],
+t('Vrátiť prípravu opravy 4: štyri vlny naraz od najnovšej, každá vlastný záznam; potom ide vrátiť aj vlna 4 a celý web je do bajtu ako pred nahratím správy', $a === [4, null, 4, 0] && $e4 === null && Migracia::stav()['schema'] === 1
+  && $po0 === $pred && array_slice($vlnyH(), 0, 5) === ['migracia-vratenie:4', 'migracia-vratenie:5', 'migracia-vratenie:6', 'migracia-vratenie:7', 'migracia-vratenie:8'],
   json_encode([$a, $e4, array_values(array_filter(array_keys($pred), fn($p) => $po0[$p] !== $pred[$p]))], JSON_UNESCAPED_UNICODE));
 // zverejnenie majiteľa po vlne: vrátenie sa zastaví a veta povie prečo
-$obnov4($S1); $vlny4(null, [6, 7]); Migracia::automaticky(); Zmena::oznam();
+$obnov4($S1); $vlny4(null, [7, 8]); Migracia::automaticky(); Zmena::oznam();
 [$e1] = $zverejniM($hodiny4('11:45'), 'Hodiny po príprave');
-$m7 = Migracia::platnePripravy()[0]['id']; $s0 = $str4();
-$e = Migracia::vratit($m7); [$n, $e2] = Migracia::vratitOpravu4();
+$m8 = Migracia::platnePripravy()[0]['id']; $s0 = $str4();
+$e = Migracia::vratit($m8); [$n, $e2] = Migracia::vratitOpravu4();
 t('zverejnenie majiteľa po príprave: vrátenie prípravy je odmietnuté vetou, ktorá povie prečo; nič sa nezmení', $e1 === null && $e === Migracia::VETA_NEDA && str_contains((string)$e, 'lebo po nej ste zverejnili ďalšie zmeny') && $n === 0 && $e2 === Migracia::VETA_NEDA
-  && $str4() === $s0 && $verzia4() === 7 && !Zmena::koncept(), (string)$e1 . ' | ' . (string)$e);
+  && $str4() === $s0 && $verzia4() === 8 && !Zmena::koncept(), (string)$e1 . ' | ' . (string)$e);
 
 // ---------- F. rozpracovaná zmena medzi dvoma vlnami (S-medzi) ----------
-$obnov4($S1); $vlny4(null, [6, 7]); Migracia::$casVlny = 0.0;
+$obnov4($S1); $vlny4(null, [7, 8]); Migracia::$casVlny = 0.0;
 Migracia::automaticky(); Migracia::automaticky();   // vlny 4 a 5
 $e0 = Zmena::ulozKoncept($hodiny4('12:15'), 'Hodiny medzi vlnami');
 $s0 = $str4(); $r = Migracia::automaticky(); $rk = Migracia::riadokKontroly();
@@ -2745,11 +2771,11 @@ t('S-medzi: rozpracovaná zmena po vlne 5 – ďalšie vlny čakajú, nič sa ne
   && $str4() === $s0 && str_contains($rk[1], Zmena::VETA_NAJPRV) && Zmena::koncept() !== null, json_encode([$r, $rk[1]], JSON_UNESCAPED_UNICODE));
 $pr = Zmena::priprav(); $ez = $pr['chyby'] ? 'náhľad' : Zmena::zverejni();
 t('S-medzi: zmena rozpracovaná medzi vlnami sa zverejní (aj na stránkach s novou oblasťou z vlny 5)', $ez === null && !$pr['chyby'] && in_array('sluzby.html', $pr['zmenene'], true) && str_contains((string)file_get_contents($wM('kontakt.html')), '12:15'), (string)$ez . implode(' | ', $pr['chyby']));
-$r1 = Migracia::automaticky(); $r2 = Migracia::automaticky(); $r3 = Migracia::automaticky();
-t('S-medzi: po zverejnení vlny pokračujú samy (6, potom 7), zverejnenie je v Histórii medzi vlnami', [$r1['bezala'], $r1['pokracuje'], $r2['bezala'], $r2['pokracuje'], $r3['bezala']] === [1, true, 1, false, 0] && $verzia4() === 7
-  && $vlnyH() === ['migracia:7', 'migracia:6', 'zverejnenie:', 'migracia:5', 'migracia:4'] && !Zmena::stavWebu()['rozdielne'] && !Zmena::stavWebu()['chybajuce'], json_encode([$r1, $r2, $vlnyH()]));
+$r1 = Migracia::automaticky(); $r2 = Migracia::automaticky(); $r3 = Migracia::automaticky(); $r4 = Migracia::automaticky();
+t('S-medzi: po zverejnení vlny pokračujú samy (6, 7, potom 8), zverejnenie je v Histórii medzi vlnami', [$r1['bezala'], $r1['pokracuje'], $r2['bezala'], $r2['pokracuje'], $r3['bezala'], $r3['pokracuje'], $r4['bezala']] === [1, true, 1, true, 1, false, 0] && $verzia4() === 8
+  && $vlnyH() === ['migracia:8', 'migracia:7', 'migracia:6', 'zverejnenie:', 'migracia:5', 'migracia:4'] && !Zmena::stavWebu()['rozdielne'] && !Zmena::stavWebu()['chybajuce'], json_encode([$r1, $r2, $r3, $vlnyH()]));
 [$n, $e] = Migracia::vratitOpravu4();
-t('S-medzi: reťazové vrátenie vráti vlny 7 a 6 a zastaví sa pri zverejnení majiteľa s vetou prečo', $n === 2 && $e === Migracia::VETA_NEDA && $verzia4() === 5 && Migracia::pripravOpravy4() === 1 && !str_contains((string)file_get_contents($wM('index.html')), 'test-pas')
+t('S-medzi: reťazové vrátenie vráti vlny 8, 7 a 6 a zastaví sa pri zverejnení majiteľa s vetou prečo', $n === 3 && $e === Migracia::VETA_NEDA && $verzia4() === 5 && Migracia::pripravOpravy4() === 1 && !str_contains((string)file_get_contents($wM('index.html')), 'test-pas')
   && str_contains((string)file_get_contents($wM('sluzby.html')), '<!--s:hlava-stranky-->'), json_encode([$n, $e], JSON_UNESCAPED_UNICODE));
 // majiteľ svoje zverejnenie vráti tlačidlom Vrátiť (bez ďalších úprav): potom ide vrátiť aj vlna 5
 $idX = (string)(array_values(array_filter(Zmena::zalohy(), fn($m) => !isset($m['druh'])))[0]['id'] ?? '');
@@ -2759,7 +2785,7 @@ $zr = Zmena::zalohy()[0];
 t('S-medzi: keď majiteľ svoju zmenu vráti tlačidlom Vrátiť, záznam si pamätá, čo vracia, a príprava vlny 5 sa potom vrátiť dá', $ev === null && isset($kv['vracia']['id']) && $ez === null && ($zr['vracia'] ?? null) === $idX
   && $n === 1 && $e === null && $verzia4() === 4 && !str_contains((string)file_get_contents($wM('sluzby.html')), 'hlava-stranky') && str_contains((string)file_get_contents($wM('sluzby.html')), '<!--s:sluzby-lede-->'), json_encode([$ev, $ez, $n, $e], JSON_UNESCAPED_UNICODE));
 // vrátenie s ďalšou úpravou navyše sa za čisté vrátenie neráta
-$obnov4($S1); $vlny4(null, [6, 7]); Migracia::automaticky(); Zmena::oznam();
+$obnov4($S1); $vlny4(null, [7, 8]); Migracia::automaticky(); Zmena::oznam();
 $zverejniM($hodiny4('11:15'), 'Hodiny A');
 $idX = (string)(Zmena::zalohy()[0]['id'] ?? '');
 Zmena::vratit($idX); Zmena::ulozKoncept($hodiny4('10:30'), 'Hodiny B'); $pr = Zmena::priprav(); $ez = Zmena::zverejni();
@@ -2769,18 +2795,21 @@ t('vrátenie, ku ktorému majiteľ pridal ďalšiu úpravu, sa za vrátenie ner�
 $obnov4($S3); $vlny4(4);
 [$e1] = $zverejniM($hodiny4('11:20'), 'Hodiny pred vlnou 5');
 $idPred = (string)(Zmena::zalohy()[0]['id'] ?? '');
-$vlny4(null, [6, 7]); Migracia::automaticky(); Zmena::oznam();
+$vlny4(null, [7, 8]); Migracia::automaticky(); Zmena::oznam();
 $hlPred = $hl((string)file_get_contents($wM('doprava.html')));
-$galPred = (string)file_get_contents($wM('galeria/index.html'));
+$galPred = (string)file_get_contents($wM('galeria/index.html')); $katPredG = (string)file_get_contents($wM('katalog/murovaci-material/ytong.html'));
 $ev = Zmena::vratit($idPred); $k = Zmena::koncept(); $Dz = Zmena::zive();
 $albK = fn(array $D) => array_values(array_filter($D['galeria']['albumy'], fn($a) => (($a['zdroj'] ?? '') === 'stary-web' || ($a['id'] ?? '') === 'na-webe')));
 t('záloha spred vlny 5 má texty pre Google stránky, ale nie vrch stránky: vrátenie ho doplní z terajších údajov (vnorený kľúč), aj polia ďalších vĺn', $e1 === null && $ev === null
   && isset($k['data']['texty']['stranky']['doprava.html']['titulok']) && $hlavaD($k['data'], 'doprava.html') === $hlavaD($Dz, 'doprava.html') && $hlavaD($Dz, 'doprava.html') !== null
   && $hlavaD($k['data'], 'caste-otazky.html') !== null && isset($k['data']['texty']['test_pas']) && isset($k['data']['texty']['test_vrch']) && ($k['data']['texty']['uvod_sluzby'] ?? null) === $Dz['texty']['uvod_sluzby']
-  && ($k['data']['texty']['foto_stranok'] ?? null) === $Dz['texty']['foto_stranok'] && !empty($k['data']['galeria']['dalsie_albumy']) && $albK($k['data']) === $albK($Dz) && count($albK($Dz)) === 6,
+  && ($k['data']['texty']['foto_stranok'] ?? null) === $Dz['texty']['foto_stranok'] && !empty($k['data']['galeria']['dalsie_albumy']) && $albK($k['data']) === $albK($Dz) && count($albK($Dz)) === 6
+  && Vykreslenie::katalog($k['data']) === Vykreslenie::katalog($Dz) && count(Vykreslenie::katalog($Dz)['stranky'] ?? []) === 42,
   (string)$ev . json_encode([$hlavaD($k['data'], 'doprava.html') === $hlavaD($Dz, 'doprava.html'), ($k['data']['texty']['uvod_sluzby'] ?? null) === ($Dz['texty']['uvod_sluzby'] ?? 1), $albK($k['data']) === $albK($Dz), array_column($albK($Dz), 'id')]));
 $pr = Zmena::priprav(); $ez = $pr['chyby'] ? 'náhľad' : Zmena::zverejni();
-t('vrátenie zálohy spred vlny 5: zverejní sa, vrch každej stránky a albumy galérie ostali do bajtu, web = údaje', $ez === null && $hl((string)file_get_contents($wM('doprava.html'))) === $hlPred && strlen($hlPred) > 300
+$ytPred = (string)file_get_contents($wM('katalog/murovaci-material/ytong.html'));
+t('vrátenie zálohy spred vlny 5: zverejní sa, vrch každej stránky, albumy galérie a katalóg ostali do bajtu, web = údaje', $ez === null && $hl((string)file_get_contents($wM('doprava.html'))) === $hlPred && strlen($hlPred) > 300
+  && $castO($ytPred, 'kat-obsah') !== null && $castO((string)file_get_contents($wM('katalog/murovaci-material/ytong.html')), 'kat-obsah') === $castO($katPredG, 'kat-obsah')
   && $castO($galPred, 'galeria-albumy') === $castO((string)file_get_contents($wM('galeria/index.html')), 'galeria-albumy')
   && $bezTest((string)file_get_contents($wM('sluzby.html'))) !== '' && !Zmena::stavWebu()['rozdielne'] && !Zmena::stavWebu()['chybajuce'] && !in_array('doprava.html', array_diff($pr['zmenene'], Zmena::subory(Zmena::sKonstantami(Zmena::zive()))), true), (string)$ez . implode(' | ', $pr['chyby']));
 $st = ['a' => ['x' => ['titulok' => 'T']], 'b' => 'text']; $te = ['a' => ['x' => ['titulok' => 'N', 'hlava' => ['h1' => 'H']], 'y' => ['hlava' => ['h1' => 'Y']], 'z' => 'nie pole'], 'b' => ['c' => 1], 'd' => ['e' => 5]];
@@ -2802,18 +2831,18 @@ $tg = (string)file_get_contents($wM('galeria/index.html'));
 $kd = $hodiny4('10:45'); unset($kd['texty']['stranky']['doprava.html']['hlava'], $kd['texty']['test_pas'], $kd['texty']['uvod_sluzby'], $kd['texty']['sluzby_doprava'], $kd['texty']['foto_stranok'], $kd['galeria']['dalsie_albumy'], $kd['stranky'], $kd['katalog'], $kd['verzia']);
 $kd['galeria']['albumy'] = array_values(array_filter($kd['galeria']['albumy'], fn($a) => !(($a['zdroj'] ?? '') === 'stary-web' || ($a['id'] ?? '') === 'na-webe')));
 Ulozisko::zapisJson(Nastavenie::d('koncept/navrh.json'), ['data' => $kd, 'popis' => ['Otváracie hodiny'], 'zaklad' => Zmena::revizia(), 'ucet' => 'Test', 'cas' => time(), 'aktivita' => time(), 'navrat' => null]);
-$k = Zmena::koncept(); $strPred = Zmena::zive()['stranky'];
+$k = Zmena::koncept(); $strPred = Zmena::zive()['stranky']; $katPredH = Zmena::zive()['katalog']; $kzPredH = (string)file_get_contents($wM('katalog/sypke-zmesy.html'));
 $pr = Zmena::priprav(); $ez = $pr['chyby'] ? 'náhľad' : Zmena::zverejni();
 $Dz = null; $ed = null; try { $Dz = Nastavenie::dataWebu(); } catch (Throwable $x) { $ed = $x->getMessage(); }
-t('rozpracovaná zmena zo staršej správy (bez stranky.json, katalog.json a nových polí): zverejní sa, vrch stránky, menu, služby na úvode a albumy ostanú, údaje sa nepokazia', $k['data']['katalog'] === [] && $k['data']['stranky'] === $strPred && $strPred !== []
-  && $ez === null && !$pr['chyby'] && $ed === null && $Dz['stranky'] === $strPred && $Dz['katalog'] === [] && $hl((string)file_get_contents($wM('doprava.html'))) === $hl($td) && str_contains((string)file_get_contents($wM('index.html')), '<!--s:test-pas--><nav class="nav"')
+t('rozpracovaná zmena zo staršej správy (bez stranky.json, katalog.json a nových polí): zverejní sa, vrch stránky, menu, služby na úvode, albumy a katalóg ostanú, údaje sa nepokazia', $k['data']['katalog'] === $katPredH && $k['data']['stranky'] === $strPred && $strPred !== []
+  && $ez === null && !$pr['chyby'] && $ed === null && $Dz['stranky'] === $strPred && $Dz['katalog'] === $katPredH && count($katPredH['stranky'] ?? []) === 42 && $castO((string)file_get_contents($wM('katalog/sypke-zmesy.html')), 'kat-obsah') === $castO($kzPredH, 'kat-obsah') && $castO($kzPredH, 'kat-obsah') !== null && $hl((string)file_get_contents($wM('doprava.html'))) === $hl($td) && str_contains((string)file_get_contents($wM('index.html')), '<!--s:test-pas--><nav class="nav"')
   && $castO((string)file_get_contents($wM('index.html')), 'uvod-sluzby') === $castO($ti, 'uvod-sluzby') && $castO((string)file_get_contents($wM('galeria/index.html')), 'galeria-albumy') === $castO($tg, 'galeria-albumy')
-  && str_contains((string)file_get_contents($wM('kontakt.html')), '10:45') && !Zmena::stavWebu()['chybajuce'], (string)$ez . (string)$ed . implode(' | ', $pr['chyby']));
+  && str_contains((string)file_get_contents($wM('kontakt.html')), '10:45') && !Zmena::stavWebu()['chybajuce'], (string)$ez . (string)$ed . implode(' | ', $pr['chyby']) . json_encode([$k['data']['katalog'] === $katPredH, $k['data']['stranky'] === $strPred, ($Dz['katalog'] ?? null) === $katPredH, count($katPredH['stranky'] ?? []), Zmena::stavWebu()['chybajuce']]));
 t('veta editora časti bez údajov', str_contains(Migracia::VETA_PRIPRAVUJE, 'Táto časť sa pripravuje'));
 
 // ---------- I. zmena telefónu v každom medzistave (pred vlnami, po vlne 4, po všetkých) ----------
 foreach (['pred prípravou' => $S1, 'po vlne 4' => $S3, 'po všetkých vlnách' => null] as $kedy => $sn) {
-    $obnov4($sn ?? $S1); $vlny4(null, [6, 7]);
+    $obnov4($sn ?? $S1); $vlny4(null, [7, 8]);
     if ($sn === null) { Migracia::automaticky(); Zmena::oznam(); }
     // príprava nesmie do toho vstúpiť: zmena sa robí v stave, v akom web je (rozpracovaná zmena prípravu zastaví)
     [$Xk, $ek] = Obsah::kontakt(Zmena::zive(), ['mobil' => '0911 222 333'] + array_intersect_key(Zmena::zive()['firma'], array_flip(['pevna', 'email', 'ulica', 'mesto', 'majitel'])));
@@ -2824,7 +2853,7 @@ foreach (['pred prípravou' => $S1, 'po vlne 4' => $S3, 'po všetkých vlnách' 
 }
 
 // ---------- J. krok s mapou bajtov: konce riadkov LF, CRLF, zmiešané a osamelý CR ----------
-$obnov4($S3); $vlny4(null, [6, 7]);
+$obnov4($S3); $vlny4(null, [7, 8]);
 $DK = Zmena::sKonstantami(Zmena::zive());
 $oblD = json_decode((string)file_get_contents("$WEB/sprava/kostry/oblasti.json"), true)['doprava.html'];
 $lf = str_replace("\r", '', (string)file_get_contents($wM('doprava.html'))); $crlf = str_replace("\n", "\r\n", $lf);
@@ -2850,12 +2879,12 @@ t('vloženie značiek: krížiace sa oblasti, miesto mimo textu a nepovolené me
   && KrokObal::uprav('abc', [[0, 1, 'A<']]) === null && KrokObal::uprav("a\r\nb", [[0, 1, 'x'], [2, 3, 'y']]) === "<!--s:x-->a<!--/s:x-->\r\n<!--s:y-->b<!--/s:y-->"
   && KrokObal::odstranZnacky("<!--s:x-->a<!--/s:x-->\r\n<!--s:y-->b<!--/s:y-->", ['x']) === "a\r\n<!--s:y-->b<!--/s:y-->" && KrokObal::odstranZnacky('a', ['x']) === null);
 // pokazená stránka zlyhá sama, ostatné sa pripravia; rovnaká stránka v ďalších vlnách ostáva bez zmeny
-$obnov4($S3); $vlny4(null, [6, 7]);
+$obnov4($S3); $vlny4(null, [7, 8]);
 $zla = (string)file_get_contents($wM('o-nas.html'));
 file_put_contents($wM('o-nas.html'), str_replace('<section class="page-head', '<section class="page-head x"><section class="page-head', $zla));
 $zla2 = (string)file_get_contents($wM('o-nas.html'));
 $r = Migracia::automaticky(); $kr = Migracia::stav()['migracia']['kroky']; $rk = Migracia::riadokKontroly(); Zmena::oznam();
-t('pokazená stránka (vrch stránky dvakrát): ostane do bajtu a je v kontrole servera s dôvodom, ostatné stránky a vlny sa pripravia', $r['bezala'] === 3 && $verzia4() === 7 && (string)file_get_contents($wM('o-nas.html')) === $zla2
+t('pokazená stránka (vrch stránky dvakrát): ostane do bajtu a je v kontrole servera s dôvodom, ostatné stránky a vlny sa pripravia', $r['bezala'] === 4 && $verzia4() === 8 && (string)file_get_contents($wM('o-nas.html')) === $zla2
   && array_column($kr['hlava-stranky']['zle'], 'stranka') === ['o-nas.html'] && count($kr['hlava-stranky']['ok']) === 9 && str_contains($rk[1], 'o-nas.html') && $rk[2] === 'Skúsiť znova'
   && str_contains((string)file_get_contents($wM('doprava.html')), '<!--s:hlava-stranky-->') && !Zmena::stavWebu()['chybajuce'], json_encode($kr['hlava-stranky'], JSON_UNESCAPED_UNICODE));
 [$e1] = $zverejniM($hodiny4('11:05'), 'Hodiny pri pokazenej stránke');
@@ -2880,7 +2909,7 @@ $b = strlen($telo) > 20000 && in_array('test-pas', array_column($obl, 0), true) 
 $lim = ini_get('pcre.backtrack_limit'); ini_set('pcre.backtrack_limit', '1000');
 $vynimka = null; try { Vykreslenie::oblasti_v($velka); } catch (RuntimeException $x) { $vynimka = $x->getMessage(); }
 ini_set('pcre.backtrack_limit', $lim); ini_set('pcre.jit', (string)$jit);
-$vlny4(null, [6, 7]);
+$vlny4(null, [7, 8]);
 t('Ytong (' . round(strlen($yt) / 1000) . ' kB) s pcre.jit = 0: oblasti_v a prepis prejdú, aj s jednou oblasťou cez celý obsah (' . round(strlen($telo) / 1000) . ' kB)', $a && $b && strlen($yt) > 30000);
 t('chyba regulárneho výrazu sa nikdy nezamlčí (oblasti_v ju hlási, stránka sa potom nepripraví ani nezverejní)', $vynimka !== null && str_contains($vynimka, 'oblasti_v'), (string)$vynimka);
 $obnov4($S3); $vlny4(4);
@@ -2928,8 +2957,11 @@ t('značky blokov na webe: kontrola zverejnenia stránku so značkou správy odm
   && !array_filter($ch3, fn($x) => str_contains($x, 'značky správy')) && Migracia::overStranku('doprava.html', $tdp, str_replace('<h1', '<!--b:aaaaaa--><h1', $tdp), $DK, null) === 'kontrola: stránka obsahuje značky správy');
 
 // ---------- M. katalog.json: nový súbor údajov ----------
-t('katalog.json: je v údajoch správy, v údajoch zmeny aj v zálohe pre programátora; v prevádzke prázdny', in_array('katalog', Nastavenie::DATA, true) && in_array('katalog', Zmena::MENA, true) && Zmena::zive()['katalog'] === []
-  && isset(Export::subory()[0]['data/katalog.json']) && is_file("$WEB/sprava/semeno/katalog.json") && trim((string)file_get_contents("$WEB/sprava/semeno/katalog.json")) === '{}');
+// semeno celého balíka (prázdny hosting) má celý katalóg z tých istých stránok; opravný balík semeno nemá (balik.sh), web
+// so staršou správou dostane katalóg prázdny a naplní ho príprava vlny 6
+$semK = json_decode((string)@file_get_contents("$WEB/sprava/semeno/katalog.json"), true);
+t('katalog.json: je v údajoch správy, v údajoch zmeny aj v zálohe pre programátora; semeno celého balíka má celý katalóg', in_array('katalog', Nastavenie::DATA, true) && in_array('katalog', Zmena::MENA, true) && is_array(Zmena::zive()['katalog'])
+  && isset(Export::subory()[0]['data/katalog.json']) && (!is_file("$WEB/sprava/semeno/katalog.json") || (count($semK['stranky'] ?? []) === 42 && count($semK['uvod']['znacky_pas'] ?? []) === 27)));   // testy prípravy ho zo semena odstránili (ako na webe so starším semenom)
 $sem = "$WEB/sprava/semeno"; $semZ = $sem . '-zaloha';
 rename($sem, $semZ); @unlink(Nastavenie::d('data/katalog.json'));
 $e = null; try { Nastavenie::zabezpecData(); $Dz = Nastavenie::dataWebu(); } catch (Throwable $x) { $e = $x->getMessage(); }
@@ -3427,9 +3459,9 @@ t('nová novinka, krok 3: cenník napísaný priamo na obrazovke je prvá časť
 [$N3p, $e3p] = Obsah::novinkaKrok3($N2, $nid2, ['verzia' => 2, 'poradie' => ['n0', 'n1', 'n2'], 'r' => ['n0' => ['nazov' => '', 'pozn' => '', 'cena' => ''], 'n1' => ['nazov' => '', 'pozn' => '', 'cena' => '']], 'nadpis' => '']);
 [$N3d, $e3d] = Obsah::novinkaKrok3($N3, $nid2, ['verzia' => 3, 'poradie' => ['n0'], 'r' => ['n0' => ['nazov' => 'Druhý cenník', 'pozn' => '', 'cena' => '1 €']], 'nastavenia' => '1', 'na_uvode' => '1', 'kategorie' => ['katalog/dlazby.html', 'katalog/neexistuje.html', 'katalog/dlazby/dlazby-in-vest.html']]);
 $n3d = $e3d === null ? $novinka2($N3d, $nid2) : [];
-t('nová novinka, krok 3: nečitateľná cena sa odmietne vetou a nič sa neuloží; prázdne riadky cenník nezaložia; novinka s cenníkom druhý takto nedostane; Ďalšie nastavenia uložia úvod a kategóriu katalógu (len skutočnú)',
+t('nová novinka, krok 3: nečitateľná cena sa odmietne vetou a nič sa neuloží; prázdne riadky cenník nezaložia; novinka s cenníkom druhý takto nedostane; Ďalšie nastavenia uložia úvod a kategóriu katalógu (len skutočné stránky katalógu, aj vnorené)',
   is_string($e3x) && str_contains($e3x, 'Premac sivá') && $N3x === $N2 && is_array($nb3) && $e3p === null && count($novinka2($N3p, $nid2)['bloky']) === 2 && $e3d === null && count($n3d['bloky']) === 3 && !empty($n3d['na_uvode'])
-  && array_keys(array_filter($N3d['novinky']['kategorie'], fn($z) => in_array($nid2, $z, true))) === ['katalog/dlazby.html'], (string)$e3x . '|' . (string)$e3p . '|' . (string)$e3d . '|' . count($novinka2($N3p, $nid2)['bloky']) . '|' . count($n3d['bloky'] ?? []) . json_encode(array_keys(array_filter($N3d['novinky']['kategorie'], fn($z) => in_array($nid2, $z, true)))) . json_encode($N3x === $N2) . json_encode(is_array($nb3)));
+  && array_keys(array_filter($N3d['novinky']['kategorie'], fn($z) => in_array($nid2, $z, true))) === ['katalog/dlazby.html', 'katalog/dlazby/dlazby-in-vest.html'], (string)$e3x . '|' . (string)$e3p . '|' . (string)$e3d . '|' . count($novinka2($N3p, $nid2)['bloky']) . '|' . count($n3d['bloky'] ?? []) . json_encode(array_keys(array_filter($N3d['novinky']['kategorie'], fn($z) => in_array($nid2, $z, true)))) . json_encode($N3x === $N2) . json_encode(is_array($nb3)));
 t('nová novinka: krok pre novinku, ktorá neexistuje, pre novinku bez obsahu v častiach a so zlou verziou sa odmietne (preskočiť krok adresou nejde)', Obsah::novinkaKrok3($D, 'zamkova-dlazba-premac', ['verzia' => 1])[1] === 'Novinka neexistuje.'
   && Obsah::novinkaKrok2($D, 'nova', ['verzia' => 0], [])[1] === 'Novinka neexistuje.' && str_contains((string)Obsah::novinkaKrok3($N3, $nid2, ['verzia' => 2])[1], 'Medzitým')
   && (function () use ($N1, $nid2) { $X = $N1; unset($X['novinky']['novinky'][0]['bloky']); return str_contains((string)Obsah::novinkaKrok3($X, $nid2, ['verzia' => 1])[1], 'nedá upravovať') && str_contains((string)Obsah::novinkaKrok2($X, $nid2, ['verzia' => 1], [])[1], 'nedá upravovať'); })());
@@ -3526,7 +3558,7 @@ $hlS = fn(string $t): string => (preg_match('#<!--s:hlava-stranky-->.*?<!--/s:hl
 // celý stav (web, údaje, História, oznam) sa na konci časti vráti: ďalšie časti počítajú so stavom pred vlnou 5
 $e3Pred = $snimka4(); $e3Zal = Nastavenie::d('zalohy-etapa3'); Ulozisko::zmazStrom($e3Zal); rename(Nastavenie::d('zalohy'), $e3Zal); @mkdir(Nastavenie::d('zalohy'), 0700);
 $e3Oznam = @file_get_contents(Nastavenie::d('oznam.json'));
-$vlny4(null);
+$vlny4(5);   // len vlna 5 (katalóg vlny 6 skúša časť Oprava 4, etapa 4a)
 $s5 = $snimka4(); $h5 = count(Zmena::zalohy());
 $r = Migracia::automaticky(); Zmena::oznam();
 $p5 = $snimka4()['w']; $kr = Migracia::stav()['migracia']['kroky'] ?? [];
@@ -3693,7 +3725,7 @@ t('náhľad: zmena mobilu vymenuje obrázky s číslom, ktoré sa skryjú; obrá
 // U2: na obrazovkách nie sú slová, ktoré plán zakazuje (texty bez HTML značiek, s medzerou; technické dôvody prípravy
 // starých stránok v kontrole servera sú pre programátora a do kontroly nepatria)
 $zakazane = '/\b[Bb]lok(u|y|ov|om|mi|och)?\b|\b[Oo]blas[tť]|[Kk]oncept|[Šš]títok|[Šš]títk|[Hh]lavičk|\bSEO\b|\*\*takto|Stĺpec 1|[Rr]ozpracovan|Pozrieť náhľad|Upraviť ďalej|[Tt]exty pre Google|Ďalšie časti stránok|História|Histórii|Ustálené vety|Fotky v galérii|Fotkách v galérii|Vety v katalógu|náhľad ↗|Textoch stránok|Nastavenia → Skontrolovať/u';
-$vyn = ['priveľa blokov (', 'neznámy blok', 'neznáma oblasť ', 'oblasti_v: chyba regulárneho výrazu (', 'texty pre Google chýbajú: '];   // výnimky v kóde, nie vety na obrazovke
+$vyn = ['priveľa blokov (', 'oddeľovače blokov ', 'neznámy blok', 'neznáma oblasť ', 'oblasti_v: chyba regulárneho výrazu (', 'texty pre Google chýbajú: '];   // výnimky v kóde, nie vety na obrazovke
 $najdene = [];
 foreach (array_merge(glob("$WEB/sprava/obrazovky/*.php"), array_diff(glob("$WEB/sprava/jadro/*.php"), ["$WEB/sprava/jadro/Migracia.php", "$WEB/sprava/jadro/KrokObal.php"]), ["$WEB/sprava/index.php"]) as $f)
     foreach (token_get_all((string)file_get_contents($f)) as $tk) {
@@ -3726,6 +3758,143 @@ $oz2 = Zmena::oznam(); $uv3 = co_je_nove_uvod();
 if (is_string($oz0)) file_put_contents(Nastavenie::d('oznam.json'), $oz0); else @unlink(Nastavenie::d('oznam.json'));
 t('Čo je nové: bez oznamu prípravy „Na webe sa tým nič nezmenilo“; s oznamom prípravy (zmena na Akciovom letáku) úvod bez tejto vety; po prečítaní oznamu znova', str_contains($uv1, 'Na webe sa tým nič nezmenilo')
   && !str_contains($uv2, 'nič nezmenilo') && $uv2 !== '' && is_array($oz2) && str_contains($oz2[1], 'Akciový leták') && $uv3 === $uv1, json_encode([$uv1, $uv2, $uv3]));
+
+echo "Oprava 4, etapa 4a: katalóg (vlna 6, úpravy stránok katalógu, výrobky, karty značiek, pás značiek na úvode)\n";
+if (Zmena::koncept()) Zmena::zahodKoncept();
+// celý stav (web, údaje, História, oznam) sa na konci časti vráti
+$e4aPred = $snimka4(); $e4aZal = Nastavenie::d('zalohy-etapa4a'); Ulozisko::zmazStrom($e4aZal); rename(Nastavenie::d('zalohy'), $e4aZal); @mkdir(Nastavenie::d('zalohy'), 0700);
+$e4aOznam = @file_get_contents(Nastavenie::d('oznam.json'));
+$_SESSION['ucet'] = 'Mário'; Nahravky::$relaciaTest = 'relacia-4a';
+$vlny4(null);
+// pokazené stránky (40 z 43): iframe v obsahu, prázdny riadok medzi časťami, ručne upravený bočný zoznam; tie tri stránky
+// ostanú do bajtu (aj bez stĺpca Katalóg v päte) a kontrola servera povie dôvod
+$zleStr = ['katalog/sypke-zmesy.html', 'katalog/stresne-kritiny/blachotrapez/plech-vzor-skridla.html', 'katalog/sypke-zmesy/holcim.html'];
+$tz = []; foreach ($zleStr as $p) $tz[$p] = (string)file_get_contents($wM($p));
+$tz[$zleStr[0]] = preg_replace('#(<div class="content">)#', '$1<iframe src="https://example.com/"></iframe>', $tz[$zleStr[0]], 1);
+$tz[$zleStr[1]] = preg_replace('#(<div class="content"><h2 class="sh rv">.*?</h2>)#s', "\$1\n", $tz[$zleStr[1]], 1);
+$bocH = substr_count($tz[$zleStr[2]], '>Calmit</a></li>');
+$tz[$zleStr[2]] = str_replace('>Calmit</a></li>', '>Calmit vápno</a></li>', $tz[$zleStr[2]]);
+foreach ($tz as $p => $t) file_put_contents($wM($p), $t);
+$rz = Migracia::automaticky(); $krz = Migracia::stav()['migracia']['kroky'] ?? [];
+$dov = []; foreach ($krz['katalog']['zle'] ?? [] as $x) $dov[$x['stranka']] = $x['dovod'];
+t('pokazené stránky katalógu: pripraví sa 40 z 43, dôvody neznámy blok, oddeľovače blokov a bočný zoznam; tri stránky do bajtu a bez stĺpca Katalóg v päte', count($krz['katalog']['ok'] ?? []) === 40
+  && str_contains($dov[$zleStr[0]] ?? '', 'neznámy blok') && str_contains($dov[$zleStr[1]] ?? '', 'oddeľovače blokov') && str_contains($dov[$zleStr[2]] ?? '', 'bočný zoznam sa líši') && $bocH === 1
+  && !array_filter($zleStr, fn($p) => (string)file_get_contents($wM($p)) !== $tz[$p]) && !array_intersect($zleStr, $krz['pata-katalog']['ok'] ?? []) && count($krz['pata-katalog']['ok'] ?? []) === count(Zmena::subory(Zmena::zive())) - 3
+  && str_contains(implode(' ', Migracia::riadokKontroly()), 'bočný zoznam sa líši'), json_encode([$dov, count($krz['katalog']['ok'] ?? []), $bocH], JSON_UNESCAPED_UNICODE));
+$obnov4($e4aPred); $vlny4(null);
+$pred6 = $str4();
+$r = Migracia::automaticky(); Zmena::oznam();
+$po6 = $str4(); $kr = Migracia::stav()['migracia']['kroky'] ?? []; $D = Zmena::zive();
+$katStr = array_values(array_filter(array_keys($po6), fn($p) => str_starts_with($p, 'katalog/')));
+t('vlna 6: katalóg 43 z 43 stránok, stĺpec Katalóg v päte každej stránky, dlaždice a pás značiek na úvode; mimo značiek každý bajt rovnaký (okrem stránok, ktoré prevzali staršie oblasti)', Katalog::je($D) && count($kr['katalog']['ok'] ?? []) === 43 && !($kr['katalog']['zle'] ?? [1])
+  && count($kr['pata-katalog']['ok'] ?? []) === count(Zmena::subory($D)) && str_contains($po6['index.html'], '<!--s:kat-dlazdice-->') && str_contains($po6['index.html'], '<!--s:uvod-znacky-->')
+  && count($D['katalog']['uvod']['znacky_pas']) === 27 && count($D['katalog']['stranky']) === 42 && !Zmena::stavWebu()['rozdielne'] && !Zmena::stavWebu()['chybajuce']
+  && !array_filter(array_keys($pred6), fn($p) => str_ends_with($p, '.html') && !str_starts_with($p, 'katalog/') && Vykreslenie::bez_znaciek($po6[$p]) !== Vykreslenie::bez_znaciek($pred6[$p])), json_encode([$r, array_map(fn($x) => $x['zle'], $kr)], JSON_UNESCAPED_UNICODE));
+$r2 = Migracia::automaticky();
+t('vlna 6: druhé otvorenie nič nepripraví a nič nezapíše', $r2['bezala'] === 0 && $str4() === $po6);
+// stránka katalógu nahratá znova zo staršieho balíka (bez oblastí): príprava ju pri ďalšom otvorení pripraví znova
+file_put_contents($wM('katalog/murovaci-material/ytong.html'), $pred6['katalog/murovaci-material/ytong.html']);
+$trebaZnova = Migracia::stav()['treba']; $r3 = Migracia::automaticky();
+t('stránka katalógu nahratá znova zo staršieho balíka: príprava ju sama pripraví znova, celý web do bajtu ako po vlne 6, katalóg v údajoch bez zmeny', $trebaZnova && $r3['bezala'] >= 1 && $str4() === $po6
+  && Zmena::zive()['katalog'] === $D['katalog'], json_encode($r3));
+$html = fn(array $r): array => array_values(array_filter($r['zmenene'] ?? [], fn($p) => str_ends_with($p, '.html')));
+$pub = function (array $X, string $popis) use ($zverejniM, $html): array { [$e, $r] = $zverejniM($X, $popis); return [$e, $html($r)]; };
+$yt = Vykreslenie::kat_stranka($D, 'katalog/murovaci-material/ytong.html'); $ytId = $yt['id'];
+$ytB = null; foreach ($yt['bloky'] as $b) if ($b['typ'] === 'vyrobky') { $ytB = $b; break; }
+$sprac = null; foreach ($ytB['polozky'] as $x) if (($x['nazov'] ?? '') === 'Spracovanie') $sprac = $x;
+$ytF = fn() => (string)file_get_contents($wM('katalog/murovaci-material/ytong.html'));
+// 1. nezmenené: nič sa neuloží
+[, $e] = Katalog::hlava($D, $ytId, ['verzia' => $yt['verzia'], 'menu' => Bloky::naFormular($yt['menu']), 'nadpis' => Bloky::naFormular($yt['nadpis']), 'lede' => Bloky::naFormular((string)$yt['lede']), 'karta' => Bloky::naFormular((string)($yt['karta'] ?? '')), 'hlavicka' => 'ponechat'], []);
+t('vrch stránky katalógu bez zmeny: nič sa neuloží (zapísaných stránok 0)', $e === Katalog::VETA_ROVNAKE, (string)$e);
+// 2. text výrobku Spracovanie na Ytongu: jedna stránka
+$v = ['nazov' => 'Spracovanie', 'text' => "Jednoduché spracovanie skracuje dobu výstavby.\n\nTvárnice sa ľahko režú pílou.", 'zoznam' => implode("\n", $sprac['zoznam']), 'par' => []];
+foreach ($sprac['parametre'] as $j => $pp) $v['par']["r$j"] = ['n' => Bloky::naFormular($pp[0]), 'h' => Bloky::naFormular($pp[1])];
+foreach ($sprac['fotky'] as $j => $fo) $v['f']["r$j"] = ['popis' => (string)($fo['popis'] ?? $fo['alt'] ?? '')];
+[$X, $e, $vid] = Katalog::vyrobok($D, $ytId, $ytB['id'], $sprac['id'], ['verzia' => $yt['verzia'], 'v' => ['r0' => $v]], []);
+[$ep, $zm] = $e ? [$e, []] : $pub($X, 'Katalóg: Ytong');
+t('výrobok Spracovanie na Ytongu: nový text, zverejní sa jedna stránka, web = údaje, id výrobku ostalo', $e === null && $ep === null && $zm === ['katalog/murovaci-material/ytong.html'] && $vid === $sprac['id']
+  && str_contains($ytF(), 'Tvárnice sa ľahko režú pílou.') && !Zmena::stavWebu()['rozdielne'], json_encode([$e, $ep, $zm], JSON_UNESCAPED_UNICODE));
+// 3. nový výrobok s dvoma fotkami a PDF: jedna stránka; fotky s účelom výrobok
+$D = Zmena::zive(); $yt = Vykreslenie::kat_stranka($D, 'katalog/murovaci-material/ytong.html');
+$dve = ['name' => ['a.jpg', 'b.jpg'], 'type' => ['image/jpeg', 'image/jpeg'], 'tmp_name' => [nahraj("$VST/foto-1.jpg")['tmp_name'], nahraj("$VST/foto-2.jpg")['tmp_name']], 'error' => [0, 0], 'size' => [1, 1]];
+[$X, $e, $nid] = Katalog::vyrobok($D, $ytId, $ytB['id'], 'nova', ['verzia' => $yt['verzia'], 'v' => ['n0' => ['nazov' => 'Ytong **Lambda** YQ', 'text' => 'Tepelnoizolačná tvárnica pre obvodové murivo.', 'zoznam' => "hrúbka 37,5 cm\nbez zateplenia"]], 'kpdf_text' => 'Technický list (PDF)'],
+    ['kf' => $dve, 'kpdf' => nahraj("$VST/letak.pdf", 'application/pdf')]);
+$nv = null; if (!$e) foreach (Vykreslenie::kat_stranka($X, 'katalog/murovaci-material/ytong.html')['bloky'] as $b) foreach ($b['polozky'] ?? [] as $x) if (($x['id'] ?? '') === $nid) $nv = $x;
+[$ep, $zm] = $e ? [$e, []] : $pub($X, 'Katalóg: Ytong');
+t('nový výrobok s dvoma fotkami a PDF: na konci časti Výrobky, id v…, fotky nahraté pre výrobok, zverejní sa jedna stránka, web = údaje', $e === null && $ep === null && $zm === ['katalog/murovaci-material/ytong.html']
+  && preg_match('/\Av[a-f0-9]{6}\z/', (string)$nid) && count($nv['fotky'] ?? []) === 2 && ($nv['fotky'][0]['zdroj'] ?? '') === 'sprava' && count($nv['pdf'] ?? []) === 1 && str_starts_with($nv['pdf'][0]['subor'] ?? '', 'pdf/s/')
+  && str_contains($ytF(), 'Ytong <strong>Lambda</strong> YQ') && !Zmena::stavWebu()['rozdielne'], json_encode([$e, $ep, $zm], JSON_UNESCAPED_UNICODE));
+$poNovom = $str4(); $zNovy = Zmena::zalohy()[0]['id'];
+// 4. karta značky: krátky popis, web výrobcu; nová karta značky s logom; zlé adresy a stránky odmietnuté
+$D = Zmena::zive(); $sz = Vykreslenie::kat_stranka($D, 'katalog/sypke-zmesy.html'); $zb = null; foreach ($sz['bloky'] as $b) if ($b['typ'] === 'znacky') { $zb = $b; break; }
+$cem = $zb['polozky'][0];
+$zf = fn(array $x) => ['nazov' => Bloky::naFormular((string)$x['nazov']), 'popis' => Bloky::naFormular((string)($x['popis'] ?? '')), 'sortiment' => Bloky::naFormular((string)$x['sortiment']), 'stranka' => (string)($x['stranka'] ?? ''), 'web' => (string)($x['web'] ?? '')];
+$zle4a = [];
+foreach (['javascript:alert(1)', 'data:text/html,x', '//zly.sk', 'https://zly.sk/"><script>'] as $w) { [, $e] = Katalog::znacka($D, $sz['id'], $zb['id'], $cem['id'], ['verzia' => $sz['verzia'], 'web' => $w] + $zf($cem), []); if ($e === null) $zle4a[] = $w; }
+foreach (['../index.html', 'katalog/neexistuje.html', 'katalog/sypke-zmesy.html'] as $st) { [, $e] = Katalog::znacka($D, $sz['id'], $zb['id'], $cem['id'], ['verzia' => $sz['verzia'], 'stranka' => $st] + $zf($cem), []); if ($e === null) $zle4a[] = $st; }
+[, $e1] = Katalog::znacka($D, $sz['id'], $zb['id'], $cem['id'], ['verzia' => $sz['verzia'], 'nazov' => 'Cemmac <img src=x onerror=alert(1)>'] + $zf($cem), []);
+[, $e2] = Katalog::znacka($D, $sz['id'], 'zzzzzz', $cem['id'], ['verzia' => $sz['verzia']] + $zf($cem), []);
+[, $e3] = Katalog::znacka($D, 'k999', $zb['id'], $cem['id'], ['verzia' => 0] + $zf($cem), []);
+[, $e4] = Katalog::znacka($D, $sz['id'], $zb['id'], $cem['id'], ['verzia' => $sz['verzia'] + 5] + $zf($cem), []);
+[, $e5] = Katalog::vyrobok($D, $ytId, $ytB['id'], 'v000000', ['verzia' => $yt['verzia'] ?? 0, 'v' => ['r0' => ['nazov' => 'X']]], []);
+t('karta značky a výrobok: javascript:, data:, // a značky v adrese, cudzia stránka, značky v názve, podvrhnuté id a staršia verzia formulára odmietnuté', !$zle4a && $e1 !== null && $e2 !== null && $e3 !== null && $e4 === Katalog::VETA_INA && $e5 !== null, json_encode([$zle4a, $e1, $e2, $e3, $e4, $e5], JSON_UNESCAPED_UNICODE));
+[$X, $e] = Katalog::znacka($D, $sz['id'], $zb['id'], $cem['id'], ['verzia' => $sz['verzia'], 'popis' => 'Cement **CEM II** a CEM I vo vreciach.', 'web' => 'www.cemmac.sk'] + array_diff_key($zf($cem), ['popis' => 1, 'web' => 1]), []);
+$cem2 = $e ? null : Vykreslenie::kat_stranka($X, 'katalog/sypke-zmesy.html')['bloky'][array_search($zb['id'], array_column($sz['bloky'], 'id'), true)]['polozky'][0];
+[$ep, $zm] = $e ? [$e, []] : $pub($X, 'Katalóg: Sypké zmesi');
+t('karta značky Cemmac: krátky popis s tučným písmom a web výrobcu s https://, zverejní sa jedna stránka', $e === null && $ep === null && $zm === ['katalog/sypke-zmesy.html'] && ($cem2['web'] ?? '') === 'https://www.cemmac.sk'
+  && str_contains((string)file_get_contents($wM('katalog/sypke-zmesy.html')), '<strong>CEM II</strong>') && !Zmena::stavWebu()['rozdielne'], json_encode([$e, $ep, $zm], JSON_UNESCAPED_UNICODE));
+$D = Zmena::zive(); $sz = Vykreslenie::kat_stranka($D, 'katalog/sypke-zmesy.html');
+[$X, $e, $zid] = Katalog::znacka($D, $sz['id'], $zb['id'], 'nova', ['verzia' => $sz['verzia'], 'nazov' => 'Novamix', 'popis' => '', 'sortiment' => 'Suché maltové zmesi.', 'stranka' => '', 'web' => 'https://www.example.sk'], ['zl' => nahraj("$VST/foto-3.jpg")]);
+[$ep, $zm] = $e ? [$e, []] : $pub($X, 'Katalóg: Sypké zmesi');
+$sh = (string)file_get_contents($wM('katalog/sypke-zmesy.html'));
+t('nová karta značky s logom z telefónu: na konci kariet, id z…, zverejní sa jedna stránka, web = údaje', $e === null && $ep === null && $zm === ['katalog/sypke-zmesy.html'] && preg_match('/\Az[a-f0-9]{6}\z/', (string)$zid)
+  && str_contains($sh, '<h3>Novamix</h3>') && str_contains($sh, 'class="lg" src="img/s/') === false && str_contains($sh, 'img/s/') && !Zmena::stavWebu()['rozdielne'], json_encode([$e, $ep, $zm], JSON_UNESCAPED_UNICODE));
+// 5. pás značiek na úvode: odstrániť a pridať z karty značky
+$D = Zmena::zive(); $pas = $D['katalog']['uvod']['znacky_pas'];
+$por = array_map(fn($i) => "r$i", array_keys($pas));
+[$X, $e] = Katalog::pas($D, ['poradie' => array_merge([$por[1], $por[0]], array_slice($por, 2)), 'zmazat' => ['r2' => '1'], 'pridat_z' => $zid], []);
+$pas2 = $e ? [] : $X['katalog']['uvod']['znacky_pas'];
+[$ep, $zm] = $e ? [$e, []] : $pub($X, 'Pás značiek na úvode');
+t('pás značiek: iné poradie, jedno logo preč, nová značka z karty na konci; zverejní sa len úvod', $e === null && $ep === null && $zm === ['index.html'] && count($pas2) === 27 && $pas2[0] === $pas[1] && end($pas2)['z'] === $zid
+  && substr_count((string)file_get_contents($wM('index.html')), 'alt="Novamix"') === 1 && !Zmena::stavWebu()['rozdielne'], json_encode([$e, $ep, $zm], JSON_UNESCAPED_UNICODE));
+// 6. veta pod výrobkami: všetky stránky katalógu
+$D = Zmena::zive();
+[$X, $e] = Katalog::texty($D, ['cta_veta' => 'Zavolajte nám, poradíme a spočítame materiál zadarmo.', 'sortiment' => Bloky::naFormular((string)$D['katalog']['uvod']['sortiment']), 'pata' => (string)$D['katalog']['pata']]);
+[$ep, $zm] = $e ? [$e, []] : $pub($X, 'Katalóg: texty');
+t('veta pod výrobkami: zverejní sa 42 stránok katalógu, web = údaje', $e === null && $ep === null && count($zm) === 42 && !array_filter($zm, fn($p) => !str_starts_with($p, 'katalog/')) && !Zmena::stavWebu()['rozdielne'], json_encode([$e, $ep, count($zm)], JSON_UNESCAPED_UNICODE));
+// 7. premenovať kategóriu (názov v menu): všetky stránky s pätou
+$D = Zmena::zive(); $mm = Vykreslenie::kat_stranka($D, 'katalog/murovaci-material.html');
+[$X, $e] = Katalog::hlava($D, $mm['id'], ['verzia' => $mm['verzia'], 'menu' => 'Murivo a tvárnice', 'nadpis' => Bloky::naFormular($mm['nadpis']), 'lede' => Bloky::naFormular((string)$mm['lede']), 'dl_popis' => Bloky::naFormular((string)($mm['dlazdica']['popis'] ?? '')), 'dl_znacky' => Bloky::naFormular((string)($mm['dlazdica']['znacky'] ?? '')), 'hlavicka' => 'ponechat'], []);
+$sPatou = array_values(array_filter(Zmena::subory($D), fn($p) => str_contains((string)@file_get_contents($wM($p)), '<!--s:pata-katalog-->')));
+[$ep, $zm] = $e ? [$e, []] : $pub($X, 'Katalóg: Murovací materiál');
+sort($zm); sort($sPatou);
+t('premenovaná kategória: zmení sa každá stránka s pätou (' . count($sPatou) . ', v balíku 77), omrvinky aj bočné menu, web = údaje', $e === null && $ep === null && $zm === $sPatou && count($sPatou) >= 77
+  && str_contains($ytF(), '>Murivo a tvárnice<') && !str_contains(Vykreslenie::bez_znaciek($ytF()), '>Murovací materiál</a>') && !Zmena::stavWebu()['rozdielne'], json_encode([$e, $ep, count($zm), count($sPatou)], JSON_UNESCAPED_UNICODE));
+// 8. vrátenie poslednej zmeny a zmeny pred ňou: stránky do bajtu ako pred nimi
+$zz = Zmena::zalohy(); $eV = Zmena::vratit($zz[0]['id']); if ($eV === null) { Zmena::priprav(); $eV = Zmena::zverejni(); }
+t('vrátenie premenovania kategórie: všetky stránky do bajtu ako pred ním', $eV === null && Vykreslenie::kat_stranka(Zmena::zive(), 'katalog/murovaci-material.html')['menu'] === 'Murovací materiál' && !Zmena::stavWebu()['rozdielne'], (string)$eV);
+// 9. zmena telefónu po vlne 6: katalóg aj päta s novým číslom, web = údaje
+$D = Zmena::zive(); $mobPred = $D['firma']['mobil']; [$Xt, $et] = Obsah::kontakt($D, ['mobil' => '0905 333 444', 'pevna' => $D['firma']['pevna'], 'email' => $D['firma']['email']]);
+[$ep, $zm] = $et ? [$et, []] : $pub($Xt, 'Telefón');
+t('zmena telefónu v stave po vlne 6: stránky katalógu s novým číslom, web = údaje', $ep === null && str_contains($ytF(), '0905 333 444') && !str_contains($ytF(), $mobPred) && !Zmena::stavWebu()['rozdielne'], (string)$ep . json_encode(Zmena::stavWebu()['rozdielne']));
+// 9b. leták Schiedel v rade lôg na stránke značky: odstráni sa len leták, logo ostane; zverejní sa jedna stránka
+$D = Zmena::zive(); $sch = Vykreslenie::kat_stranka($D, 'katalog/kominove-systemy/schiedel.html'); $lg = null;
+foreach ($sch['bloky'] as $b) if ($b['typ'] === 'loga' && str_contains(json_encode($b), 'img\/p\/571.webp')) $lg = $b;
+$fp = []; foreach ($lg['fotky'] ?? [] as $k => $fo) $fp["r$k"] = ['popis' => (string)$fo['alt']] + (($fo['src'] ?? '') === 'img/p/571.webp' ? ['zmazat' => '1'] : []);
+[$X, $e] = Katalog::ulozBlok($D, $sch['id'], (string)($lg['id'] ?? ''), ['verzia' => $sch['verzia'], 'f' => $fp], []);
+[$ep, $zm] = $e ? [$e, []] : $pub($X, 'Katalóg: Schiedel');
+$shF = (string)file_get_contents($wM('katalog/kominove-systemy/schiedel.html'));
+t('leták Schiedel v rade lôg: odstráni sa len leták, logo Schiedel ostane, zverejní sa jedna stránka', $lg !== null && $e === null && $ep === null && $zm === ['katalog/kominove-systemy/schiedel.html']
+  && !str_contains($shF, 'img/p/571.webp') && str_contains($shF, 'img/p/570.webp') && !Zmena::stavWebu()['rozdielne'], json_encode([$e, $ep, $zm], JSON_UNESCAPED_UNICODE));
+// 10. údaje katalógu prejdú kontrolou ako v build.py (data_sprava.py): jednoduchá kontrola tvaru tu
+$K = Zmena::zive()['katalog'];
+$ids = []; $okIds = true; foreach ($K['stranky'] as $s) foreach ($s['bloky'] ?? [] as $b) foreach ($b['polozky'] ?? [] as $x) if (isset($x['id'])) { if (isset($ids[$x['id']])) $okIds = false; $ids[$x['id']] = 1; }
+t('id výrobkov a kariet značiek sú v celom katalógu jedinečné', $okIds && count($ids) > 250, (string)count($ids));
+// koniec: stav pred touto časťou
+$obnov4($e4aPred); Ulozisko::zmazStrom(Nastavenie::d('zalohy')); rename($e4aZal, Nastavenie::d('zalohy'));
+if (is_string($e4aOznam)) file_put_contents(Nastavenie::d('oznam.json'), $e4aOznam); else @unlink(Nastavenie::d('oznam.json'));
+$vlny4(4);
+unset($_SESSION['ucet'], $_SESSION['nahravky']); Nahravky::$relaciaTest = null;
 
 echo "\nSpolu: $ok v poriadku, $zle zlých\n";
 exit($zle ? 1 : 0);

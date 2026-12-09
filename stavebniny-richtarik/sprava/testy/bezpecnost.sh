@@ -47,7 +47,7 @@ t "neprihlásené požiadavky nespustia prípravu starých stránok (schéma 1, 
 HESLO="tri-slova-$RANDOM-$RANDOM"
 T1=$(tok "$C"); curl -s -b "$C" -c "$C" -o /dev/null --data-urlencode "meno=Mário" --data-urlencode "heslo=$HESLO" --data-urlencode "heslo2=$HESLO" -d "_t=$T1&a=prvy-ucet" "$B/sprava/index.php"
 t "účet vytvorený po správnom kóde" "$(curl -s -b "$C" $B/sprava/ | grep -q 'data-caka="0"' && echo 1)"
-t "prvé otvorenie správy po prihlásení pripraví staré stránky (schéma 2, záznam v Histórii za každú vlnu: 4 a 5)" "$([ "$(schema)" = 2 ] && [ "$(zaloh)" = 2 ] && echo 1)"
+t "prvé otvorenie správy po prihlásení pripraví staré stránky (schéma 2, záznam v Histórii za každú vlnu: 4, 5 a 6)" "$([ "$(schema)" = 2 ] && [ "$(zaloh)" = 3 ] && echo 1)"
 echo "5. CSRF a 6. relácia"
 t "POST bez tokenu → 403" "$([ "$(kod -b "$C" -d 'a=zahodit' $B/sprava/index.php)" = 403 ] && echo 1)"
 t "príprava starých stránok (migracia-znova) bez tokenu → 403" "$([ "$(kod -b "$C" -d 'a=migracia-znova' $B/sprava/index.php)" = 403 ] && echo 1)"
@@ -152,9 +152,10 @@ done
 for a in blok-ulozit blok-pridat blok-zmazat blok-vyssie blok-nizsie; do
   t "$a v časti stránky bez tokenu → 403" "$([ "$(kod -b "$C" -d "a=$a&cast=letak--letak-reklama&b=abcdef" $B/sprava/index.php)" = 403 ] && echo 1)"
 done
-T1=$(tok "$C" '?s=katalog')
+# po vlne 6 je veta pod nadpisom v údajoch katalógu: starší formulár Viet v katalógu nič neuloží a povie, kde ju zmeniť
+T1=$(tok "$C")
 q -d "a=katalog-lede" --data-urlencode 'l[0]=Dlažby <script>alert(1)</script>'
-t "vety v katalógu: značky odmietnuté vetou" "$(grep -q 'nepoužívajte znaky' "$T/q.html" && [ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
+t "vety v katalógu po vlne 6: starší formulár nič neuloží a povie, kde vetu zmeniť" "$(grep -q 'Vetu pod nadpisom teraz zmeníte na stránke katalógu' "$T/q.html" && [ ! -f "$T/host/sprava-data/koncept/navrh.json" ] && echo 1)"
 q -d "a=katalog-lede" --data-urlencode 'l[../../x]=Podsunutá veta' --data-urlencode 'l[99]=Iná podsunutá veta'
 t "vety v katalógu: podsunutý kľúč sa do údajov nedostane" "$(! grep -qs 'Podsunutá' "$T/host/sprava-data/koncept/navrh.json" && echo 1)"
 T1=$(tok "$C" '?s=cast&cast=letak--letak-reklama')
@@ -167,11 +168,16 @@ curl -s -b "$C" -c "$C" -o /dev/null "$B/sprava/index.php?s=nahlad"
 curl -s -b "$C" -o "$T/nahlad-l.html" "$B/sprava/index.php?s=stranka&p=letak.html"
 t "časť stránky: úvodzovky v texte escapované, ** ako <strong>, & ako &amp;" "$([ -n "$VR" ] && grep -q 'Reklama &quot; onmouseover=alert(1) x=&quot; a <strong>tučné</strong> &amp; iné.' "$T/nahlad-l.html" && ! grep -q '" onmouseover' "$T/nahlad-l.html" && echo 1)"
 T1=$(tok "$C" '?s=nahlad'); curl -s -b "$C" -c "$C" -o /dev/null -d "_t=$T1&a=zahodit" "$B/sprava/index.php"
-BK=$(curl -s -b "$C" -c "$C" "$B/sprava/index.php?s=cast&cast=katalog-kominove-systemy--kat-obr-571" | grep -o 'b=[0-9a-f]\{6\}' | head -1 | cut -c3-)
-VK=$(curl -s -b "$C" -c "$C" "$B/sprava/index.php?s=blok&cast=katalog-kominove-systemy--kat-obr-571&b=$BK" | grep -o 'name="verzia" value="[0-9]*"' | head -1 | grep -o '[0-9]*')
-T1=$(tok "$C" "?s=blok&cast=katalog-kominove-systemy--kat-obr-571&b=$BK")
-q -d "a=blok-ulozit&_cely=1&cast=katalog-kominove-systemy--kat-obr-571&b=$BK&verzia=$VK" --data-urlencode 'poradie[]=r0' --data-urlencode 'f[r0][popis]=Leták' --data-urlencode 'f[r0][src]=../../sprava-data/ucty.json' --data-urlencode 'f[r0][zdroj]=sprava'
-t "leták Schiedel: cesta a zdroj obrázka z formulára sa ignorujú" "$([ -n "$BK" ] && [ -f "$T/host/sprava-data/koncept/navrh.json" ] && ! grep -q 'ucty.json' "$T/host/sprava-data/koncept/navrh.json" && grep -q 'img/p/571.webp' "$T/host/sprava-data/koncept/navrh.json" && echo 1)"
+# leták Schiedel je po vlne 6 v obsahu stránky katalógu: stará časť sa nedá upravovať, v katalógu formulár cestu ani zdroj obrázka neprenesie
+curl -s -b "$C" -c "$C" -L -o "$T/schiedel.html" "$B/sprava/index.php?s=cast&cast=katalog-kominove-systemy--kat-obr-571"
+t "leták Schiedel po vlne 6: stará časť stránky sa nedá upravovať" "$(grep -q 'nedá upravovať' "$T/schiedel.html" && echo 1)"
+read -r KK BK VK <<< "$(python3 -c 'import json,sys
+for s in json.load(open(sys.argv[1]))["stranky"]:
+    if s["cesta"]=="katalog/kominove-systemy/schiedel.html":
+        b=next(b for b in s["bloky"] if "img/p/571.webp" in json.dumps(b)); print(s["id"], b["id"], s["verzia"])' "$T/host/sprava-data/data/katalog.json" 2>/dev/null)"
+T1=$(tok "$C" "?s=blok&kat=$KK&b=$BK")
+q -d "a=blok-ulozit&_cely=1&kat=$KK&b=$BK&verzia=$VK" --data-urlencode 'f[r1][popis]=Leták Schiedel nový' --data-urlencode 'f[r1][src]=../../sprava-data/ucty.json' --data-urlencode 'f[r1][zdroj]=sprava'
+t "leták Schiedel v katalógu: cesta a zdroj obrázka z formulára sa ignorujú" "$([ -n "$BK" ] && [ -f "$T/host/sprava-data/koncept/navrh.json" ] && ! grep -q 'ucty.json' "$T/host/sprava-data/koncept/navrh.json" && grep -q 'img/p/571.webp' "$T/host/sprava-data/koncept/navrh.json" && echo 1)" "kat $KK blok $BK"
 T1=$(tok "$C" '?s=nahlad'); curl -s -b "$C" -c "$C" -o /dev/null -d "_t=$T1&a=zahodit" "$B/sprava/index.php"
 T1=$(tok "$C" '?s=kontakt')
 q -d "a=kontakt" --data-urlencode 'mobil=0905 622 223' --data-urlencode 'pevna=037 651 17 77' --data-urlencode 'email=info@stavebninyrichtarik.sk' --data-urlencode 'majitel=Ing. Mário Richtárik - Stavebniny' \
@@ -355,8 +361,30 @@ t "nový album so značkami v názve: odmietnutý vetou, nič sa nerozpracuje" "
 J=$(curl -s -b "$C" -F "_t=$(tok "$C")" -F 'a=fotka-nahrat' -F 'miesto=hlava:../../x' -F 'pole=hlava_foto' -F "foto=@$FOTO;type=image/jpeg" "$NAHRAT")
 t "nahratie fotky na miesto vrchu stránky mimo zoznamu: odmietnuté" "$(echo "$J" | grep -q '"ok":false' && echo 1)"
 t "úkony etapy 3 nič nezverejnili" "$([ "$(zaloh)" = "$Z0" ] && echo 1)"
+echo "28. katalóg (oprava 4, etapa 4a): úkony bez prihlásenia a tokenu, podvrhnuté id, adresy a značky"
+curl -s -b "$C" "$B/sprava/index.php?s=pomoc" | grep -q 'Ako to funguje' || { T1=$(tok "$C"); curl -s -L -b "$C" -c "$C" -o /dev/null --data-urlencode "heslo=$HESLO" -d "_t=$T1&a=prihlasit&meno=Mário" "$B/sprava/index.php"; }
+rm -f "$KONCEPT"; Z0=$(zaloh)
+KID=$(python3 -c 'import json,sys; print(next(s["id"] for s in json.load(open(sys.argv[1]))["stranky"] if s["cesta"]=="katalog/sypke-zmesy.html"))' "$T/host/sprava-data/data/katalog.json" 2>/dev/null || echo k01)
+for a in kat-hlava kat-posun kat-vyrobok kat-vyrobok-zmazat kat-znacka kat-znacka-zmazat kat-pas kat-texty; do
+  t "$a bez kontrolného poľa → 403" "$([ "$(kod -b "$C" -d "a=$a&id=$KID&b=nova&v_id=nova&zn=nova&verzia=0" --data-urlencode 'menu=Útok' --data-urlencode 'cta_veta=Veta od útočníka, dosť dlhá.' $B/sprava/index.php)" = 403 ] && echo 1)"
+  curl -s -L -b "$C3" -c "$C3" -o "$T/anon.html" -d "_t=$T3&a=$a&id=$KID&b=nova&v_id=nova&zn=nova&verzia=0" --data-urlencode 'menu=Útok' --data-urlencode 'cta_veta=Veta od útočníka, dosť dlhá.' "$B/sprava/index.php"
+  t "$a bez prihlásenia (s platným kontrolným poľom): prihlasovacia stránka, nič sa neuloží" "$(grep -q 'name="heslo"' "$T/anon.html" && [ ! -f "$KONCEPT" ] && echo 1)"
+done
+ke() { curl -s -L -b "$C" -c "$C" -d "_t=$(tok "$C" '?s=kat-texty')" "$@" "$B/sprava/index.php"; }
+KV=$(python3 -c 'import json,sys; print(next(s["verzia"] for s in json.load(open(sys.argv[1]))["stranky"] if s["cesta"]=="katalog/sypke-zmesy.html"))' "$T/host/sprava-data/data/katalog.json" 2>/dev/null || echo 0)
+t "stránka katalógu s podvrhnutým id (cesta, pole namiesto textu): odmietnutá, nič sa nerozpracuje" "$(ke -d 'a=kat-hlava&verzia=0' --data-urlencode 'id=../../sprava-data' | grep -q 'neexistuje' && ke -d 'a=kat-hlava&id[]=k01' | grep -q 'neexistuje' && [ ! -f "$KONCEPT" ] && echo 1)"
+t "výrobok a karta značky s podvrhnutým id časti alebo položky: odmietnuté" "$(ke -d "a=kat-vyrobok&id=$KID&b=../x&v_id=nova&verzia=$KV" | grep -q 'neexistuje' && ke -d "a=kat-znacka&id=$KID&b=nova&zn=z<script>&verzia=$KV" | grep -q 'neexistuje' && [ ! -f "$KONCEPT" ] && echo 1)"
+for W in 'javascript:alert(1)' 'data:text/html,<script>alert(1)</script>' '//zly.example' 'https://zly.example/"><script>alert(1)</script>'; do
+  ke -d "a=kat-znacka&id=$KID&b=nova&zn=nova&verzia=$KV" --data-urlencode 'nazov=Útok' --data-urlencode 'sortiment=Sortiment útočníka.' --data-urlencode "web=$W" > "$T/kz.html"
+  t "karta značky s webom „$W“: odmietnutá vetou, nič sa nerozpracuje" "$(grep -q 'Web výrobcu napíšte celou adresou' "$T/kz.html" && [ ! -f "$KONCEPT" ] && echo 1)"
+done
+t "karta značky so značkami v názve: odmietnutá vetou, nič sa nerozpracuje" "$(ke -d "a=kat-znacka&id=$KID&b=nova&zn=nova&verzia=$KV" --data-urlencode 'nazov=<img src=x onerror=alert(1)>' --data-urlencode 'sortiment=Sortiment.' | grep -q 'nepoužívajte znaky' && [ ! -f "$KONCEPT" ] && echo 1)"
+t "karta značky so stránkou mimo katalógu: odmietnutá vetou" "$(ke -d "a=kat-znacka&id=$KID&b=nova&zn=nova&verzia=$KV" --data-urlencode 'nazov=Značka' --data-urlencode 'sortiment=Sortiment.' --data-urlencode 'stranka=../sprava/index.php' | grep -q 'Vyberte stránku značky zo zoznamu' && [ ! -f "$KONCEPT" ] && echo 1)"
+J=$(curl -s -b "$C" -F "_t=$(tok "$C")" -F 'a=fotka-nahrat' -F "miesto=kat:$KID:../x" -F 'pole=kf' -F "foto=@$FOTO;type=image/jpeg" "$NAHRAT")
+t "nahratie fotky na miesto katalógu mimo zoznamu: odmietnuté" "$(echo "$J" | grep -q '"ok":false' && echo 1)"
+t "úkony katalógu nič nezverejnili" "$([ "$(zaloh)" = "$Z0" ] && echo 1)"
 echo "23. vlny prípravy starých stránok: neprihlásený ani odoslaný formulár nikdy nepripravuje"
-# nová správa s ďalšími vlnami (skúšobné vlny 6 a 7, pomalý server: jedna vlna na jedno otvorenie) na webe, ktorý má vlny 4 a 5.
+# nová správa s ďalšími vlnami (skúšobné vlny 7 a 8, pomalý server: jedna vlna na jedno otvorenie) na webe, ktorý má vlny 4 až 6.
 # Prihlásenie a token formulára sú ešte zo starej správy: každé prihlásené otvorenie novej by už pripravilo vlnu.
 curl -s -b "$C" "$B/sprava/index.php?s=pomoc" | grep -q 'Ako to funguje' || { T1=$(tok "$C"); curl -s -L -b "$C" -c "$C" -o /dev/null --data-urlencode "heslo=$HESLO" -d "_t=$T1&a=prihlasit&meno=Mário" "$B/sprava/index.php"; }
 PRIHLASENY=$(curl -s -b "$C" "$B/sprava/index.php?s=pomoc" | grep -c 'Ako to funguje'); TP=$(tok "$C" '?s=viac')
@@ -365,7 +393,7 @@ php "$R/sprava/testy/skusobne-vlny.php" "$T/host/www" > /dev/null
 start "RS_VLNY=1 RS_CAS_VLNY=0"
 vlna() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("migracia",{}).get("verzia"))' "$T/host/sprava-data/data/verzia.json"; }
 uvod() { sha256sum "$T/host/www/index.html" "$T/host/www/sluzby.html" | cut -c1-64 | tr -d '\n'; }
-t "pred skúškou: web má vlnu 5 a majiteľ je prihlásený" "$([ "$(vlna)" = 5 ] && [ "$PRIHLASENY" -ge 1 ] && [ -n "$TP" ] && echo 1)" "vlna $(vlna)"
+t "pred skúškou: web má vlnu 6 a majiteľ je prihlásený" "$([ "$(vlna)" = 6 ] && [ "$PRIHLASENY" -ge 1 ] && [ -n "$TP" ] && echo 1)" "vlna $(vlna)"
 Z0=$(zaloh); U0=$(uvod); V0=$(vlna)
 CA="$T/c-anonym.txt"
 for A in "/sprava/" "/sprava/index.php" "/sprava/index.php?s=historia" "/sprava/index.php?s=kontrola" "/sprava/index.php?s=obnova"; do curl -s -b "$CA" -c "$CA" -o /dev/null "$B$A"; done
@@ -378,10 +406,10 @@ t "Vrátiť prípravu opravy 4 bez prihlásenia (s platným tokenom): prihlasova
 t "odoslaný formulár prihláseného (platný token) nepripraví žiadnu vlnu: odpoveď je presmerovanie, verzia ostáva" "$([ "$(kod -b "$C" -d "_t=$TP&a=nahlad" "$B/sprava/index.php")" = 303 ] && [ "$(vlna)" = "$V0" ] && [ "$(zaloh)" = "$Z0" ] && [ "$(uvod)" = "$U0" ] && echo 1)"
 # prihlásený majiteľ otvorí správu: vlny idú po jednej, medzi nimi obrazovka Pripravujem správu (GET, bez skriptu)
 P1=$(curl -s -b "$C" -c "$C" "$B/sprava/index.php")
-t "prihlásené otvorenie správy pripraví ďalšiu vlnu a ukáže Pripravujem správu (meta refresh, bez formulára)" "$([ "$(vlna)" = 6 ] && echo "$P1" | grep -q 'Pripravujem správu na novú verziu (krok 4 z 4)' && echo "$P1" | grep -q '<meta http-equiv="refresh" content="1">' && ! echo "$P1" | grep -q '<form\|<script' && echo 1)" "vlna $(vlna)"
+t "prihlásené otvorenie správy pripraví ďalšiu vlnu a ukáže Pripravujem správu (meta refresh, bez formulára)" "$([ "$(vlna)" = 7 ] && echo "$P1" | grep -q 'Pripravujem správu na novú verziu (krok 5 z 5)' && echo "$P1" | grep -q '<meta http-equiv="refresh" content="1">' && ! echo "$P1" | grep -q '<form\|<script' && echo 1)" "vlna $(vlna)"
 t "obrazovka Pripravujem má bezpečnostné hlavičky (bez rámov, bez indexovania, bez kešu)" "$(curl -s -D - -o /dev/null -b "$C" "$B/sprava/index.php" | tr -d '\r' | grep -ci '^X-Frame-Options: DENY\|^X-Robots-Tag: noindex\|^Cache-Control: no-store' | grep -q '^3$' && echo 1)"
 curl -s -o /dev/null -b "$C" "$B/sprava/index.php"; curl -s -o /dev/null -b "$C" "$B/sprava/index.php"
-t "po poslednej vlne je správa na Domove a verejné stránky nemajú značky správy" "$([ "$(vlna)" = 7 ] && curl -s -b "$C" "$B/sprava/index.php" | grep -q 'class="domov"' && ! curl -s "$B/index.html" | grep -q '<!--[bv]:' && echo 1)" "vlna $(vlna)"
+t "po poslednej vlne je správa na Domove a verejné stránky nemajú značky správy" "$([ "$(vlna)" = 8 ] && curl -s -b "$C" "$B/sprava/index.php" | grep -q 'class="domov"' && ! curl -s "$B/index.html" | grep -q '<!--[bv]:' && echo 1)" "vlna $(vlna)"
 stop; start
 echo "7. HTTP bez HTTPS na hostingu"
 t "kód vyžaduje HTTPS mimo php -S (nie podľa IP)" "$(grep -q "PHP_SAPI === 'cli-server'" "$R/sprava/jadro/Nastavenie.php" && ! grep -q 'REMOTE_ADDR.*127' "$R/sprava/jadro/Nastavenie.php" && echo 1)"

@@ -3,8 +3,9 @@
 data/ je jediný zdroj pravdy pre: firmu a otváracie hodiny (firma.json), cenník akcií a letáky na stránke Akcie
 (cennik.json), akcie s kartami, cenami, letákmi a väzbami na katalóg (akcie.json), časté otázky (caste.json), novinky
 (novinky.json), fotky galérie Predajňa a Areál (galeria.json), vybrané texty Služieb, O nás, Dopravy a úvodu (texty.json),
-časti stránok v blokoch (stranky.json), katalóg výrobkov (katalog.json; zatiaľ prázdny, napĺňa ho príprava starých stránok
-vo vlne 6) a revíziu dát (verzia.json). Novinky, galéria a texty sa preniesli z build.py nástrojom nastroje/export_obsah.py. Na hostingu tie isté súbory mení správa (sprava/, kópia v sprava-data/data/); zmeny sa do repozitára
+časti stránok v blokoch (stranky.json), katalóg výrobkov (katalog.json: strom stránok katalógu, ich obsah v blokoch, karty
+značiek a pás značiek na úvode; na webe so staršou správou prázdny, napĺňa ho príprava starých stránok vo vlne 6) a revíziu
+dát (verzia.json). Novinky, galéria a texty sa preniesli z build.py nástrojom nastroje/export_obsah.py. Na hostingu tie isté súbory mení správa (sprava/, kópia v sprava-data/data/); zmeny sa do repozitára
 vracajú exportom zo správy a nástrojom nastroje/sprava_import.py (README, časť Správa webu).
 
 Pôvod faktov (pôvodný web zdroj/pages.json, cenník akcií pdf/662.pdf z 28. 1. 2026, údaje majiteľa) je opísaný
@@ -65,6 +66,7 @@ def over_texty(D):
 # Schéma 2 (príprava starých stránok, sprava/jadro/Migracia.php): obsah novinky v blokoch (sprava/jadro/Bloky.php), karta
 # s najnižšou cenou z cenníka (karta.auto), ručne písané texty pre Google (seo.rucne), odpoveď asistenta (asistent).
 BLOKY = ('nadpis', 'text', 'zoznam', 'cennik', 'fotky', 'pdf', 'tabulka', 'vyrobky', 'medzera')
+BLOKY_KATALOG = ('znacky', 'loga')   # len v katalógu: karty značiek, rad lôg
 DLZKY = {'nadpis': 150, 'odsek': 2000, 'polozka': 300, 'cena': 60, 'parameter': 120, 'bunka': 200}   # Bloky.php
 # dĺžky textov podľa toho, kde blok je (Bloky::LIMITY): katalóg má dlhšie položky zoznamu a texty na karte značky
 LIMITY = {'novinka': DLZKY, 'katalog': {'polozka': 600, 'znacka_popis': 600, 'sortiment': 2000}}
@@ -114,10 +116,19 @@ def over_bloky(nid, bloky, kde=None, kontext='novinka'):
     def pdf(p):
         if not isinstance(p, dict) or p.get('typ') not in (None, 'DOC', 'VIDEO'): chyba('PDF')
         cesta(p.get('subor'), True); text(p.get('text'), 'polozka', False)
+    kat = kontext == 'katalog'
+    def obrazok(o, co):
+        # fotka alebo logo značky, logo v dlaždici: pôvodný obrázok webu {src, alt, w, h} alebo nahratý v správe
+        if isinstance(o, dict) and o.get('zdroj') == 'sprava': return _nahrata_fotka(o, f'{kde or "katalóg"}, {co}')
+        if not isinstance(o, dict) or not isinstance(o.get('alt'), str) or len(o['alt']) > L['polozka'] or ('w' in o) != ('h' in o) \
+           or any(k in o and (not isinstance(o[k], int) or o[k] <= 0) for k in ('w', 'h')) or any(k not in ('src', 'alt', 'w', 'h', 'fit', 'avif') for k in o):
+            chyba(co)
+        cesta(o.get('src'))
+        if 'avif' in o: cesta(o['avif'])
     if not isinstance(bloky, list) or len(bloky) > 150: chyba('nie je zoznam alebo priveľa blokov')
     ids = set()
     for b in bloky:
-        if not isinstance(b, dict) or b.get('typ') not in BLOKY: chyba(f'typ {b.get("typ") if isinstance(b, dict) else b}')
+        if not isinstance(b, dict) or b.get('typ') not in BLOKY + (BLOKY_KATALOG if kat else ()): chyba(f'typ {b.get("typ") if isinstance(b, dict) else b}')
         if not re.fullmatch(r'[a-f0-9]{6}', str(b.get('id'))) or b['id'] in ids: chyba(f'id {b.get("id")}')
         ids.add(b['id']); t = b['typ']
         if t == 'nadpis':
@@ -146,10 +157,35 @@ def over_bloky(nid, bloky, kde=None, kontext='novinka'):
                     if not isinstance(c, dict) or any(k not in ('t', 'h', 'cs', 'rs') for k in c): chyba('bunka tabuľky')
                     text(c.get('t'), 'bunka')
                     if any(k in c and (not isinstance(c[k], int) or c[k] < 1) for k in ('cs', 'rs')): chyba('zlúčenie buniek')
+        elif t == 'znacky':
+            for it in zoznam(b.get('polozky')):
+                if not isinstance(it, dict) or not re.fullmatch(r'z[a-f0-9]{6}', str(it.get('id'))) or it['id'] in ids: chyba(f'karta značky {it.get("id") if isinstance(it, dict) else it}')
+                ids.add(it['id'])
+                text(it.get('nazov'), 'nadpis', False)
+                if it.get('popis') is not None: text(it['popis'], 'znacka_popis')
+                text(it.get('sortiment'), 'sortiment')
+                if it.get('foto') is not None:
+                    obrazok(it['foto'], 'fotka karty značky')
+                    if it['foto'].get('zdroj') != 'sprava' and it['foto'].get('fit') not in ('contain', 'cover'): chyba('fotka karty značky: orezanie')
+                if it.get('logo') is not None: obrazok(it['logo'], 'logo karty značky')
+                st = it.get('stranka')
+                if st is not None and (not isinstance(st, str) or not re.fullmatch(r'katalog/[a-z0-9/-]+\.html', st) or '..' in st or '//' in st): chyba(f'stránka karty značky {st}')
+                if it.get('web') is not None and not je_url(it['web']): chyba(f'web výrobcu {str(it["web"])[:60]}')
+                if 'bez' in it and not isinstance(it['bez'], bool): chyba('karta značky: bez')
+        elif t == 'loga':
+            for f in zoznam(b.get('fotky'), 60): foto(f)
         elif t == 'vyrobky':
             if b.get('styl') not in ('prods', 'prods noimg', 'arts'): chyba('štýl výrobkov')
             for it in zoznam(b.get('polozky')):
-                if not isinstance(it, dict) or it.get('druh') not in ('karta', 'ikona', 'clanok') or it.get('nadpis') not in ('h2', 'h3'): chyba('výrobok')
+                if not isinstance(it, dict) or it.get('druh') not in ('karta', 'ikona', 'clanok') + (('dlazdica',) if kat else ()) or it.get('nadpis') not in ('h2', 'h3'): chyba('výrobok')
+                if kat:   # výrobok v katalógu má id (v + 6 znakov), aby sa dal upravovať po jednom
+                    if not re.fullmatch(r'v[a-f0-9]{6}', str(it.get('id'))) or it['id'] in ids: chyba(f'id výrobku {it.get("id")}')
+                    ids.add(it['id'])
+                if it['druh'] == 'dlazdica':
+                    text(it.get('nazov'), 'nadpis', False)
+                    if it.get('pozadie') is not None: cesta(it['pozadie'])
+                    if it.get('logo') is not None: obrazok(it['logo'], 'logo v dlaždici')
+                    if it.get('fotky'): chyba('dlaždica s fotkami')
                 if it.get('nazov') is not None: text(it['nazov'], 'nadpis')
                 for x in zoznam(it.get('texty'), 50):
                     if not isinstance(x, dict): chyba('text výrobku')
@@ -264,6 +300,81 @@ def over_faza3(D):
                 l = c.get('logo')
                 if l is not None and (not isinstance(l, dict) or not CESTA_SUBORU.fullmatch(str(l.get('src'))) or not isinstance(l.get('w'), int) or not isinstance(l.get('h'), int) or not isinstance(l.get('alt'), str)):
                     raise ChybaDat(f'{kde}: logo')
+
+
+KAT_HLBKA = 3   # najviac úrovní stromu katalógu (Katalóg → kategória → značka → výrobok)
+KAT_DLZKY = {'menu': 80, 'nadpis': 150, 'lede': 300, 'karta': 300, 'predmet': 150, 'cta_veta': 300, 'dlazdica_popis': 300, 'dlazdica_znacky': 200}
+
+
+def over_katalog(D, hlavicky=None):
+    """Katalóg výrobkov (data/katalog.json): prázdny ({} alebo [], pred prípravou vlny 6), alebo strom stránok (id kNN,
+    cesta podľa rodiča, najviac 3 úrovne, bez cyklov), ich vrch (názov v menu, nadpis, veta, fotka), karta a dlaždica,
+    obsah v blokoch s kartami značiek a výrobkami s id, veta pod výrobkami, sortiment a pás značiek na úvode. Texty sú hotové
+    (s typografiou, bez HTML)."""
+    K = D.get('katalog', {})
+    if isinstance(K, list) and not K or K == {}: return
+    if not isinstance(K, dict): raise ChybaDat('data/katalog.json: nie je objekt')
+    def chyba(t): raise ChybaDat(f'data/katalog.json: {t}')
+    def text(x, dlzka, co, prazdny=False):
+        if not isinstance(x, str) or len(x) > dlzka or (not prazdny and not x.strip()) or '<' in x or '>' in x: chyba(f'{co} „{str(x)[:40]}“')
+    if any(k not in ('verzia', 'pata', 'cta_veta', 'uvod', 'stranky') for k in K): chyba('neznámy kľúč')
+    if not isinstance(K.get('verzia'), int) or not isinstance(K.get('pata'), int) or not 1 <= K['pata'] <= 20: chyba('verzia alebo počet kategórií v päte')
+    text(K.get('cta_veta'), KAT_DLZKY['cta_veta'], 'veta pod výrobkami')
+    S = K.get('stranky')
+    if not isinstance(S, list) or len(S) > 400: chyba('stránky')
+    podla_id, cesty = {}, set()
+    for s in S:
+        if not isinstance(s, dict) or not re.fullmatch(r'k[0-9]{2,4}', str(s.get('id'))) or s['id'] in podla_id: chyba(f'stránka {s.get("id") if isinstance(s, dict) else s}')
+        c = s.get('cesta')
+        if not isinstance(c, str) or not re.fullmatch(r'katalog/[a-z0-9-]+(/[a-z0-9-]+){0,%d}\.html' % (KAT_HLBKA - 1), c) or c == 'katalog/index.html' or c in cesty: chyba(f'stránka {s["id"]}: cesta {c}')
+        podla_id[s['id']] = s; cesty.add(c)
+    for s in S:
+        kde = f'stránka {s["cesta"]}'
+        if any(k not in ('id', 'cesta', 'rodic', 'menu', 'viditelna', 'verzia', 'nadpis', 'karta', 'dlazdica', 'lede', 'foto', 'predmet', 'spoj', 'bloky') for k in s): chyba(f'{kde}: neznámy kľúč')
+        # rodič: existuje, cesta stránky je v jeho priečinku, bez cyklu a najviac KAT_HLBKA úrovní
+        r, hlbka, videne = s.get('rodic'), 1, {s['id']}
+        if r is None:
+            if s['cesta'].count('/') != 1: chyba(f'{kde}: stránka bez rodiča nie je na prvej úrovni')
+        elif r not in podla_id or s['cesta'].rsplit('/', 1)[0] != podla_id[r]['cesta'][:-5]: chyba(f'{kde}: rodič {r}')
+        while r is not None:
+            if r in videne: chyba(f'{kde}: cyklus v strome')
+            videne.add(r); hlbka += 1; r = podla_id[r].get('rodic')
+        if hlbka > KAT_HLBKA: chyba(f'{kde}: priveľa úrovní')
+        if not isinstance(s.get('viditelna'), bool) or not isinstance(s.get('verzia'), int): chyba(f'{kde}: viditeľnosť alebo verzia')
+        text(s.get('menu'), KAT_DLZKY['menu'], f'{kde}: názov v menu')
+        if 'karta' in s: text(s['karta'], KAT_DLZKY['karta'], f'{kde}: text na karte')
+        if 'predmet' in s: text(s['predmet'], KAT_DLZKY['predmet'], f'{kde}: predmet správy')
+        d = s.get('dlazdica')
+        if d is not None:
+            il = d.get('ilustracia') if isinstance(d, dict) else None
+            if not isinstance(d, dict) or set(d) - {'popis', 'znacky', 'ilustracia'} or (il is not None and (not isinstance(il, dict) or not re.fullmatch(r'[a-z0-9-]{1,40}', str(il.get('meno'))) or not isinstance(il.get('alt'), str) or set(il) != {'meno', 'alt'})):
+                chyba(f'{kde}: dlaždica')
+            text(d.get('popis'), KAT_DLZKY['dlazdica_popis'], f'{kde}: popis dlaždice')
+            text(d.get('znacky'), KAT_DLZKY['dlazdica_znacky'], f'{kde}: značky v dlaždici', True)
+        if 'bloky' not in s: continue   # stránka, ktorú príprava ešte nerozobrala: len strom
+        text(s.get('nadpis'), KAT_DLZKY['nadpis'], f'{kde}: nadpis')
+        if s.get('lede') is not None: text(s['lede'], KAT_DLZKY['lede'], f'{kde}: veta pod nadpisom', True)
+        if s.get('spoj') not in ('', '\n'): chyba(f'{kde}: oddeľovač')
+        f = s.get('foto')
+        if isinstance(f, str):
+            if not re.fullmatch(r'[a-z0-9:-]{1,60}', f) or (hlavicky is not None and f not in hlavicky): chyba(f'{kde}: neznáma fotka hore „{f}“')
+        elif f is not None:
+            _nahrata_fotka(f, f'data/katalog.json: {kde}, fotka hore')
+            if not f.get('webp'): chyba(f'{kde}: fotka hore bez šírok')
+        over_bloky(None, s['bloky'], f'data/katalog.json: {kde}', 'katalog')
+    U = K.get('uvod')
+    if not isinstance(U, dict) or set(U) - {'sortiment', 'znacky_pas'}: chyba('úvod')
+    if 'sortiment' in U: text(U['sortiment'], 2000, 'sortiment')
+    p = U.get('znacky_pas')
+    if p is not None:
+        if not isinstance(p, list) or len(p) > 60: chyba('pás značiek')
+        for x in p:
+            if not isinstance(x, dict) or set(x) - {'z', 'nazov', 'logo'} or (x.get('z') is not None and not re.fullmatch(r'z[a-f0-9]{6}', str(x['z']))): chyba('pás značiek: značka')
+            text(x.get('nazov'), 150, 'pás značiek: názov')
+            l = x.get('logo')
+            if isinstance(l, dict) and l.get('zdroj') == 'sprava': _nahrata_fotka(l, 'data/katalog.json: pás značiek, logo')
+            elif not isinstance(l, dict) or not CESTA_SUBORU.fullmatch(str(l.get('src'))) or '..' in str(l.get('src')) or not all(isinstance(l.get(k), int) and l[k] > 0 for k in ('w', 'h')) or set(l) - {'src', 'w', 'h'}:
+                chyba(f'pás značiek: logo {x.get("nazov")}')
 
 
 POS = re.compile(r'\d{1,3}% \d{1,3}%')   # najdôležitejšie miesto fotky (Subory::posPlati)
@@ -420,8 +531,8 @@ def over(D):
     over_faza3(D)
     over_etapa2(D)
     over_etapa3(D)
-    for kat, zoz in D['novinky'].get('kategorie', {}).items():
-        if not re.fullmatch(r'katalog/[a-z0-9-]+\.html', kat) or any(i not in ids for i in zoz): raise ChybaDat(f'data/novinky.json: kategória {kat}')
+    for kat, zoz in D['novinky'].get('kategorie', {}).items():   # stránka katalógu v hocijakej hĺbke stromu
+        if not re.fullmatch(r'katalog/[a-z0-9-]+(/[a-z0-9-]+){0,2}\.html', kat) or any(i not in ids for i in zoz): raise ChybaDat(f'data/novinky.json: kategória {kat}')
     for a in D['galeria'].get('albumy', []):
         if not ID.match(str(a.get('id'))): raise ChybaDat(f'data/galeria.json: album {a.get("id")}')
         for f in a.get('fotky', []):   # údaje v obrázku (Máriove grafiky): len známe kľúče (vykreslenie.udaje_platia)
@@ -433,8 +544,7 @@ def over(D):
             if k in ('src', 'velka', 'subor') or (k in ('webp', 'avif', 'sirky') and t.startswith(('img/', 'pdf/'))):
                 if k == 'subor' and je_url(t): continue   # dokument mimo webu (PDF u výrobcu)
                 if not CESTA_SUBORU.fullmatch(t) or '..' in t: raise ChybaDat(f'data/{meno}.json{c}: cesta k súboru „{t}“')
-    K = D.get('katalog', {})
-    if not isinstance(K, (dict, list)) or (isinstance(K, list) and K): raise ChybaDat('data/katalog.json: nie je objekt')
+    over_katalog(D)
     T = D['texty']
     for k in ('uvod_lede', 'sluzby_uvod'):
         if not isinstance(T.get(k), str) or not T[k]: raise ChybaDat(f'data/texty.json: {k}')

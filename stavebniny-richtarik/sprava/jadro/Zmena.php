@@ -432,7 +432,7 @@ final class Zmena
         foreach (array_keys($vystup) as $p) if (isset($stranky[$p])) $stranky[$p] = $dnes;
         // index a sitemap sa skladajú celé: súbor, ktorý sa líši len koncami riadkov (CRLF po nahratí cez FTP), sa neprepíše;
         // zmenený si svoje konce riadkov nechá, takže sa v ňom zmení len to, čo sa naozaj zmenilo (napr. dátum jednej stránky)
-        $index = self::index(array_keys($stranky), $citaj, $DK['k']);
+        $index = self::index(array_keys($stranky), $citaj, self::kHladania($DK));
         $zivy = (string)@file_get_contents(Nastavenie::w('assets/index.json'));
         if (Pomocne::bezCr($index) !== Pomocne::bezCr($zivy)) $vystup['assets/index.json'] = Pomocne::konceAko($index, $zivy);
         $smx = Sitemap::zostav($stranky, $domena);
@@ -479,8 +479,18 @@ final class Zmena
         $zivy = @file_get_contents(Nastavenie::w('assets/index.json'));
         if (!is_string($zivy)) return null;
         $sm = Sitemap::nacitaj((string)@file_get_contents(Nastavenie::w('sitemap.xml')), $DK['k']['domena']);
-        $index = self::index(array_keys(self::strankyWebu($DK, $sm, '')), $citaj, $DK['k']);
+        $index = self::index(array_keys(self::strankyWebu($DK, $sm, '')), $citaj, self::kHladania($DK));
         return Pomocne::bezCr($index) === Pomocne::bezCr($zivy) ? null : Pomocne::konceAko($index, $zivy);
+    }
+
+    /** Konštanty pre index hľadania: kategória stránky katalógu podľa stromu v údajoch (premenovaná kategória sa
+     *  v hľadaní ukáže s novým názvom; build.py ju berie z toho istého stromu). */
+    private static function kHladania(array $DK): array
+    {
+        $K = $DK['k'];
+        foreach (Vykreslenie::katalog($DK)['stranky'] ?? [] as $x)
+            $K['hladanie'][$x['cesta']] = ['k' => (string)Vykreslenie::kat_rad($DK, $x)[0]['menu'], 'ponuka' => (string)($K['hladanie'][$x['cesta']]['ponuka'] ?? '')];
+        return $K;
     }
 
     private static function index(array $stranky, callable $citaj, array $K): string

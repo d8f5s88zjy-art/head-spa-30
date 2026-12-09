@@ -203,7 +203,8 @@ def akcia_vm(D, cesta):
           'cennik_odkaz': bool(a.get('cennik_odkaz', True)), 'cennik_href': rel(cesta, c['pdf']),
           'cennik_text': cennik_text(D), 'mobil': f['mobil'], 'mobil_tel': f['mobil_tel'], 'email': f['email'],
           'predmet': quote('Akcia ' + a['nazov']), 'skoncila': not a['viditelna'], 'akcie_href': rel(cesta, 'akcie/index.html')}
-    vm['katalog'] = {'odkazy': [{'href': rel(cesta, k), 'text': txt(D['k']['nazvy'].get(k, k))} for k in a['katalog']]} if a['katalog'] else None
+    kat = [k for k in a['katalog'] if k not in kat_skryte(D)]   # skrytá stránka katalógu nemá odkaz
+    vm['katalog'] = {'odkazy': [{'href': rel(cesta, k), 'text': txt(kat_nazov(D, k))} for k in kat]} if kat else None
     if a['ceny']:
         tab = [{'nadpis': txt(t['nadpis']), 'poznamka': txt(t['poznamka']), 'riadky': [{'a': txt(r[0]), 'b': txt(r[1])} for r in t['riadky']]} for t in a['ceny']]
         if a.get('ceny_zadane'):   # ceny zadané v správe: nadpis s dátumom zadania, nie dátum cenníka (cenník ich nemusí obsahovať)
@@ -546,6 +547,7 @@ def karta_auto(n):
 
 # ---------- obsah novinky z blokov (sprava/jadro/Bloky.php; šablóny blok-*.html; to isté ako Vykreslenie.php) ----------
 BLOKY = ('nadpis', 'text', 'zoznam', 'cennik', 'fotky', 'pdf', 'tabulka', 'vyrobky')
+BLOKY_KATALOG = ('znacky', 'loga')   # len na stránkach katalógu (karty značiek, rad lôg)
 
 
 def tucne(t):
@@ -615,14 +617,26 @@ def blok_vm(b, cesta):
     if t == 'tabulka':
         return {'riadky': [{'bunky': [{'tag': 'th' if c.get('h') else 'td', 'cs': int(c['cs']) if c.get('cs') else None, 'rs': int(c['rs']) if c.get('rs') else None,
                                        't': tucne(c.get('t') or '')} for c in r]} for r in b.get('riadky') or []]}
-    if t == 'vyrobky': return {'styl': b.get('styl', 'prods'), 'polozky': [{'html': sablona('blok-vyrobok', vyrobok_vm(it, cesta))} for it in b.get('polozky') or []]}
+    if t == 'vyrobky':
+        return {'styl': b.get('styl', 'prods'), 'polozky': [{'html': sablona('blok-vyrobok-dlazdica', dlazdica_vm(it, cesta)) if it.get('druh') == 'dlazdica' else sablona('blok-vyrobok', vyrobok_vm(it, cesta))}
+                                                           for it in b.get('polozky') or []]}
+    if t == 'znacky': return znacky_vm(b, cesta)
+    if t == 'loga': return {'fotky': [{'html': sablona('blok-obrazok', logo_vm(f, cesta))} for f in b.get('fotky') or []]}
     return {}
+
+
+def logo_vm(f, cesta):
+    """Logo v rade lôg (blok loga): bez lupy; nahraté v správe (účel logo) obrázkom 320 px."""
+    if f.get('zdroj') == 'sprava':
+        src, w, h = logo_pasu(f)
+        return {'lupa_a': False, 'lupa_cap': False, 'lupa_span': True, 'href': rel(cesta, src), 'poz': '', 'cap': '', 'src': rel(cesta, src), 'alt': f.get('popis') or '', 'w': w, 'h': h, 'q': ''}
+    return blok_obrazok_vm(f, '', cesta)
 
 
 def bloky_html(bloky, cesta, spoj='\n'):
     """Bloky spojené znakom nového riadka (spoj; stránky katalógu, ktoré mali bloky tesne za sebou, majú ''); medzera
     (a neznámy typ) je prázdny riadok. Značky blokov pre obrazovku Upraviť stránku vyrába len správa (PHP), nikdy build."""
-    return spoj.join(sablona('blok-' + b['typ'], blok_vm(b, cesta)) if b.get('typ') in BLOKY else '' for b in bloky)
+    return spoj.join(sablona('blok-' + b['typ'], blok_vm(b, cesta)) if b.get('typ') in BLOKY + BLOKY_KATALOG else '' for b in bloky)
 
 
 def novinka_obsah_vm(D, cesta, aj_skryta=False):
@@ -884,6 +898,210 @@ def platby_vm(D):
     return {'platby': [{'nazov': txt(x['nazov']), 'pozn': txt(x['pozn']) if x.get('pozn') else None} for x in D['firma'].get('platby') or []]}
 
 
+# ---------- katalóg výrobkov (data/katalog.json, vlna 6; to isté ako Vykreslenie.php) ----------
+# Strom stránok (poradie v zozname = poradie súrodencov, rodic = id rodiča) kreslí bočný zoznam, omrvinky (aj pre Google),
+# malý nápis nad nadpisom, karty „Podrobnejšie“, stĺpec Katalóg v päte, dlaždice kategórií a odkazy kariet značiek.
+# Texty katalógu sú konečné (typografia pri uložení, nie tu), ako texty blokov. Skrytá stránka (viditelna: false, aj
+# celý jej podstrom) sa nikde nevykreslí ako odkaz.
+ILU_CTA = '(max-width:359px) 88px, (max-width:700px) 112px, 200px'
+ILU_DLAZDICA = '(max-width:720px) calc(50vw - 20px), (max-width:1000px) 31vw, 228px'
+
+
+def je_kat_podstranka(cesta):
+    """Stránka katalógu okrem prehľadu Katalóg (katalog/index.html má vrch stránky z texty.stranky ako hlavné stránky)."""
+    return cesta.startswith('katalog/') and cesta != 'katalog/index.html'
+
+
+def katalog(D):
+    """Údaje katalógu so stromom stránok, alebo None (pred prípravou vlny 6)."""
+    K = D.get('katalog')
+    return K if isinstance(K, dict) and isinstance(K.get('stranky'), list) else None
+
+
+def kat_stranka(D, cesta):
+    K = katalog(D)
+    return next((s for s in K['stranky'] if s.get('cesta') == cesta), None) if K else None
+
+
+def kat_nazov(D, cesta):
+    """Názov stránky katalógu (nadpis) zo stromu, pred prípravou vlny 6 z konštánt build.py."""
+    s = kat_stranka(D, cesta)
+    return (s.get('nadpis') or s['menu']) if s else D['k']['nazvy'].get(cesta, cesta)
+
+
+def kat_pripravena(D, cesta):
+    """Stránka katalógu s obsahom v údajoch (pripravená), alebo ChybajuUdaje."""
+    s = kat_stranka(D, cesta)
+    if not s or not isinstance(s.get('bloky'), list): raise ChybajuUdaje(f'katalóg {cesta}')
+    return s
+
+
+def kat_rad(D, s):
+    """[koreň, …, s] podľa rodičov (najviac 4 úrovne)."""
+    ids = {x['id']: x for x in katalog(D)['stranky']}
+    r = [s]
+    while r[0].get('rodic') and r[0]['rodic'] in ids and len(r) < 5: r.insert(0, ids[r[0]['rodic']])
+    return r
+
+
+def kat_skryte(D):
+    """Cesty skrytých stránok katalógu (aj podstrom skrytej stránky)."""
+    K = katalog(D)
+    if not K: return set()
+    return {s['cesta'] for s in K['stranky'] if any(not x.get('viditelna', True) for x in kat_rad(D, s))}
+
+
+def kat_deti(D, rodic, skryte=None):
+    """Viditeľné deti stránky s id rodic (None = kategórie) v poradí údajov."""
+    skryte = kat_skryte(D) if skryte is None else skryte
+    return [x for x in katalog(D)['stranky'] if x.get('rodic') == rodic and x['cesta'] not in skryte]
+
+
+def kat_hlava_vm(D, cesta):
+    """Vrch stránky katalógu (šablóna hlava-stranky): omrvinky zo stromu, malý nápis = kategória (pri kategórii Katalóg)."""
+    s = kat_pripravena(D, cesta)
+    r = kat_rad(D, s)
+    om = [{'href': rel(cesta, 'index.html'), 'text': 'Úvod'}, {'href': rel(cesta, 'katalog/index.html'), 'text': 'Katalóg'}] + [{'href': rel(cesta, x['cesta']), 'text': x['menu']} for x in r[:-1]]
+    return {'nad': 'Katalóg' if len(r) == 1 else r[0]['menu'], 'h1': s.get('nadpis') or '', 'lede': s.get('lede') or '', 'foto': hlavicka_foto(D, s.get('foto'), cesta),
+            'omrvinky': om, 'posledna': s['menu']}
+
+
+def kat_omrvinky_ld(D, cesta):
+    s = kat_pripravena(D, cesta)
+    return breadcrumb_ld(D, cesta, [('index.html', 'Úvod'), ('katalog/index.html', 'Katalóg')] + [(x['cesta'], x['menu']) for x in kat_rad(D, s)])
+
+
+def kat_bocny_vm(D, cesta):
+    s = kat_pripravena(D, cesta)
+    sk = kat_skryte(D); rad = {x['id'] for x in kat_rad(D, s)}
+    kat = []
+    for k in kat_deti(D, None, sk):
+        act = k['id'] in rad
+        d = None
+        if act and kat_deti(D, k['id'], sk):
+            pol = []
+            for x in kat_deti(D, k['id'], sk):
+                vnor = x['id'] in rad and x['id'] != s['id']
+                pol.append({'act': vnor, 'href': rel(cesta, x['cesta']), 'cur': x['id'] == s['id'], 'menu': x['menu'], 'deti': None,
+                            'vnuci': {'polozky': [{'href': rel(cesta, g['cesta']), 'cur': g['id'] == s['id'], 'menu': g['menu'], 'act': False, 'deti': None, 'vnuci': None}
+                                                  for g in kat_deti(D, x['id'], sk)]} if vnor else None})
+            d = {'polozky': pol}
+        kat.append({'act': act, 'href': rel(cesta, k['cesta']), 'cur': k['id'] == s['id'], 'menu': k['menu'], 'deti': d, 'vnuci': None})
+    return {'kategorie': kat, 'vsetky': rel(cesta, 'katalog/index.html')}
+
+
+def kat_podstranky_vm(D, cesta):
+    s = kat_pripravena(D, cesta)
+    d = kat_deti(D, s['id'])
+    return {'karty': {'polozky': [{'href': rel(cesta, x['cesta']), 'nazov': x.get('nadpis') or x['menu'], 'text': x.get('karta') or ''} for x in d]} if d else None}
+
+
+def kat_ilustracia(cesta, ilu, sizes, sirky):
+    pre = '../' * cesta.count('/'); m = ilu['meno']
+    ss = lambda x: ', '.join(f'{pre}img/ilu/{m}-{w}.{x} {w}w' for w in sirky)
+    return sablona('kat-ilustracia', {'avif': ss('avif'), 'webp': ss('webp'), 'sizes': sizes, 'src': f'{pre}img/ilu/{m}-400.webp', 'w': sirky[-1], 'alt': ilu.get('alt') or ''})
+
+
+def kat_cta_vm(D, cesta):
+    s = kat_pripravena(D, cesta)
+    K = katalog(D); F = D['firma']
+    ilu = (s.get('dlazdica') or {}).get('ilustracia') if isinstance(s.get('dlazdica'), dict) else None
+    return {'ilu': {'obr': kat_ilustracia(cesta, ilu, ILU_CTA, (200, 400))} if ilu else None, 'veta': K.get('cta_veta') or '',
+            'tel': F['mobil_tel'], 'mobil': F['mobil'], 'email': F['email'], 'predmet': quote(s['predmet'] if s.get('predmet') is not None else s['menu'])}
+
+
+def kat_dlazdice_vm(D, cesta, cisla, h2):
+    """Dlaždice kategórií: na úvode s číslami 01 až 15 a nadpisom h3, v Katalógu bez čísel s h2.h3."""
+    K = katalog(D)
+    if not K or not K['stranky']: raise ChybajuUdaje('katalóg')
+    von = []
+    for n, k in enumerate(kat_deti(D, None)):
+        d = k.get('dlazdica') if isinstance(k.get('dlazdica'), dict) else {}
+        ilu = d.get('ilustracia') if isinstance(d.get('ilustracia'), dict) else {'meno': 'poradenstvo'}
+        von.append({'prva': n == 0, 'href': rel(cesta, k['cesta']), 'obr': kat_ilustracia(cesta, dict(ilu, alt=''), ILU_DLAZDICA, (200, 400, 480)),
+                    'cislo': f'{n + 1:02d}' if cisla else None, 'h2': h2, 'menu': k['menu'], 'popis': d.get('popis') or '', 'znacky': d.get('znacky') or ''})
+    return {'dlazdice': von}
+
+
+def pata_katalog_vm(D, cesta):
+    """Stĺpec Katalóg v päte: prvých K['pata'] viditeľných kategórií. Stránka 404 má adresy od koreňa (ako pata-grafika)."""
+    K = katalog(D)
+    if not K or not K['stranky']: raise ChybajuUdaje('katalóg')
+    h = (lambda c: '/' + c) if cesta == '404.html' else (lambda c: rel(cesta, c))
+    return {'polozky': [{'href': h(k['cesta']), 'menu': k['menu']} for k in kat_deti(D, None)[:int(K.get('pata') or 8)]], 'vsetky': h('katalog/index.html')}
+
+
+def kat_sortiment(D):
+    K = katalog(D)
+    t = (K.get('uvod') or {}).get('sortiment') if K else None
+    if not isinstance(t, str): raise ChybajuUdaje('sortiment')
+    return {'t': tucne(t)}
+
+
+def logo_pasu(l):
+    """Logo v páse značiek: pôvodné {src, w, h}, alebo nahraté v správe (účel logo: 160 a 320 px) – obrázok 320 px."""
+    if l.get('zdroj') == 'sprava':
+        w, src = max([x for x in l.get('webp') or [] if x[0] <= 320] or (l.get('webp') or [[l['w'], l['src']]])[:1], key=lambda x: x[0])
+        return src, w, (l['h'] * w * 2 + l['w']) // (2 * l['w'])
+    return l['src'], l['w'], l['h']
+
+
+def uvod_znacky_vm(D):
+    K = katalog(D)
+    p = ((K.get('uvod') or {}).get('znacky_pas')) if K else None
+    if not isinstance(p, list): raise ChybajuUdaje('pás značiek')
+    pol = []
+    for x in p:
+        if not isinstance(x.get('logo'), dict): continue
+        src, w, h = logo_pasu(x['logo'])
+        pol.append({'src': src, 'alt': x.get('nazov') or '', 'w': w, 'h': h})
+    return {'polozky': pol}
+
+
+def kat_media_vm(it, cesta):
+    """Fotka a logo karty značky (šablóna kat-znacka-media)."""
+    # pôvodný obrázok {src, alt, w, h, fit, avif}, alebo nahratý v správe (opis obrázka je jeho popis, AVIF je zoznam šírok)
+    def o(x):
+        return {'src': rel(cesta, x['src']), 'alt': (x['alt'] if 'alt' in x else x.get('popis')) or '', 'wh': 'w' in x, 'w': x.get('w'), 'h': x.get('h')}
+    f, l = it.get('foto'), it.get('logo')
+    return {'foto': dict(o(f), fit=f.get('fit') or 'cover', avif=rel(cesta, f['avif']) if isinstance(f.get('avif'), str) and f['avif'] else None) if f else None, 'logo': o(l) if l else None}
+
+
+def znacky_vm(b, cesta, skryte=frozenset(), cesty=None):
+    """Blok znacky (karty značiek): odkaz Podrobnosti a výrobky len na viditeľnú stránku katalógu."""
+    pol = []
+    for it in b.get('polozky') or []:
+        st = it.get('stranka')
+        pol.append({'bez': it.get('bez', it.get('foto') is None and it.get('logo') is None), 'media': sablona('kat-znacka-media', kat_media_vm(it, cesta)),
+                    'nazov': tucne(it.get('nazov') or ''), 'popis': {'t': tucne(it['popis'])} if it.get('popis') is not None else None,
+                    'sortiment': tucne(it.get('sortiment') or ''),
+                    'stranka': {'href': rel(cesta, st)} if st and st not in skryte and (cesty is None or st in cesty) else None,
+                    'web': {'href': it['web']} if it.get('web') else None})
+    return {'polozky': pol}
+
+
+def dlazdica_vm(it, cesta):
+    """Výrobok bez fotky s dlaždicou: pozadie (fotka kategórie), logo značky alebo začiatočné písmeno názvu."""
+    l = it.get('logo')
+    return {'nazov': tucne(it.get('nazov') or ''), 'telo': vyrobok_vm(dict(it, druh='karta'), cesta)['telo'],
+            'pozadie': rel(cesta, it['pozadie']) if it.get('pozadie') else None,
+            'logo': {'src': rel(cesta, l['src']), 'alt': l.get('alt') or '', 'wh': 'w' in l, 'w': l.get('w'), 'h': l.get('h')} if l else None,
+            'pismeno': re.sub(r'\*\*|\\', '', it.get('nazov') or '')[:1]}
+
+
+def kat_bloky_html(D, bloky, cesta, spoj):
+    """Obsah stránky katalógu: bloky s kartami značiek (odkazy len na viditeľné stránky)."""
+    K = katalog(D)
+    sk = kat_skryte(D); cesty = {s['cesta'] for s in K['stranky']} if K else set()
+    return spoj.join(sablona('blok-' + b['typ'], znacky_vm(b, cesta, sk, cesty) if b['typ'] == 'znacky' else blok_vm(b, cesta)) if b.get('typ') in BLOKY + BLOKY_KATALOG else ''
+                     for b in bloky)
+
+
+def kat_obsah(D, cesta):
+    s = kat_pripravena(D, cesta)
+    return '<div class="content">' + kat_bloky_html(D, s['bloky'], cesta, s.get('spoj', '\n')) + '</div>'
+
+
 ASISTENT_OTAZKY = ('asistent/znalosti/richtarik-otazky.json', 'assets/asistent-otazky.json')
 ASISTENT_ZNALOSTI = 'asistent/znalosti/richtarik.md'
 ZNALOSTI_HODINY = re.compile(r'^(- Otváracie hodiny: )[^\n(]*?( \(v odpovedi)', re.M)
@@ -967,6 +1185,7 @@ def vykresli(oid, cesta, D):
         return sablona('akcie-index', {'cennik_href': rel(cesta, cennik_aktualny(D)['pdf']), 'cennik_text': cennik_text(D), 'letak_href': rel(cesta, 'letak.html'),
                                        'karty': [karta_akcie(D, a, cesta) for a in viditelne(D)],
                                        'letaky': [{'href': rel(cesta, l['pdf']), 'text': txt(l['text'])} for l in D['cennik']['stare_letaky']]})
+    if oid == 'ld-omrvinky' and je_kat_podstranka(cesta): return sablona('ld', {'json': kat_omrvinky_ld(D, cesta)})
     if oid == 'ld-omrvinky' and cesta.startswith('novinky/'):
         n = novinka(D, cesta)
         return sablona('ld', {'json': breadcrumb_ld(D, cesta, [('index.html', 'Úvod'), ('novinky/index.html', 'Novinky'), (cesta, n['nazov'])])})
@@ -1016,11 +1235,20 @@ def vykresli(oid, cesta, D):
     if oid == 'kat-obr-571': return sablona('kat-obr', kat_obr_vm(D, cesta))
     if oid == 'kontakt-platby': return sablona('kontakt-platby', platby_vm(D))
     # oprava 4, vlna 5: vrch stránok, ďalšie albumy galérie, služby na úvode, Vlastná doprava, fotky na stránkach
-    if oid == 'hlava-stranky': return sablona('hlava-stranky', hlava_stranky_vm(D, cesta))
+    if oid == 'hlava-stranky': return sablona('hlava-stranky', kat_hlava_vm(D, cesta) if je_kat_podstranka(cesta) else hlava_stranky_vm(D, cesta))
     if oid == 'galeria-albumy': return sablona('galeria-albumy', galeria_albumy_vm(D, cesta))
     if oid == 'uvod-sluzby': return sablona('uvod-sluzby', uvod_sluzby_vm(D))
     if oid == 'sluzby-doprava': return sablona('sluzby-doprava', sluzby_doprava_vm(D, cesta))
     if oid in ('kontakt-dvor', 'onas-foto', 'onas-tabula', 'doprava-foto'): return sablona('foto-miesto', foto_miesto_vm(foto_stranky(D, oid), cesta, oid))
+    # oprava 4, vlna 6: katalóg výrobkov (strom, obsah stránok, päta, dlaždice) a pás značiek na úvode
+    if oid == 'kat-bocny': return sablona('kat-bocny', kat_bocny_vm(D, cesta))
+    if oid == 'kat-obsah': return kat_obsah(D, cesta)
+    if oid == 'kat-podstranky': return sablona('kat-podstranky', kat_podstranky_vm(D, cesta))
+    if oid == 'kat-cta': return sablona('kat-cta', kat_cta_vm(D, cesta))
+    if oid == 'kat-dlazdice': return sablona('kat-dlazdice', kat_dlazdice_vm(D, cesta, cesta == 'index.html', cesta != 'index.html'))
+    if oid == 'kat-sortiment': return sablona('kat-sortiment', kat_sortiment(D))
+    if oid == 'pata-katalog': return sablona('pata-katalog', pata_katalog_vm(D, cesta))
+    if oid == 'uvod-znacky': return sablona('uvod-znacky', uvod_znacky_vm(D))
     raise KeyError(f'neznáma oblasť {oid}')
 
 

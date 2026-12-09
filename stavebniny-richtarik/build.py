@@ -105,6 +105,16 @@ try:
 except data_sprava.ChybaDat as _e:
     raise SystemExit(f'build.py: {_e}')
 FIRMA = {k: v for k, v in DATA['firma'].items() if k not in ('hodiny', 'kontakt_popis', 'kontakt_popis_kratky', 'vynimky', 'platby')}
+# Katalóg výrobkov (oprava 4, vlna 6): po príprave je jediný zdroj stránok katalógu data/katalog.json (strom, obsah
+# v blokoch, karty značiek, dlaždice, stĺpec v päte, pás značiek na úvode), ktorý mení majiteľ v správe. Zdroj pôvodného
+# webu (zdroj/pages.json), popisy.py a KATEGORIE potom stránky katalógu nekŕmia: stará cesta (stara_cesta_katalogu)
+# skončí chybou, inak by ďalší build potichu prepísal majiteľove úpravy katalógu.
+KATALOG = V.katalog(DATA)
+
+
+def stara_cesta_katalogu(co):
+    """Stará cesta (zdroj pôvodného webu, KATEGORIE) smie stránky katalógu vyrábať len pred prípravou vlny 6."""
+    if KATALOG: raise SystemExit(f'build.py: {co} – katalóg sa vykresľuje len z data/katalog.json (oprava 4, vlna 6); zdroj/pages.json, popisy.py ani KATEGORIE ho už nekŕmia')
 # Prehliadka predajne priamo na stránke (majiteľ 9. 11. 2026: panoramatický pohľad z Googlu „keby sa dal použiť aj v našej
 # stránke“; Lajo 10. 11. 2026: „urob to podľa fotiek, ktoré som poslal, a zachovaj to, čo Google, že sa tam vieš pohybovať“;
 # nikoho neposielame von na Google). Komponent .pp (prehliadka_blok, site.css, site.js, zdroj/prechadzka.js) má dve záložky:
@@ -864,7 +874,7 @@ OMRVINKY_HLAVNE = {'sluzby.html': 'Služby', 'doprava.html': 'Doprava', 'caste-o
                    'katalog/index.html': 'Katalóg'}
 
 
-def page(path, title, body, crumbs=None, extra_head='', head=None, home=False, head_img=None, druh='', cta_obr=''):
+def page(path, title, body, crumbs=None, extra_head='', head=None, home=False, head_img=None, druh='', cta_obr='', hlava=None, ld=None):
     """Šablóna stránky. H1, titulok a popis pre vyhľadávače sú z texty.STRANKY; kde stránka nie je, H1 ostáva od
     volajúceho a popis zloží generátor texty.popis podľa druhu stránky (kategoria, znacka, akcia, novinka).
     Hlavička stránky (omrvinky, H1, fotka) je prvá časť <main>. cta_obr: obrázok do výzvy pred pätou (len Služby)."""
@@ -893,6 +903,7 @@ def page(path, title, body, crumbs=None, extra_head='', head=None, home=False, h
         band = f'<section class="page-head"><div class="wrap">{crumb}</div></section>'
     akcia = path in SPRAVOVANE   # akcia alebo novinka: hlavička, titulok a omrvinky z dát správy
     if akcia: band = oblast('hlavicka', band)
+    if hlava is not None: band = hlava   # stránka katalógu z dát (vlna 6): vrch stránky je hotová oblasť hlava-stranky
     if path in OMRVINKY_HLAVNE and V.hlava(VD, path) is not None:   # vrch hlavnej stránky z dát správy (vlna 5)
         if [tuple(x) for x in crumbs or []] != [('index.html', 'Úvod'), (None, OMRVINKY_HLAVNE[path])]: raise SystemExit(f'build.py: omrvinky {path} sa líšia od OMRVINKY_HLAVNE')
         band = oblast('hlava-stranky', V.vykresli('hlava-stranky', path, VD))
@@ -904,6 +915,7 @@ def page(path, title, body, crumbs=None, extra_head='', head=None, home=False, h
     if akcia and path not in AKCIE_VIDITELNE | NOVINKY_VIDITELNE: m0 += '<meta name="robots" content="noindex">\n'
     omrvinky = breadcrumb_ld(path, crumbs)
     if akcia: omrvinky = oblast('ld-omrvinky', omrvinky[:-1]) + '\n'
+    if ld is not None: omrvinky = ld + '\n'
     d = html.escape(texty.popis(path, head[1] if head else title, druh, head[2] if head and head[2] else ''))
     return f'''<!doctype html>
 <html lang="sk" data-tema="{TEMA}" data-asistent="ukazka">
@@ -962,7 +974,7 @@ def page(path, title, body, crumbs=None, extra_head='', head=None, home=False, h
   <div class="wrap grid">
     <div class="f-firma"><img src="{pre}img/logo-rs-360.png" alt="Stavebniny Richtárik" width="360" height="175" class="flogo" loading="lazy" decoding="async"><p>{FIRMA['majitel']}<br>{FIRMA['ulica']}<br>{FIRMA['mesto']}</p><p>IČO {FIRMA['ico']} · DIČ {FIRMA['dic']}</p></div>
     <details class="f-zb" open><summary>Stránky</summary>{dnav}<a href="{rel(path, 'caste-otazky.html')}">Časté otázky</a></details>
-    <details class="f-zb" open><summary>Katalóg</summary>{''.join(f'<a href="{rel(path, "katalog/" + nice_slug(k[0]) + ".html")}">{k[1]}</a>' for k in KATEGORIE[:8])}<a href="{rel(path, 'katalog/index.html')}">Celý katalóg</a></details>
+    {pata_katalog(path)}
     <div class="f-kontakt"><h3>Kontakt</h3><a href="tel:{FIRMA['mobil_tel']}">{FIRMA['mobil']}</a><a href="tel:{FIRMA['pevna_tel']}">{FIRMA['pevna']}</a><a class="mail" href="mailto:{FIRMA['email']}">{FIRMA['email']}</a>{oblast('hodiny-pata', V.vykresli('hodiny-pata', path, VD))}</div>
   </div>
   {oblast('pata-grafika', V.vykresli('pata-grafika', path, VD))}
@@ -976,6 +988,13 @@ def page(path, title, body, crumbs=None, extra_head='', head=None, home=False, h
 '''
 
 
+def pata_katalog(path):
+    """Stĺpec Katalóg v päte: po príprave vlny 6 oblasť zo stromu katalógu, predtým prvých 8 kategórií zo zdroja."""
+    if KATALOG: return oblast('pata-katalog', V.vykresli('pata-katalog', path, VD))
+    pol = ''.join('<a href="%s">%s</a>' % (rel(path, 'katalog/' + nice_slug(k[0]) + '.html'), k[1]) for k in KATEGORIE[:8])
+    return '<details class="f-zb" open><summary>Katalóg</summary>' + pol + '<a href="%s">Celý katalóg</a></details>' % rel(path, 'katalog/index.html')
+
+
 def head_block(kicker, h, lede=None, light=False):
     return f'<div class="head"><div class="eyebrow{" light" if light else ""}">{kicker}</div><h1>{h}</h1>{f"<p class=lede>{lede}</p>" if lede else ""}</div>'
 
@@ -984,6 +1003,7 @@ CUR = ' aria-current="page"'
 
 def sidebar(path, current_slug):
     """Bočný zoznam kategórií katalógu s podstránkami značiek."""
+    stara_cesta_katalogu('bočný zoznam zo zdroja')
     items = ''
     for k in KATEGORIE:
         slug = 'katalog-roduktov__' + k[0]
@@ -1062,6 +1082,7 @@ def dlazdice(path, cisla=False):
     neorezáva), pod ňou názov a značky. Prvá dlaždica (.big) je na telefóne naležato cez oba stĺpce, aby 15 dlaždíc vyšlo
     bez osamotenej poslednej. Obrázky AVIF + WebP 200/400/480 px (viac detailu snímky nenesú), lenivo, alt prázdny
     (názov skupiny je v nadpise dlaždice)."""
+    stara_cesta_katalogu('dlaždice kategórií zo zdroja')
     pre = prefix(path); out = ''
     for n, k in enumerate(KATEGORIE):
         m = KAT_ILUSTRACIA[k[0]]
@@ -1086,14 +1107,35 @@ def ilustracia(path, meno):
 
 def build_katalog_index():
     path = 'katalog/index.html'
-    cards = dlazdice(path)
+    if KATALOG:   # po príprave vlny 6: dlaždice a text o sortimente z data/katalog.json
+        cards = oblast('kat-dlazdice', V.vykresli('kat-dlazdice', path, VD))
+        sortiment = oblast('kat-sortiment', V.vykresli('kat-sortiment', path, VD))
+    else:
+        cards = dlazdice(path)
+        sortiment = f'<div class="txt rv" style="margin-top:32px"><p>{SORTIMENT_UVOD}</p></div>'
     body = f'''<section class="sec"><div class="wrap">
 <div class="search"><label for="q" class="vh">Hľadať v katalógu</label><input id="q" type="search" placeholder="Hľadajte: cement, Ytong, škridla…" autocomplete="off" aria-controls="res" aria-expanded="false" aria-describedby="res-stav"><div class="res" id="res" role="region" aria-label="Výsledky hľadania" hidden></div><p class="vh" id="res-stav" role="status" aria-live="polite"></p></div>
 <div class="cats">{cards}</div>
-<div class="txt rv" style="margin-top:32px"><p>{SORTIMENT_UVOD}</p></div>
+{sortiment}
 <div class="sort-note ilu">{ilustracia(path, 'poradenstvo')}<div class="ilu-tx"><p>Nenašli ste, čo hľadáte? Zavolajte, poradíme vám.</p><a class="btn primary" href="tel:{FIRMA['mobil_tel']}">Zavolať {FIRMA['mobil']}</a></div></div>
 </div></section>'''
     write(path, page(path, 'Katalóg stavebného materiálu', body, [('index.html', 'Úvod'), (None, 'Katalóg')], head=('Katalóg', 'Katalóg stavebného materiálu', '15 kategórií a viac ako 40 značiek popredných slovenských aj svetových výrobcov. Vyberte kategóriu alebo hľadajte podľa výrobku alebo značky.'), head_img='uvod:pas-dvor'))
+
+
+def build_katalog_z_dat(s):
+    """Stránka katalógu z data/katalog.json (po príprave vlny 6): všetko, čo závisí od katalógu, sú oblasti vykreslené
+    z údajov – omrvinky pre Google, vrch stránky, bočný zoznam, obsah, karty Podrobnejšie, výzva Cenová ponuka a päta."""
+    path = s['cesta']
+    o = lambda oid: oblast(oid, V.vykresli(oid, path, VD))
+    crumbs = [('index.html', 'Úvod'), ('katalog/index.html', 'Katalóg')] + [(x['cesta'], x['menu']) for x in V.kat_rad(VD, s)[:-1]] + [(None, s['menu'])]
+    body = f'''<section class="sec kat-page"><div class="wrap two">
+{o('kat-bocny')}
+<div class="main">
+{o('kat-obsah')}
+{o('kat-podstranky')}{o('v-akcii')}{o('novinky-kat')}
+{o('kat-cta')}
+</div></div></section>'''
+    write(path, page(path, s.get('nadpis') or s['menu'], body, crumbs, hlava=o('hlava-stranky'), ld=o('ld-omrvinky'), druh='znacka' if s.get('rodic') else 'kategoria'))
 
 
 def karta_podstranky(c):
@@ -1111,6 +1153,7 @@ def karta_podstranky(c):
 
 
 def build_katalog_page(slug):
+    stara_cesta_katalogu(f'stránka {slug} zo zdroja')
     path = PAGES[slug]
     parts = slug.split('__')[1:]
     cat = KAT[parts[0]]
@@ -1536,7 +1579,6 @@ def build_search_index():
     cenníky, kontakty). Text je skrátený na 1600 znakov."""
     idx = []
     stranky = sorted(verejne_stranky() - {'index.html'})
-    slug_of = {v: k for k, v in PAGES.items()}
     for p in stranky:
         h = open(os.path.join(OUT, p), encoding='utf-8').read()
         doc = LH.fromstring(h)
@@ -1551,12 +1593,9 @@ def build_search_index():
         for e in (main[0].xpath('.//wbr') if main else []):
             e.drop_tag()
         txt = re.sub(r'\s+', ' ', ' '.join(main[0].itertext()) if main else '').strip()
-        sl = slug_of.get(p, '').split('__')
         ponuka = ''
-        if sl[0] == 'katalog-roduktov' and len(sl) > 1:
-            k = KAT[sl[1]][1]
-            if len(sl) == 2: ponuka = PONUKA_UVOD.get(sl[1], '')   # sortiment zo zdroja „uvod“ vpredu, aby sa našiel
-        elif p == 'katalog/index.html': k = 'Katalóg'
+        info = VD['k']['hladanie'].get(p)   # kategória katalógu a sortiment zo zdroja „uvod“ vpredu, aby sa našiel (konstanty)
+        if info: k, ponuka = info['k'], info['ponuka']
         else:
             k = {'akcie': 'Akcie', 'novinky': 'Novinky', 'galeria': 'Galéria'}.get(p.split('/')[0], 'Stránka')
         x = re.sub(r'\s+', ' ', ' '.join((lede, ponuka, txt))).strip()[:1600]
@@ -1573,6 +1612,9 @@ def verejne_stranky():
     počíta správa (sprava/jadro/Hladanie.php, Sitemap.php)."""
     zdroj = {p for p in PAGES.values() if os.path.exists(os.path.join(OUT, p)) and not (p.startswith('akcie/') and p != 'akcie/index.html')}
     zdroj = {p for p in zdroj if not (p.startswith('novinky/') and p != 'novinky/index.html')}
+    if KATALOG:   # stránky katalógu zo stromu (skrytá stránka v sitemap ani v hľadaní nie je)
+        sk = V.kat_skryte(DATA)
+        zdroj = {p for p in zdroj if not V.je_kat_podstranka(p)} | {x['cesta'] for x in KATALOG['stranky'] if x['cesta'] not in sk}
     return zdroj | {'index.html', 'katalog/index.html', 'novinky/index.html'} | set(NOVE_STRANKY) | AKCIE_VIDITELNE | NOVINKY_VIDITELNE
 
 
@@ -1965,12 +2007,18 @@ def konstanty():
     si nová akcia vyberá (správa ich na hostingu nevie vyrobiť: výrez pre telefón robí zdroj/hlavicky.sh). Každá fotka
     hlavičky je tu dvakrát: ako hotové HTML pre stránku v hĺbke 1 (html) a ako štruktúra (foto), z ktorej ju vykreslenie
     zloží pre ľubovoľnú hĺbku – obe musia dať tie isté bajty."""
-    nazvy = {}
-    for s, c in PAGES.items():
-        if not c.startswith('katalog/') or c == 'katalog/index.html': continue
-        nazvy[c] = texty.stranka(c).get('h1') or (KAT[s.split('__')[1]][1] if s.count('__') == 1 else nice_title(SRC[s]['title']))
-    kat_hlavicka = {c: HLAVICKA_FOTO.get(c, KAT[s.split('__')[1]][4]) for s, c in PAGES.items() if c.startswith('katalog/') and s.count('__') >= 1}
-    specy = sorted({v for v in HLAVICKA_FOTO.values() if v} | set(kat_hlavicka.values()) | {'uvod:pas-dvor'})
+    # pripravené fotky hore z pôvodného katalógu ostávajú na výber (aj keď ich stránka katalógu už nemá)
+    kat_povodne = {c: HLAVICKA_FOTO.get(c, KAT[s.split('__')[1]][4]) for s, c in PAGES.items() if c.startswith('katalog/') and s.count('__') >= 1}
+    if KATALOG:   # po príprave vlny 6: názvy, fotky hore a kategórie v hľadaní zo stromu katalógu (data/katalog.json)
+        nazvy = {x['cesta']: x.get('nadpis') or x['menu'] for x in KATALOG['stranky']}
+        kat_hlavicka = {x['cesta']: x['foto'] for x in KATALOG['stranky'] if isinstance(x.get('foto'), str)}
+    else:
+        nazvy = {}
+        for s, c in PAGES.items():
+            if not c.startswith('katalog/') or c == 'katalog/index.html': continue
+            nazvy[c] = texty.stranka(c).get('h1') or (KAT[s.split('__')[1]][1] if s.count('__') == 1 else nice_title(SRC[s]['title']))
+        kat_hlavicka = kat_povodne
+    specy = sorted({v for v in HLAVICKA_FOTO.values() if v} | set(kat_povodne.values()) | set(kat_hlavicka.values()) | {'uvod:pas-dvor'})
     hlavicky = {}
     for sp in specy:
         h = foto_hlavicky('akcie/x.html', sp)
@@ -1981,9 +2029,13 @@ def konstanty():
                 raise SystemExit(f'build.py: fotka hlavičky {sp} zo štruktúry sa líši od hotovej fotky ({cesta})')
     if V.HLAVICKA_SIZES != FOTO_SIZES: raise SystemExit('build.py: vykreslenie.HLAVICKA_SIZES sa líši od FOTO_SIZES')
     hladanie = {'katalog/index.html': {'k': 'Katalóg', 'ponuka': ''}}   # kategória a sortiment v hľadaní (build_search_index)
-    for s, c in PAGES.items():
-        sl = s.split('__')
-        if sl[0] == 'katalog-roduktov' and len(sl) > 1: hladanie[c] = {'k': KAT[sl[1]][1], 'ponuka': PONUKA_UVOD.get(sl[1], '') if len(sl) == 2 else ''}
+    if KATALOG:
+        ponuka = {'katalog/' + nice_slug(k) + '.html': v for k, v in PONUKA_UVOD.items()}
+        for x in KATALOG['stranky']: hladanie[x['cesta']] = {'k': V.kat_rad(DATA, x)[0]['menu'], 'ponuka': ponuka.get(x['cesta'], '') if not x.get('rodic') else ''}
+    else:
+        for s, c in PAGES.items():
+            sl = s.split('__')
+            if sl[0] == 'katalog-roduktov' and len(sl) > 1: hladanie[c] = {'k': KAT[sl[1]][1], 'ponuka': PONUKA_UVOD.get(sl[1], '') if len(sl) == 2 else ''}
     return {'domena': DOMENA, 'og_img': OG_IMG[0], 'farba': FARBA, 'pripona': texty.PRIPONA, 'hladanie': hladanie, 'kontakt_obr': KONTAKT_OBR, 'grafika_udaje': GRAFIKA_UDAJE,
             'grafika_pri': GRAFIKA_PRI, 'sluzby_obr': SLUZBY_OBR, 'asistent_novinky': ASISTENT_NOVINKY,
             'stranky': {p: texty.STRANKY[p]['t'] for p in sorted(META_OBLAST)}, 'nazvy': nazvy, 'hlavicky': hlavicky,
@@ -2017,6 +2069,9 @@ def obnov_oblasti_uvodu():
     return 'bez zmeny'
 
 
+KOSTRA_S_OBSAHOM = ('pata-katalog',)   # oblasti, ktoré ostávajú v kostrách stránok vyplnené (zapis_kostry)
+
+
 def zapis_kostry():
     """Podklady správy webu v sprava/kostry/ (vyrába ich len build.py, správa ich iba číta):
     akcia.html – stránka akcie s prázdnymi oblasťami a adresou @@ADRESA@@ (z nej správa skladá novú akciu),
@@ -2025,10 +2080,15 @@ def zapis_kostry():
     kostry = os.path.join(OUT, 'sprava', 'kostry'); os.makedirs(kostry, exist_ok=True)
     def daj(meno, obsah):
         with open(os.path.join(kostry, meno), 'w', encoding='utf-8') as f: f.write(obsah)
+    # oblasti sú v kostre prázdne (správa ich vyplní z údajov), okrem tých, ktorých údaje na webe so staršou správou ešte
+    # nemusia byť: stĺpec Katalóg v päte (katalóg pred vlnou 6). Nová akcia alebo novinka má potom pätu ako ostatné
+    # stránky (prepis nechá obsah, ktorý sa nedá vykresliť) a po vlne 6 ju vykreslí katalóg.
+    def bez_obsahu(t):
+        return V.ZNACKA.sub(lambda m: V.oblast(m.group(1), m.group(2) if m.group(1) in KOSTRA_S_OBSAHOM else ''), t)
     akcie = [a['stranka'] for a in AKCIE if a['stranka']]
     vzor = None
     for p in akcie:
-        t = V.ZNACKA.sub(lambda m: V.oblast(m.group(1), ''), open(os.path.join(OUT, p), encoding='utf-8').read()).replace(url_abs(p), '@@ADRESA@@')
+        t = bez_obsahu(open(os.path.join(OUT, p), encoding='utf-8').read()).replace(url_abs(p), '@@ADRESA@@')
         if vzor is None: vzor = t
         elif t != vzor: raise SystemExit(f'build.py: stránka {p} sa líši od kostry akcie mimo oblastí (oblasti musia pokryť všetko, čo závisí od akcie)')
     daj('akcia.html', vzor)
@@ -2041,9 +2101,9 @@ def zapis_kostry():
         t = uprav_vystup(vz['stranka'], stranka_novinky(vz['stranka'], vz))
     finally:
         VD['novinky']['novinky'].remove(vz); SPRAVOVANE.discard(vz['stranka']); NOVINKY_VIDITELNE.discard(vz['stranka'])
-    vzor_n = V.ZNACKA.sub(lambda m: V.oblast(m.group(1), ''), t).replace(url_abs(vz['stranka']), '@@ADRESA@@')
+    vzor_n = bez_obsahu(t).replace(url_abs(vz['stranka']), '@@ADRESA@@')
     for n in NOVINKY:   # všetky novinky, aj pôvodné: celý ich obsah je v oblastiach (novinka-obsah z blokov)
-        t = V.ZNACKA.sub(lambda m: V.oblast(m.group(1), ''), open(os.path.join(OUT, n['stranka']), encoding='utf-8').read()).replace(url_abs(n['stranka']), '@@ADRESA@@')
+        t = bez_obsahu(open(os.path.join(OUT, n['stranka']), encoding='utf-8').read()).replace(url_abs(n['stranka']), '@@ADRESA@@')
         if t != vzor_n: raise SystemExit(f'build.py: stránka {n["stranka"]} sa líši od kostry novinky mimo oblastí')
     daj('novinka.html', vzor_n)
     daj('konstanty.json', json.dumps(VD['k'], ensure_ascii=False, indent=1, sort_keys=True) + '\n')
@@ -2109,8 +2169,11 @@ if __name__ == '__main__':
     import sys
     # úvod (index.html) je ručne udržiavaný, build.py ho neprepisuje (kontrola_uvodu na konci)
     build_katalog_index()
-    for s in PAGES:
-        if s.startswith('katalog-roduktov__'): build_katalog_page(s)
+    if KATALOG:
+        for s in KATALOG['stranky']: build_katalog_z_dat(s)
+    else:
+        for s in PAGES:
+            if s.startswith('katalog-roduktov__'): build_katalog_page(s)
     build_akcie()
     build_novinky()
     build_galeria()

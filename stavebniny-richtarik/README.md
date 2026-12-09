@@ -1742,6 +1742,58 @@ a úpravami majiteľa, potom `richtarik-sprava-oprava-2.zip` alebo `-3.zip` z `n
   a nestratí, ale obrazovka ani vykreslenie ju zatiaľ nepoužívajú), upozornenie na staré tvary adresy po zmene ulice,
   prehľad „Fotky na webe“ a spoločné fotky „zmeniť aj tam“ (plán ich má ako S a N).
 
+**Oprava 4, etapa 4a: katalóg I – celý katalóg z údajov a jeho úpravy v správe** (plán `PLAN-4`, časť 4.4; vlna
+prípravy 6, `Migracia::VERZIA` = 6; verejné stránky sa prípravou nemenia, mimo značiek bajt po bajte):
+- **Údaje** `data/katalog.json`: `{verzia, pata, cta_veta, uvod: {sortiment, znacky_pas: [{z, nazov, logo}]}, stranky:
+  [{id kNN, cesta, rodic, menu, viditelna, verzia, nadpis, lede, foto, karta?, predmet?, dlazdica?, spoj, bloky}]}`.
+  Poradie v poli je poradie medzi súrodencami, `bloky` má len pripravená stránka, najviac 3 úrovne. Nové druhy blokov
+  `znacky` (karty značiek, id `z` + 6 znakov), `loga` a výrobok `dlazdica`; výrobky v katalógu majú id `v` + 6 znakov.
+  Texty sú hotové (typografia pri uložení), vykreslenie ich len escapuje. Kontrola tvaru: `data_sprava.over_katalog`
+  (strom, rodič, hĺbka, cykly, cesty, adresy webov výrobcov, bloky s dĺžkami katalógu).
+- **Vlna 6** (`Migracia::VLNY[6]`, jeden záznam v Zmenách, vrátenie a doplnenie starších záloh ako pri vlne 5):
+  `KrokKatalog` (43 stránok: strom hlasovaním zo všetkých bočných zoznamov a omrviniek, obsah `Bloky::rozoberKatalog`,
+  oblasti `ld-omrvinky`, `hlava-stranky`, `kat-bocny`, `kat-obsah`, `kat-podstranky`, `novinky-kat`, `kat-cta`,
+  na prehľade `kat-dlazdice` a `kat-sortiment`; prevezme `kat-lede` a `kat-obr-571` – leták Schiedel je potom v obsahu
+  stránky a Ďalšie stránky ho už neukazujú), `KrokKatalogDlazdice` (úvod), `KrokUvodZnacky` (pás 27 lôg na úvode, aj
+  kópia pre plynulý pohyb), `KrokPataKatalog` (stĺpec Katalóg v päte 77 stránok, 404 s adresami od koreňa). Stránka,
+  ktorá sa líši od rozboru (ručne upravená, neznámy blok, iné oddeľovače, iný bočný zoznam), ostane celá bez zmeny a je
+  v kontrole servera s dôvodom. Skúšobné vlny testov sa posunuli na čísla 7 a 8.
+- **Jeden zdroj pravdy:** `build.py` vykresľuje katalóg len z `data/katalog.json` (`stara_cesta_katalogu` zastaví build,
+  keby stránky katalógu kŕmil `zdroj/pages.json`, `popisy.py` alebo `KATEGORIE`); repozitár bol pripravený nástrojom
+  `nastroje/migracia_repo.php`. Kostry akcie a novinky majú stĺpec Katalóg v päte vyplnený (`KOSTRA_S_OBSAHOM`), aby nová
+  akcia alebo novinka mala správnu pätu aj pred vlnou 6. `sprava_import.py` pri exporte bez katalógu (web pred vlnou 6)
+  nechá katalóg z repozitára.
+- **Obrazovky** (`sprava/obrazovky/katalog.php`, údaje `jadro/Katalog.php`): **Katalóg** (`?s=katalog`: strom stránok
+  s počtom výrobkov a značiek, Pás značiek na úvode, Veta pod výrobkami, text pod dlaždicami a päta; pred vlnou 6 tá istá
+  adresa a `?s=katalog-vety` vedú na staršie Vety v katalógu), **stránka katalógu** (`?s=kat&id=`: zložený vrch stránky –
+  názov v menu, nadpis, veta, veľká fotka, text na karte, text a značky na dlaždici; časti s náhľadom, ↑ ↓ a Pridať:
+  Výrobky, Cenník, Text, Fotky, Nadpis, Zoznam, PDF, Značky), **časť** (`?s=blok&kat=&b=`: Výrobky a Značky po jednom
+  riadku na výrobok alebo kartu, ostatné ako pri novinke), **výrobok** (`?s=kat-vyrobok&id=&b=&v=`: názov, fotky – nové aj
+  viac naraz, účel `vyrobok` –, text s tučným písmom, body, parametre, PDF, pri novom „Ako sa ukáže“, Odstrániť),
+  **karta značky** (`?s=kat-znacka&id=&b=&zn=`: názov, krátky popis, čo predávame, fotka a logo z telefónu (účel `logo`)
+  alebo odstrániť, stránka značky zo stromu, web výrobcu `https://`), **pás značiek** (`?s=kat-pas`: ↑ ↓, Odstrániť,
+  pridať z kariet značiek alebo nové logo) a **texty katalógu** (`?s=kat-texty`). Miesta fotiek `kat:<stránka>:hlava`,
+  `kat:<stránka>:<blok>[:<výrobok>|<značka>-foto|-logo]` a `znacky:pas`; Pridať fotky má Katalóg (fotky výrobkov).
+  Výber stránok katalógu pri akcii a novinke je v každej hĺbke stromu (`Katalog::moznosti`); názvy stránok, index hľadania
+  a kontrola servera berú názvy zo stromu. Náhľad (`Rozdiel::katalogVety`): názov v menu (na všetkých stránkach), vrch
+  stránky, nový, zmenený a odstránený výrobok alebo karta značky, časti a ich poradie, pás značiek, texty.
+- **Zapísané stránky:** bez zmeny nič, nový výrobok alebo karta značky 1 stránka, zmena pásu len úvod, veta pod
+  výrobkami 42 stránok, premenovanie kategórie všetky stránky s pätou (77 v balíku). Na kópii s CRLF: vlny 4 až 6 pri
+  prvom prihlásení 1,0 s, zverejnenie 77 stránok 0,4 s a 17,5 MB.
+- **Testy:** `jednotky.php` časť „Oprava 4, etapa 4a“ (vlna 6 43/43, druhý beh nič, výrobok Spracovanie, nový výrobok
+  s 2 fotkami a PDF, karta značky a nová karta s logom, zlé adresy a podvrhnuté id, pás značiek, veta pod výrobkami,
+  premenovaná kategória a jej vrátenie do bajtu, telefón po vlne 6) a upravené časti základov (vlna 6 v reťazovom
+  vrátení, S-medzi, S3-f, stará záloha a rozpracovaná zmena so zachovaným katalógom); `sprava_zhoda.py` – varianty
+  katalógu (hviezdička, PDF u výrobcu, každý tvar karty značky aj nahratá fotka a logo, dlaždica s písmenom, skrytá
+  stránka, premenovaná kategória, päta 404, pás s nahratým logom); `katalog.mjs` v `e2e.sh` (`KATALOG=0` vynechá: fotka
+  k výrobku Spracovanie najviac 9 ťuknutiami, nový výrobok s 2 fotkami a PDF, cenník, karta značky, logo v páse, veta
+  pod výrobkami; každá obrazovka bez vodorovného posúvania a s menej ako 300 poľami vo formulári); `ulohy.mjs` úlohy 5
+  (text výrobku, cieľ 9 ťuknutí) a 11 (nový výrobok s 2 fotkami, cieľ 14); `bezpecnost.sh` bod 28; `staticke.json`
+  bez celého katalógu (117 textov a 9 obrázkov mimo oblastí).
+- **Nie je hotové (etapa 4b):** nová stránka katalógu a kostra `kostry/katalog.html`, skrytie, zobrazenie, poradie
+  a odstránenie stránok, upozornenie na „15 kategórií“ a „40+ značiek“ na úvode; výmena ilustrácie dlaždice a výzvy za
+  fotku (plán S).
+
 **Testy správy** (všetky na kópii v `/dev/shm`, nikdy na hostingu ani na repozitári – bez argumentov sa nespustia;
 jednotkové aj e2e testy musia prejsť na kópii balíka s koncami riadkov LF aj na kópii prevedenej na CRLF nástrojom
 `python3 -I sprava/testy/crlf.py <kópia balíka>`, ktorý urobí to isté čo FTP v textovom režime):

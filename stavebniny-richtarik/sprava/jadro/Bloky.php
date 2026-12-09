@@ -60,6 +60,8 @@ final class Bloky
 
     private static string $pre = '';   // ../ podľa hĺbky stránky (cesty v pôvodnom HTML sú relatívne)
     private static int $bajt = 0;      // začiatok práve rozoberaného prvku (pre dôvod chyby)
+    private static bool $katalog = false;   // rozbor stránky katalógu: karty značiek, rad lôg, dlaždica, id výrobkov a značiek
+    private static string $cesta = '';      // rozoberaná stránka (odkazy kariet značiek na iné stránky katalógu)
 
     /** Rozbor obsahu <div class="content">…</div> (bez obalu, bez znakov CR) stránky $cesta. Vráti [bloky, null] alebo
      *  [null, dôvod]. $posun: kde v stránke obsah začína (pre číslo bajtu v dôvode). */
@@ -68,6 +70,26 @@ final class Bloky
         self::$pre = str_repeat('../', substr_count($cesta, '/'));
         try { return [self::bloky($obsah, $posun), null]; }
         catch (BlokyChyba $e) { return [null, $e->getMessage()]; }
+    }
+
+    /** Rozbor obsahu <div class="content">…</div> stránky katalógu (bez obalu, bez znakov CR a bez značiek oblastí): to
+     *  isté ako rozober a navyše karty značiek (blok znacky), rad lôg (loga), výrobok s dlaždicou (druh dlazdica), id
+     *  výrobkov (v + 6 znakov) a kariet značiek (z + 6 znakov) a jeden oddeľovač medzi všetkými blokmi ('' alebo nový
+     *  riadok, spoj). Dĺžky textov katalógu (limity('katalog')). Vráti [bloky, spoj, null] alebo [null, null, dôvod]. */
+    public static function rozoberKatalog(string $obsah, string $cesta, int $posun = 0): array
+    {
+        self::$pre = str_repeat('../', substr_count($cesta, '/'));
+        self::$katalog = true; self::$cesta = $cesta;
+        try { [$bl, $spoj] = self::blokyKatalogu($obsah, $posun); return [$bl, $spoj, null]; }
+        catch (BlokyChyba $e) { return [null, null, $e->getMessage()]; }
+        finally { self::$katalog = false; self::$cesta = ''; }
+    }
+
+    /** Nové id výrobku (v…) alebo karty značky (z…): predpona a 6 šestnástkových znakov, iné ako $pouzite. */
+    public static function noveIdPolozky(string $pred, array $pouzite = []): string
+    {
+        do { $id = $pred . bin2hex(random_bytes(3)); } while (in_array($id, $pouzite, true));
+        return $id;
     }
 
     /** Nové id bloku: 6 malých šestnástkových znakov, iné ako $pouzite. */
@@ -517,8 +539,98 @@ final class Bloky
         return $bl;
     }
 
+    /** Bloky stránky katalógu: všetky oddelené tým istým oddeľovačom ('' na kategóriách, nový riadok na ostatných);
+     *  prázdny riadok (medzera) ani iný oddeľovač nie je. Vráti [bloky, spoj]. */
+    private static function blokyKatalogu(string $c, int $posun): array
+    {
+        $el = self::prvky($c, $posun);
+        $bl = []; $ids = []; $seps = [];
+        for ($i = 0, $n = count($el); $i < $n; $i++) {
+            [$sep, $e, self::$bajt] = $el[$i];
+            if ($i === 0 && $sep !== '') throw self::zle('text pred prvým prvkom', $sep);
+            if ($i > 0) $seps[$sep] = true;
+            $b = self::blok($e);
+            if ($b['typ'] === 'nadpis' && $b['velkost'] === 1 && $i + 1 < $n && $el[$i + 1][0] === '' && str_starts_with($el[$i + 1][1], '<div class="cennik">')) {
+                self::$bajt = $el[$i + 1][2];
+                $c2 = self::blok($el[$i + 1][1]);
+                $b = ['typ' => 'cennik', 'nadpis' => $b['text']] + (isset($b['podnadpis']) ? ['podnadpis' => $b['podnadpis']] : []) + $c2; $i++;
+            }
+            if ($b['typ'] === 'cennik' && $i + 1 < $n && $el[$i + 1][0] === "\n" && str_starts_with($el[$i + 1][1], '<p class="txt rv">')) {
+                self::$bajt = $el[$i + 1][2];
+                $b['poznamka'] = self::blok($el[$i + 1][1])['odseky'][0]; $i++;
+            }
+            $ids[] = $id = self::noveId($ids);
+            $bl[] = ['id' => $id] + $b;
+        }
+        $seps = array_keys($seps);
+        if (count($seps) > 1 || ($seps && !in_array((string)$seps[0], ['', "\n"], true))) throw self::zle('oddeľovače blokov ' . json_encode(array_map('strval', $seps), JSON_UNESCAPED_UNICODE), '', $posun);
+        if (count($bl) > self::BLOKOV) throw self::zle('priveľa blokov (' . count($bl) . ')', '', $posun);
+        return [$bl, $seps ? (string)$seps[0] : "\n"];
+    }
+
+    /** Karty značiek (blok znacky): fotka a logo, názov, krátky popis a celý sortiment (alebo len sortiment), odkaz na
+     *  stránku značky v katalógu a na web výrobcu. */
+    private static function znacky(string $e): array
+    {
+        if (!preg_match('#\A<div class="brands-grid">(.*)</div>\z#s', $e, $m)) throw self::zle('karty značiek', $e);
+        $L = self::limity('katalog');
+        $pol = []; $ids = [];
+        foreach (self::prvky($m[1], self::$bajt) as [$sep, $a]) {
+            if ($sep !== '') throw self::zle('medzera medzi kartami značiek', $a);
+            if (!preg_match('#\A<article class="znacka( bez)? rv">(.*?)<div class="bt"><h3>([^<]*)</h3>(.*)<div class="zl">(.*)</div></div></article>\z#s', $a, $mm, PREG_UNMATCHED_AS_NULL)) throw self::zle('karta značky', $a);
+            [, $bez, $media, $nazov, $telo, $zl] = $mm;
+            [$foto, $logo] = self::mediaZnacky($media);
+            $ids[] = $id = self::noveIdPolozky('z', $ids);
+            $it = ['id' => $id, 'nazov' => self::text($nazov, self::NADPIS)];
+            if (preg_match('#\A<p class="lede">([^<]*)</p><details><summary>Celý sortiment</summary><p>([^<]*)</p></details>\z#', $telo, $t)) {
+                $it['popis'] = self::text($t[1], $L['znacka_popis']); $it['sortiment'] = self::text($t[2], $L['sortiment']);
+            } elseif (preg_match('#\A<p>([^<]*)</p>\z#', $telo, $t)) {
+                $it['popis'] = null; $it['sortiment'] = self::text($t[1], $L['sortiment']);
+            } else throw self::zle('text karty značky', $telo);
+            $it['foto'] = $foto; $it['logo'] = $logo;
+            if (($bez !== null) !== ($foto === null && $logo === null)) $it['bez'] = $bez !== null;
+            if (!preg_match('#\A(?:<a class="btn small primary" href="([^"]+)">Podrobnosti a výrobky</a>)?(?:<a class="site" href="([^"]+)" target="_blank" rel="noopener">Web výrobcu</a>)?\z#', $zl, $z, PREG_UNMATCHED_AS_NULL)) throw self::zle('odkazy karty značky', $zl);
+            $it['stranka'] = null;
+            if ($z[1] !== null) {
+                if (!str_starts_with($z[1], self::$pre) || !preg_match('#\Akatalog/[a-z0-9/-]+\.html\z#', $c = substr($z[1], strlen(self::$pre))) || str_contains($c, '..')) throw self::zle('odkaz karty značky na stránku', $zl);
+                $it['stranka'] = $c;
+            }
+            $it['web'] = null;
+            if ($z[2] !== null) {
+                $w = html_entity_decode($z[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                if (!self::jeUrl($w) || Pomocne::e($w) !== $z[2]) throw self::zle('web výrobcu', $zl);
+                $it['web'] = $w;
+            }
+            $pol[] = $it;
+        }
+        return ['typ' => 'znacky', 'polozky' => self::najviac($pol, 'kariet značiek')];
+    }
+
+    /** Fotka a logo karty značky: [fotka alebo null, logo alebo null]. */
+    private static function mediaZnacky(string $s): array
+    {
+        if ($s === '') return [null, null];
+        $zimg = '<img src="([^"]+)" alt="([^"]*)" loading="lazy" decoding="async"(?: width="(\d+)" height="(\d+)")?>';
+        $limg = '<img class="lg" src="([^"]+)" alt="([^"]*)" loading="lazy"(?: width="(\d+)" height="(\d+)")?>';
+        $obr = fn($src, $alt, $w, $h, $ctx) => ['src' => self::cesta($src, $ctx), 'alt' => self::atribut($alt)] + ($w !== null ? ['w' => (int)$w, 'h' => (int)$h] : []);
+        if (preg_match('#\A<div class="zm logo">' . $limg . '</div>\z#', $s, $m, PREG_UNMATCHED_AS_NULL)) return [null, $obr($m[1], $m[2], $m[3], $m[4], $s)];
+        if (!preg_match('#\A<div class="zm (contain|cover)">(?:<picture><source type="image/avif" srcset="([^"]+)">' . $zimg . '</picture>|' . $zimg . ')(?:<div class="badge">' . $limg . '</div>)?</div>\z#', $s, $m, PREG_UNMATCHED_AS_NULL)) throw self::zle('fotka karty značky', $s);
+        $f = $m[3] !== null ? $obr($m[3], $m[4], $m[5], $m[6], $s) : $obr($m[7], $m[8], $m[9], $m[10], $s);
+        $f['fit'] = $m[1];
+        if ($m[2] !== null) $f['avif'] = self::cesta($m[2], $s);
+        $l = ($m[11] ?? null) !== null ? $obr($m[11], $m[12], $m[13], $m[14], $s) : null;
+        return [$f, $l];
+    }
+
     private static function blok(string $e): array
     {
+        if (self::$katalog && str_starts_with($e, '<div class="brands-grid">')) return self::znacky($e);
+        if (self::$katalog && preg_match('#\A<div class="logos rv">(.*)</div>\z#s', $e, $m)) {
+            if (!preg_match('#\A(?:' . self::IMGWRAP . ')+\z#', $m[1])) throw self::zle('logá', $e);
+            $f = array_map(fn($x) => self::obrazok($x, ''), self::vsetky('#' . self::IMGWRAP . '#', $m[1], true));
+            foreach ($f as $x) if ($x['lupa'] !== 'span') throw self::zle('logo s lupou', $e);
+            return ['typ' => 'loga', 'fotky' => $f];
+        }
         if (preg_match('#\A<h2 class="sh rv"><span class="dr"><span>([^<]*)</span></span>(?:<small>([^<]*)</small>)?</h2>\z#', $e, $m, PREG_UNMATCHED_AS_NULL))
             return ['typ' => 'nadpis', 'velkost' => 1, 'text' => self::text($m[1], self::NADPIS)] + ($m[2] !== null ? ['podnadpis' => self::text($m[2], self::NADPIS)] : []);
         if (preg_match('#\A<h2 class="sh rv h3"><span>([^<]*)</span></h2>\z#', $e, $m))
@@ -530,7 +642,7 @@ final class Bloky
         if (preg_match('#\A<p class="txt rv">(.*)</p>\z#s', $e, $m))
             return ['typ' => 'text', 'obal' => 'p', 'odseky' => [self::text($m[1], self::ODSEK)]];
         if (preg_match('#\A<ul class="ticks rv">((?:<li>.*?</li>)+)</ul>\z#s', $e, $m))
-            return ['typ' => 'zoznam', 'polozky' => self::najviac(array_map(fn($x) => self::text($x, self::POLOZKA), self::vsetky('#<li>(.*?)</li>#s', $m[1])), 'položiek zoznamu')];
+            return ['typ' => 'zoznam', 'polozky' => self::najviac(array_map(fn($x) => self::text($x, self::$katalog ? self::limity('katalog')['polozka'] : self::POLOZKA), self::vsetky('#<li>(.*?)</li>#s', $m[1])), 'položiek zoznamu')];
         if (preg_match('#\A<div class="cennik">(.*)</div>\z#s', $e, $m)) {
             $r = '<article class="cen rv"><div><b>([^<]*)</b><span>([^<]*)</span></div><strong>([^<]*)</strong></article>';
             if (!preg_match('#\A(?:' . $r . ')+\z#', $m[1])) throw self::zle('cenník', $e);
@@ -561,6 +673,7 @@ final class Bloky
                 if ($sep !== '') throw self::zle('medzera medzi výrobkami', $x);
                 $pol[] = self::vyrobok($x);
             }
+            if (self::$katalog) { $ids = []; foreach ($pol as &$x) { $ids[] = $id = self::noveIdPolozky('v', $ids); $x = ['id' => $id] + $x; } unset($x); }
             return ['typ' => 'vyrobky', 'styl' => $m[1], 'polozky' => self::najviac($pol, 'výrobkov')];
         }
         throw self::zle('neznámy blok', $e);
@@ -675,7 +788,7 @@ final class Bloky
             $stupen = $poradie[$druh];
             if ($druh === 'zoznam') {
                 if (!preg_match('#\A(?:<li>.*?</li>)+\z#', $m[3])) throw self::zle('zoznam výrobku', $m[0]);
-                $b['zoznam'] = array_map(fn($x) => self::text($x, self::POLOZKA), self::vsetky('#<li>(.*?)</li>#', $m[3]));
+                $b['zoznam'] = array_map(fn($x) => self::text($x, self::$katalog ? self::limity('katalog')['polozka'] : self::POLOZKA), self::vsetky('#<li>(.*?)</li>#', $m[3]));
             } elseif ($druh === 'parametre') {
                 $r = '<div><dt>([^<]*)</dt><dd>((?:[^<]|<span class=na>neuvedené</span>)*)</dd></div>';
                 if (!preg_match('#\A(?:' . $r . ')+\z#', $m[4])) throw self::zle('parametre výrobku', $m[0]);
@@ -688,6 +801,15 @@ final class Bloky
 
     private static function vyrobok(string $s): array
     {
+        // výrobok bez fotky s dlaždicou (len katalóg): pozadie dlaždice, logo značky alebo začiatočné písmeno, názov aj v dlaždici
+        if (self::$katalog && preg_match('#\A<article class="prod rv"><div class="prod-media"><div class="tile"(?: style="background-image:url\(([^)"]+)\)")?><div class="tile-in">(?:<img src="([^"]+)" alt="([^"]*)" loading="lazy"(?: width="(\d+)" height="(\d+)")?>|<span>([^<]*)</span>)<b>([^<]*)</b></div></div></div><div class="prod-body"><h3>([^<]*)</h3>(.*)</div></article>\z#s', $s, $m, PREG_UNMATCHED_AS_NULL)) {
+            [, $bg, $ls, $la, $lw, $lh, $pism, $b1, $h3, $telo] = $m;
+            if ($b1 !== $h3) throw self::zle('dlaždica: názov v dlaždici a v nadpise sa líšia', $s);
+            $it = ['druh' => 'dlazdica', 'nazov' => self::text($h3, self::NADPIS), 'nadpis' => 'h3', 'fotky' => [], 'pozadie' => $bg !== null ? self::cesta($bg, $s) : null,
+                   'logo' => $ls !== null ? ['src' => self::cesta($ls, $s), 'alt' => self::atribut($la)] + ($lw !== null ? ['w' => (int)$lw, 'h' => (int)$lh] : []) : null];
+            if ($pism !== null && $pism !== Pomocne::e(mb_substr(preg_replace('/\*\*|\\\\/', '', $it['nazov']), 0, 1))) throw self::zle('dlaždica: písmeno', $s);
+            return $it + self::telo($telo);
+        }
         if (preg_match('#\A<article class="prod( icon( viac)?)? rv( step)?">(.*)</article>\z#s', $s, $m, PREG_UNMATCHED_AS_NULL)) {
             [, $ikona, $viac, $krok, $vn] = $m;
             $it = ['druh' => $ikona !== null ? 'ikona' : 'karta', 'fotky' => []];

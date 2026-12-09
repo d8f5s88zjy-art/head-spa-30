@@ -273,6 +273,20 @@ function obrazovka_fotky_pridat(): void
         foreach ($nov as $n) { [$u, $kam] = kam_fotky_novinky($n); $h .= '<li' . ($n['viditelna'] ? '' : ' class="skryta"') . '><a class="riadok" href="' . Ui::e($u) . '"><b>' . Ui::e($n['nazov']) . '</b><small>' . Ui::e($kam) . ($n['viditelna'] ? '' : ' · skrytá') . '</small></a></li>'; }
         $h .= '</ul></details>';
     }
+    // katalóg: fotky výrobkov (výrobok s jednou fotkou a viac) po stránkach
+    $kat = [];
+    foreach (Katalog::strom($D) as [$s, $hl]) foreach ($s['bloky'] ?? [] as $b) if (($b['typ'] ?? '') === 'vyrobky')
+        foreach ($b['polozky'] as $x) if (is_array($x) && ($x['fotky'] ?? []) && ($m = Miesto::najdi($D, 'kat:' . $s['id'] . ':' . $b['id'] . ':' . $x['id'])) && $m['zoznam'])
+            $kat[Bloky::bezTucneho((string)$s['menu'])][] = [$m['kluc'], Bloky::bezTucneho((string)($x['nazov'] ?? 'Výrobok')), count($x['fotky'])];
+    if ($kat) {
+        $h .= '<details class="sekcia" id="kam-katalog"><summary>Katalóg (' . count($kat) . ' stránok)</summary><p class="pomocka">Fotky výrobku na stránke katalógu. Nový výrobok pridáte v Katalógu.</p>';
+        foreach ($kat as $str => $vyr) {
+            $h .= '<h3>' . Ui::e($str) . '</h3><ul class="zoznam kam">';
+            foreach ($vyr as [$k, $nz, $n]) $h .= '<li><a class="riadok" href="' . Ui::e(Ui::url('fotky-pridat', ['m' => $k, 'z' => 'f'])) . '"><b>' . Ui::e($nz) . '</b><small>' . Ui::e(Ui::pocet($n, '%d fotka', '%d fotky', '%d fotiek')) . '</small></a></li>';
+            $h .= '</ul>';
+        }
+        $h .= '</details>';
+    }
     $h .= '<p class="pomocka">Leták akcie, veľkú fotku hore a obrázok na malej karte zmeníte priamo pri akcii alebo novinke.</p>';
     if (ObsahStranok::hlavy($D)) $h .= '<p class="pomocka">Veľkú fotku hore na hlavných stránkach zmeníte vo <a href="' . Ui::e(Ui::url('hlava')) . '">Vrchu stránok</a>, fotky na Kontakte, v O nás a na Doprave vo <a href="' . Ui::e(Ui::url('fotky-stranok')) . '">Fotkách na stránkach</a>.</p>';
     Ui::stranka('Pridať fotky', $h, 'domov', true, [], 'hub');
@@ -301,6 +315,7 @@ function obrazovka_co_je_nove(): void
         ['Fotky z telefónu aj z počítača', 'Pridať fotky → vyberte kam → vyberte fotky, aj viac naraz. Ťuknutím na fotku ju vymeníte, opíšete, posuniete alebo odstránite.', true],
         ['Nová akcia a nová novinka', 'Nová akcia je na jednej obrazovke (názov, leták a fotky, ceny). Nová novinka má tri kroky.', true],
         ['Vrch stránok a fotky na stránkach', 'Nadpis, veta pod ním a veľká fotka hore na hlavných stránkach. Fotky na Kontakte, v O nás a na Doprave vymeníte za svoje (Domov → Ďalšie stránky).', (bool)ObsahStranok::hlavy(Zmena::pracovne())],
+        ['Celý katalóg', 'Každý výrobok, karta značky, text, fotka a PDF na stránkach katalógu sa dá zmeniť, aj nové výrobky a karty značiek. Pás značiek na úvode a vetu pod výrobkami zmeníte tiež (Domov → Katalóg).', Katalog::je(Zmena::pracovne())],
         ['Albumy v Galérii', 'Staré albumy výstav premenujete, doplníte o fotky alebo odstránite. Pribudol Nový album. Obrázky Zavolajte nám, Napíšte nám a hodín na Kontakte vymeníte v Galérii.', !empty(Zmena::pracovne()['galeria']['dalsie_albumy'])],
         ['Dve tlačidlá pri každej úprave', 'Pozrieť a zverejniť ukáže, čo sa zmení, a potom to zverejníte. Uložiť a zmeniť ešte niečo zmenu odloží, aby ste mohli zmeniť aj niečo iné a zverejniť všetko naraz.', true],
     ];

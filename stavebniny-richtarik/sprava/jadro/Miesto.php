@@ -14,7 +14,11 @@
 //   cennik:pdf | letak               cenník akcií a leták na stránke Akcie (PDF)
 //   hlava:<kód stránky>              veľká fotka hore hlavnej stránky (texty.stranky[stránka].hlava.foto; ObsahStranok::HLAVY)
 //   foto:<miesto>                    fotka na pevnom mieste stránky (ObsahStranok::FOTKY: Kontakt, O nás, Doprava, Služby)
-// Ďalšie etapy pridajú: kat:…, znacky:pas.
+//   kat:<stránka>:hlava              veľká fotka hore stránky katalógu (katalog.stranky[].foto)
+//   kat:<stránka>:<blok|nova>        fotky a PDF v časti stránky katalógu
+//   kat:<stránka>:<blok|nova>:<výrobok|nova>   fotky a PDF výrobku v katalógu (účel vyrobok)
+//   kat:<stránka>:<blok|nova>:<značka|nova>-foto | -logo   fotka a logo karty značky
+//   znacky:pas                       nové logo v páse značiek na úvode (účel logo)
 defined('SPRAVA') || exit;
 
 final class Miesto
@@ -116,11 +120,75 @@ final class Miesto
                 if (count($c) !== 2 || $x === null || ($f = ObsahStranok::fotkaMiesta($D, $c[1])) === null) return null;
                 return ['nazov' => $x[2] . ' – ' . $x[0], 'stranka' => $x[1], 'miesto' => $c[1], 'stranky' => [$x[1] => $x[2]], 'spat' => ['fotky-stranok', []],
                         'popis' => 'Fotka na stránke ' . $x[2], 'zoznam' => ($f['zdroj'] ?? '') === 'sprava'] + $m;
+            case 'kat':
+                return self::kat($D, $c, $m);
+            case 'znacky':
+                if (count($c) !== 2 || $c[1] !== 'pas' || !is_array(Vykreslenie::katalog($D)['uvod']['znacky_pas'] ?? null)) return null;
+                return ['ucel' => 'logo', 'nazov' => 'Pás značiek na úvode', 'stranky' => ['index.html' => 'Úvod'], 'spat' => ['kat-pas', []], 'popis' => 'Pás značiek na úvode'] + $m;
             case 'cennik':
                 if (count($c) !== 2 || !in_array($c[1], ['pdf', 'letak'], true)) return null;
                 return ['nazov' => $c[1] === 'pdf' ? 'Cenník akcií' : 'Leták na stránke Akcie', 'stranky' => ['akcie/index.html' => 'Akcie'], 'spat' => ['cennik', []], 'popis' => 'Cenník a letáky', 'fotky' => false] + $m;
         }
         return null;
+    }
+
+    /** Miesto na stránke katalógu (kat:<stránka>:…): veľká fotka hore, časť stránky, výrobok, fotka a logo karty značky. */
+    private static function kat(array $D, array $c, array $m): ?array
+    {
+        if (count($c) < 3) return null;
+        [, $s, $e] = Katalog::naUpravu($D, $c[1]);
+        if ($e) return null;
+        $nz = Bloky::bezTucneho(Katalog::nazov($s));
+        $z = ['nazov' => 'Katalóg – ' . $nz, 'stranka' => $s['cesta'], 'kat' => $c[1], 'stranky' => [$s['cesta'] => $nz], 'popis' => 'Katalóg: ' . $nz] + $m;
+        if ($c[2] === 'hlava') return count($c) === 3 ? ['ucel' => 'hlavicka', 'cast' => 'hlava', 'nazov' => $z['nazov'] . ' – veľká fotka hore', 'spat' => ['kat', ['id' => $c[1]]], 'zoznam' => self::jeNahrata($s['foto'] ?? null)] + $z : null;
+        if (!preg_match('/\A([a-f0-9]{6}|nova)\z/', $c[2])) return null;
+        [$j, $b] = $c[2] === 'nova' ? [null, null] : Katalog::blok($s, $c[2]);
+        if ($c[2] !== 'nova' && $j === null) return null;
+        if (count($c) === 3) return ['cast' => 'blok', 'blok' => $c[2], 'spat' => ['blok', ['kat' => $c[1], 'b' => $c[2]]], 'zoznam' => ($b['typ'] ?? '') === 'fotky', 'najviac' => Bloky::FOTIEK] + $z;
+        if (preg_match('/\A(v[a-f0-9]{6}|nova)\z/', $c[3])) {
+            if ($b !== null && ($b['typ'] ?? '') !== 'vyrobky') return null;
+            $k = $c[3] === 'nova' || $b === null ? null : Katalog::polozka($b, $c[3]);
+            if ($c[3] !== 'nova' && $k === null) return null;
+            $vn = $k !== null ? Bloky::bezTucneho((string)($b['polozky'][$k]['nazov'] ?? '')) : '';
+            return ['ucel' => 'vyrobok', 'cast' => 'vyrobok', 'blok' => $c[2], 'polozka' => $c[3], 'nazov' => $z['nazov'] . ($vn !== '' ? ' – ' . $vn : ''),
+                    'spat' => ['kat-vyrobok', ['id' => $c[1], 'b' => $c[2], 'v' => $c[3]]], 'zoznam' => $k !== null, 'najviac' => Bloky::FOTIEK] + $z;
+        }
+        if (preg_match('/\A(z[a-f0-9]{6}|nova)-(foto|logo)\z/', $c[3], $mm)) {
+            if ($b !== null && ($b['typ'] ?? '') !== 'znacky') return null;
+            if ($mm[1] !== 'nova' && ($b === null || Katalog::polozka($b, $mm[1]) === null)) return null;
+            return ['ucel' => $mm[2] === 'logo' ? 'logo' : 'vyrobok', 'cast' => 'znacka', 'blok' => $c[2], 'polozka' => $mm[1], 'spat' => ['kat-znacka', ['id' => $c[1], 'b' => $c[2], 'zn' => $mm[1]]]] + $z;
+        }
+        return null;
+    }
+
+    /** Fotky miesta na stránke katalógu a zápis nového zoznamu (verzia stránky sa zvýši). */
+    private static function katFotky(array $D, array $m, ?array $nove = null): array
+    {
+        [$i, $s, $e] = Katalog::naUpravu($D, $m['kat']);
+        if ($e) return $nove === null ? [] : [$D, $e];
+        if ($m['cast'] === 'hlava') {
+            if ($nove === null) return self::jeNahrata($s['foto'] ?? null) ? [$s['foto']] : [];
+            $s['foto'] = $nove ? $nove[0] : null;   // po odstránení bez veľkej fotky hore
+        } else {
+            [$j, $b] = Katalog::blok($s, $m['blok']);
+            $k = $j !== null && $m['cast'] === 'vyrobok' ? Katalog::polozka($b, $m['polozka']) : null;
+            if ($m['cast'] === 'blok') {
+                if ($nove === null) return $j === null ? [] : array_values($b['fotky'] ?? []);
+                if ($j === null) return [$D, 'Táto časť stránky už neexistuje.'];
+                if (!$nove) return [$D, 'V tejto časti stránky musí ostať aspoň jedna fotka. Ak ju na stránke nechcete, odstráňte celú časť.'];
+                $s['bloky'][$j]['fotky'] = $nove;
+            } elseif ($m['cast'] === 'vyrobok') {
+                if ($nove === null) return $k === null ? [] : array_values($b['polozky'][$k]['fotky'] ?? []);
+                if ($k === null) return [$D, 'Tento výrobok už neexistuje.'];
+                $it = $b['polozky'][$k];
+                $it['fotky'] = $nove;
+                if (($it['druh'] ?? '') === 'dlazdica' && $nove) { $it['druh'] = 'karta'; unset($it['pozadie'], $it['logo']); }
+                $s['bloky'][$j]['polozky'][$k] = $it;
+            } else return $nove === null ? [] : [$D, 'Na tomto mieste sa fotky po jednej meniť nedajú.'];
+        }
+        $s['verzia'] = (int)($s['verzia'] ?? 0) + 1;
+        $D['katalog']['stranky'][$i] = $s;
+        return [$D, null];
     }
 
     /** Je to fotka nahratá v správe (objekt, nie názov pripravenej fotky)? */
@@ -161,6 +229,8 @@ final class Miesto
             case 'foto':
                 $f = ObsahStranok::fotkaMiesta($D, $m['miesto']);
                 return $f && ($f['zdroj'] ?? '') === 'sprava' ? [$f] : [];
+            case 'kat':
+                return self::katFotky($D, $m);
         }
         return [];
     }
@@ -235,6 +305,8 @@ final class Miesto
             case 'foto':
                 if (count($fotky) !== 1) return [$D, 'Táto fotka sa dá len vymeniť za inú. Miesto na stránke ostáva.'];
                 return ObsahStranok::zapisFotku($D, $m['miesto'], $fotky[0]);
+            case 'kat':
+                return self::katFotky($D, $m, $fotky);
         }
         return [$D, 'Na tomto mieste sa fotky po jednej meniť nedajú.'];
     }
@@ -262,7 +334,7 @@ final class Miesto
     {
         if ($m['druh'] === 'galeria') return Subory::naGaleriu($o, $popis, 'foto');
         if ($m['druh'] === 'novinka') return Subory::naGaleriu($o, $popis, 'sprava');
-        if ($m['druh'] === 'hlavicka' || $m['druh'] === 'hlava') return Subory::naHlavicku($o, $popis);
+        if ($m['druh'] === 'hlavicka' || $m['druh'] === 'hlava' || ($m['druh'] === 'kat' && ($m['cast'] ?? '') === 'hlava')) return Subory::naHlavicku($o, $popis);
         if ($m['druh'] === 'foto') return Subory::naGaleriu($o, $popis, 'foto');
         return Bloky::fotkaBloku($o, $popis);
     }

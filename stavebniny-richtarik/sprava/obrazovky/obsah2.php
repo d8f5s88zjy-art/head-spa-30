@@ -111,7 +111,7 @@ function novinka_krok3(array $D, array $n): void
     $h .= '<details class="dalsie-nast"><summary>Ďalšie nastavenia</summary><input type="hidden" name="nastavenia" value="1"' . $fa . '>'
         . '<label class="prepinac"><input type="checkbox" name="na_uvode" value="1"' . $fa . (!empty($n['na_uvode']) ? ' checked' : '') . '> <span>Ukázať na úvodnej stránke (najviac 4 novinky)</span></label>'
         . '<details class="kat vnutri"><summary>Súvisí s kategóriou katalógu</summary><div class="stlpce">';
-    foreach ($K['nazvy'] as $p => $nz) if (substr_count($p, '/') === 1) $h .= '<label class="prepinac maly"><input type="checkbox" name="kategorie[]" value="' . Ui::e($p) . '"' . $fa . (in_array($p, $akt, true) ? ' checked' : '') . '> <span>' . Ui::e($nz) . '</span></label>';
+    foreach (Katalog::moznosti($D) as $p => [$nz, $hl]) $h .= '<label class="prepinac maly' . ($hl > 1 ? ' vnor' : '') . '"><input type="checkbox" name="kategorie[]" value="' . Ui::e($p) . '"' . $fa . (in_array($p, $akt, true) ? ' checked' : '') . '> <span>' . Ui::e(Bloky::bezTucneho($nz)) . '</span></label>';
     $h .= '</div></details><p class="pomocka">Malú kartu, veľkú fotku hore a to, ako stránku ukáže Google, správa pripraví sama. Zmeníte ich tu (najprv uložte, čo ste napísali):</p>'
         . '<p><a class="tl druhe siroke" href="' . Ui::e(Ui::url('novinka', ['id' => $id])) . '">Všetky nastavenia novinky</a></p></details>'
         . Ui::ulozit(true, 'f-krok3');
@@ -227,7 +227,7 @@ function obrazovka_novinka(): void
         . '<details class="kat vnutri"><summary>Súvisí s kategóriou katalógu</summary><div class="stlpce">';
     $akt = [];
     foreach ($D['novinky']['kategorie'] as $kk => $zoz) if (in_array($n['id'], $zoz, true)) $akt[] = $kk;
-    foreach ($K['nazvy'] as $p => $nz) if (substr_count($p, '/') === 1) $h .= '<label class="prepinac maly"><input type="checkbox" name="kategorie[]" value="' . Ui::e($p) . '"' . (in_array($p, $akt, true) ? ' checked' : '') . '> <span>' . Ui::e($nz) . '</span></label>';
+    foreach (Katalog::moznosti($D) as $p => [$nz, $hl]) $h .= '<label class="prepinac maly' . ($hl > 1 ? ' vnor' : '') . '"><input type="checkbox" name="kategorie[]" value="' . Ui::e($p) . '"' . (in_array($p, $akt, true) ? ' checked' : '') . '> <span>' . Ui::e(Bloky::bezTucneho($nz)) . '</span></label>';
     $h .= '</div></details>' . pole_velka_fotka('novinka', $n, Miesto::jeNahrata($n['hlavicka'] ?? null) ? 'ponechat' : (is_string($n['hlavicka'] ?? null) ? $n['hlavicka'] : ''))
         . '<h3>Ako stránku ukáže Google</h3><p class="pomocka">Ak niečo prepíšete, správa to už sama nezmení. Keď vymažete všetky tri polia, zloží ich znova z názvu a popisu.</p>'
         . '<label class="pole"><span>Nadpis stránky</span><input name="seo_h1" value="' . Ui::e($v('seo_h1', $seo['h1'])) . '" data-pocitadlo data-max="45"><small>2 až 7 slov.</small></label>'
@@ -519,6 +519,8 @@ function obrazovka_katalog(): void
 
 function akcia_katalog_lede(): void
 {
+    // po príprave vlny 6 je veta pod nadpisom v údajoch katalógu (formulár zo staršej obrazovky by nič nezmenil)
+    if (Katalog::je(Zmena::pracovne())) Ui::presmeruj('katalog', [], 'Vetu pod nadpisom teraz zmeníte na stránke katalógu: ťuknite na stránku a otvorte Vrch stránky.', 'var');
     [$D, $e] = Obsah::katalogLede(Zmena::pracovne(), $_POST);
     uloz_a_nahlad($D, $e, 'Katalóg: veta pod nadpisom', 'katalog', [], [], null, ['', []]);
 }

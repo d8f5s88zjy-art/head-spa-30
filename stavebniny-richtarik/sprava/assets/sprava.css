@@ -350,3 +350,8 @@ ul.nove li b{display:block;font-size:19px}
 .bunka.spoj-7{grid-column:span 7}
 .bunka.spoj-8{grid-column:span 8}
 .tabulka-mriezka .blok-riadok.tab:first-of-type .bunka input{font-weight:700}
+/* katalóg (oprava 4, etapa 4a): strom stránok, logá v páse značiek a v karte značky celé na bielom */
+.strom li.h2 .riadok{padding-left:22px}
+.strom li.h3 .riadok{padding-left:44px}
+.blok-riadok.foto img.logo-nahlad,.logy-nahlad img{object-fit:contain;background:#fff;height:48px;width:96px}
+.blok-riadok.foto b{align-self:center;margin-left:4px}

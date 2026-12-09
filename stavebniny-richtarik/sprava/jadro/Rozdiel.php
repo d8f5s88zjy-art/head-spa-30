@@ -300,6 +300,63 @@ final class Rozdiel
         return $v;
     }
 
+    /** Etapa 4a: katalóg – vrch stránky, časti, výrobky a karty značiek po jednom, pás značiek na úvode, texty. */
+    private static function katalogVety(array $A, array $B): array
+    {
+        $KA = Vykreslenie::katalog($A); $KB = Vykreslenie::katalog($B);
+        if (!$KA || !$KB || Pomocne::rovnake($KA, $KB)) return [];
+        $v = []; $bt = fn($x) => Bloky::bezTucneho((string)$x);
+        if (($KA['cta_veta'] ?? '') !== ($KB['cta_veta'] ?? '')) $v[] = 'Veta pod výrobkami v katalógu: „' . self::kratko($KB['cta_veta'], 60) . '“';
+        if (($KA['uvod']['sortiment'] ?? '') !== ($KB['uvod']['sortiment'] ?? '')) $v[] = 'Text pod dlaždicami katalógu: „' . self::kratko((string)($KB['uvod']['sortiment'] ?? ''), 60) . '“';
+        if (($KA['pata'] ?? null) !== ($KB['pata'] ?? null)) $v[] = 'Päta: ' . (int)$KB['pata'] . ' kategórií (na všetkých stránkach)';
+        $pa = $KA['uvod']['znacky_pas'] ?? []; $pb = $KB['uvod']['znacky_pas'] ?? [];
+        if (!Pomocne::rovnake($pa, $pb)) {
+            $na = array_map(fn($x) => $bt($x['nazov']), $pa); $nb = array_map(fn($x) => $bt($x['nazov']), $pb);
+            $x = [];
+            if ($p = array_diff($nb, $na)) $x[] = 'pribudne ' . implode(', ', $p);
+            if ($o = array_diff($na, $nb)) $x[] = 'zmizne ' . implode(', ', $o);
+            if (!$x) $x[] = array_values(array_intersect($na, $nb)) !== array_values(array_intersect($nb, $na)) ? 'iné poradie' : 'iné logo';
+            $v[] = 'Pás značiek na úvode: ' . implode('; ', $x);
+        }
+        $sa = []; foreach ($KA['stranky'] as $x) $sa[$x['id']] = $x;
+        foreach ($KB['stranky'] as $sb) {
+            $s0 = $sa[$sb['id']] ?? null;
+            if (!$s0 || Pomocne::rovnake($s0, $sb)) continue;
+            $n = 'Katalóg – ' . $bt($sb['menu']);
+            if ($s0['menu'] !== $sb['menu']) $v[] = "Katalóg: názov v menu „" . $bt($s0['menu']) . '“ → „' . $bt($sb['menu']) . '“ (na všetkých stránkach webu)';
+            if (($s0['nadpis'] ?? '') !== ($sb['nadpis'] ?? '')) $v[] = "$n: nadpis „" . self::kratko($bt($sb['nadpis'] ?? ''), 60) . '“';
+            if (($s0['lede'] ?? null) !== ($sb['lede'] ?? null)) $v[] = "$n: " . (($sb['lede'] ?? '') === '' ? 'bez vety pod nadpisom' : 'veta pod nadpisom „' . self::kratko((string)$sb['lede'], 60) . '“');
+            if (($s0['karta'] ?? null) !== ($sb['karta'] ?? null)) $v[] = "$n: text na karte „" . self::kratko((string)($sb['karta'] ?? ''), 60) . '“';
+            if (!Pomocne::rovnake($s0['dlazdica'] ?? null, $sb['dlazdica'] ?? null)) $v[] = "$n: text na dlaždici kategórie";
+            if (!Pomocne::rovnake($s0['foto'] ?? null, $sb['foto'] ?? null)) $v[] = "$n: " . (($sb['foto'] ?? null) === null ? 'bez veľkej fotky hore' : 'iná veľká fotka hore');
+            if (Pomocne::rovnake($s0['bloky'] ?? null, $sb['bloky'] ?? null)) continue;
+            $ba = []; foreach ($s0['bloky'] ?? [] as $b) $ba[$b['id']] = $b;
+            $ib = array_column($sb['bloky'] ?? [], 'id');
+            $blok = fn(array $x) => 'časť ' . (Katalog::NAZVY[$x['typ']] ?? $x['typ']) . (in_array($x['typ'], ['vyrobky', 'znacky', 'loga'], true) ? '' : ' „' . self::kratko(explode(' · ', Bloky::suhrn($x), 2)[1] ?? '', 50) . '“');
+            foreach ($sb['bloky'] ?? [] as $b) {
+                $b0 = $ba[$b['id']] ?? null;
+                if (!$b0) { $v[] = "$n: nová " . $blok($b) . (in_array($b['typ'], ['vyrobky', 'znacky'], true) ? ' (' . implode(', ', array_map(fn($x) => $bt($x['nazov'] ?? ''), $b['polozky'])) . ')' : ''); continue; }
+                if (Pomocne::rovnake($b0, $b)) continue;
+                if (in_array($b['typ'], ['vyrobky', 'znacky'], true)) {
+                    $co = $b['typ'] === 'vyrobky' ? ['nový výrobok', 'zmenený výrobok', 'odstránený výrobok'] : ['nová karta značky', 'zmenená karta značky', 'odstránená karta značky'];
+                    $pa2 = []; foreach ($b0['polozky'] as $x) $pa2[$x['id'] ?? ''] = $x;
+                    $ip = array_column($b['polozky'], 'id');
+                    foreach ($b['polozky'] as $x) {
+                        $x0 = $pa2[$x['id'] ?? ''] ?? null;
+                        if (!$x0) $v[] = "$n: {$co[0]} „" . $bt($x['nazov'] ?? '') . '“' . (($x['fotky'] ?? []) ? ' (' . Ui::pocet(count($x['fotky']), '%d fotka', '%d fotky', '%d fotiek') . ')' : '');
+                        elseif (!Pomocne::rovnake($x0, $x)) $v[] = "$n: {$co[1]} „" . $bt($x['nazov'] ?? '') . '“';
+                    }
+                    foreach ($b0['polozky'] as $x) if (!in_array($x['id'] ?? '', $ip, true)) $v[] = "$n: {$co[2]} „" . $bt($x['nazov'] ?? '') . '“';
+                    if (array_values(array_intersect(array_column($b0['polozky'], 'id'), $ip)) !== array_values(array_intersect($ip, array_column($b0['polozky'], 'id')))) $v[] = "$n: iné poradie v časti " . Katalog::NAZVY[$b['typ']];
+                } else $v[] = "$n: zmenená " . $blok($b);
+            }
+            foreach ($s0['bloky'] ?? [] as $b) if (!in_array($b['id'], $ib, true)) $v[] = "$n: odstránená " . $blok($b);
+            $ia = array_column($s0['bloky'] ?? [], 'id');   // (nie kľúče poľa: id z číslic by PHP zmenil na číslo)
+            if (array_values(array_intersect($ia, $ib)) !== array_values(array_intersect($ib, $ia))) $v[] = "$n: iné poradie častí";
+        }
+        return $v;
+    }
+
     /** Vety o zmene z údajov $A (teraz na webe) na $B (koncept). */
     public static function vety(array $A, array $B): array
     {
@@ -411,7 +468,7 @@ final class Rozdiel
         // texty
         foreach (Obsah::TEXTY as $k => [$n]) if (($A['texty'][$k] ?? null) !== ($B['texty'][$k] ?? null))
             $v[] = is_string($B['texty'][$k]) ? "$n: „" . self::kratko($A['texty'][$k], 40) . '“ → „' . self::kratko($B['texty'][$k], 60) . '“' : "$n (zmenený text)";
-        array_push($v, ...self::zlavyVety($A, $B), ...self::casteVety($A, $B), ...self::dopravaVety($A, $B), ...self::faza3Vety($A, $B), ...self::etapa3Vety($A, $B));
+        array_push($v, ...self::zlavyVety($A, $B), ...self::casteVety($A, $B), ...self::dopravaVety($A, $B), ...self::faza3Vety($A, $B), ...self::etapa3Vety($A, $B), ...self::katalogVety($A, $B));
         if (count($v) > 30) $v = array_merge(array_slice($v, 0, 29), ['… a ďalšie zmeny (' . (count($v) - 29) . ')']);
         return $v;
     }

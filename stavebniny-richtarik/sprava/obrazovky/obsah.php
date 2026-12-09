@@ -258,7 +258,7 @@ function obrazovka_akcia(): void
     // ---- ďalšie nastavenia: kde sa zobrazí, tovar v katalógu, veľká fotka hore, zľavy, cenník, Platí do, Google ----
     $kat = (array)$v('katalog', $a['katalog']);
     $dalsie = '<details class="kat vnutri"><summary>Súvisí s tovarom v katalógu (' . count($a['katalog']) . ')</summary><div class="stlpce">';
-    foreach ($K['nazvy'] as $p => $n) $dalsie .= '<label class="prepinac maly' . (substr_count($p, '/') > 1 ? ' vnor' : '') . '"><input type="checkbox" name="katalog[]" value="' . Ui::e($p) . '"' . (in_array($p, $kat, true) ? ' checked' : '') . '> <span>' . Ui::e($n) . '</span></label>';
+    foreach (Katalog::moznosti(Zmena::pracovne()) as $p => [$n, $hl]) $dalsie .= '<label class="prepinac maly' . ($hl > 1 ? ' vnor' : '') . '"><input type="checkbox" name="katalog[]" value="' . Ui::e($p) . '"' . (in_array($p, $kat, true) ? ' checked' : '') . '> <span>' . Ui::e(Bloky::bezTucneho($n)) . '</span></label>';
     $dalsie .= '</div></details>';
     // S5: nová akcia bez výberu dostane veľkú fotku hore podľa tovaru v katalógu alebo žiadnu
     $akth = $v('hlavicka', Miesto::jeNahrata($a['hlavicka'] ?? null) ? 'ponechat' : (is_string($a['hlavicka'] ?? null) ? $a['hlavicka'] : ''));

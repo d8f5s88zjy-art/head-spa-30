@@ -1,24 +1,25 @@
 <?php
 // Skúšobné vlny prípravy starých stránok – len pre testy (jednotky.php, vlny.mjs cez router.php), nikdy v balíku.
-// Správa má v prevádzke vlny 4 a 5 (vrch stránok, albumy, služby na úvode, fotky na stránkach). Aby sa postup cez viac vĺn
-// dal skúšať skôr, než vlny 6 a 7 dostanú svoje kroky, tieto dve skúšobné vlny robia na kópii webu to isté, čo budú robiť
+// Správa má v prevádzke vlny 4, 5 a 6 (vrch stránok, albumy, služby na úvode, fotky na stránkach, katalóg). Aby sa postup
+// cez viac vĺn dal skúšať skôr, než vlny 7 a 8 dostanú svoje kroky, tieto dve skúšobné vlny robia na kópii webu to isté, čo budú robiť
 // skutočné: obalia statickú časť stránky novou oblasťou, jej obsah uložia do údajov a dajú sa vrátiť. Obaľujú časti, ktoré
 // ostávajú programátorovi navždy (menu a zoznam stránok v päte, PLAN-4 časť 8), takže sa nikdy nezrazia so skutočnou vlnou.
 // Prevzatie staršej oblasti a údaje vnorené vedľa textov pre Google skúša skutočná vlna 5 (hlava-stranky prevezme
 // sluzby-lede, zlava-lede, novinky-lede a letak-lede; texty.stranky[stránka].hlava).
-//   vlna 6 „skúška: menu na úvode“   krok skuska-pas: hlavné menu na úvode (nav.nav) → oblasť test-pas (smie chýbať len na
+//   vlna 7 „skúška: menu na úvode“   krok skuska-pas: hlavné menu na úvode (nav.nav) → oblasť test-pas (smie chýbať len na
 //                                     úvode), údaje texty.test_pas
-//   vlna 7 „skúška: päta galérie“    krok skuska-galeria: zoznam stránok v päte stránky Galéria (details.f-zb Stránky) →
+//   vlna 8 „skúška: päta galérie“    krok skuska-galeria: zoznam stránok v päte stránky Galéria (details.f-zb Stránky) →
 //                                     oblasť test-vrch (smie chýbať len na stránkach galérie), údaje texty.test_vrch
 // Použitie v teste: require tohto súboru, skusobne_vlny_zapni() a skusobne_oblasti($web) (doplní oblasti do
 // sprava/kostry/oblasti.json kópie, ako to pri skutočnej vlne urobí build.py).
-//   php sprava/testy/skusobne-vlny.php <kópia webu> [6,7]     doplní oblasti vĺn do oblasti.json kópie (a odtlačok
+//   php sprava/testy/skusobne-vlny.php <kópia webu> [7,8]     doplní oblasti vĺn do oblasti.json kópie (a odtlačok
 //                                                              súboru v jadro/kod.json), pre e2e (vlny.mjs)
 // Server php -S ich zapne premennou RS_VLNY=1 (router.php); RS_CAS_VLNY=0 = jedna vlna na jedno otvorenie; RS_PO_VLNU=4
 // = správa, ktorá pozná len vlnu 4 (ako oprava 3; Migracia::$poVlnu).
-// Keď vlna 6 (neskôr 7) dostane v správe skutočné kroky, skúšobná vlna s tým istým číslom sa presunie na číslo nad
+// Keď vlna 7 (neskôr 8) dostane v správe skutočné kroky, skúšobná vlna s tým istým číslom sa presunie na číslo nad
 // Migracia::VERZIA, alebo sa zruší a testy vĺn (jednotky.php časť „Oprava 4, základy“, vlny.mjs, bezpecnost.sh bod 23)
-// počítajú so skutočnou vlnou. Dve vlny s rovnakým číslom by sa zliali.
+// počítajú so skutočnou vlnou. Dve vlny s rovnakým číslom by sa zliali. (Skúšobné vlny mali čísla 6 a 7, kým vlna 6
+// nedostala kroky katalógu.)
 
 // spustené z príkazového riadka: správa sa načíta z kópie (triedy nižšie dedia z KrokObal)
 $SKUSKA_CLI = PHP_SAPI === 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__;
@@ -94,15 +95,15 @@ final class KrokSkuskaGaleria extends KrokSkuska
     protected static function zapis(array &$X, string $p, string $h): void { $X['texty']['test_vrch'] = $h; }
 }
 
-/** Zapne skúšobné vlny ($ktore z 6, 7) v Migracia::$testoveVlny a ich oblasti vo Vykreslenie::$testoveOblasti. */
-function skusobne_vlny_zapni(array $ktore = [6, 7]): void
+/** Zapne skúšobné vlny ($ktore zo 7, 8) v Migracia::$testoveVlny a ich oblasti vo Vykreslenie::$testoveOblasti. */
+function skusobne_vlny_zapni(array $ktore = [7, 8]): void
 {
     $bez = function (callable $citaj) { return function (string $cesta, array $D) use ($citaj): string { $h = $citaj($D, $cesta); if ($h === null) throw new ChybajuUdaje('skúšobná oblasť bez údajov'); return $h; }; };
     $vsetky = [
-        6 => ['nazov' => 'skúška: menu na úvode', 'kroky' => [new KrokSkuskaPas()], 'oblasti' => ['test-pas' => '#\Aindex\.html\z#'], 'oblast_kroku' => ['skuska-pas' => 'test-pas'],
+        7 => ['nazov' => 'skúška: menu na úvode', 'kroky' => [new KrokSkuskaPas()], 'oblasti' => ['test-pas' => '#\Aindex\.html\z#'], 'oblast_kroku' => ['skuska-pas' => 'test-pas'],
               'popis' => ['skuska-pas' => ['menu na úvode (skúška)', fn($D) => KrokSkuskaPas::citaj($D, 'index.html') !== null]],
               'dopln' => [['texty', 'test_pas']], 'vykresli' => ['test-pas' => $bez([KrokSkuskaPas::class, 'citaj'])]],
-        7 => ['nazov' => 'skúška: päta galérie', 'kroky' => [new KrokSkuskaGaleria()], 'oblasti' => ['test-vrch' => '#\Agaleria/#'], 'oblast_kroku' => ['skuska-galeria' => 'test-vrch'],
+        8 => ['nazov' => 'skúška: päta galérie', 'kroky' => [new KrokSkuskaGaleria()], 'oblasti' => ['test-vrch' => '#\Agaleria/#'], 'oblast_kroku' => ['skuska-galeria' => 'test-vrch'],
               'popis' => ['skuska-galeria' => ['päta stránky Galéria (skúška)', fn($D) => KrokSkuskaGaleria::citaj($D, 'galeria/index.html') !== null]],
               'dopln' => [['texty', 'test_vrch']], 'vykresli' => ['test-vrch' => $bez([KrokSkuskaGaleria::class, 'citaj'])]],
     ];
@@ -120,12 +121,13 @@ function skusobne_vlny_vypni(): void
  *  nová oblasť na miesto podľa poradia na stránke, prevzatá oblasť zo zoznamu zmizne. Len oblasti vĺn $ktore: zoznam
  *  oblastí a kód správy idú na web vždy spolu (kód, ktorý vlnu nepozná, jej oblasť v zozname nemá). Vráti zmenené stránky. S $kod
  *  opraví aj odtlačok súboru v sprava/jadro/kod.json (inak by sprava/index.php hlásil neúplne nahratú správu). */
-function skusobne_oblasti(string $web, bool $kod = false, array $ktore = [6, 7]): array
+function skusobne_oblasti(string $web, bool $kod = false, array $ktore = [7, 8]): array
 {
     $f = "$web/sprava/kostry/oblasti.json";
     $O = json_decode((string)file_get_contents($f), true, 512, JSON_THROW_ON_ERROR);
-    $plan = array_intersect_key([6 => ['test-pas', ['index.html'], '<nav class="nav" aria-label="Hlavné menu">', []],
-                                 7 => ['test-vrch', ['galeria/index.html'], '<details class="f-zb" open><summary>Stránky</summary>', []]], array_flip($ktore));
+    $plan = array_intersect_key([7 => ['test-pas', ['index.html'], '<nav class="nav" aria-label="Hlavné menu">', []],
+                                 8 => ['test-vrch', ['galeria/index.html'], '<details class="f-zb" open><summary>Stránky</summary>', []]], array_flip($ktore));
+    $kotvyOblasti = ['pata-katalog' => '<details class="f-zb" open><summary>Katalóg</summary>'];
     $zmenene = [];
     foreach ($plan as [$id, $stranky, $kotva, $prevzate]) foreach ($stranky as $p) {
         $ids = $O[$p] ?? [];
@@ -134,9 +136,14 @@ function skusobne_oblasti(string $web, bool $kod = false, array $ktore = [6, 7])
         $kde = strpos($t, $kotva);
         if ($kde === false) throw new RuntimeException("skúšobné oblasti: $p nemá $kotva");
         $ids = array_values(array_diff($ids, $prevzate));
-        // pred prvú oblasť zo zoznamu, ktorá je na stránke až za kotvou (oblasti, ktoré na stránke práve nie sú, sa preskočia)
+        // pred prvú oblasť zo zoznamu, ktorá je na stránke až za kotvou; oblasť, ktorú stránka ešte nemá (vlna ju ešte
+        // nepripravila), sa hľadá podľa jej kotvy, ostatné chýbajúce sa preskočia
         $i = count($ids);
-        foreach ($ids as $j => $x) { $m = strpos($t, "<!--s:$x-->"); if ($m !== false && $m > $kde) { $i = $j; break; } }
+        foreach ($ids as $j => $x) {
+            $m = strpos($t, "<!--s:$x-->");
+            if ($m === false && isset($kotvyOblasti[$x])) $m = strpos($t, $kotvyOblasti[$x]);
+            if ($m !== false && $m > $kde) { $i = $j; break; }
+        }
         array_splice($ids, $i, 0, [$id]);
         $O[$p] = $ids; $zmenene[] = $p;
     }
@@ -153,4 +160,4 @@ function skusobne_oblasti(string $web, bool $kod = false, array $ktore = [6, 7])
     return array_values(array_unique($zmenene));
 }
 
-if ($SKUSKA_CLI) echo 'oblasti skúšobných vĺn doplnené v oblasti.json: ' . implode(', ', skusobne_oblasti($SKUSKA_WEB, true, array_map('intval', explode(',', $argv[2] ?? '6,7')))) . "\n";
+if ($SKUSKA_CLI) echo 'oblasti skúšobných vĺn doplnené v oblasti.json: ' . implode(', ', skusobne_oblasti($SKUSKA_WEB, true, array_map('intval', explode(',', $argv[2] ?? '7,8')))) . "\n";

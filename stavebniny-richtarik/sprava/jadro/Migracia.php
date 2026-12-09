@@ -20,6 +20,9 @@
 // Vlna 5 (oprava 4, etapa 3): hlava-stranky, galeria-albumy, grafika-polozky, uvod-sluzby, sluzby-doprava, fotky-stranok
 // (vrch hlavných stránok, staré albumy výstav, album na-webe s obrázkami na Kontakte, karty služieb na úvode, Vlastná
 // doprava na Službách, fotky na Kontakte, v O nás a na Doprave; triedy Krok*.php).
+// Vlna 6 (oprava 4, etapa 4a): katalog, katalog-dlazdice, uvod-znacky, pata-katalog (celý katalóg výrobkov v
+// data/katalog.json: strom stránok, obsah 42 stránok v blokoch, karty značiek, dlaždice kategórií na úvode a v Katalógu,
+// stĺpec Katalóg v päte všetkých stránok a pás značiek na úvode; KrokKatalog.php a ďalšie).
 defined('SPRAVA') || exit;
 
 interface KrokMigracie
@@ -39,14 +42,16 @@ final class Migracia
 {
     /** Najvyššia vlna prípravy, ktorá má kroky. Vlna pribúda len spolu so svojimi krokmi (web tak nikdy nemá zapísanú
      *  vlnu, ktorej kroky ešte neexistujú). */
-    const VERZIA = 5;
+    const VERZIA = 6;
     /** Vlny prípravy: číslo => čo sa po nej dá upravovať (meno v Histórii). Jedno spustenie pripraví jednu vlnu (jeden
      *  záznam Histórie, dá sa vrátiť samostatne); web so staršou správou ich po prihlásení prejde jednu po druhej. */
-    const VLNY = [4 => 'novinky, zľavy, doprava, vety v katalógu, letáky, texty pre Google', 5 => 'vrch stránok, albumy v galérii, služby na úvode a fotky na stránkach'];
+    const VLNY = [4 => 'novinky, zľavy, doprava, vety v katalógu, letáky, texty pre Google', 5 => 'vrch stránok, albumy v galérii, služby na úvode a fotky na stránkach',
+                  6 => 'katalóg výrobkov a pás značiek na úvode'];
     /** Krok => vlna, v ktorej beží. */
     const VLNA_KROKU = ['novinky-obsah' => 4, 'zlavy-fakty' => 4, 'doprava-akcie' => 4, 'kat-lede' => 4, 'novinky-lede' => 4, 'letak-casti' => 4, 'kat-obr' => 4,
                         'kontakt-platby' => 4, 'meta' => 4,
-                        'hlava-stranky' => 5, 'galeria-albumy' => 5, 'grafika-polozky' => 5, 'uvod-sluzby' => 5, 'sluzby-doprava' => 5, 'fotky-stranok' => 5];
+                        'hlava-stranky' => 5, 'galeria-albumy' => 5, 'grafika-polozky' => 5, 'uvod-sluzby' => 5, 'sluzby-doprava' => 5, 'fotky-stranok' => 5,
+                        'katalog' => 6, 'katalog-dlazdice' => 6, 'uvod-znacky' => 6, 'pata-katalog' => 6];
     /** Ďalšia vlna sa v tej istej požiadavke začne len do tohto času od začiatku prípravy (sekundy): staré servery IIS
      *  ukončia PHP po 30 s, jedna vlna smie trvať najviac 8 s. Zvyšok pokračuje pri ďalšom otvorení (obrazovka „Pripravujem
      *  správu“ sa načíta znova sama). */
@@ -69,10 +74,15 @@ final class Migracia
                           'letak-stare' => null, 'letak-reklama' => null, 'kat-obr-571' => null, 'kontakt-platby' => null, 'meta' => null,
                           // vlna 5
                           'hlava-stranky' => null, 'galeria-albumy' => '#\Agaleria/index\.html\z#', 'uvod-sluzby' => '#\Aindex\.html\z#', 'sluzby-doprava' => '#\Asluzby\.html\z#',
-                          'kontakt-dvor' => '#\Akontakt\.html\z#', 'onas-foto' => '#\Ao-nas\.html\z#', 'onas-tabula' => '#\Ao-nas\.html\z#', 'doprava-foto' => '#\Adoprava\.html\z#'];
+                          'kontakt-dvor' => '#\Akontakt\.html\z#', 'onas-foto' => '#\Ao-nas\.html\z#', 'onas-tabula' => '#\Ao-nas\.html\z#', 'doprava-foto' => '#\Adoprava\.html\z#',
+                          // vlna 6 (ld-omrvinky má akcia a novinka od začiatku: chýbať smie len v katalógu; novinky-kat má kategória
+                          // od začiatku, na stránke značky pribudne prázdna)
+                          'ld-omrvinky' => '#\Akatalog/#', 'kat-bocny' => '#\Akatalog/#', 'kat-obsah' => '#\Akatalog/#', 'kat-podstranky' => '#\Akatalog/#', 'kat-cta' => '#\Akatalog/#',
+                          'novinky-kat' => '#\Akatalog/[^/]+/#', 'kat-dlazdice' => '#\A(index|katalog/index)\.html\z#', 'kat-sortiment' => '#\Akatalog/index\.html\z#',
+                          'uvod-znacky' => '#\Aindex\.html\z#', 'pata-katalog' => null];
     /** Oblasť, ktorá pri príprave prevezme staršie oblasti (ich značky zmiznú, obsah je v novej): nová => [staré]. Kým
      *  nová na stránke nie je (stránka sa nepripravila), čakajú sa staré a ich údaje a obrazovky platia ďalej. */
-    const NAHRADENE = ['hlava-stranky' => ['sluzby-lede', 'zlava-lede', 'novinky-lede', 'letak-lede', 'kat-lede']];
+    const NAHRADENE = ['hlava-stranky' => ['sluzby-lede', 'zlava-lede', 'novinky-lede', 'letak-lede', 'kat-lede'], 'kat-obsah' => ['kat-obr-571']];
     const POPIS = 'Príprava starých stránok na úpravy';
     const POPIS_VRATENIE = 'Vrátenie prípravy starých stránok';
     const VETA_NEDA = 'Túto prípravu už nejde vrátiť samostatne, lebo po nej ste zverejnili ďalšie zmeny. Na webe nič nezmenila (stránky vyzerajú rovnako). Ak treba, zavolajte programátora.';
@@ -120,7 +130,8 @@ final class Migracia
     {
         $k = [new KrokNovinkyObsah(), new KrokZlavyFakty(), new KrokDopravaAkcie(), new KrokKatLede(), new KrokNovinkyLede(), new KrokLetakCasti(),
               new KrokKatObr(), new KrokKontaktPlatby(), new KrokMeta(),
-              new KrokHlavaStranky(), new KrokGaleriaAlbumy(), new KrokGrafikaPolozky(), new KrokUvodSluzby(), new KrokSluzbyDoprava(), new KrokFotkyStranok()];
+              new KrokHlavaStranky(), new KrokGaleriaAlbumy(), new KrokGrafikaPolozky(), new KrokUvodSluzby(), new KrokSluzbyDoprava(), new KrokFotkyStranok(),
+              new KrokKatalog(), new KrokKatalogDlazdice(), new KrokUvodZnacky(), new KrokPataKatalog()];
         $t = self::$testoveVlny; ksort($t);
         foreach ($t as $x) foreach ($x['kroky'] ?? [] as $krok) $k[] = $krok;
         if (self::$poVlnu !== null) $do = $do === null ? self::$poVlnu : min($do, self::$poVlnu);
@@ -167,11 +178,13 @@ final class Migracia
                           'novinky-lede' => ['index.html' => 'uvod-novinky-lede', 'novinky/index.html' => 'novinky-lede'], 'letak-casti' => 'letak-stare',
                           'kat-obr' => 'kat-obr-571', 'kontakt-platby' => 'kontakt-platby', 'meta' => 'meta',
                           'hlava-stranky' => 'hlava-stranky', 'galeria-albumy' => 'galeria-albumy', 'uvod-sluzby' => 'uvod-sluzby', 'sluzby-doprava' => 'sluzby-doprava',
-                          'fotky-stranok' => ['kontakt.html' => 'kontakt-dvor', 'o-nas.html' => 'onas-foto', 'doprava.html' => 'doprava-foto']];
+                          'fotky-stranok' => ['kontakt.html' => 'kontakt-dvor', 'o-nas.html' => 'onas-foto', 'doprava.html' => 'doprava-foto'],
+                          'katalog' => 'kat-obsah', 'katalog-dlazdice' => 'kat-dlazdice', 'uvod-znacky' => 'uvod-znacky', 'pata-katalog' => 'pata-katalog'];
 
     /** Oblasť kroku $k na stránke $p, alebo null (krok len s údajmi alebo stránka, ktorú krok neobaľuje). */
     public static function oblastKroku(string $k, string $p): ?string
     {
+        if ($k === 'katalog' && $p === 'katalog/index.html') return 'kat-dlazdice';   // prehľad Katalóg: dlaždice a sortiment
         $obl = self::OBLAST_KROKU[$k] ?? null;
         if ($obl === null) foreach (self::$testoveVlny as $x) if (isset($x['oblast_kroku'][$k])) $obl = $x['oblast_kroku'][$k];
         return is_array($obl) ? ($obl[$p] ?? null) : $obl;
@@ -567,7 +580,11 @@ final class Migracia
               'grafika-polozky' => ['obrázky Zavolajte nám, Napíšte nám a hodín na Kontakte', fn($D) => KrokGrafikaPolozky::maAlbum($D)],
               'uvod-sluzby' => ['karty služieb na úvode', fn($D) => is_array($D['texty']['uvod_sluzby'] ?? null)],
               'sluzby-doprava' => ['Vlastná doprava na Službách', fn($D) => is_array($D['texty']['sluzby_doprava'] ?? null)],
-              'fotky-stranok' => ['fotky na Kontakte, v O nás a na Doprave', fn($D) => is_array($D['texty']['foto_stranok'] ?? null)]];
+              'fotky-stranok' => ['fotky na Kontakte, v O nás a na Doprave', fn($D) => is_array($D['texty']['foto_stranok'] ?? null)],
+              'katalog' => ['katalóg výrobkov', fn($D) => (bool)array_filter(Vykreslenie::katalog($D)['stranky'] ?? [], fn($s) => is_array($s['bloky'] ?? null))],
+              'katalog-dlazdice' => ['dlaždice kategórií na úvode', fn($D) => Vykreslenie::katalog($D) !== null],
+              'uvod-znacky' => ['pás značiek na úvode', fn($D) => is_array(Vykreslenie::katalog($D)['uvod']['znacky_pas'] ?? null)],
+              'pata-katalog' => ['stĺpec Katalóg v päte', fn($D) => Vykreslenie::katalog($D) !== null]];
         foreach (self::$testoveVlny as $x) foreach ($x['popis'] ?? [] as $k => $v) $p[$k] = $v;
         return $p;
     }
@@ -760,6 +777,9 @@ final class Migracia
             foreach ($teraz['galeria']['albumy'] as $a)
                 if (is_array($a) && (($a['zdroj'] ?? '') === 'stary-web' || ($a['id'] ?? '') === 'na-webe') && !in_array($a['id'] ?? null, $ids, true)) $stare['galeria']['albumy'][] = $z($a);
         }
+        // vlna 6: katalóg výrobkov – záloha spred vlny má katalog.json prázdny ({}), záloha z času, keď sa niektorá stránka
+        // katalógu ešte nepripravila, ju má bez obsahu: doplní sa celý katalóg, a stránkam bez obsahu ich obsah (podľa id)
+        self::doplnKatalog($stare, $teraz, $z);
         $nove = [];
         foreach ($teraz['novinky']['novinky'] ?? [] as $n) $nove[$n['id']] = $n;
         foreach ($stare['novinky']['novinky'] as &$n) {
@@ -771,6 +791,27 @@ final class Migracia
             if (array_key_exists('asistent', $t) && !array_key_exists('asistent', $n)) $n['asistent'] = $z($t['asistent']);
         }
         unset($n);
+    }
+
+    /** Katalóg pri vrátení staršej zálohy (doplnStare): kľúče, ktoré záloha nemá, z terajších údajov; stránka v zálohe bez
+     *  obsahu (nepripravená) dostane obsah terajšej stránky s tým istým id. Nič, čo záloha má, sa neprepíše. */
+    public static function doplnKatalog(array &$stare, array $teraz, callable $z): void
+    {
+        $T = $teraz['katalog'] ?? null;
+        if (!is_array($T) || !is_array($T['stranky'] ?? null)) return;
+        if (!is_array($stare['katalog'] ?? null)) $stare['katalog'] = [];
+        $S = &$stare['katalog'];
+        foreach ($T as $k => $v) if (!array_key_exists($k, $S)) $S[$k] = $z($v);
+        if (is_array($S['uvod'] ?? null) && is_array($T['uvod'] ?? null)) foreach ($T['uvod'] as $k => $v) if (!array_key_exists($k, $S['uvod'])) $S['uvod'][$k] = $z($v);
+        if (!is_array($S['stranky'] ?? null)) return;
+        $tid = [];
+        foreach ($T['stranky'] as $x) if (is_array($x) && is_string($x['id'] ?? null)) $tid[$x['id']] = $x;
+        foreach ($S['stranky'] as &$s) {
+            $t = is_array($s) ? ($tid[$s['id'] ?? ''] ?? null) : null;
+            if (!$t || array_key_exists('bloky', $s) || !array_key_exists('bloky', $t)) continue;
+            foreach (['nadpis', 'lede', 'foto', 'predmet', 'spoj', 'bloky'] as $k) if (array_key_exists($k, $t) && !array_key_exists($k, $s)) $s[$k] = $z($t[$k]);
+        }
+        unset($s, $S);
     }
 
     /** Pri vrátení zálohy: funkcia, ktorá v hodnote z terajších údajov nahradí terajší kontakt kontaktom zo zálohy

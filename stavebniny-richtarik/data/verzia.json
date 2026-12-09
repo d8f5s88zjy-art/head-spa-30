@@ -1,6 +1,6 @@
 {
   "migracia": {
-    "cas": 1796822889,
+    "cas": 1796829831,
     "kroky": {
       "doprava-akcie": {
         "ok": [
@@ -67,6 +67,60 @@
         "ok": [
           "katalog/kominove-systemy.html",
           "katalog/kominove-systemy/schiedel.html"
+        ],
+        "zle": []
+      },
+      "katalog": {
+        "ok": [
+          "katalog/dlazby.html",
+          "katalog/dlazby/dlazby-in-vest.html",
+          "katalog/dlazby/dlazby-in-vest/plotovy-system.html",
+          "katalog/dlazby/dlazby-in-vest/prvky-pre-cestne-komunikacie.html",
+          "katalog/dlazby/dlazby-in-vest/prvky-vonkajsej-architektury.html",
+          "katalog/dlazby/dlazby-in-vest/prvky-zahradnej-architektury.html",
+          "katalog/dvere-okna.html",
+          "katalog/farby-laky.html",
+          "katalog/fasadny-system.html",
+          "katalog/hutny-material.html",
+          "katalog/izolacny-material.html",
+          "katalog/kominove-systemy.html",
+          "katalog/kominove-systemy/qatro.html",
+          "katalog/kominove-systemy/qatro/komin-nerezovy.html",
+          "katalog/kominove-systemy/qatro/komin-samotovy.html",
+          "katalog/kominove-systemy/schiedel.html",
+          "katalog/murovaci-material.html",
+          "katalog/murovaci-material/pezinske-tehelne.html",
+          "katalog/murovaci-material/pezinske-tehelne/priecky.html",
+          "katalog/murovaci-material/pezinske-tehelne/stropny-system.html",
+          "katalog/murovaci-material/porfix.html",
+          "katalog/murovaci-material/ytong.html",
+          "katalog/podhlady-pvc.html",
+          "katalog/sadrokartonovy-zateplovaci-system.html",
+          "katalog/stavebne-naradie-doplnky.html",
+          "katalog/stavebne-rezivo.html",
+          "katalog/stresne-kritiny.html",
+          "katalog/stresne-kritiny/blachotrapez.html",
+          "katalog/stresne-kritiny/blachotrapez/plech-trapezovy.html",
+          "katalog/stresne-kritiny/blachotrapez/plech-vzor-skridla.html",
+          "katalog/stresne-kritiny/icopal.html",
+          "katalog/stresne-kritiny/mediterran.html",
+          "katalog/stresne-kritiny/onduline.html",
+          "katalog/stresne-kritiny/tondach.html",
+          "katalog/stresne-okna.html",
+          "katalog/stresne-okna/fakro.html",
+          "katalog/stresne-okna/fakro/fakro-schody-vylezy.html",
+          "katalog/sypke-zmesy.html",
+          "katalog/sypke-zmesy/baumit.html",
+          "katalog/sypke-zmesy/calmit.html",
+          "katalog/sypke-zmesy/cemmac.html",
+          "katalog/sypke-zmesy/holcim.html",
+          "katalog/index.html"
+        ],
+        "zle": []
+      },
+      "katalog-dlazdice": {
+        "ok": [
+          "index.html"
         ],
         "zle": []
       },
@@ -158,6 +212,88 @@
         ],
         "zle": []
       },
+      "pata-katalog": {
+        "ok": [
+          "404.html",
+          "akcie/betonove-tvarnice.html",
+          "akcie/cement-325-r.html",
+          "akcie/dlazby-ploty-stadreko.html",
+          "akcie/index.html",
+          "akcie/komin-qatro.html",
+          "akcie/krytina-blachotrapez.html",
+          "akcie/nobasil.html",
+          "akcie/okna-schody-fakro.html",
+          "akcie/pezinska-tehla-termobrik.html",
+          "akcie/porfix.html",
+          "akcie/sadrokartonovy-zateplovaci-system.html",
+          "akcie/sakret.html",
+          "akcie/stavebne-naradie.html",
+          "akcie/stavebne-rezivo.html",
+          "akcie/stresne-okna-rooflite.html",
+          "akcie/ytong.html",
+          "caste-otazky.html",
+          "doprava.html",
+          "galeria/index.html",
+          "index.html",
+          "katalog/dlazby.html",
+          "katalog/dlazby/dlazby-in-vest.html",
+          "katalog/dlazby/dlazby-in-vest/plotovy-system.html",
+          "katalog/dlazby/dlazby-in-vest/prvky-pre-cestne-komunikacie.html",
+          "katalog/dlazby/dlazby-in-vest/prvky-vonkajsej-architektury.html",
+          "katalog/dlazby/dlazby-in-vest/prvky-zahradnej-architektury.html",
+          "katalog/dvere-okna.html",
+          "katalog/farby-laky.html",
+          "katalog/fasadny-system.html",
+          "katalog/hutny-material.html",
+          "katalog/index.html",
+          "katalog/izolacny-material.html",
+          "katalog/kominove-systemy.html",
+          "katalog/kominove-systemy/qatro.html",
+          "katalog/kominove-systemy/qatro/komin-nerezovy.html",
+          "katalog/kominove-systemy/qatro/komin-samotovy.html",
+          "katalog/kominove-systemy/schiedel.html",
+          "katalog/murovaci-material.html",
+          "katalog/murovaci-material/pezinske-tehelne.html",
+          "katalog/murovaci-material/pezinske-tehelne/priecky.html",
+          "katalog/murovaci-material/pezinske-tehelne/stropny-system.html",
+          "katalog/murovaci-material/porfix.html",
+          "katalog/murovaci-material/ytong.html",
+          "katalog/podhlady-pvc.html",
+          "katalog/sadrokartonovy-zateplovaci-system.html",
+          "katalog/stavebne-naradie-doplnky.html",
+          "katalog/stavebne-rezivo.html",
+          "katalog/stresne-kritiny.html",
+          "katalog/stresne-kritiny/blachotrapez.html",
+          "katalog/stresne-kritiny/blachotrapez/plech-trapezovy.html",
+          "katalog/stresne-kritiny/blachotrapez/plech-vzor-skridla.html",
+          "katalog/stresne-kritiny/icopal.html",
+          "katalog/stresne-kritiny/mediterran.html",
+          "katalog/stresne-kritiny/onduline.html",
+          "katalog/stresne-kritiny/tondach.html",
+          "katalog/stresne-okna.html",
+          "katalog/stresne-okna/fakro.html",
+          "katalog/stresne-okna/fakro/fakro-schody-vylezy.html",
+          "katalog/sypke-zmesy.html",
+          "katalog/sypke-zmesy/baumit.html",
+          "katalog/sypke-zmesy/calmit.html",
+          "katalog/sypke-zmesy/cemmac.html",
+          "katalog/sypke-zmesy/holcim.html",
+          "kontakt.html",
+          "letak.html",
+          "novinky/betonove-vyrobky.html",
+          "novinky/dekoracne-kamene.html",
+          "novinky/delap-ohybny-kamenny-obklad.html",
+          "novinky/ekostyren.html",
+          "novinky/garaze-zahradne-domceky.html",
+          "novinky/index.html",
+          "novinky/magic-floor-vynilova-podlaha.html",
+          "novinky/topstone-oprava-starych-chodnikov.html",
+          "novinky/vyrobky-z-plastu.html",
+          "o-nas.html",
+          "sluzby.html"
+        ],
+        "zle": []
+      },
       "sluzby-doprava": {
         "ok": [
           "sluzby.html"
@@ -165,6 +301,12 @@
         "zle": []
       },
       "uvod-sluzby": {
+        "ok": [
+          "index.html"
+        ],
+        "zle": []
+      },
+      "uvod-znacky": {
         "ok": [
           "index.html"
         ],
@@ -180,7 +322,7 @@
     },
     "stav": "hotova",
     "ucet": "repozitár",
-    "verzia": 5
+    "verzia": 6
   },
   "revizia": 1,
   "schema": 2

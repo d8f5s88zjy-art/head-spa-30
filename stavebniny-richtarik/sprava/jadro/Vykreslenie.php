@@ -207,7 +207,8 @@ final class Vykreslenie
                'cennik_odkaz' => (bool)($a['cennik_odkaz'] ?? true), 'cennik_href' => self::rel($cesta, $c['pdf']),
                'cennik_text' => self::cennik_text($D), 'mobil' => $f['mobil'], 'mobil_tel' => $f['mobil_tel'], 'email' => $f['email'],
                'predmet' => Pomocne::quote('Akcia ' . $a['nazov']), 'skoncila' => !$a['viditelna'], 'akcie_href' => self::rel($cesta, 'akcie/index.html')];
-        $vm['katalog'] = $a['katalog'] ? ['odkazy' => array_map(fn($k) => ['href' => self::rel($cesta, $k), 'text' => self::txt($D['k']['nazvy'][$k] ?? $k)], $a['katalog'])] : null;
+        $sk = self::kat_skryte($D); $kat = array_values(array_filter($a['katalog'], fn($k) => !isset($sk[$k])));   // skrytá stránka katalógu nemá odkaz
+        $vm['katalog'] = $kat ? ['odkazy' => array_map(fn($k) => ['href' => self::rel($cesta, $k), 'text' => self::txt(self::kat_nazov($D, $k))], $kat)] : null;
         if ($a['ceny']) {
             $tab = array_map(fn($t) => ['nadpis' => self::txt($t['nadpis']), 'poznamka' => self::txt($t['poznamka']),
                                         'riadky' => array_map(fn($r) => ['a' => self::txt($r[0]), 'b' => self::txt($r[1])], $t['riadky'])], $a['ceny']);
@@ -690,7 +691,10 @@ final class Vykreslenie
                 return ['riadky' => array_map(fn($r) => ['bunky' => array_map(fn($c) => ['tag' => !empty($c['h']) ? 'th' : 'td', 'cs' => !empty($c['cs']) ? (int)$c['cs'] : null,
                         'rs' => !empty($c['rs']) ? (int)$c['rs'] : null, 't' => self::tucne($c['t'] ?? '')], $r)], $b['riadky'] ?? [])];
             case 'vyrobky':
-                return ['styl' => $b['styl'] ?? 'prods', 'polozky' => array_map(fn($it) => ['html' => self::znacka('v', $it) . Sablona::sablona('blok-vyrobok', self::vyrobok_vm($it, $cesta))], $b['polozky'] ?? [])];
+                return ['styl' => $b['styl'] ?? 'prods', 'polozky' => array_map(fn($it) => ['html' => self::znacka('v', $it) . (($it['druh'] ?? '') === 'dlazdica'
+                    ? Sablona::sablona('blok-vyrobok-dlazdica', self::dlazdica_vm($it, $cesta)) : Sablona::sablona('blok-vyrobok', self::vyrobok_vm($it, $cesta)))], $b['polozky'] ?? [])];
+            case 'znacky': return self::znacky_vm($b, $cesta);
+            case 'loga': return ['fotky' => array_map(fn($f) => ['html' => Sablona::sablona('blok-obrazok', self::logo_vm($f, $cesta))], array_values($b['fotky'] ?? []))];
         }
         return [];
     }
@@ -705,7 +709,7 @@ final class Vykreslenie
      *  (a neznámy typ) je prázdny riadok. */
     public static function bloky_html(array $bloky, string $cesta, string $spoj = "\n"): string
     {
-        return implode($spoj, array_map(fn($b) => in_array($b['typ'] ?? '', self::BLOKY, true) ? self::znacka('b', $b) . Sablona::sablona('blok-' . $b['typ'], self::blok_vm($b, $cesta)) : '', array_values($bloky)));
+        return implode($spoj, array_map(fn($b) => in_array($b['typ'] ?? '', array_merge(self::BLOKY, self::BLOKY_KATALOG), true) ? self::znacka('b', $b) . Sablona::sablona('blok-' . $b['typ'], self::blok_vm($b, $cesta)) : '', array_values($bloky)));
     }
 
     /** Obsah stránky novinky (oblasť novinka-obsah): bloky v <div class="content">; bez blokov alebo pri skrytej novinke
@@ -1008,6 +1012,264 @@ final class Vykreslenie
                 'logo' => is_array($l) ? ['src' => self::rel($cesta, $l['src']), 'alt' => $l['alt'], 'w' => $l['w'], 'h' => $l['h']] : null];
     }
 
+    // ---------- katalóg výrobkov (data/katalog.json, vlna 6; to isté ako nastroje/vykreslenie.py) ----------
+    // Strom stránok (poradie v zozname = poradie súrodencov, rodic = id rodiča) kreslí bočný zoznam, omrvinky (aj pre
+    // Google), malý nápis nad nadpisom, karty „Podrobnejšie“, stĺpec Katalóg v päte, dlaždice kategórií a odkazy kariet
+    // značiek. Texty katalógu sú konečné (typografia pri uložení, nie tu), ako texty blokov. Skrytá stránka (viditelna:
+    // false, aj celý jej podstrom) sa nikde nevykreslí ako odkaz.
+    const ILU_CTA = '(max-width:359px) 88px, (max-width:700px) 112px, 200px';
+    const ILU_DLAZDICA = '(max-width:720px) calc(50vw - 20px), (max-width:1000px) 31vw, 228px';
+    /** Bloky len na stránkach katalógu: karty značiek a rad lôg. */
+    const BLOKY_KATALOG = ['znacky', 'loga'];
+
+    /** Stránka katalógu okrem prehľadu Katalóg (ten má vrch stránky z texty.stranky ako hlavné stránky). */
+    public static function je_kat_podstranka(string $cesta): bool
+    {
+        return str_starts_with($cesta, 'katalog/') && $cesta !== 'katalog/index.html';
+    }
+
+    /** Údaje katalógu so stromom stránok, alebo null (pred prípravou vlny 6). */
+    public static function katalog(array $D): ?array
+    {
+        $K = $D['katalog'] ?? null;
+        return is_array($K) && is_array($K['stranky'] ?? null) ? $K : null;
+    }
+
+    public static function kat_stranka(array $D, string $cesta): ?array
+    {
+        $K = self::katalog($D);
+        if (!$K) return null;
+        foreach ($K['stranky'] as $s) if (($s['cesta'] ?? null) === $cesta) return $s;
+        return null;
+    }
+
+    /** Názov stránky katalógu (nadpis) zo stromu, pred prípravou vlny 6 z konštánt build.py. */
+    public static function kat_nazov(array $D, string $cesta): string
+    {
+        $s = self::kat_stranka($D, $cesta);
+        return $s ? (string)(($s['nadpis'] ?? '') !== '' ? $s['nadpis'] : $s['menu']) : (string)($D['k']['nazvy'][$cesta] ?? $cesta);
+    }
+
+    /** Stránka katalógu s obsahom v údajoch (pripravená), inak ChybajuUdaje. */
+    public static function kat_pripravena(array $D, string $cesta): array
+    {
+        $s = self::kat_stranka($D, $cesta);
+        if (!$s || !is_array($s['bloky'] ?? null)) throw new ChybajuUdaje('katalóg ' . $cesta);
+        return $s;
+    }
+
+    /** [koreň, …, s] podľa rodičov (najviac 4 úrovne). */
+    public static function kat_rad(array $D, array $s): array
+    {
+        $ids = [];
+        foreach (self::katalog($D)['stranky'] as $x) $ids[$x['id']] = $x;
+        $r = [$s];
+        while (($r[0]['rodic'] ?? null) !== null && isset($ids[$r[0]['rodic']]) && count($r) < 5) array_unshift($r, $ids[$r[0]['rodic']]);
+        return $r;
+    }
+
+    /** Cesty skrytých stránok katalógu (aj podstrom skrytej stránky): cesta => true. */
+    public static function kat_skryte(array $D): array
+    {
+        $K = self::katalog($D);
+        if (!$K) return [];
+        $von = [];
+        foreach ($K['stranky'] as $s) foreach (self::kat_rad($D, $s) as $x) if (($x['viditelna'] ?? true) === false) { $von[$s['cesta']] = true; break; }
+        return $von;
+    }
+
+    /** Viditeľné deti stránky s id $rodic (null = kategórie) v poradí údajov. */
+    public static function kat_deti(array $D, ?string $rodic, ?array $skryte = null): array
+    {
+        $skryte ??= self::kat_skryte($D);
+        return array_values(array_filter(self::katalog($D)['stranky'], fn($x) => ($x['rodic'] ?? null) === $rodic && !isset($skryte[$x['cesta']])));
+    }
+
+    /** Vrch stránky katalógu (šablóna hlava-stranky): omrvinky zo stromu, malý nápis = kategória (pri kategórii Katalóg). */
+    public static function kat_hlava_vm(array $D, string $cesta): array
+    {
+        $s = self::kat_pripravena($D, $cesta);
+        $r = self::kat_rad($D, $s);
+        $om = [['href' => self::rel($cesta, 'index.html'), 'text' => 'Úvod'], ['href' => self::rel($cesta, 'katalog/index.html'), 'text' => 'Katalóg']];
+        foreach (array_slice($r, 0, -1) as $x) $om[] = ['href' => self::rel($cesta, $x['cesta']), 'text' => $x['menu']];
+        return ['nad' => count($r) === 1 ? 'Katalóg' : $r[0]['menu'], 'h1' => (string)($s['nadpis'] ?? ''), 'lede' => (string)($s['lede'] ?? ''), 'foto' => self::hlavicka_foto($D, $s['foto'] ?? null, $cesta),
+                'omrvinky' => $om, 'posledna' => $s['menu']];
+    }
+
+    public static function kat_omrvinky_ld(array $D, string $cesta): string
+    {
+        $s = self::kat_pripravena($D, $cesta);
+        $p = [['index.html', 'Úvod'], ['katalog/index.html', 'Katalóg']];
+        foreach (self::kat_rad($D, $s) as $x) $p[] = [$x['cesta'], $x['menu']];
+        return self::breadcrumb_ld($D, $cesta, $p);
+    }
+
+    public static function kat_bocny_vm(array $D, string $cesta): array
+    {
+        $s = self::kat_pripravena($D, $cesta);
+        $sk = self::kat_skryte($D);
+        $rad = array_flip(array_column(self::kat_rad($D, $s), 'id'));
+        $kat = [];
+        foreach (self::kat_deti($D, null, $sk) as $k) {
+            $act = isset($rad[$k['id']]);
+            $d = null;
+            if ($act && self::kat_deti($D, $k['id'], $sk)) {
+                $pol = [];
+                foreach (self::kat_deti($D, $k['id'], $sk) as $x) {
+                    $vnor = isset($rad[$x['id']]) && $x['id'] !== $s['id'];
+                    $pol[] = ['act' => $vnor, 'href' => self::rel($cesta, $x['cesta']), 'cur' => $x['id'] === $s['id'], 'menu' => $x['menu'], 'deti' => null,
+                              'vnuci' => $vnor ? ['polozky' => array_map(fn($g) => ['href' => self::rel($cesta, $g['cesta']), 'cur' => $g['id'] === $s['id'], 'menu' => $g['menu'], 'act' => false, 'deti' => null, 'vnuci' => null],
+                                                                         self::kat_deti($D, $x['id'], $sk))] : null];
+                }
+                $d = ['polozky' => $pol];
+            }
+            $kat[] = ['act' => $act, 'href' => self::rel($cesta, $k['cesta']), 'cur' => $k['id'] === $s['id'], 'menu' => $k['menu'], 'deti' => $d, 'vnuci' => null];
+        }
+        return ['kategorie' => $kat, 'vsetky' => self::rel($cesta, 'katalog/index.html')];
+    }
+
+    public static function kat_podstranky_vm(array $D, string $cesta): array
+    {
+        $s = self::kat_pripravena($D, $cesta);
+        $d = self::kat_deti($D, $s['id']);
+        return ['karty' => $d ? ['polozky' => array_map(fn($x) => ['href' => self::rel($cesta, $x['cesta']), 'nazov' => (string)(($x['nadpis'] ?? '') !== '' ? $x['nadpis'] : $x['menu']), 'text' => (string)($x['karta'] ?? '')], $d)] : null];
+    }
+
+    public static function kat_ilustracia(string $cesta, array $ilu, string $sizes, array $sirky): string
+    {
+        $pre = str_repeat('../', substr_count($cesta, '/')); $m = $ilu['meno'];
+        $ss = fn(string $x) => implode(', ', array_map(fn($w) => "{$pre}img/ilu/$m-$w.$x {$w}w", $sirky));
+        return Sablona::sablona('kat-ilustracia', ['avif' => $ss('avif'), 'webp' => $ss('webp'), 'sizes' => $sizes, 'src' => "{$pre}img/ilu/$m-400.webp", 'w' => $sirky[count($sirky) - 1], 'alt' => (string)($ilu['alt'] ?? '')]);
+    }
+
+    public static function kat_cta_vm(array $D, string $cesta): array
+    {
+        $s = self::kat_pripravena($D, $cesta);
+        $K = self::katalog($D); $F = $D['firma'];
+        $ilu = is_array($s['dlazdica'] ?? null) && is_array($s['dlazdica']['ilustracia'] ?? null) ? $s['dlazdica']['ilustracia'] : null;
+        return ['ilu' => $ilu ? ['obr' => self::kat_ilustracia($cesta, $ilu, self::ILU_CTA, [200, 400])] : null, 'veta' => (string)($K['cta_veta'] ?? ''),
+                'tel' => $F['mobil_tel'], 'mobil' => $F['mobil'], 'email' => $F['email'], 'predmet' => Pomocne::quote(($s['predmet'] ?? null) !== null ? (string)$s['predmet'] : (string)$s['menu'])];
+    }
+
+    /** Dlaždice kategórií: na úvode s číslami 01 až 15 a nadpisom h3, v Katalógu bez čísel s h2.h3. */
+    public static function kat_dlazdice_vm(array $D, string $cesta, bool $cisla, bool $h2): array
+    {
+        $K = self::katalog($D);
+        if (!$K || !$K['stranky']) throw new ChybajuUdaje('katalóg');
+        $von = [];
+        foreach (self::kat_deti($D, null) as $n => $k) {
+            $d = is_array($k['dlazdica'] ?? null) ? $k['dlazdica'] : [];
+            $ilu = is_array($d['ilustracia'] ?? null) ? $d['ilustracia'] : ['meno' => 'poradenstvo'];
+            $von[] = ['prva' => $n === 0, 'href' => self::rel($cesta, $k['cesta']), 'obr' => self::kat_ilustracia($cesta, ['alt' => ''] + $ilu, self::ILU_DLAZDICA, [200, 400, 480]),
+                      'cislo' => $cisla ? sprintf('%02d', $n + 1) : null, 'h2' => $h2, 'menu' => $k['menu'], 'popis' => (string)($d['popis'] ?? ''), 'znacky' => (string)($d['znacky'] ?? '')];
+        }
+        return ['dlazdice' => $von];
+    }
+
+    /** Stĺpec Katalóg v päte: prvých K['pata'] viditeľných kategórií. Stránka 404 má adresy od koreňa (ako pata-grafika). */
+    public static function pata_katalog_vm(array $D, string $cesta): array
+    {
+        $K = self::katalog($D);
+        if (!$K || !$K['stranky']) throw new ChybajuUdaje('katalóg');
+        $h = $cesta === '404.html' ? fn(string $c) => '/' . $c : fn(string $c) => self::rel($cesta, $c);
+        return ['polozky' => array_map(fn($k) => ['href' => $h($k['cesta']), 'menu' => $k['menu']], array_slice(self::kat_deti($D, null), 0, (int)($K['pata'] ?? 8) ?: 8)), 'vsetky' => $h('katalog/index.html')];
+    }
+
+    public static function kat_sortiment(array $D): array
+    {
+        $K = self::katalog($D);
+        $t = $K ? ($K['uvod']['sortiment'] ?? null) : null;
+        if (!is_string($t)) throw new ChybajuUdaje('sortiment');
+        return ['t' => self::tucne($t)];
+    }
+
+    /** Logo v páse značiek a v rade lôg: pôvodné {src, w, h}, alebo nahraté v správe (účel logo: 160 a 320 px) –
+     *  obrázok 320 px. Vráti [src, w, h]. */
+    public static function logo_pasu(array $l): array
+    {
+        if (($l['zdroj'] ?? '') === 'sprava') {
+            $webp = is_array($l['webp'] ?? null) && $l['webp'] ? $l['webp'] : [[$l['w'], $l['src']]];
+            $naj = null;
+            foreach ($webp as $x) if ($x[0] <= 320 && ($naj === null || $x[0] > $naj[0])) $naj = $x;
+            [$w, $src] = $naj ?? $webp[0];
+            return [$src, $w, intdiv($l['h'] * $w * 2 + $l['w'], 2 * $l['w'])];
+        }
+        return [$l['src'], $l['w'], $l['h']];
+    }
+
+    public static function uvod_znacky_vm(array $D): array
+    {
+        $K = self::katalog($D);
+        $p = $K ? ($K['uvod']['znacky_pas'] ?? null) : null;
+        if (!is_array($p)) throw new ChybajuUdaje('pás značiek');
+        $pol = [];
+        foreach ($p as $x) {
+            if (!is_array($x['logo'] ?? null)) continue;
+            [$src, $w, $h] = self::logo_pasu($x['logo']);
+            $pol[] = ['src' => $src, 'alt' => (string)($x['nazov'] ?? ''), 'w' => $w, 'h' => $h];
+        }
+        return ['polozky' => $pol];
+    }
+
+    /** Fotka a logo karty značky (šablóna kat-znacka-media). */
+    public static function kat_media_vm(array $it, string $cesta): array
+    {
+        // pôvodný obrázok {src, alt, w, h, fit, avif}, alebo nahratý v správe (opis obrázka je jeho popis, AVIF je zoznam šírok)
+        $o = fn(array $x) => ['src' => self::rel($cesta, $x['src']), 'alt' => (string)(array_key_exists('alt', $x) ? $x['alt'] : ($x['popis'] ?? '')), 'wh' => array_key_exists('w', $x), 'w' => $x['w'] ?? null, 'h' => $x['h'] ?? null];
+        $f = is_array($it['foto'] ?? null) ? $it['foto'] : null; $l = is_array($it['logo'] ?? null) ? $it['logo'] : null;
+        return ['foto' => $f ? $o($f) + ['fit' => (string)(($f['fit'] ?? '') ?: 'cover'), 'avif' => is_string($f['avif'] ?? null) && $f['avif'] !== '' ? self::rel($cesta, $f['avif']) : null] : null, 'logo' => $l ? $o($l) : null];
+    }
+
+    /** Blok znacky (karty značiek): odkaz Podrobnosti a výrobky len na viditeľnú stránku katalógu. */
+    public static function znacky_vm(array $b, string $cesta, array $skryte = [], ?array $cesty = null): array
+    {
+        $pol = [];
+        foreach ($b['polozky'] ?? [] as $it) {
+            $st = $it['stranka'] ?? null;
+            $pol[] = ['bez' => array_key_exists('bez', $it) ? (bool)$it['bez'] : (($it['foto'] ?? null) === null && ($it['logo'] ?? null) === null),
+                      'media' => Sablona::sablona('kat-znacka-media', self::kat_media_vm($it, $cesta)), 'nazov' => self::tucne((string)($it['nazov'] ?? '')),
+                      'popis' => ($it['popis'] ?? null) !== null ? ['t' => self::tucne((string)$it['popis'])] : null, 'sortiment' => self::tucne((string)($it['sortiment'] ?? '')),
+                      'stranka' => is_string($st) && $st !== '' && !isset($skryte[$st]) && ($cesty === null || isset($cesty[$st])) ? ['href' => self::rel($cesta, $st)] : null,
+                      'web' => !empty($it['web']) ? ['href' => (string)$it['web']] : null];
+        }
+        return ['polozky' => $pol];
+    }
+
+    /** Výrobok bez fotky s dlaždicou: pozadie (fotka kategórie), logo značky alebo začiatočné písmeno názvu. */
+    public static function dlazdica_vm(array $it, string $cesta): array
+    {
+        $l = is_array($it['logo'] ?? null) ? $it['logo'] : null;
+        return ['nazov' => self::tucne((string)($it['nazov'] ?? '')), 'telo' => self::vyrobok_vm(['druh' => 'karta'] + $it, $cesta)['telo'],
+                'pozadie' => !empty($it['pozadie']) ? self::rel($cesta, $it['pozadie']) : null,
+                'logo' => $l ? ['src' => self::rel($cesta, $l['src']), 'alt' => (string)($l['alt'] ?? ''), 'wh' => array_key_exists('w', $l), 'w' => $l['w'] ?? null, 'h' => $l['h'] ?? null] : null,
+                'pismeno' => mb_substr(preg_replace('/\*\*|\\\\/', '', (string)($it['nazov'] ?? '')), 0, 1)];
+    }
+
+    /** Logo v rade lôg (blok loga): bez lupy; nahraté v správe (účel logo) obrázkom 320 px. */
+    public static function logo_vm(array $f, string $cesta): array
+    {
+        if (($f['zdroj'] ?? '') === 'sprava') {
+            [$src, $w, $h] = self::logo_pasu($f);
+            return ['lupa_a' => false, 'lupa_cap' => false, 'lupa_span' => true, 'href' => self::rel($cesta, $src), 'poz' => '', 'cap' => '', 'src' => self::rel($cesta, $src), 'alt' => (string)($f['popis'] ?? ''), 'w' => $w, 'h' => $h, 'q' => ''];
+        }
+        return self::blok_obrazok_vm($f, '', $cesta);
+    }
+
+    /** Obsah stránky katalógu: bloky s kartami značiek (odkazy len na viditeľné stránky). */
+    public static function kat_bloky_html(array $D, array $bloky, string $cesta, string $spoj): string
+    {
+        $K = self::katalog($D);
+        $sk = self::kat_skryte($D); $cesty = $K ? array_flip(array_column($K['stranky'], 'cesta')) : [];
+        return implode($spoj, array_map(fn($b) => in_array($b['typ'] ?? '', array_merge(self::BLOKY, self::BLOKY_KATALOG), true)
+            ? self::znacka('b', $b) . Sablona::sablona('blok-' . $b['typ'], ($b['typ'] === 'znacky' ? self::znacky_vm($b, $cesta, $sk, $cesty) : self::blok_vm($b, $cesta))) : '', array_values($bloky)));
+    }
+
+    public static function kat_obsah(array $D, string $cesta): string
+    {
+        $s = self::kat_pripravena($D, $cesta);
+        return '<div class="content">' . self::kat_bloky_html($D, $s['bloky'], $cesta, (string)($s['spoj'] ?? "\n")) . '</div>';
+    }
+
     // ---------- Kontakt: spôsoby platby (firma.platby, oblasť kontakt-platby) ----------
     public static function platby_vm(array $D): array
     {
@@ -1103,6 +1365,7 @@ final class Vykreslenie
                     'karty' => array_map(fn($a) => self::karta_akcie($D, $a, $cesta), self::viditelne($D)),
                     'letaky' => array_map(fn($l) => ['href' => self::rel($cesta, $l['pdf']), 'text' => self::txt($l['text'])], $D['cennik']['stare_letaky'])]);
             case 'ld-omrvinky':
+                if (self::je_kat_podstranka($cesta)) return $S('ld', ['json' => self::kat_omrvinky_ld($D, $cesta)]);
                 if (str_starts_with($cesta, 'novinky/')) {
                     $n = self::novinka($D, $cesta);
                     return $S('ld', ['json' => self::breadcrumb_ld($D, $cesta, [['index.html', 'Úvod'], ['novinky/index.html', 'Novinky'], [$cesta, $n['nazov']]])]);
@@ -1155,12 +1418,21 @@ final class Vykreslenie
             case 'kat-obr-571': return $S('kat-obr', self::kat_obr_vm($D, $cesta));
             case 'kontakt-platby': return $S('kontakt-platby', self::platby_vm($D));
             // oprava 4, vlna 5: vrch stránok, ďalšie albumy galérie, služby na úvode, Vlastná doprava, fotky na stránkach
-            case 'hlava-stranky': return $S('hlava-stranky', self::hlava_stranky_vm($D, $cesta));
+            case 'hlava-stranky': return $S('hlava-stranky', self::je_kat_podstranka($cesta) ? self::kat_hlava_vm($D, $cesta) : self::hlava_stranky_vm($D, $cesta));
             case 'galeria-albumy': return $S('galeria-albumy', self::galeria_albumy_vm($D, $cesta));
             case 'uvod-sluzby': return $S('uvod-sluzby', self::uvod_sluzby_vm($D));
             case 'sluzby-doprava': return $S('sluzby-doprava', self::sluzby_doprava_vm($D, $cesta));
             case 'kontakt-dvor': case 'onas-foto': case 'onas-tabula': case 'doprava-foto':
                 return $S('foto-miesto', self::foto_miesto_vm(self::foto_stranky($D, $oid), $cesta, $oid));
+            // oprava 4, vlna 6: katalóg výrobkov (strom, obsah stránok, päta, dlaždice) a pás značiek na úvode
+            case 'kat-bocny': return $S('kat-bocny', self::kat_bocny_vm($D, $cesta));
+            case 'kat-obsah': return self::kat_obsah($D, $cesta);
+            case 'kat-podstranky': return $S('kat-podstranky', self::kat_podstranky_vm($D, $cesta));
+            case 'kat-cta': return $S('kat-cta', self::kat_cta_vm($D, $cesta));
+            case 'kat-dlazdice': return $S('kat-dlazdice', self::kat_dlazdice_vm($D, $cesta, $cesta === 'index.html', $cesta !== 'index.html'));
+            case 'kat-sortiment': return $S('kat-sortiment', self::kat_sortiment($D));
+            case 'pata-katalog': return $S('pata-katalog', self::pata_katalog_vm($D, $cesta));
+            case 'uvod-znacky': return $S('uvod-znacky', self::uvod_znacky_vm($D));
         }
         if (isset(self::$testoveOblasti[$oid])) return (self::$testoveOblasti[$oid])($cesta, $D);
         throw new RuntimeException('neznáma oblasť ' . $oid);
