@@ -36,14 +36,23 @@ final class Katalog
         return $von;
     }
 
-    /** Stránky katalógu na výber (odkaz akcie, kategória novinky, stránka karty značky): cesta => názov, v poradí stromu
-     *  a s hĺbkou; pred prípravou vlny 6 názvy z konštánt (len stránky katalógu, ktoré tam sú). */
+    /** Stránky katalógu na výber (odkaz akcie, kategória novinky, stránka karty značky): cesta => [názov, hĺbka, skrytá],
+     *  v poradí stromu; pred prípravou vlny 6 názvy z konštánt (len stránky katalógu, ktoré tam sú). Skrytá stránka je
+     *  v zozname tiež (so značkou): odkaz na ňu sa na webe nekreslí, ale uložením akcie či novinky sa nestratí a po
+     *  zobrazení stránky je zas na webe. */
     public static function moznosti(array $D): array
     {
         $von = [];
-        foreach (self::strom($D) as [$s, $h]) if (($s['viditelna'] ?? true) !== false) $von[$s['cesta']] = [self::nazov($s), $h];
-        if (!$von) foreach (Nastavenie::konstanty()['nazvy'] ?? [] as $p => $n) $von[$p] = [$n, substr_count($p, '/')];
+        $sk = Vykreslenie::kat_skryte($D);
+        foreach (self::strom($D) as [$s, $h]) $von[$s['cesta']] = [self::nazov($s), $h, isset($sk[$s['cesta']])];
+        if (!$von) foreach (Nastavenie::konstanty()['nazvy'] ?? [] as $p => $n) $von[$p] = [$n, substr_count($p, '/'), false];
         return $von;
+    }
+
+    /** Názov stránky na výber v zozname (skrytá so značkou). */
+    public static function nazovVyberu(array $m): string
+    {
+        return Bloky::bezTucneho((string)$m[0]) . (!empty($m[2]) ? ' (skrytá)' : '');
     }
 
     public static function nazov(array $s): string
@@ -392,5 +401,194 @@ final class Katalog
         if ($sort !== '' || array_key_exists('sortiment', $K['uvod'] ?? [])) $X['katalog']['uvod']['sortiment'] = $sort;
         if (Pomocne::rovnake($X, $D)) return [$D, self::VETA_ROVNAKE];
         return [$X, null];
+    }
+
+    // ---------- štruktúra katalógu (etapa 4b): nová stránka, skryť a zobraziť, poradie, odstrániť ----------
+    // Adresa stránky sa nikdy nemení (D10): nová stránka dostane katalog/<priečinok rodiča>/<slug>.html a tam ostane;
+    // presunúť pod inú stránku sa nedá. Skrytá stránka ostáva na svojej adrese (noindex a veta Vykreslenie::KAT_SKRYTA),
+    // z menu, odkazov, mapy webu a hľadania zmizne aj s celým podstromom.
+    const HLBKA = 3;
+    const STRANOK = 200;
+
+    /** Hĺbka stránky v strome (kategória 1). */
+    public static function hlbka(array $D, array $s): int
+    {
+        return count(Vykreslenie::kat_rad($D, $s));
+    }
+
+    /** Deti stránky s id $id (null = kategórie) v poradí údajov, aj skryté. */
+    public static function deti(array $D, ?string $id): array
+    {
+        return array_values(array_filter(Vykreslenie::katalog($D)['stranky'] ?? [], fn($x) => ($x['rodic'] ?? null) === $id));
+    }
+
+    /** Počet všetkých stránok pod stránkou (celý podstrom). */
+    public static function podstrom(array $D, string $id): int
+    {
+        $n = 0;
+        foreach (self::deti($D, $id) as $x) $n += 1 + self::podstrom($D, (string)$x['id']);
+        return $n;
+    }
+
+    /** Prvý skrytý predok stránky (ten treba zobraziť skôr), alebo null. */
+    public static function skrytyPredok(array $D, array $s): ?array
+    {
+        foreach (array_slice(Vykreslenie::kat_rad($D, $s), 0, -1) as $x) if (($x['viditelna'] ?? true) === false) return $x;
+        return null;
+    }
+
+    /** Id novej stránky: k + číslo o jedno väčšie ako najväčšie doteraz (aj stránok v zálohách nižšie neberie: id sa
+     *  nikdy nevykresľuje, rozhoduje len v údajoch). */
+    private static function noveIdStranky(array $D): string
+    {
+        $max = 0;
+        foreach (Vykreslenie::katalog($D)['stranky'] ?? [] as $x) if (preg_match('/\Ak([0-9]{2,4})\z/', (string)($x['id'] ?? ''), $m)) $max = max($max, (int)$m[1]);
+        return sprintf('k%02d', $max + 1);
+    }
+
+    /** Adresa novej stránky: katalog/<priečinok rodiča>/<slug z názvu>.html. Slug je jedinečný v priečinku – medzi
+     *  stránkami katalógu aj medzi súbormi a priečinkami na webe (index a stránka s rovnakým menom priečinka nie). */
+    public static function novaCesta(array $D, ?array $rodic, string $nazov): string
+    {
+        $dir = $rodic === null ? 'katalog' : substr((string)$rodic['cesta'], 0, -5);
+        $zaklad = Kontrola::slug(Bloky::bezTucneho($nazov), 50);
+        if ($zaklad === 'akcia' && !preg_match('/akci/u', mb_strtolower($nazov))) $zaklad = 'stranka';   // slug bez písmen
+        $cesty = array_flip(array_column(Vykreslenie::katalog($D)['stranky'] ?? [], 'cesta'));
+        for ($i = 1; $i < 100; $i++) {
+            $slug = $i === 1 ? $zaklad : substr($zaklad, 0, 46) . '-' . $i;
+            $c = "$dir/$slug.html";
+            if ($slug === 'index' || isset($cesty[$c]) || file_exists(Nastavenie::w($c)) || file_exists(Nastavenie::w("$dir/$slug"))) continue;
+            return $c;
+        }
+        return "$dir/" . substr($zaklad, 0, 40) . '-' . bin2hex(random_bytes(3)) . '.html';
+    }
+
+    /** Názov a popis pre Google novej stránky (texty.stranky; majiteľ ich zmení v Ako stránku ukáže Google): názov
+     *  z nadpisu, ak sa zmestí do 60 znakov s príponou, inak z názvu v menu; popis zložený z viet ako pri stránke katalógu. */
+    public static function googleNovej(string $nadpis, string $menu, bool $kategoria, string $veta): array
+    {
+        $max = 60 - mb_strlen(Seo::pripona());
+        $t = Bloky::bezTucneho($nadpis);
+        if (mb_strlen($t) > $max) $t = Bloky::bezTucneho($menu);
+        if (mb_strlen($t) > $max) $t = rtrim(preg_replace('/\s+\S*$/u', '', mb_substr($t, 0, $max + 1)), ' –-,');
+        $popis = Seo::popis(Bloky::bezTucneho($nadpis), $kategoria ? 'kategoria' : 'znacka', Bloky::bezTucneho($veta));
+        return ['titulok' => Typografia::txt($t), 'popis' => Typografia::txt($popis)];
+    }
+
+    /** Nová stránka katalógu (sprievodca, krok 2): kam patrí (rodic: '' = nová kategória, inak id stránky najviac
+     *  v druhej úrovni), názov v menu, nadpis (2 až 7 slov, najviac 45 znakov, iný ako na ostatných stránkach katalógu),
+     *  veta pod nadpisom, text na karte (podstránka) alebo na dlaždici (kategória), veľká fotka hore (z telefónu alebo
+     *  počítača, pripravená alebo bez). Stránka sa pridá na koniec medzi súrodencov s prázdnym obsahom; vráti [$D, chyba,
+     *  id novej stránky, varovania]. */
+    public static function novaStranka(array $D, array $post, array $files): array
+    {
+        $K = Vykreslenie::katalog($D);
+        if (!$K) return [$D, self::VETA_NEPRIPRAVENY, null, []];
+        if (count($K['stranky']) >= self::STRANOK) return [$D, 'Katalóg môže mať najviac ' . self::STRANOK . ' stránok.', null, []];
+        $rid = $post['rodic'] ?? '';
+        if (!is_string($rid)) return [$D, 'Vyberte, kam stránka patrí, zo zoznamu.', null, []];
+        $rodic = null;
+        if ($rid !== '') {
+            [, $rodic, $e] = self::naUpravu($D, $rid);
+            if ($e) return [$D, 'Vyberte, kam stránka patrí, zo zoznamu.', null, []];
+            if (self::hlbka($D, $rodic) >= self::HLBKA) return [$D, 'Pod túto stránku sa ďalšia stránka pridať nedá (katalóg má najviac ' . self::HLBKA . ' úrovne).', null, []];
+            $x = ($rodic['viditelna'] ?? true) === false ? $rodic : self::skrytyPredok($D, $rodic);
+            if ($x !== null) return [$D, 'Stránka „' . Bloky::bezTucneho((string)$x['menu']) . '“ je skrytá. Najprv ju zobrazte, potom pod ňu pridajte novú stránku.', null, []];
+        }
+        [$menu, $e] = Bloky::pole($post['menu'] ?? '', null, '„Názov v menu“', 2, 60); if ($e) return [$D, $e, null, []];
+        if (preg_match('/\*\*/', $menu)) return [$D, 'Názov v menu nemôže byť tučný.', null, []];
+        $nadpisPole = is_string($post['nadpis'] ?? null) && trim($post['nadpis']) !== '' ? $post['nadpis'] : '';
+        [$nadpis, $e] = Bloky::pole($nadpisPole, null, '„Nadpis“', 2, 45); if ($e) return [$D, $e, null, []];
+        $hn = Bloky::bezTucneho($nadpis);
+        $slov = Seo::slova($hn);
+        if ($slov < 2 || $slov > 7) return [$D, 'Nadpis musí mať 2 až 7 slov, teraz má ' . $slov . '. Napríklad: ' . Bloky::bezTucneho($menu) . ' – strešné krytiny.', null, []];
+        $rovnake = fn(string $a, string $b) => mb_strtolower(Bloky::bezTucneho($a)) === mb_strtolower(Bloky::bezTucneho($b));
+        foreach ($K['stranky'] as $x) {
+            if (($x['rodic'] ?? null) === ($rodic['id'] ?? null) && $rovnake((string)$x['menu'], $menu)) return [$D, 'Stránka „' . Bloky::bezTucneho((string)$x['menu']) . '“ tu už je s tým istým názvom v menu. Napíšte iný názov.', null, []];
+            if ($rovnake(self::nazov($x), $nadpis)) return [$D, 'Stránka „' . Bloky::bezTucneho((string)$x['menu']) . '“ už má ten istý nadpis. Napíšte iný nadpis.', null, []];
+        }
+        [$lede, $e] = Bloky::pole($post['lede'] ?? '', null, '„Veta pod nadpisom“', 0, 300); if ($e) return [$D, $e, null, []];
+        [$text, $e] = Bloky::pole($post[$rodic ? 'karta' : 'dl_popis'] ?? '', null, $rodic ? '„Text na karte“' : '„Text na dlaždici“', 0, 300); if ($e) return [$D, $e, null, []];
+        $id = self::noveIdStranky($D);
+        $cesta = self::novaCesta($D, $rodic, $menu);
+        $s = ['id' => $id, 'cesta' => $cesta, 'rodic' => $rodic['id'] ?? null, 'menu' => $menu, 'viditelna' => true, 'verzia' => 0, 'nadpis' => $nadpis, 'lede' => $lede !== '' ? $lede : null];
+        if ($rodic) { if ($text !== '') $s['karta'] = $text; }
+        else $s['dlazdica'] = ['popis' => $text !== '' ? $text : ($lede !== '' ? $lede : $menu), 'znacky' => ''];
+        // veľká fotka hore: nová z telefónu alebo počítača, pripravená, alebo bez fotky
+        $Kk = Nastavenie::konstanty();
+        [$nove, $e, $var] = Nahravky::fotky($post, $files, 'kat_foto', 'kat:nova:hlava', 'hlavicka', $hn);
+        if ($e) return [$D, $e, null, []];
+        $vyber = is_string($post['hlavicka'] ?? null) ? $post['hlavicka'] : 'bez';
+        $s['foto'] = $nove ? Subory::naHlavicku($nove[0], $hn) : (isset($Kk['hlavicky'][$vyber]) ? $vyber : null);
+        $s['spoj'] = "\n";
+        $s['bloky'] = [];
+        $D['katalog']['stranky'][] = $s;
+        // názov a popis pre Google (oblasť meta): stránka bez nich by sa nedala vykresliť
+        if (!is_array($D['texty']['stranky'] ?? null)) $D['texty']['stranky'] = [];
+        $D['texty']['stranky'][$cesta] = self::googleNovej($nadpis, $menu, $rodic === null, $lede !== '' ? $lede : $text);
+        return [$D, null, $id, $var];
+    }
+
+    /** Skryť ($vid false) alebo znova zobraziť stránku (s celým podstromom). Vráti [$D, chyba]. */
+    public static function viditelnost(array $D, $id, bool $vid, $verzia): array
+    {
+        [$i, $s, $e] = self::naUpravu($D, $id, $verzia);
+        if ($e) return [$D, $e];
+        if ((($s['viditelna'] ?? true) !== false) === $vid) return [$D, $vid ? 'Stránka už je zobrazená.' : 'Stránka už je skrytá.'];
+        if ($vid && ($x = self::skrytyPredok($D, $s)) !== null) return [$D, 'Táto stránka je pod skrytou stránkou „' . Bloky::bezTucneho((string)$x['menu']) . '“. Najprv zobrazte tú.'];
+        $s['viditelna'] = $vid;
+        return [self::uloz($D, $i, $s), null];
+    }
+
+    /** Dá sa stránka odstrániť? null = áno, inak veta prečo nie. Na webe sa odstraňuje len skrytá stránka bez podstránok,
+     *  na ktorú nevedie karta akcie; nová stránka, ktorá ešte nie je na webe, sa dá odstrániť vždy (bez podstránok). */
+    public static function prekazkaZmazania(array $D, array $s, bool $naWebe): ?string
+    {
+        if (self::deti($D, (string)$s['id'])) return 'Stránka má podstránky. Najprv odstráňte tie.';
+        if ($naWebe && ($s['viditelna'] ?? true) !== false) return 'Odstrániť sa dá len skrytá stránka. Najprv ju skryte a zverejnite.';
+        foreach ($D['akcie']['akcie'] as $a) if (!$a['stranka'] && (($a['odkaz']['stranka'] ?? null) === $s['cesta']))
+            return 'Na túto stránku vedie karta akcie „' . $a['nazov'] . '“. Najprv jej zmeňte odkaz (Akcie → ' . $a['nazov'] . ').';
+        return null;
+    }
+
+    /** Odstráni stránku katalógu (prekazkaZmazania) a odkazy na ňu: výber pri akciách, kategórie noviniek, stránka na
+     *  kartách značiek, odkaz v doprave pri akciách, jej texty pre Google a staršie údaje (veta, časti). Súbor stránky
+     *  zverejnenie zmaže (so zálohou: Vrátiť ho vráti). Vráti [$D, chyba, menu]. */
+    public static function zmazStranku(array $D, $id, $verzia, bool $naWebe): array
+    {
+        [$i, $s, $e] = self::naUpravu($D, $id, $verzia);
+        if ($e) return [$D, $e, null];
+        if ($e = self::prekazkaZmazania($D, $s, $naWebe)) return [$D, $e, null];
+        $p = (string)$s['cesta'];
+        array_splice($D['katalog']['stranky'], $i, 1);
+        foreach ($D['akcie']['akcie'] as &$a) if (in_array($p, (array)($a['katalog'] ?? []), true)) $a['katalog'] = array_values(array_filter($a['katalog'], fn($x) => $x !== $p));
+        unset($a);
+        unset($D['novinky']['kategorie'][$p], $D['texty']['stranky'][$p], $D['texty']['katalog_lede'][$p], $D['stranky'][$p]);
+        foreach (['cennik', 'dalsie'] as $k) foreach ($D['texty']['doprava_akcie'][$k] ?? [] as $j => $x) if (($x['odkaz'] ?? null) === $p) $D['texty']['doprava_akcie'][$k][$j]['odkaz'] = null;
+        foreach ($D['katalog']['stranky'] as &$x) {
+            $zmena = false;
+            foreach ($x['bloky'] ?? [] as $j => $b) if (($b['typ'] ?? '') === 'znacky') foreach ($b['polozky'] as $k => $z) if (($z['stranka'] ?? null) === $p) { $x['bloky'][$j]['polozky'][$k]['stranka'] = null; $zmena = true; }
+            if ($zmena) $x['verzia'] = (int)($x['verzia'] ?? 0) + 1;
+        }
+        unset($x);
+        return [$D, null, (string)$s['menu']];
+    }
+
+    /** Posunie stránku medzi súrodencami ($smer -1 vyššie, +1 nižšie): vymenia sa miesta dvoch susedných súrodencov
+     *  v zozname stránok, ostatné ostávajú, kde sú. Vráti [$D, chyba]. */
+    public static function posunStranku(array $D, $id, int $smer, $verzia): array
+    {
+        [$i, $s, $e] = self::naUpravu($D, $id, $verzia);
+        if ($e) return [$D, $e];
+        $sur = [];
+        foreach ($D['katalog']['stranky'] as $k => $x) if (($x['rodic'] ?? null) === ($s['rodic'] ?? null)) $sur[] = $k;
+        $poz = array_search($i, $sur, true);
+        $c = $poz + $smer;
+        if ($c < 0 || $c >= count($sur)) return [$D, null];
+        $j = $sur[$c];
+        $s['verzia'] = (int)($s['verzia'] ?? 0) + 1;
+        $D['katalog']['stranky'][$i] = $D['katalog']['stranky'][$j];
+        $D['katalog']['stranky'][$j] = $s;
+        return [$D, null];
     }
 }

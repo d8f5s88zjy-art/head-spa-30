@@ -3896,5 +3896,193 @@ if (is_string($e4aOznam)) file_put_contents(Nastavenie::d('oznam.json'), $e4aOzn
 $vlny4(4);
 unset($_SESSION['ucet'], $_SESSION['nahravky']); Nahravky::$relaciaTest = null;
 
+echo "Oprava 4, etapa 4b: katalóg II (kostra stránky, nová stránka, skryť a zobraziť, poradie, odstrániť)\n";
+if (Zmena::koncept()) Zmena::zahodKoncept();
+$e4bPred = $snimka4(); $e4bZal = Nastavenie::d('zalohy-etapa4b'); Ulozisko::zmazStrom($e4bZal); rename(Nastavenie::d('zalohy'), $e4bZal); @mkdir(Nastavenie::d('zalohy'), 0700);
+$e4bOznam = @file_get_contents(Nastavenie::d('oznam.json'));
+$_SESSION['ucet'] = 'Mário'; Nahravky::$relaciaTest = 'relacia-4b';
+require_once "$WEB/sprava/obrazovky/web.php";
+$vlny4(null);
+Migracia::automaticky(); Zmena::oznam();
+$D = Zmena::zive(); $DK = Zmena::sKonstantami($D);
+$po6b = $str4();
+$katP = array_values(array_filter(array_column($D['katalog']['stranky'], 'cesta'), fn($p) => is_file($wM($p))));
+// 1. kostra: každá zo 42 stránok katalógu poskladaná z kostry a údajov = stránka na webe (CR sa neráta: kópia s CRLF)
+$kos = (string)file_get_contents($wM('sprava/kostry/katalog.html'));
+$zleK = [];
+foreach ($katP as $p) {
+    $t = Vykreslenie::prepis(str_replace('@@ADRESA@@', $DK['k']['domena'] . $p, Zmena::kostra($p)), $p, $DK);
+    if (Pomocne::bezCr($t) !== Pomocne::bezCr($po6b[$p])) $zleK[] = $p;
+}
+t('kostra stránky katalógu: všetkých 42 stránok poskladaných z kostry (predpona ciest podľa hĺbky) = stránky na webe po vlne 6', count($katP) === 42 && !$zleK && str_contains($kos, '@@PRE@@') && str_contains($kos, '@@ADRESA@@')
+  && !str_contains(Zmena::kostra('katalog/a/b/c.html'), '@@PRE@@') && str_contains(Zmena::kostra('katalog/a/b/c.html'), 'href="../../../index.html"')
+  && array_column(Vykreslenie::oblasti_v($kos), 0) === ['meta', 'ld-omrvinky', 'hlava-stranky', 'kat-bocny', 'kat-obsah', 'kat-podstranky', 'v-akcii', 'novinky-kat', 'kat-cta', 'pata-katalog', 'hodiny-pata', 'pata-grafika'], json_encode(array_slice($zleK, 0, 3)));
+$sk = Vykreslenie::kat_stranka($D, 'katalog/stresne-kritiny.html'); $skId = $sk['id'];
+$nv = fn(array $X, array $post) => Katalog::novaStranka($X, $post + ['menu' => 'Bramac', 'nadpis' => 'Bramac – betónové strešné krytiny', 'lede' => '', 'karta' => 'Betónové a keramické škridly Bramac.', 'rodic' => $skId], []);
+// 2. kontroly novej stránky: kam patrí, názov, nadpis, adresa (slug) – nič sa nepodvrhne
+$zle4b = [];
+$hl3 = Vykreslenie::kat_stranka($D, 'katalog/stresne-kritiny/blachotrapez/plech-trapezovy.html');
+$skr = $D; foreach ($skr['katalog']['stranky'] as &$x) if ($x['id'] === $skId) $x['viditelna'] = false; unset($x);
+foreach ([['rodic' => $hl3['id']], ['rodic' => 'k999'], ['rodic' => '../index.html'], ['rodic' => 'katalog/stresne-kritiny.html'], ['rodic' => ['k12']], ['nadpis' => 'Bramac'], ['nadpis' => 'Jeden dva tri štyri päť šesť sedem osem'],
+          ['nadpis' => str_repeat('Dlhé ', 10) . 'slovo'], ['nadpis' => Bloky::naFormular((string)Vykreslenie::kat_stranka($D, 'katalog/murovaci-material/ytong.html')['nadpis'])], ['menu' => 'Blachotrapez'], ['menu' => 'Br<script>alert(1)</script>'], ['menu' => 'X'], ['menu' => '**Bramac**'], ['nadpis' => 'Bramac {x} strecha']] as $po) {
+    [, $e] = $nv($D, $po); if ($e === null) $zle4b[] = $po;
+}
+[, $eSkr] = $nv($skr, []);
+t('nová stránka: štvrtá úroveň, neexistujúci, cudzí a podvrhnutý rodič, nadpis s 1 a 8 slovami, dlhý, rovnaký ako na inej stránke, rovnaký názov v tom istom priečinku, značky a krátky názov odmietnuté; pod skrytou stránkou nie', !$zle4b && is_string($eSkr) && str_contains($eSkr, 'skrytá'), json_encode([$zle4b, $eSkr], JSON_UNESCAPED_UNICODE));
+$cesty = [];
+foreach (['../../index', '%2e%2e/%2e%2e', 'Ⅹ․․／etc', 'Index', 'Ytong', 'Ťažké & „úvodzovky“ – vreckový nôž'] as $k => $m) {
+    [$X, $e, $id] = Katalog::novaStranka($D, ['menu' => $m, 'nadpis' => "Skúšobná stránka číslo $k", 'rodic' => $k % 2 ? $skId : ''], []);
+    $cesty[$m] = $e ?? Vykreslenie::katalog($X)['stranky'][count($X['katalog']['stranky']) - 1]['cesta'];
+}
+$okC = !array_filter($cesty, fn($c) => !preg_match('#\Akatalog/[a-z0-9-]+(/[a-z0-9-]+){0,2}\.html\z#', $c) || str_contains($c, '..'));
+t('adresa novej stránky z názvu: ../, %2e%2e, podobné znaky a index nikdy neopustia priečinok rodiča; index je vyhradený; rovnaké meno v inom priečinku je v poriadku', $okC && $cesty['../../index'] === 'katalog/index-2.html'
+  && $cesty['Index'] === 'katalog/stresne-kritiny/index-2.html' && $cesty['Ytong'] === 'katalog/ytong.html' && $cesty['Ťažké & „úvodzovky“ – vreckový nôž'] === 'katalog/stresne-kritiny/tazke-a-uvodzovky-vreckovy-noz.html', json_encode($cesty, JSON_UNESCAPED_UNICODE));
+// 3. nová stránka značky Bramac pod Strešné krytiny: zapíše sa 9 stránok (nová, kategória s kartami, súrodenci a stránky
+// pod nimi s bočným menu), sitemap a index hľadania; nová stránka je zo skeletu, texty pre Google sú z nadpisu a vety
+[$X, $e, $bid, $var] = $nv($D, []);
+$bs = $e ? null : Katalog::naUpravu($X, $bid)[1];
+$sent = Rozdiel::vety($D, $X);
+[$ep, $zm] = $e ? [$e, []] : $pub($X, 'Katalóg: nová stránka Bramac');
+$bp = 'katalog/stresne-kritiny/bramac.html'; $bF = (string)@file_get_contents($wM($bp));
+$ocak = ['katalog/stresne-kritiny.html', $bp, 'katalog/stresne-kritiny/blachotrapez.html', 'katalog/stresne-kritiny/blachotrapez/plech-trapezovy.html', 'katalog/stresne-kritiny/blachotrapez/plech-vzor-skridla.html',
+         'katalog/stresne-kritiny/icopal.html', 'katalog/stresne-kritiny/mediterran.html', 'katalog/stresne-kritiny/onduline.html', 'katalog/stresne-kritiny/tondach.html'];
+sort($ocak); sort($zm);
+$zz = Zmena::zalohy()[0] ?? [];
+t('nová stránka Bramac: zapíše sa 9 stránok (+ sitemap a index hľadania), adresa katalog/stresne-kritiny/bramac.html, id k43, karta na Strešné krytiny, v bočnom menu súrodencov, web = údaje', $e === null && $ep === null && $zm === $ocak && $bid === 'k43'
+  && ($bs['cesta'] ?? '') === $bp && isset($zz['subory']['w:sitemap.xml'], $zz['subory']['w:assets/index.json']) && str_contains((string)file_get_contents($wM('sitemap.xml')), $bp) && str_contains((string)file_get_contents($wM('assets/index.json')), 'bramac.html')
+  && str_contains((string)file_get_contents($wM('katalog/stresne-kritiny.html')), 'href="../katalog/stresne-kritiny/bramac.html"') && str_contains((string)file_get_contents($wM('katalog/stresne-kritiny/icopal.html')), '>Bramac</a>')
+  && str_contains($bF, '<h1><span class="dr"><span>Bramac – betónové strešné krytiny</span></span></h1>') && str_contains($bF, '<title>Bramac | Stavebniny Richtárik Nitra</title>') && str_contains($bF, 'href="../../index.html"')
+  && str_contains($bF, '<link rel="canonical" href="' . $DK['k']['domena'] . $bp . '">') && !str_contains($bF, '@@') && !Zmena::stavWebu()['rozdielne'] && !Zmena::stavWebu()['chybajuce'] && in_array($bp, Zmena::subory(Zmena::zive()), true)
+  && in_array('Nová stránka katalógu „Bramac“ v Strešné krytiny', $sent, true) && !array_filter($sent, fn($x) => str_starts_with($x, 'Ako ukáže Google')), json_encode([$e, $ep, $zm, $sent], JSON_UNESCAPED_UNICODE));
+// a hneď sa dá upraviť ako ostatné: text na stránke Bramac (jedna stránka)
+$D = Zmena::zive(); $bs = Katalog::naUpravu($D, 'k43')[1];
+[$X, $e] = Katalog::ulozBlok($D, 'k43', 'nova', ['verzia' => $bs['verzia'], 'typ' => 'text', 'text' => 'Betónové škridly Bramac Classic a Tegalit.'], []);
+[$ep, $zm] = $e ? [$e, []] : $pub($X, 'Katalóg: Bramac');
+t('nová stránka Bramac: pridaný text sa zverejní na jednej stránke, web = údaje', $e === null && $ep === null && $zm === [$bp] && str_contains((string)file_get_contents($wM($bp)), 'Betónové škridly Bramac Classic a Tegalit.') && !Zmena::stavWebu()['rozdielne'], json_encode([$e, $ep, $zm], JSON_UNESCAPED_UNICODE));
+// 4. nová kategória (prvá úroveň): dlaždice na úvode a v Katalógu, päta ostáva (je 9. a ďalej), sitemap
+$D = Zmena::zive();
+[$X, $e, $kid] = Katalog::novaStranka($D, ['rodic' => '', 'menu' => 'Záhrada', 'nadpis' => 'Záhrada a terasa', 'lede' => 'Dlažba, obrubníky a palisády do záhrady.', 'dl_popis' => ''], []);
+$pv = $e ? '' : nahlad_pocty_katalogu($D, $X);
+[$ep, $zm] = $e ? [$e, []] : $pub($X, 'Katalóg: nová kategória');
+t('nová kategória Záhrada: dlaždica na úvode a v Katalógu (text z vety), bočné menu všetkých stránok katalógu, náhľad upozorní na „15 kategórií“', $e === null && $ep === null && in_array('katalog/zahrada.html', $zm, true) && in_array('index.html', $zm, true) && in_array('katalog/index.html', $zm, true)
+  && count(array_filter($zm, fn($p) => str_starts_with($p, 'katalog/'))) === 45 && str_contains((string)file_get_contents($wM('index.html')), 'Dlažba, obrubníky a palisády do záhrady.') && str_contains($pv, '16 kategórií') && !Zmena::stavWebu()['rozdielne'], json_encode([$e, $ep, count($zm), $ep === 'náhľad' ? Zmena::priprav()['chyby'] : $pv], JSON_UNESCAPED_UNICODE));
+// 5. skryť Calmit: 5 stránok (Calmit s noindex a vetou, kategória, súrodenci); zmizne zo sitemap, hľadania, výberu nie
+$D = Zmena::zive(); $ca = Vykreslenie::kat_stranka($D, 'katalog/sypke-zmesy/calmit.html'); $caP = 'katalog/sypke-zmesy/calmit.html';
+$predSkr = $str4();
+[$X, $e] = Katalog::viditelnost($D, $ca['id'], false, $ca['verzia']);
+$sent = $e ? [] : Rozdiel::vety($D, $X);
+[$ep, $zm] = $e ? [$e, []] : $pub($X, 'Katalóg: skryť Calmit');
+$caF = (string)file_get_contents($wM($caP)); $szF = (string)file_get_contents($wM('katalog/sypke-zmesy.html'));
+sort($zm);
+t('skryť Calmit: zapíše sa 5 stránok, Calmit ostane s noindex a vetou „Tento tovar už nemáme v ponuke…“, odkazy na ňu zmiznú, nie je v sitemap ani v hľadaní, vo výbere stránok je ako skrytá', $e === null && $ep === null
+  && $zm === ['katalog/sypke-zmesy.html', 'katalog/sypke-zmesy/baumit.html', $caP, 'katalog/sypke-zmesy/cemmac.html', 'katalog/sypke-zmesy/holcim.html'] && str_contains($caF, '<meta name="robots" content="noindex">')
+  && str_contains($caF, '<p class=lede>' . Vykreslenie::KAT_SKRYTA . '</p>') && !str_contains($szF, 'href="../katalog/sypke-zmesy/calmit.html"') && !str_contains((string)file_get_contents($wM('sitemap.xml')), 'calmit')
+  && !str_contains((string)file_get_contents($wM('assets/index.json')), 'calmit.html') && (Katalog::moznosti(Zmena::zive())[$caP][2] ?? null) === true && preg_match('/stránka sa skryje/u', implode(' ', $sent)) && !Zmena::stavWebu()['rozdielne'], json_encode([$e, $ep, $zm, $sent], JSON_UNESCAPED_UNICODE));
+// akcia s odkazom na skrytú stránku: uloženie akcie odkaz nezahodí (výber obsahuje aj skryté stránky)
+$D = Zmena::zive(); $X = $D; $akI = null; foreach ($X['akcie']['akcie'] as $k => $a) if ($a['stranka'] && $a['viditelna']) { $akI = $k; break; }
+$X['akcie']['akcie'][$akI]['katalog'][] = $caP;
+t('akcia s odkazom na skrytú stránku: odkaz sa na webe nekreslí, v údajoch ostáva a výber stránok ho pozná', !str_contains(Vykreslenie::vykresli('akcia-telo', $X['akcie']['akcie'][$akI]['stranka'], Zmena::sKonstantami($X)), 'calmit') && isset(Katalog::moznosti($X)[$caP]));
+// zobraziť znova: tie isté stránky do bajtu ako pred skrytím
+$D = Zmena::zive(); $ca = Vykreslenie::kat_stranka($D, $caP);
+[$X, $e] = Katalog::viditelnost($D, $ca['id'], true, $ca['verzia']);
+[$ep, $zm] = $e ? [$e, []] : $pub($X, 'Katalóg: zobraziť Calmit');
+$teraz = $str4();
+t('zobraziť Calmit: tých 5 stránok je do bajtu ako pred skrytím, Calmit je znova v sitemap', $e === null && $ep === null && count($zm) === 5 && !array_filter($zm, fn($p) => $teraz[$p] !== $predSkr[$p]) && str_contains($teraz['sitemap.xml'], 'calmit'), json_encode([$e, $ep, $zm], JSON_UNESCAPED_UNICODE));
+// skryť kategóriu s podstránkami: celý podstrom; podstránku nejde zobraziť, kým je kategória skrytá
+$D = Zmena::zive(); $ko = Vykreslenie::kat_stranka($D, 'katalog/kominove-systemy.html');
+[$X, $e] = Katalog::viditelnost($D, $ko['id'], false, $ko['verzia']);
+$sk2 = $e ? [] : Vykreslenie::kat_skryte($X); $qa = Vykreslenie::kat_stranka($X, 'katalog/kominove-systemy/qatro/komin-nerezovy.html');
+$qa2 = $X; foreach ($qa2['katalog']['stranky'] as &$x) if ($x['id'] === $qa['id']) $x['viditelna'] = false; unset($x);
+[, $eZob3] = Katalog::viditelnost($qa2, $qa['id'], true, $qa['verzia']);
+t('skryť Komínové systémy: skryje sa aj celý podstrom (5 stránok), podstránku pod skrytou kategóriou zobraziť nejde (veta povie, ktorú zobraziť)', $e === null && count(array_filter(array_keys($sk2), fn($p) => str_starts_with($p, 'katalog/kominove-systemy'))) === 5
+  && is_string($eZob3) && str_contains($eZob3, 'Komínové systémy'), json_encode([$e, array_keys($sk2), $eZob3], JSON_UNESCAPED_UNICODE));
+// 6. poradie: kategória o jedno vyššie = všetky stránky s pätou; značka v kategórii = kategória a jej stránky
+$D = Zmena::zive(); $mm = Vykreslenie::kat_stranka($D, 'katalog/murovaci-material.html');
+[$X, $e] = Katalog::posunStranku($D, $mm['id'], -1, $mm['verzia']);
+$sPatou = array_values(array_filter(Zmena::subory($D), fn($p) => str_contains((string)@file_get_contents($wM($p)), '<!--s:pata-katalog-->')));
+$sent = $e ? [] : Rozdiel::vety($D, $X);
+[$ep, $zm] = $e ? [$e, []] : $pub($X, 'Katalóg: poradie');
+sort($zm); sort($sPatou);
+$kat0 = Vykreslenie::kat_deti(Zmena::zive(), null);
+t('poradie kategórií: Murovací materiál prvý, zmení sa každá stránka s pätou (' . count($sPatou) . ') aj dlaždice, web = údaje', $e === null && $ep === null && $kat0[0]['cesta'] === 'katalog/murovaci-material.html' && $zm === $sPatou && count($zm) >= 78
+  && in_array('Katalóg: iné poradie kategórií (menu, dlaždice a päta na všetkých stránkach)', $sent, true) && !Zmena::stavWebu()['rozdielne'], json_encode([$e, $ep, count($zm), count($sPatou), $sent], JSON_UNESCAPED_UNICODE));
+$D = Zmena::zive(); $ho = Vykreslenie::kat_stranka($D, 'katalog/sypke-zmesy/holcim.html');
+[$X, $e] = Katalog::posunStranku($D, $ho['id'], -1, $ho['verzia']);
+[$Xn] = Katalog::posunStranku($D, $ho['id'], 1, $ho['verzia']);   // posledný nižšie: bez zmeny
+[$ep, $zm] = $e ? [$e, []] : $pub($X, 'Katalóg: poradie');
+t('poradie súrodencov: Holcim pred Cemmac – zapíše sa 5 stránok (kategória a jej 4 značky); posledný nižšie nič nezmení', $e === null && $ep === null && count($zm) === 5 && $Xn === $D
+  && array_column(Vykreslenie::kat_deti(Zmena::zive(), Vykreslenie::kat_stranka(Zmena::zive(), 'katalog/sypke-zmesy.html')['id']), 'menu') === ['Baumit', 'Calmit', 'Holcim', 'Cemmac'], json_encode([$e, $ep, $zm], JSON_UNESCAPED_UNICODE));
+[, $eP] = Katalog::posunStranku(Zmena::zive(), 'k999', -1, 0); [, $eP2] = Katalog::posunStranku(Zmena::zive(), $ho['id'], -1, $ho['verzia'] + 9);
+t('poradie: neexistujúca stránka a staršia verzia formulára odmietnuté', is_string($eP) && $eP2 === Katalog::VETA_INA);
+// 7. vrátenie zverejnenia novej stránky: stránka ostane, skrytá (noindex, nie v sitemap); vrátenie skrytia ju zobrazí
+$D = Zmena::zive();
+$zzN = null; foreach (Zmena::zalohy() as $m) if (in_array('Katalóg: nová kategória', (array)$m['popis'], true)) $zzN = $m['id'];
+$eV = $zzN ? Zmena::vratit($zzN) : 'chýba záznam'; $rV = $eV === null ? Zmena::priprav() : []; if ($eV === null) $eV = $rV['chyby'] ? implode(' ', $rV['chyby']) : Zmena::zverejni();
+$zaF = (string)@file_get_contents($wM('katalog/zahrada.html')); $Dz = Zmena::zive();
+t('vrátenie zverejnenia novej kategórie: údaje ako pred ním, stránka ostane na svojej adrese skrytá (noindex, veta, nie je v sitemap ani v dlaždiciach), web = údaje', $eV === null && Katalog::index($Dz, $kid) !== null && Vykreslenie::kat_je_skryta($Dz, 'katalog/zahrada.html')
+  && str_contains($zaF, 'content="noindex"') && !str_contains((string)file_get_contents($wM('sitemap.xml')), 'zahrada') && !str_contains((string)file_get_contents($wM('index.html')), 'zahrada.html') && !Zmena::stavWebu()['rozdielne'], (string)$eV);
+// 8. odstrániť (S): len skrytú stránku bez podstránok, na ktorú nevedie karta akcie; zverejnenie súbor zmaže (so zálohou),
+// odkazy v údajoch sa vyčistia, Vrátiť ho vráti do bajtu
+$D = Zmena::zive(); $bs = Katalog::naUpravu($D, 'k43')[1]; $bl = Vykreslenie::kat_stranka($D, 'katalog/stresne-kritiny/blachotrapez.html'); $dl = Vykreslenie::kat_stranka($D, 'katalog/dlazby.html');
+[, $eZ1] = Katalog::zmazStranku($D, 'k43', $bs['verzia'], true);
+$Dh = $D; foreach ($Dh['katalog']['stranky'] as &$x) if (in_array($x['id'], [$bl['id'], $dl['id']], true)) $x['viditelna'] = false; unset($x);
+[, $eZ2] = Katalog::zmazStranku($Dh, $bl['id'], $bl['verzia'], true);
+$Dd = $Dh; foreach ($Dd['katalog']['stranky'] as $k => $x) if (($x['rodic'] ?? null) === $dl['id']) unset($Dd['katalog']['stranky'][$k]); $Dd['katalog']['stranky'] = array_values($Dd['katalog']['stranky']);
+[, $eZ3] = Katalog::zmazStranku($Dd, $dl['id'], $dl['verzia'], true);
+t('odstrániť: viditeľnú stránku, stránku s podstránkami a stránku, na ktorú vedie karta akcie, nejde odstrániť (veta povie prečo)', is_string($eZ1) && str_contains($eZ1, 'skrytá') && is_string($eZ2) && str_contains($eZ2, 'podstránky') && is_string($eZ3) && str_contains($eZ3, 'karta akcie'), json_encode([$eZ1, $eZ2, $eZ3], JSON_UNESCAPED_UNICODE));
+// Bramac skryť, potom odstrániť; na Bramac vedie karta značky, výber pri akcii a kategória novinky – vyčistia sa
+[$X] = Katalog::viditelnost($D, 'k43', false, $bs['verzia']); $pub($X, 'Katalóg: skryť Bramac');
+$D = Zmena::zive(); $bs = Katalog::naUpravu($D, 'k43')[1];
+$Dr = $D; $Dr['akcie']['akcie'][2]['katalog'][] = $bp; $Dr['novinky']['kategorie'][$bp] = [$Dr['novinky']['novinky'][0]['id']];
+foreach ($Dr['katalog']['stranky'] as &$x) foreach ($x['bloky'] ?? [] as $j => $b) if (($b['typ'] ?? '') === 'znacky' && $x['cesta'] === 'katalog/stresne-kritiny.html') $x['bloky'][$j]['polozky'][0]['stranka'] = $bp; unset($x);
+$pub($Dr, 'Odkazy na Bramac');
+$D = Zmena::zive(); $bs = Katalog::naUpravu($D, 'k43')[1]; $predZm = $str4(); $bFpred = (string)file_get_contents($wM($bp));
+[$X, $e] = Katalog::zmazStranku($D, 'k43', $bs['verzia'], true);
+$cisto = $e === null && !in_array($bp, $X['akcie']['akcie'][2]['katalog'], true) && !isset($X['novinky']['kategorie'][$bp]) && !isset($X['texty']['stranky'][$bp]) && !str_contains(json_encode($X['katalog'], JSON_UNESCAPED_SLASHES), $bp);
+$sent = $e ? [] : Rozdiel::vety($D, $X);
+Zmena::ulozKoncept($X, 'Katalóg: odstrániť Bramac'); $rZ = Zmena::priprav(); $eZ = $rZ['chyby'] ? implode(' ', $rZ['chyby']) : Zmena::zverejni();
+clearstatcache();
+$zzZ = Zmena::zalohy()[0] ?? [];
+t('odstrániť skrytú Bramac: odkazy v údajoch (akcia, novinka, karta značky, texty pre Google) sa vyčistia, zverejnenie súbor zmaže so zálohou, web = údaje', $cisto && $eZ === null && $rZ['zmazane'] === [$bp] && !file_exists($wM($bp))
+  && !empty($zzZ['subory']["w:$bp"]['zmazat']) && Zmena::suborZalohy($zzZ['id'], "w:$bp") !== null && in_array('Odstránená stránka katalógu „Bramac“ (zmizne aj jej adresa)', $sent, true) && !Zmena::stavWebu()['rozdielne'] && !Zmena::stavWebu()['chybajuce'], json_encode([$e, $eZ, $rZ['zmazane'] ?? null, $sent], JSON_UNESCAPED_UNICODE));
+$eV = Zmena::vratit($zzZ['id']); $rV = $eV === null ? Zmena::priprav() : []; if ($eV === null) $eV = $rV['chyby'] ? implode(' ', $rV['chyby']) : Zmena::zverejni();
+clearstatcache(); $po = $str4();
+t('vrátenie odstránenia: stránka Bramac je späť do bajtu (zo zálohy) a celý web ako pred odstránením', $eV === null && (string)@file_get_contents($wM($bp)) === $bFpred && in_array($bp, $rV['nove'] ?? [], true)
+  && !array_filter(array_keys($predZm), fn($p) => ($po[$p] ?? null) !== $predZm[$p] && $p !== 'sitemap.xml') && !Zmena::stavWebu()['rozdielne'], (string)$eV);
+// odstránenie, ktoré sa nedá dokončiť (súbor drží iný proces): web ostane celý ako predtým, súbor je späť
+$D = Zmena::zive(); $bs = Katalog::naUpravu($D, 'k43')[1];
+[$X] = Katalog::zmazStranku($D, 'k43', $bs['verzia'], true);
+Zmena::ulozKoncept($X, 'Katalóg: odstrániť Bramac'); $rZ = Zmena::priprav(); $predZl = $str4(); $histZl = count(Zmena::zalohy());
+$fb = $wM($bp);
+if ($maHacik) Ulozisko::$zamknute = fn(string $c) => $c === $fb;
+$eZl = $maHacik ? Zmena::zverejni() : null;
+if ($maHacik) Ulozisko::$zamknute = null;
+clearstatcache();
+t('odstránenie, ktoré sa nepodarí (súbor drží iný proces): „Web ostal bez zmeny“, stránka aj ostatné súbory ako predtým, v Zmenách nič', $maHacik && is_string($eZl) && str_contains($eZl, 'Web ostal bez zmeny') && $str4() === $predZl && !is_file(Nastavenie::d('zurnal.json'))
+  && ($rZ['zmazane'] ?? []) === [$bp] && count(Zmena::zalohy()) === $histZl, (string)$eZl);
+Zmena::zahodKoncept();
+// odkaz na odstraňovanú stránku mimo označených miest (ručne doplnený do stránky O nás): zverejnenie sa zastaví
+$on = (string)file_get_contents($wM('o-nas.html'));
+file_put_contents($wM('o-nas.html'), str_replace('</main>', '<p><a href="katalog/stresne-kritiny/bramac.html">Bramac</a></p></main>', $on));
+$D = Zmena::zive(); $bs = Katalog::naUpravu($D, 'k43')[1];
+[$X] = Katalog::zmazStranku($D, 'k43', $bs['verzia'], true);
+Zmena::ulozKoncept($X, 'Katalóg: odstrániť Bramac'); $rZ = Zmena::priprav();
+file_put_contents($wM('o-nas.html'), $on);
+t('odstránenie stránky, na ktorú vedie ručný odkaz z inej stránky: náhľad to nedovolí a povie odkiaľ', (bool)array_filter($rZ['chyby'], fn($x) => str_contains($x, 'vedie odkaz zo stránky O nás')), json_encode($rZ['chyby'], JSON_UNESCAPED_UNICODE));
+Zmena::zahodKoncept();
+// nová stránka, ktorá ešte nie je na webe, sa dá odstrániť hneď (bez skrytia) – žiadny súbor sa nemaže
+$D = Zmena::zive();
+[$X, $e, $nid2] = Katalog::novaStranka($D, ['rodic' => $skId, 'menu' => 'Tegola', 'nadpis' => 'Tegola – asfaltové šindle'], []);
+[$X2, $e2] = $e ? [$X, $e] : Katalog::zmazStranku($X, $nid2, 0, false);
+t('nová stránka, ktorá ešte nie je na webe: odstránenie ju len zahodí z údajov (texty pre Google tiež)', $e === null && $e2 === null && Katalog::index($X2, $nid2) === null && !isset($X2['texty']['stranky']['katalog/stresne-kritiny/tegola.html']) && !Zmena::zmazaneStranky($D, $X2), json_encode([$e, $e2], JSON_UNESCAPED_UNICODE));
+$D = Zmena::zive();
+t('údaje: nová stránka má texty pre Google (oblasť meta sa vykreslí) a hĺbku 2', Vykreslenie::vykresli('meta', $bp, Zmena::sKonstantami($D)) !== '' && Katalog::hlbka($D, Katalog::naUpravu($D, 'k43')[1]) === 2);
+// koniec: nové súbory preč a stav pred touto časťou
+foreach (['katalog/stresne-kritiny/bramac.html', 'katalog/zahrada.html'] as $p) @unlink($wM($p));
+$obnov4($e4bPred); Ulozisko::zmazStrom(Nastavenie::d('zalohy')); rename($e4bZal, Nastavenie::d('zalohy'));
+if (is_string($e4bOznam)) file_put_contents(Nastavenie::d('oznam.json'), $e4bOznam); else @unlink(Nastavenie::d('oznam.json'));
+$vlny4(4);
+unset($_SESSION['ucet'], $_SESSION['nahravky']); Nahravky::$relaciaTest = null;
+
 echo "\nSpolu: $ok v poriadku, $zle zlých\n";
 exit($zle ? 1 : 0);

@@ -73,7 +73,7 @@ $nahrat = $post && $s === 'fotka-nahrat';
 if ($post && Prostredie::privelkaPoziadavka()) {
     if ($nahrat) odpoved_json(['ok' => false, 'veta' => 'Fotka je väčšia, než server prijme (najviac ' . (int)floor(Subory::maxFotka() / 1048576) . ' MB). Vyberte menšiu fotku.']);
     $q = [];
-    foreach (['id' => '/^[a-z0-9-]{1,80}$/', 'cast' => '/^[a-z0-9-]{1,80}$/', 'b' => '/^([a-f0-9]{6}|nova)$/', 'typ' => '/^[a-z]{1,12}$/', 'druh' => '/^karta$/', 'm' => Miesto::KLUC, 'foto' => Miesto::ID_FOTKY, 'krok' => '/^[23]$/', 'otvor' => '/^[a-z]{1,10}$/', 'z' => '/^[a-z]$/', 'kat' => '/^k[0-9]{2,4}$/', 'v' => '/^(v[a-f0-9]{6}|nova)$/', 'zn' => '/^(z[a-f0-9]{6}|nova)$/'] as $k => $vz) if (is_string($_GET[$k] ?? null) && preg_match($vz, $_GET[$k])) $q[$k] = $_GET[$k];
+    foreach (['id' => '/^[a-z0-9-]{1,80}$/', 'cast' => '/^[a-z0-9-]{1,80}$/', 'b' => '/^([a-f0-9]{6}|nova)$/', 'typ' => '/^[a-z]{1,12}$/', 'druh' => '/^karta$/', 'm' => Miesto::KLUC, 'foto' => Miesto::ID_FOTKY, 'krok' => '/^[23]$/', 'otvor' => '/^[a-z]{1,10}$/', 'z' => '/^[a-z]$/', 'kat' => '/^k[0-9]{2,4}$/', 'v' => '/^(v[a-f0-9]{6}|nova)$/', 'zn' => '/^(z[a-f0-9]{6}|nova)$/', 'rodic' => '/^(k[0-9]{2,4}|0)$/'] as $k => $vz) if (is_string($_GET[$k] ?? null) && preg_match($vz, $_GET[$k])) $q[$k] = $_GET[$k];
     Ui::presmeruj($s, $q, Prostredie::vetaPrivelke(), 'chyba');
 }
 if ($post && !Pristup::overPost()) {
@@ -141,6 +141,10 @@ if ($post) {
         case 'kat-znacka': case 'kat-znacka-zmazat': akcia_kat_znacka($a);
         case 'kat-pas': akcia_kat_pas();
         case 'kat-texty': akcia_kat_texty();
+        case 'kat-nova': akcia_kat_nova();
+        case 'kat-skryt': case 'kat-zobrazit': akcia_kat_viditelnost($a);
+        case 'kat-strom-posun': akcia_kat_strom_posun();
+        case 'kat-zmazat': akcia_kat_zmazat();
     }
     Ui::chyba('Neznámy úkon.');
 }
@@ -187,6 +191,7 @@ switch ($s) {
     case 'kat-znacka': obrazovka_kat_znacka();
     case 'kat-pas': obrazovka_kat_pas();
     case 'kat-texty': obrazovka_kat_texty();
+    case 'kat-nova': obrazovka_kat_nova();
     case 'google': obrazovka_google();
     case 'casti': obrazovka_casti();
     case 'cast': obrazovka_cast();

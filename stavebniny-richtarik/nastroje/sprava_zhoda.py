@@ -534,6 +534,52 @@ def varianty_katalogu(D, K):
                    ('uvod-znacky', 'index.html'), ('hlava-stranky', 'katalog/murovaci-material.html'), ('hlava-stranky', 'katalog/murovaci-material/ytong.html'),
                    ('ld-omrvinky', 'katalog/murovaci-material/ytong.html'), ('meta', 'katalog/murovaci-material/ytong.html')]:
         von.append([oid, c, V.vykresli(oid, c, X), X])
+    von += varianty_struktury(E)
+    return von
+
+
+def varianty_struktury(E):
+    """Oprava 4, etapa 4b: štruktúra katalógu – nová kategória a nová stránka značky v druhej aj tretej úrovni (ako ich
+    pridá správa: prázdny obsah, veľká fotka hore nahratá v správe, texty pre Google), skrytá stránka (noindex a veta
+    namiesto vety pod nadpisom, vlastná veta v texty.vety aj pôvodná), skrytý celý podstrom, iné poradie kategórií a
+    súrodencov, odkaz z dopravy pri akciách na skrytú stránku (riadok bez odkazu)."""
+    import copy
+    from nastroje import vykreslenie as V
+    von = []
+    X = copy.deepcopy(E)
+    S = lambda c: next(x for x in X['katalog']['stranky'] if x['cesta'] == c)
+    foto = dict(NAHRATA_HLAVICKA, popis='Strecha „Bramac“ & spol.')
+    sk = S('katalog/stresne-kritiny.html'); bl = S('katalog/stresne-kritiny/blachotrapez.html')
+    nove = [{'id': 'k43', 'cesta': 'katalog/zahrada.html', 'rodic': None, 'menu': 'Záhrada & „terasa“', 'viditelna': True, 'verzia': 0, 'nadpis': 'Záhrada a terasa',
+             'lede': 'Všetko pre „záhradu“ & terasu.', 'dlazdica': {'popis': 'Dlažba, obrubníky & „palisády“.', 'znacky': ''}, 'foto': None, 'spoj': '\n', 'bloky': []},
+            {'id': 'k44', 'cesta': 'katalog/stresne-kritiny/bramac.html', 'rodic': sk['id'], 'menu': 'Bramac', 'viditelna': True, 'verzia': 0, 'nadpis': 'Bramac – betónové strešné krytiny',
+             'lede': None, 'karta': 'Betónové „škridly“ & príslušenstvo.', 'foto': foto, 'spoj': '\n', 'bloky': [{'id': 'a0b1c2', 'typ': 'text', 'obal': 'div', 'odseky': ['Text „novej“ stránky & **tučné**.']}]},
+            {'id': 'k45', 'cesta': 'katalog/stresne-kritiny/blachotrapez/plech-novy.html', 'rodic': bl['id'], 'menu': 'Plech nový', 'viditelna': True, 'verzia': 0, 'nadpis': 'Plech nový – tretia úroveň',
+             'lede': None, 'karta': '', 'foto': 'kat:stresne-okno-fakro', 'spoj': '\n', 'bloky': []}]
+    X['katalog']['stranky'] += nove
+    for n in nove: X['texty']['stranky'][n['cesta']] = {'titulok': n['nadpis'], 'popis': 'Popis „novej“ stránky & pre Google, ktorý je dosť dlhý na to, aby prešiel kontrolou dĺžky popisu.'}
+    # poradie: Strešné krytiny prvé medzi kategóriami, Bramac pred Blachotrapez
+    st = X['katalog']['stranky']
+    i, j = st.index(sk), 0
+    st[i], st[j] = st[j], st[i]
+    i, j = st.index(S('katalog/stresne-kritiny/bramac.html')), st.index(bl)
+    st[i], st[j] = st[j], st[i]
+    S('katalog/sypke-zmesy/calmit.html')['viditelna'] = False
+    S('katalog/kominove-systemy/qatro.html')['viditelna'] = False   # skrytý podstrom (aj Komín nerezový a šamotový)
+    if isinstance(X['texty'].get('doprava_akcie'), dict):
+        for x in X['texty']['doprava_akcie'].get('cennik') or []:
+            if x.get('odkaz'): x['odkaz'] = 'katalog/kominove-systemy/qatro.html'
+    for oid, c in [(o, p) for p in ('katalog/zahrada.html', 'katalog/stresne-kritiny/bramac.html', 'katalog/stresne-kritiny/blachotrapez/plech-novy.html')
+                   for o in ('meta', 'ld-omrvinky', 'hlava-stranky', 'kat-bocny', 'kat-obsah', 'kat-podstranky', 'v-akcii', 'novinky-kat', 'kat-cta', 'pata-katalog', 'hodiny-pata', 'pata-grafika')] + [
+            ('meta', 'katalog/sypke-zmesy/calmit.html'), ('hlava-stranky', 'katalog/sypke-zmesy/calmit.html'), ('kat-bocny', 'katalog/sypke-zmesy/calmit.html'),
+            ('meta', 'katalog/kominove-systemy/qatro/komin-nerezovy.html'), ('hlava-stranky', 'katalog/kominove-systemy/qatro/komin-nerezovy.html'),
+            ('kat-podstranky', 'katalog/kominove-systemy.html'), ('kat-podstranky', 'katalog/stresne-kritiny.html'), ('kat-bocny', 'katalog/stresne-kritiny/blachotrapez/plech-trapezovy.html'),
+            ('kat-dlazdice', 'index.html'), ('kat-dlazdice', 'katalog/index.html'), ('pata-katalog', 'kontakt.html'), ('doprava-akcie', 'doprava.html'), ('kat-obsah', 'katalog/sypke-zmesy.html')]:
+        von.append([oid, c, V.vykresli(oid, c, X), X])
+    Y = copy.deepcopy(X)
+    Y['texty']['vety'] = {'kat_skryta': 'Tento „tovar“ & spol. už nepredávame.'}
+    for oid, c in [('hlava-stranky', 'katalog/sypke-zmesy/calmit.html'), ('hlava-stranky', 'katalog/kominove-systemy/qatro.html'), ('meta', 'katalog/sypke-zmesy/calmit.html')]:
+        von.append([oid, c, V.vykresli(oid, c, Y), Y])
     return von
 
 

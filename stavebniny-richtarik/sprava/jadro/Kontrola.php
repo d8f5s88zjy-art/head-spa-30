@@ -84,19 +84,20 @@ final class Kontrola
     }
 
     /** Kontrola pripravených súborov. Vráti [chyby, varovania]. */
-    public static function vystup(array $vystup, array $nove, callable $citaj, array $DK): array
+    public static function vystup(array $vystup, array $nove, callable $citaj, array $DK, array $zmazane = []): array
     {
         $chyby = []; $var = [];
         $kostra = array_column(Vykreslenie::oblasti_v(Zmena::kostra('akcie/x.html')), 0);
         $kostraN = array_column(Vykreslenie::oblasti_v(Zmena::kostra('novinky/x.html')), 0);
+        $kostraK = is_file(Nastavenie::w('sprava/kostry/katalog.html')) ? array_column(Vykreslenie::oblasti_v(Zmena::kostra('katalog/x/y.html')), 0) : $kostra;
         $ocak = Ulozisko::citajJson(Nastavenie::w('sprava/kostry/oblasti.json'), []);
         $nazov = fn($p) => self::nazovStranky($p, $DK);
         foreach ($vystup as $p => $t) {
             if (!str_ends_with($p, '.html')) continue;
             $ids = array_column(Vykreslenie::oblasti_v($t), 0);
-            $vzor = str_starts_with($p, 'novinky/') ? $kostraN : $kostra;
+            $vzor = str_starts_with($p, 'novinky/') ? $kostraN : (Vykreslenie::je_kat_podstranka($p) ? $kostraK : $kostra);
             $zivy = is_file(Nastavenie::w($p)) ? (string)file_get_contents(Nastavenie::w($p)) : $t;   // nová stránka: výstup z kostry
-            $mali = (in_array($p, $nove, true) || (Zmena::spravovana($p) && !isset($ocak[$p]))) ? $vzor : ($ocak[$p] ?? array_column(Vykreslenie::oblasti_v($zivy), 0));
+            $mali = (in_array($p, $nove, true) || (Zmena::zKostry($p) && !isset($ocak[$p]))) ? $vzor : ($ocak[$p] ?? array_column(Vykreslenie::oblasti_v($zivy), 0));
             // oblasť, ktorú pridáva príprava starých stránok (Migracia::NOVE_OBLASTI), sa nečaká, kým na živej stránke nie je
             $mali = Migracia::ocakavane($mali, $zivy, $p);
             if ($ids !== $mali) $chyby[] = "Stránka $p by stratila označené miesta. Zmena sa nedá zverejniť; zavolajte programátora.";
@@ -158,6 +159,21 @@ final class Kontrola
         foreach ([['názov pre Google', $tit], ['popis pre Google', $pop], ['nadpis', $h1s]] as [$co, $mapa])
             foreach ($mapa as $k => $str) if (count($str) > 1 && array_intersect($str, array_keys($vystup)))
                 $chyby[] = 'Rovnaký ' . $co . ' „' . mb_substr($k, 0, 60) . '“ majú stránky ' . implode(', ', array_map($nazov, $str)) . '. ' . self::radaRovnake($co, $str);
+        // odstránená stránka katalógu: nesmie na ňu viesť odkaz zo žiadnej stránky webu (ani mimo označených miest)
+        if ($zmazane) {
+            $zm = array_flip($zmazane);
+            foreach ($stranky as $p) {
+                if (isset($zm[$p])) continue;
+                $t = $vystup[$p] ?? $citaj($p);
+                if (!preg_match_all('#\shref="([^"]+)"#', $t, $mm)) continue;
+                foreach ($mm[1] as $u) {
+                    $u = html_entity_decode($u, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                    if ($u === '' || preg_match('#^(https?:|mailto:|tel:|\#|data:)#i', $u)) continue;
+                    $ciel = self::relCesta($p, explode('#', explode('?', $u)[0])[0]);
+                    if ($ciel !== null && isset($zm[$ciel])) { $chyby[] = 'Na stránku ' . $ciel . ', ktorú odstraňujete, vedie odkaz zo stránky ' . $nazov($p) . '. Stránku nechajte skrytú a zavolajte programátora.'; break; }
+                }
+            }
+        }
         if (isset($vystup['assets/index.json']) && json_decode($vystup['assets/index.json']) === null) $chyby[] = 'Index hľadania nie je platný.';
         if (isset($vystup['sitemap.xml'])) {
             $d = new DOMDocument(); $s = libxml_use_internal_errors(true);

@@ -11,6 +11,12 @@ function kat_p(array $z, string $k): string
     return is_string($z[$k] ?? null) ? $z[$k] : '';
 }
 
+/** Odkaz na stránku katalógu na webe; nová stránka (len v rozpracovanej zmene) odkaz nemá, nikam by neviedol. */
+function kat_pozriet(array $s, string $text): string
+{
+    return kat_na_webe($s) ? '<a href="' . Ui::e(Ui::web((string)$s['cesta'])) . '" target="_blank" rel="noopener">' . Ui::e($text) . '</a>' : 'Stránka ešte nie je na webe.';
+}
+
 /** Riadok stránky katalógu v strome: názov, počet výrobkov a značiek. */
 function kat_pocty(array $s): string
 {
@@ -23,15 +29,45 @@ function kat_pocty(array $s): string
     return $x ? implode(' · ', $x) : Ui::pocet(count($s['bloky']), '%d časť', '%d časti', '%d častí');
 }
 
+/** Text na hľadanie bez diakritiky a veľkých písmen. */
+function kat_hladaj_text(string $t): string
+{
+    return strtr(mb_strtolower(Bloky::bezTucneho($t)), ['á' => 'a', 'ä' => 'a', 'č' => 'c', 'ď' => 'd', 'é' => 'e', 'í' => 'i', 'ĺ' => 'l', 'ľ' => 'l', 'ň' => 'n', 'ó' => 'o', 'ô' => 'o', 'ŕ' => 'r', 'š' => 's', 'ť' => 't', 'ú' => 'u', 'ý' => 'y', 'ž' => 'z']);
+}
+
 function obrazovka_kat_strom(): void
 {
     $D = Zmena::pracovne();
     $K = Vykreslenie::katalog($D);
-    $h = '<p class="vela">Stránky katalógu. Ťuknite na stránku, ktorú chcete zmeniť: nadpis, texty, fotky, výrobky, PDF a karty značiek.</p><ul class="zoznam bloky strom">';
-    foreach (Katalog::strom($D) as [$s, $hl]) {
+    $sk = Vykreslenie::kat_skryte($D);
+    $q = Kontrola::text($_GET['q'] ?? '', 60);
+    $h = '<p class="vela">Stránky katalógu. Ťuknite na stránku, ktorú chcete zmeniť: nadpis, texty, fotky, výrobky, PDF a karty značiek. Poradie zmeníte šípkami ↑ ↓.</p>'
+       . '<p><a class="tl hlavne siroke" href="' . Ui::e(Ui::url('kat-nova')) . '">+ Nová stránka</a></p>'
+       . '<form method="get" action="index.php" class="hladat-kat" role="search"><input type="hidden" name="s" value="katalog"><label class="pole"><span>Hľadať v katalógu</span><input type="search" name="q" value="' . Ui::e($q) . '" placeholder="napr. Ytong, strešné okná" maxlength="60"></label>'
+       . '<button class="tl druhe" type="submit">Hľadať</button></form>';
+    $strom = Katalog::strom($D);
+    if ($q !== '') {
+        // hľadanie: stránky, ktorých názov alebo nadpis obsahuje všetky slová (bez ohľadu na diakritiku), so svojou cestou
+        $slova = array_filter(preg_split('/\s+/u', kat_hladaj_text($q)));
+        $strom = array_values(array_filter($strom, function ($x) use ($slova) {
+            $t = kat_hladaj_text((string)$x[0]['menu'] . ' ' . Katalog::nazov($x[0]));
+            foreach ($slova as $w) if (!str_contains($t, $w)) return false;
+            return true;
+        }));
+        $h .= '<p class="pomocka">' . ($strom ? Ui::e(Ui::pocet(count($strom), 'Našla sa %d stránka', 'Našli sa %d stránky', 'Našlo sa %d stránok')) : 'Nenašla sa žiadna stránka.') . ' <a href="' . Ui::e(Ui::url('katalog')) . '">Celý katalóg</a></p>';
+    }
+    $h .= '<ul class="zoznam bloky strom">';
+    $poRodicoch = [];
+    foreach (Katalog::strom($D) as [$s]) $poRodicoch[(string)($s['rodic'] ?? '')][] = $s['id'];
+    foreach ($strom as [$s, $hl]) {
         $u = Ui::url('kat', ['id' => $s['id']]);
-        $h .= '<li class="h' . (int)$hl . '"><a class="riadok" href="' . Ui::e($u) . '"><b>' . Ui::e(Bloky::bezTucneho((string)$s['menu'])) . '</b><small>' . Ui::e(kat_pocty($s))
-            . (($s['viditelna'] ?? true) === false ? ' · skrytá' : '') . '</small></a></li>';
+        $skryta = isset($sk[$s['cesta']]);
+        $cesta = $q !== '' ? implode(' › ', array_map(fn($x) => Bloky::bezTucneho((string)$x['menu']), array_slice(Vykreslenie::kat_rad($D, $s), 0, -1))) : '';
+        $sur = $poRodicoch[(string)($s['rodic'] ?? '')]; $k = array_search($s['id'], $sur, true);
+        $qp = ['id' => $s['id'], 'verzia' => (int)($s['verzia'] ?? 0)];
+        $posun = $q === '' && is_array($s['bloky'] ?? null) ? ($k > 0 ? Ui::tlacidlo('kat-strom-posun', '↑', 'maly', $qp + ['smer' => '-1'], 'katalog') : '') . ($k < count($sur) - 1 ? Ui::tlacidlo('kat-strom-posun', '↓', 'maly', $qp + ['smer' => '1'], 'katalog') : '') : '';
+        $h .= '<li class="h' . ($q !== '' ? 1 : (int)$hl) . ($skryta ? ' skryta' : '') . '"><a class="riadok" href="' . Ui::e($u) . '"><b>' . Ui::e(Bloky::bezTucneho((string)$s['menu'])) . '</b><small>' . Ui::e(($cesta !== '' ? $cesta . ' · ' : '') . kat_pocty($s))
+            . ($skryta ? ' · skrytá' : '') . '</small></a>' . ($posun !== '' ? '<div class="posun">' . $posun . '</div>' : '') . '</li>';
     }
     $h .= '</ul><h2>Ďalšie časti katalógu</h2><ul class="zoznam bloky">'
         . '<li><a class="riadok" href="' . Ui::e(Ui::url('kat-pas')) . '"><b>Pás značiek na úvode</b><small>' . Ui::e(Ui::pocet(count($K['uvod']['znacky_pas'] ?? []), '%d logo', '%d logá', '%d lôg')) . '</small></a></li>'
@@ -84,7 +120,7 @@ function obrazovka_kat(): void
     $nz = Bloky::bezTucneho(Katalog::nazov($s));
     $rad = Vykreslenie::kat_rad($DK, $s);
     $cesta = implode(' › ', array_map(fn($x) => Bloky::bezTucneho((string)$x['menu']), array_slice($rad, 0, -1)));
-    $h = '<p class="vela">' . ($cesta !== '' ? Ui::e('Katalóg › ' . $cesta) . '. ' : '') . 'Nadpis na webe: ' . Ui::e($nz) . '. <a href="' . Ui::e(Ui::web($s['cesta'])) . '" target="_blank" rel="noopener">Pozrieť stránku ↗</a></p>';
+    $h = '<p class="vela">' . ($cesta !== '' ? Ui::e('Katalóg › ' . $cesta) . '. ' : '') . (kat_na_webe($s) ? 'Nadpis na webe: ' : 'Nadpis: ') . Ui::e($nz) . '. ' . kat_pozriet($s, 'Pozrieť stránku ↗') . '</p>';
     // vrch stránky (zložený: najčastejšie sa mení obsah stránky)
     $K = Nastavenie::konstanty();
     $foto = $s['foto'] ?? null; $nahrata = Miesto::jeNahrata($foto);
@@ -108,7 +144,142 @@ function obrazovka_kat(): void
         . vyber_hlavicky($akt, true) . '</details></fieldset>' . Ui::ulozit(false) . '</form></details>';
     $h .= kat_zoznam_casti($s);
     $h .= '<p class="pomocka"><a href="' . Ui::e(Ui::url('google', ['p' => $s['cesta']])) . '">Ako stránku ukáže Google</a></p>';
+    // štruktúra (etapa 4b): podstránka, skryť alebo zobraziť, odstrániť
+    $hlbka = Katalog::hlbka($D, $s);
+    $predok = Katalog::skrytyPredok($D, $s);
+    $pod = Katalog::podstrom($D, $id);
+    $h .= '<h2>Stránka v katalógu</h2>';
+    if ($hlbka < Katalog::HLBKA && ($s['viditelna'] ?? true) !== false && !$predok)
+        $h .= '<p><a class="tl druhe siroke" href="' . Ui::e(Ui::url('kat-nova', ['rodic' => $id])) . '">+ Nová stránka pod ' . Ui::e(Bloky::bezTucneho((string)$s['menu'])) . '</a></p>';
+    if ($predok) $h .= '<p class="pomocka">Stránka je skrytá spolu so stránkou „' . Ui::e(Bloky::bezTucneho((string)$predok['menu'])) . '“, pod ktorou je. Zobrazíte ju tam.</p>';
+    elseif (($s['viditelna'] ?? true) === false)
+        $h .= '<p class="pomocka">Stránka je skrytá: nie je v menu katalógu, v odkazoch ani v hľadaní. Na svojej adrese ukazuje vetu „' . Ui::e(Vykreslenie::kat_skryta_veta($D)) . '“</p>'
+            . Ui::tlacidlo('kat-zobrazit', 'Zobraziť stránku', 'druhe siroke', ['id' => $id, 'verzia' => (int)$s['verzia']], 'kat');
+    elseif (kat_na_webe($s)) $h .= Ui::tlacidlo('kat-skryt', 'Skryť stránku', 'druhe siroke', ['id' => $id, 'verzia' => (int)$s['verzia']], 'kat',
+            'Stránka' . ($pod ? ' aj s ' . Ui::pocet($pod, '%d podstránkou', '%d podstránkami', '%d podstránkami') : '') . ' zmizne z menu katalógu, z odkazov a z hľadania. Na svojej adrese ostane s vetou, že tovar už nemáte. Pokračovať?')
+        . '<p class="pomocka">Skrytú stránku môžete kedykoľvek znova zobraziť.</p>';
+    // odstrániť: skrytú stránku na webe (bez podstránok), alebo novú stránku, ktorá ešte nie je na webe
+    $naWebe = kat_na_webe($s);
+    if (!$naWebe || (($s['viditelna'] ?? true) === false && !$predok)) {
+        $prek = Katalog::prekazkaZmazania($D, $s, $naWebe);
+        if ($prek === null) $h .= '<div class="skryt">' . Ui::tlacidlo('kat-zmazat', $naWebe ? 'Odstrániť stránku' : 'Odstrániť túto novú stránku', 'nebezpecne siroke', ['id' => $id, 'verzia' => (int)$s['verzia']], 'kat',
+                $naWebe ? 'Stránka zmizne z webu aj so svojou adresou. Ak sa pomýlite, vrátite to v Zmenách. Pokračovať?' : 'Nová stránka sa zahodí aj s obsahom, ktorý ste do nej pridali. Pokračovať?') . '</div>';
+        elseif ($naWebe) $h .= '<p class="pomocka">' . Ui::e($prek) . '</p>';
+    }
+    // nová stránka, ktorá ešte nie je na webe: tretí krok sprievodcu (obsah) a zverejnenie
+    if (!kat_na_webe($s)) $h = '<p class="krok"><b>Krok 3 z 3:</b> obsah stránky · nová stránka „' . Ui::e(Bloky::bezTucneho((string)$s['menu'])) . '“</p>'
+        . '<p class="pomocka">Pridajte obsah (Pridať: Výrobky, Text, Fotky…) alebo ho pridajte neskôr. Na webe bude stránka až po ťuknutí Zverejniť.</p>' . $h
+        . '<div class="dole"><a class="tl hlavne siroke" href="' . Ui::e(Ui::url('nahlad')) . '">Pozrieť a zverejniť</a></div>';
     Ui::stranka(Bloky::bezTucneho((string)$s['menu']), $h, 'katalog');
+}
+
+/** Je stránka katalógu už na webe? Nová stránka je len v rozpracovanej zmene: odkaz „na webe“ by nikam neviedol. */
+function kat_na_webe(array $s): bool
+{
+    return is_file(Nastavenie::w((string)$s['cesta'])) && Vykreslenie::kat_stranka(Zmena::zive(), (string)$s['cesta']) !== null;
+}
+
+// ---------- štruktúra katalógu (etapa 4b): nová stránka, skryť a zobraziť, poradie ----------
+/** Sprievodca novou stránkou katalógu: krok 1 (bez rodic) – kam stránka patrí; krok 2 (rodic = id stránky alebo 0 pre
+ *  novú kategóriu) – názov v menu, nadpis, veta, text na karte alebo dlaždici a veľká fotka hore. Krok 3 je obrazovka
+ *  stránky s obsahom (obrazovka_kat). */
+function obrazovka_kat_nova(): void
+{
+    $D = Zmena::pracovne();
+    if (!Katalog::je($D)) Ui::presmeruj('katalog', [], Katalog::VETA_NEPRIPRAVENY, 'chyba');
+    $rid = is_string($_GET['rodic'] ?? null) ? $_GET['rodic'] : '';
+    $sk = Vykreslenie::kat_skryte($D);
+    if ($rid === '') {
+        $h = '<p class="krok"><b>Krok 1 z 3:</b> kam stránka patrí</p><p class="vela">Kde má byť nová stránka? Ťuknite na miesto v katalógu.</p><ul class="zoznam bloky strom">'
+           . '<li class="h1"><a class="riadok" href="' . Ui::e(Ui::url('kat-nova', ['rodic' => '0'])) . '"><b>Nová kategória</b><small>Medzi kategóriami katalógu (dlaždica na úvode a v Katalógu)</small></a></li>';
+        foreach (Katalog::strom($D) as [$s, $hl]) {
+            if ($hl >= Katalog::HLBKA || isset($sk[$s['cesta']]) || !is_array($s['bloky'] ?? null)) continue;
+            $h .= '<li class="h' . (int)$hl . '"><a class="riadok" href="' . Ui::e(Ui::url('kat-nova', ['rodic' => $s['id']])) . '"><b>Pod ' . Ui::e(Bloky::bezTucneho((string)$s['menu'])) . '</b><small>'
+                . Ui::e($hl === 1 ? 'napríklad nová značka v tejto kategórii' : 'podstránka značky') . '</small></a></li>';
+        }
+        $h .= '</ul><p class="pomocka">Adresa stránky sa vytvorí z názvu a už sa nezmení. Presunúť stránku inam sa nedá.</p>';
+        Ui::stranka('Nová stránka katalógu', $h, 'katalog');
+    }
+    $rodic = null;
+    if ($rid !== '0') {
+        if (!kat_nova_rodic($D, $rid)) Ui::presmeruj('kat-nova', [], 'Pod túto stránku sa nová stránka pridať nedá. Vyberte iné miesto.', 'chyba');
+        $rodic = Katalog::naUpravu($D, $rid)[1];
+    }
+    $f = $_SESSION['formular'] ?? null; unset($_SESSION['formular']);
+    $P = is_array($f) && ($f['a'] ?? '') === 'kat-nova' ? $f : null;
+    $v = fn(string $k) => Ui::e(is_string($P[$k] ?? null) ? $P[$k] : '');
+    $kam = $rodic ? 'pod ' . Bloky::bezTucneho((string)$rodic['menu']) : 'nová kategória';
+    $h = '<p class="krok"><b>Krok 2 z 3:</b> názov, nadpis a fotka · ' . Ui::e($kam) . ' <a href="' . Ui::e(Ui::url('kat-nova')) . '">Zmeniť</a></p>'
+       . '<form id="f-kat-nova" method="post" action="' . Ui::e(Ui::url('kat-nova', ['rodic' => $rid])) . '" enctype="multipart/form-data">' . Ui::csrf()
+       . '<input type="hidden" name="a" value="kat-nova"><input type="hidden" name="rodic" value="' . Ui::e($rid === '0' ? '' : $rid) . '">'
+       . '<label class="pole"><span>Názov v menu</span><input name="menu" required value="' . $v('menu') . '" maxlength="60" data-pocitadlo data-max="60" placeholder="' . ($rodic ? 'napr. Bramac' : 'napr. Záhrada') . '"><small>Krátky názov v bočnom menu a v omrvinkách. Z neho bude aj adresa stránky.</small></label>'
+       . '<label class="pole"><span>Nadpis</span><input name="nadpis" required value="' . $v('nadpis') . '" maxlength="45" data-pocitadlo data-max="45" placeholder="' . ($rodic ? 'napr. Bramac – betónové strešné krytiny' : 'napr. Záhrada a terasa') . '"><small>2 až 7 slov, najviac 45 znakov. Iný ako na ostatných stránkach.</small></label>'
+       . '<label class="pole"><span>Veta pod nadpisom (nepovinné)</span><textarea name="lede" rows="3" data-pocitadlo data-max="300">' . $v('lede') . '</textarea></label>'
+       . ($rodic ? '<label class="pole"><span>Text na karte (nepovinné)</span><textarea name="karta" rows="3" data-pocitadlo data-max="300">' . $v('karta') . '</textarea><small>Krátky text na karte tejto stránky na stránke ' . Ui::e(Bloky::bezTucneho((string)$rodic['menu'])) . '.</small></label>'
+                 : '<label class="pole"><span>Text na dlaždici (nepovinné)</span><textarea name="dl_popis" rows="2" data-pocitadlo data-max="300">' . $v('dl_popis') . '</textarea><small>Na dlaždici kategórie na úvode a v Katalógu. Prázdne = veta pod nadpisom.</small></label>')
+       . '<fieldset class="pole velka-fotka"><legend>Veľká fotka hore (nepovinné)</legend>'
+       . Ui::fotka('kat_foto', 'kat:nova:hlava', ['nadpis' => 'Fotka z telefónu alebo počítača', 'pomoc' => 'Najlepšia je fotka na šírku.'])
+       . '<details class="vnutri pripravene"><summary>Vybrať z pripravených fotiek (' . count(Nastavenie::konstanty()['hlavicky']) . ') alebo bez fotky</summary>'
+       . vyber_hlavicky(is_string($P['hlavicka'] ?? null) && $P['hlavicka'] !== 'bez' ? $P['hlavicka'] : '', true) . '</details></fieldset>'
+       . '<div class="dole"><button class="tl hlavne siroke" type="submit">Ďalej: obsah stránky</button></div></form>'
+       . '<p class="pomocka">Stránka bude na webe až po ťuknutí Zverejniť. Dovtedy ju môžete zahodiť.</p>';
+    Ui::stranka('Nová stránka katalógu', $h, 'kat-nova');
+}
+
+/** Dá sa pod stránku $rid pridať nová stránka (pripravená, nie skrytá, najviac v druhej úrovni)? */
+function kat_nova_rodic(array $D, string $rid): bool
+{
+    [, $r, $e] = Katalog::naUpravu($D, $rid);
+    return !$e && Katalog::hlbka($D, $r) < Katalog::HLBKA && !isset(Vykreslenie::kat_skryte($D)[$r['cesta']]);
+}
+
+function akcia_kat_nova(): void
+{
+    $D = Zmena::pracovne();
+    $rid = $_POST['rodic'] ?? '';
+    // po chybe späť na druhý krok s tým istým miestom; zlé miesto (podvrhnuté, skryté, štvrtá úroveň) vedie na prvý krok
+    $spat = $rid === '' ? ['rodic' => '0'] : (is_string($rid) && kat_nova_rodic($D, $rid) ? ['rodic' => $rid] : []);
+    [$X, $e, $nid, $var] = Katalog::novaStranka($D, $_POST, $_FILES);
+    if ($e) { $_SESSION['formular'] = $_POST; Ui::presmeruj('kat-nova', $spat, $e, 'chyba'); }
+    $s = Katalog::naUpravu($X, $nid)[1];
+    if ($e = Zmena::ulozKoncept($X, 'Katalóg: nová stránka ' . Bloky::bezTucneho((string)$s['menu']), ['kat', ['id' => $nid]])) { $_SESSION['formular'] = $_POST; Ui::presmeruj('kat-nova', $spat, $e, 'chyba'); }
+    Ui::presmeruj('kat', ['id' => $nid], 'Stránka je pripravená v správe.' . ($var ? ' ' . implode(' ', $var) : ''));
+}
+
+/** Skryť alebo znova zobraziť stránku katalógu (s celým podstromom). */
+function akcia_kat_viditelnost(string $a): void
+{
+    $id = kat_p($_POST, 'id');
+    $D = Zmena::pracovne();
+    [$X, $e] = Katalog::viditelnost($D, $id, $a === 'kat-zobrazit', $_POST['verzia'] ?? -1);
+    $s = Katalog::naUpravu($D, $id)[1];
+    if (!$e) $e = Zmena::ulozKoncept($X, 'Katalóg: ' . ($a === 'kat-zobrazit' ? 'zobraziť ' : 'skryť ') . Bloky::bezTucneho($s ? (string)$s['menu'] : 'stránku'), ['kat', ['id' => $id]]);
+    if ($e) Ui::presmeruj($s ? 'kat' : 'katalog', $s ? ['id' => $id] : [], $e, 'chyba');
+    Ui::presmeruj('kat', ['id' => $id], ($a === 'kat-zobrazit' ? 'Stránka sa zobrazí' : 'Stránka sa skryje') . ', až keď ťuknete Pozrieť a zverejniť.');
+}
+
+/** Odstrániť stránku katalógu: skrytú na webe bez podstránok, alebo novú, ktorá ešte nie je na webe. */
+function akcia_kat_zmazat(): void
+{
+    $id = kat_p($_POST, 'id');
+    $D = Zmena::pracovne();
+    $s = Katalog::naUpravu($D, $id)[1];
+    $naWebe = $s !== null && kat_na_webe($s);
+    [$X, $e, $menu] = Katalog::zmazStranku($D, $id, $_POST['verzia'] ?? -1, $naWebe);
+    if (!$e) $e = Zmena::ulozKoncept($X, 'Katalóg: odstrániť ' . Bloky::bezTucneho((string)$menu), ['katalog', []]);
+    if ($e) Ui::presmeruj($s ? 'kat' : 'katalog', $s ? ['id' => $id] : [], $e, 'chyba');
+    Ui::presmeruj('katalog', [], $naWebe ? 'Stránka „' . Bloky::bezTucneho((string)$menu) . '“ sa odstráni, až keď ťuknete Pozrieť a zverejniť.' : 'Nová stránka „' . Bloky::bezTucneho((string)$menu) . '“ je zahodená.');
+}
+
+/** ↑ ↓ stránky medzi súrodencami v strome katalógu. */
+function akcia_kat_strom_posun(): void
+{
+    $id = kat_p($_POST, 'id');
+    $D = Zmena::pracovne();
+    [$X, $e] = Katalog::posunStranku($D, $id, ($_POST['smer'] ?? '') === '-1' ? -1 : 1, $_POST['verzia'] ?? -1);
+    if (!$e && $X !== $D) $e = Zmena::ulozKoncept($X, 'Katalóg: poradie stránok', ['katalog', []]);
+    if ($e) Ui::presmeruj('katalog', [], $e, 'chyba');
+    Ui::presmeruj('katalog');
 }
 
 function akcia_kat_hlava(): void
@@ -147,7 +318,7 @@ function obrazovka_blok_kat(): void
         [$j, $b] = Katalog::blok($s, $bid);
         if ($j === null) Ui::presmeruj('kat', ['id' => $id], 'Táto časť stránky už neexistuje.', 'chyba');
     }
-    $h = '<p class="vela">Stránka ' . Ui::e($nz) . '. <a href="' . Ui::e(Ui::web($s['cesta'])) . '" target="_blank" rel="noopener">Pozrieť ↗</a></p>';
+    $h = '<p class="vela">Stránka ' . Ui::e($nz) . '. ' . kat_pozriet($s, 'Pozrieť ↗') . '</p>';
     if (in_array($b['typ'], ['vyrobky', 'znacky'], true)) {
         // jeden riadok na výrobok alebo kartu značky; úprava po jednom
         $vyr = $b['typ'] === 'vyrobky';
@@ -244,7 +415,7 @@ function obrazovka_kat_vyrobok(): void
     $P = is_array($f) && ($f['a'] ?? '') === 'kat-vyrobok' && ($f['id'] ?? '') === $id && ($f['v_id'] ?? '') === $vid ? $f : null;
     $c = fn(array $cesta, $d) => Ui::e(bf($P, array_merge(['v', $kl], $cesta), $d));
     $miesto = "kat:$id:$bid:$vid";
-    $h = '<p class="vela">Stránka ' . Ui::e($nz) . '. <a href="' . Ui::e(Ui::web($s['cesta'])) . '" target="_blank" rel="noopener">Pozrieť ↗</a></p>';
+    $h = '<p class="vela">Stránka ' . Ui::e($nz) . '. ' . kat_pozriet($s, 'Pozrieť ↗') . '</p>';
     if (!$x) $h .= '<p class="pomocka"><b>Ako sa ukáže:</b> na stránke ' . Ui::e($nz) . ' pribudne ' . ($b ? 'na koniec časti Výrobky' : 'na koniec stránky') . ' karta výrobku: fotka, pod ňou názov, text, body a parametre.</p>';
     $h .= '<form id="f-vyrobok" method="post" action="' . Ui::e(Ui::url('kat-vyrobok', ['id' => $id, 'b' => $bid, 'v' => $vid])) . '" enctype="multipart/form-data">' . Ui::csrf()
         . '<input type="hidden" name="a" value="kat-vyrobok"><input type="hidden" name="id" value="' . Ui::e($id) . '"><input type="hidden" name="b" value="' . Ui::e($bid) . '"><input type="hidden" name="v_id" value="' . Ui::e($vid) . '"><input type="hidden" name="verzia" value="' . (int)$s['verzia'] . '">'
@@ -326,7 +497,7 @@ function obrazovka_kat_znacka(): void
     $P = is_array($f) && ($f['a'] ?? '') === 'kat-znacka' && ($f['id'] ?? '') === $id && ($f['zn'] ?? '') === $zid ? $f : null;
     $v = fn(string $k, $d) => Ui::e(is_string($P[$k] ?? null) ? $P[$k] : Bloky::naFormular((string)$d));
     $miesto = "kat:$id:$bid:" . ($x ? $zid : 'nova');
-    $h = '<p class="vela">Stránka ' . Ui::e($nz) . '. <a href="' . Ui::e(Ui::web($s['cesta'])) . '" target="_blank" rel="noopener">Pozrieť ↗</a></p>'
+    $h = '<p class="vela">Stránka ' . Ui::e($nz) . '. ' . kat_pozriet($s, 'Pozrieť ↗') . '</p>'
        . '<form id="f-znacka" method="post" action="' . Ui::e(Ui::url('kat-znacka', ['id' => $id, 'b' => $bid, 'zn' => $zid])) . '" enctype="multipart/form-data">' . Ui::csrf()
        . '<input type="hidden" name="a" value="kat-znacka"><input type="hidden" name="id" value="' . Ui::e($id) . '"><input type="hidden" name="b" value="' . Ui::e($bid) . '"><input type="hidden" name="zn" value="' . Ui::e($zid) . '"><input type="hidden" name="verzia" value="' . (int)$s['verzia'] . '">'
        . '<label class="pole"><span>Názov značky</span><input name="nazov" value="' . $v('nazov', $x['nazov'] ?? '') . '" maxlength="150" required></label>'
@@ -341,7 +512,7 @@ function obrazovka_kat_znacka(): void
     }
     $akt = is_string($P['stranka'] ?? null) ? $P['stranka'] : (string)($x['stranka'] ?? '');
     $h .= '<label class="pole"><span>Stránka značky v katalógu</span><select name="stranka"><option value="">Bez odkazu</option>';
-    foreach (Katalog::moznosti($D) as $p => [$n, $hl]) if ($p !== $s['cesta']) $h .= '<option value="' . Ui::e($p) . '"' . ($p === $akt ? ' selected' : '') . '>' . str_repeat('– ', max(0, $hl - 1)) . Ui::e(Bloky::bezTucneho($n)) . '</option>';
+    foreach (Katalog::moznosti($D) as $p => $mz) if ($p !== $s['cesta']) $h .= '<option value="' . Ui::e($p) . '"' . ($p === $akt ? ' selected' : '') . '>' . str_repeat('– ', max(0, $mz[1] - 1)) . Ui::e(Katalog::nazovVyberu($mz)) . '</option>';
     $h .= '</select><small>Tlačidlo Podrobnosti a výrobky na karte.</small></label>'
         . '<label class="pole"><span>Web výrobcu</span><input name="web" type="url" inputmode="url" value="' . $v('web', $x['web'] ?? '') . '" placeholder="https://www.vyrobca.sk"><small>Prázdne = bez odkazu.</small></label>'
         . '<input type="hidden" name="_cely" value="1"></form>';

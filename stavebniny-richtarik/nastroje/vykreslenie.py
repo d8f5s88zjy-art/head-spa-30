@@ -461,7 +461,7 @@ def meta_vm(D, cesta):
     pr = '' if st and st.get('pripona', True) is False else D['k']['pripona']
     # stránka 404 má riadok noindex za titulkom (build_404), akcia a novinka pred ním
     return {'titulok': texty.opravy(t + pr, velke=False), 'titulok_og': txt(t + pr), 'popis': txt(d),
-            'farba': D['k']['farba'], 'noindex': bool(a and not a['viditelna']), 'noindex_po': cesta == '404.html'}
+            'farba': D['k']['farba'], 'noindex': bool(a and not a['viditelna']) or kat_je_skryta(D, cesta), 'noindex_po': cesta == '404.html'}
 
 
 # ---------- časté otázky ----------
@@ -837,7 +837,8 @@ def doprava_uvod(t, cesta):
 def doprava_akcie_vm(D, cesta):
     da = D['texty'].get('doprava_akcie')
     if not isinstance(da, dict): return {'cennik': None, 'dalsie': None}
-    pol = lambda zoz: [{'nazov': x['nazov'], 'text': x['text'], 'href': rel(cesta, x['odkaz']) if x.get('odkaz') else None} for x in zoz if doprava_polozka_na_webe(D, x)]
+    # odkaz na skrytú stránku katalógu sa nekreslí (riadok ostane bez odkazu)
+    pol = lambda zoz: [{'nazov': x['nazov'], 'text': x['text'], 'href': rel(cesta, x['odkaz']) if x.get('odkaz') and not kat_je_skryta(D, x['odkaz']) else None} for x in zoz if doprava_polozka_na_webe(D, x)]
     c = pol(da.get('cennik') or []); d = pol(da.get('dalsie') or [])
     return {'cennik': {'polozky': c} if c else None, 'dalsie': {'uvod': doprava_uvod(da.get('dalsie_uvod') or '', cesta), 'polozky': d} if d else None}
 
@@ -951,6 +952,21 @@ def kat_skryte(D):
     return {s['cesta'] for s in K['stranky'] if any(not x.get('viditelna', True) for x in kat_rad(D, s))}
 
 
+# Skrytá stránka katalógu ostáva na svojej adrese s noindex a namiesto vety pod nadpisom má túto vetu (texty.vety.kat_skryta,
+# kým ju majiteľ nezmení, táto); v strome, menu, odkazoch, sitemap a hľadaní nie je
+KAT_SKRYTA = 'Tento tovar už nemáme v ponuke. Zavolajte nám, poradíme náhradu.'
+
+
+def kat_skryta_veta(D):
+    v = (D['texty'].get('vety') or {}).get('kat_skryta') if isinstance(D['texty'].get('vety'), dict) else None
+    return v if isinstance(v, str) and v.strip() else KAT_SKRYTA
+
+
+def kat_je_skryta(D, cesta):
+    """Podstránka katalógu, ktorá je skrytá (aj v skrytom podstrome)."""
+    return je_kat_podstranka(cesta) and katalog(D) is not None and cesta in kat_skryte(D)
+
+
 def kat_deti(D, rodic, skryte=None):
     """Viditeľné deti stránky s id rodic (None = kategórie) v poradí údajov."""
     skryte = kat_skryte(D) if skryte is None else skryte
@@ -962,7 +978,7 @@ def kat_hlava_vm(D, cesta):
     s = kat_pripravena(D, cesta)
     r = kat_rad(D, s)
     om = [{'href': rel(cesta, 'index.html'), 'text': 'Úvod'}, {'href': rel(cesta, 'katalog/index.html'), 'text': 'Katalóg'}] + [{'href': rel(cesta, x['cesta']), 'text': x['menu']} for x in r[:-1]]
-    return {'nad': 'Katalóg' if len(r) == 1 else r[0]['menu'], 'h1': s.get('nadpis') or '', 'lede': s.get('lede') or '', 'foto': hlavicka_foto(D, s.get('foto'), cesta),
+    return {'nad': 'Katalóg' if len(r) == 1 else r[0]['menu'], 'h1': s.get('nadpis') or '', 'lede': kat_skryta_veta(D) if kat_je_skryta(D, cesta) else (s.get('lede') or ''), 'foto': hlavicka_foto(D, s.get('foto'), cesta),
             'omrvinky': om, 'posledna': s['menu']}
 
 
@@ -1017,8 +1033,10 @@ def kat_dlazdice_vm(D, cesta, cisla, h2):
     von = []
     for n, k in enumerate(kat_deti(D, None)):
         d = k.get('dlazdica') if isinstance(k.get('dlazdica'), dict) else {}
-        ilu = d.get('ilustracia') if isinstance(d.get('ilustracia'), dict) else {'meno': 'poradenstvo'}
-        von.append({'prva': n == 0, 'href': rel(cesta, k['cesta']), 'obr': kat_ilustracia(cesta, dict(ilu, alt=''), ILU_DLAZDICA, (200, 400, 480)),
+        # kategória bez vlastnej ilustrácie (nová zo správy, etapa 4b): postavička Poradenstvo, ktorá je len v šírkach 200 a 400
+        vlastna = isinstance(d.get('ilustracia'), dict)
+        ilu = d['ilustracia'] if vlastna else {'meno': 'poradenstvo'}
+        von.append({'prva': n == 0, 'href': rel(cesta, k['cesta']), 'obr': kat_ilustracia(cesta, dict(ilu, alt=''), ILU_DLAZDICA, (200, 400, 480) if vlastna else (200, 400)),
                     'cislo': f'{n + 1:02d}' if cisla else None, 'h2': h2, 'menu': k['menu'], 'popis': d.get('popis') or '', 'znacky': d.get('znacky') or ''})
     return {'dlazdice': von}
 

@@ -507,7 +507,7 @@ final class Vykreslenie
         $pr = $st && ($st['pripona'] ?? true) === false ? '' : $D['k']['pripona'];
         // stránka 404 má riadok noindex za titulkom (build_404), akcia a novinka pred ním
         return ['titulok' => Typografia::opravy($t . $pr, false), 'titulok_og' => self::txt($t . $pr), 'popis' => self::txt($d),
-                'farba' => $D['k']['farba'], 'noindex' => (bool)($a && !$a['viditelna']), 'noindex_po' => $cesta === '404.html'];
+                'farba' => $D['k']['farba'], 'noindex' => (bool)($a && !$a['viditelna']) || self::kat_je_skryta($D, $cesta), 'noindex_po' => $cesta === '404.html'];
     }
 
     // ---------- časté otázky ----------
@@ -941,7 +941,8 @@ final class Vykreslenie
     {
         $da = $D['texty']['doprava_akcie'] ?? null;
         if (!is_array($da)) return ['cennik' => null, 'dalsie' => null];
-        $pol = fn(array $zoz) => array_values(array_map(fn($x) => ['nazov' => $x['nazov'], 'text' => $x['text'], 'href' => ($x['odkaz'] ?? null) ? self::rel($cesta, $x['odkaz']) : null],
+        // odkaz na skrytú stránku katalógu sa nekreslí (riadok ostane bez odkazu)
+        $pol = fn(array $zoz) => array_values(array_map(fn($x) => ['nazov' => $x['nazov'], 'text' => $x['text'], 'href' => ($x['odkaz'] ?? null) && !self::kat_je_skryta($D, (string)$x['odkaz']) ? self::rel($cesta, $x['odkaz']) : null],
                                                        array_filter($zoz, fn($x) => self::doprava_polozka_na_webe($D, $x))));
         $c = $pol($da['cennik'] ?? []); $d = $pol($da['dalsie'] ?? []);
         return ['cennik' => $c ? ['polozky' => $c] : null, 'dalsie' => $d ? ['uvod' => self::doprava_uvod((string)($da['dalsie_uvod'] ?? ''), $cesta), 'polozky' => $d] : null];
@@ -1078,6 +1079,22 @@ final class Vykreslenie
         return $von;
     }
 
+    /** Skrytá stránka katalógu ostáva na svojej adrese s noindex a namiesto vety pod nadpisom má túto vetu
+     *  (texty.vety.kat_skryta, kým ju majiteľ nezmení, táto); v strome, menu, odkazoch, sitemap a hľadaní nie je. */
+    const KAT_SKRYTA = 'Tento tovar už nemáme v ponuke. Zavolajte nám, poradíme náhradu.';
+
+    public static function kat_skryta_veta(array $D): string
+    {
+        $v = $D['texty']['vety']['kat_skryta'] ?? null;
+        return is_string($v) && trim($v) !== '' ? $v : self::KAT_SKRYTA;
+    }
+
+    /** Podstránka katalógu, ktorá je skrytá (aj v skrytom podstrome). */
+    public static function kat_je_skryta(array $D, string $cesta): bool
+    {
+        return self::je_kat_podstranka($cesta) && self::katalog($D) !== null && isset(self::kat_skryte($D)[$cesta]);
+    }
+
     /** Viditeľné deti stránky s id $rodic (null = kategórie) v poradí údajov. */
     public static function kat_deti(array $D, ?string $rodic, ?array $skryte = null): array
     {
@@ -1092,7 +1109,7 @@ final class Vykreslenie
         $r = self::kat_rad($D, $s);
         $om = [['href' => self::rel($cesta, 'index.html'), 'text' => 'Úvod'], ['href' => self::rel($cesta, 'katalog/index.html'), 'text' => 'Katalóg']];
         foreach (array_slice($r, 0, -1) as $x) $om[] = ['href' => self::rel($cesta, $x['cesta']), 'text' => $x['menu']];
-        return ['nad' => count($r) === 1 ? 'Katalóg' : $r[0]['menu'], 'h1' => (string)($s['nadpis'] ?? ''), 'lede' => (string)($s['lede'] ?? ''), 'foto' => self::hlavicka_foto($D, $s['foto'] ?? null, $cesta),
+        return ['nad' => count($r) === 1 ? 'Katalóg' : $r[0]['menu'], 'h1' => (string)($s['nadpis'] ?? ''), 'lede' => self::kat_je_skryta($D, $cesta) ? self::kat_skryta_veta($D) : (string)($s['lede'] ?? ''), 'foto' => self::hlavicka_foto($D, $s['foto'] ?? null, $cesta),
                 'omrvinky' => $om, 'posledna' => $s['menu']];
     }
 
@@ -1159,8 +1176,10 @@ final class Vykreslenie
         $von = [];
         foreach (self::kat_deti($D, null) as $n => $k) {
             $d = is_array($k['dlazdica'] ?? null) ? $k['dlazdica'] : [];
-            $ilu = is_array($d['ilustracia'] ?? null) ? $d['ilustracia'] : ['meno' => 'poradenstvo'];
-            $von[] = ['prva' => $n === 0, 'href' => self::rel($cesta, $k['cesta']), 'obr' => self::kat_ilustracia($cesta, ['alt' => ''] + $ilu, self::ILU_DLAZDICA, [200, 400, 480]),
+            // kategória bez vlastnej ilustrácie (nová zo správy, etapa 4b): postavička Poradenstvo, ktorá je len v šírkach 200 a 400
+            $vlastna = is_array($d['ilustracia'] ?? null);
+            $ilu = $vlastna ? $d['ilustracia'] : ['meno' => 'poradenstvo'];
+            $von[] = ['prva' => $n === 0, 'href' => self::rel($cesta, $k['cesta']), 'obr' => self::kat_ilustracia($cesta, ['alt' => ''] + $ilu, self::ILU_DLAZDICA, $vlastna ? [200, 400, 480] : [200, 400]),
                       'cislo' => $cisla ? sprintf('%02d', $n + 1) : null, 'h2' => $h2, 'menu' => $k['menu'], 'popis' => (string)($d['popis'] ?? ''), 'znacky' => (string)($d['znacky'] ?? '')];
         }
         return ['dlazdice' => $von];

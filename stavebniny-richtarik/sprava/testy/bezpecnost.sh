@@ -383,6 +383,34 @@ t "karta značky so stránkou mimo katalógu: odmietnutá vetou" "$(ke -d "a=kat
 J=$(curl -s -b "$C" -F "_t=$(tok "$C")" -F 'a=fotka-nahrat' -F "miesto=kat:$KID:../x" -F 'pole=kf' -F "foto=@$FOTO;type=image/jpeg" "$NAHRAT")
 t "nahratie fotky na miesto katalógu mimo zoznamu: odmietnuté" "$(echo "$J" | grep -q '"ok":false' && echo 1)"
 t "úkony katalógu nič nezverejnili" "$([ "$(zaloh)" = "$Z0" ] && echo 1)"
+echo "28b. katalóg (oprava 4, etapa 4b): nová stránka, skryť, zobraziť, poradie, odstrániť – bez tokenu, podvrhnuté id, rodič a adresa"
+rm -f "$KONCEPT"; Z0=$(zaloh)
+for a in kat-nova kat-skryt kat-zobrazit kat-strom-posun kat-zmazat; do
+  t "$a bez kontrolného poľa → 403" "$([ "$(kod -b "$C" -d "a=$a&id=$KID&rodic=$KID&verzia=0&smer=-1" --data-urlencode 'menu=Útok' --data-urlencode 'nadpis=Útok na katalóg' $B/sprava/index.php)" = 403 ] && echo 1)"
+  curl -s -L -b "$C3" -c "$C3" -o "$T/anon.html" -d "_t=$T3&a=$a&id=$KID&rodic=$KID&verzia=0&smer=-1" --data-urlencode 'menu=Útok' --data-urlencode 'nadpis=Útok na katalóg' "$B/sprava/index.php"
+  t "$a bez prihlásenia (s platným kontrolným poľom): prihlasovacia stránka, nič sa neuloží" "$(grep -q 'name="heslo"' "$T/anon.html" && [ ! -f "$KONCEPT" ] && echo 1)"
+done
+for RD in 'katalog/sypke-zmesy.html' '../../sprava-data' 'k999' "$(python3 -c 'import json,sys; print(next(s["id"] for s in json.load(open(sys.argv[1]))["stranky"] if s["cesta"].count("/")==3))' "$T/host/sprava-data/data/katalog.json")"; do
+  ke -d 'a=kat-nova' --data-urlencode "rodic=$RD" --data-urlencode 'menu=Útok' --data-urlencode 'nadpis=Útok na katalóg' > "$T/kn.html"
+  t "nová stránka pod „$RD“ (mimo katalógu, neexistujúca, štvrtá úroveň): odmietnutá, nič sa nerozpracuje" "$(grep -q 'Vyberte, kam stránka patrí\|Pod túto stránku sa ďalšia stránka pridať nedá' "$T/kn.html" && [ ! -f "$KONCEPT" ] && echo 1)"
+done
+t "nová stránka s rodičom ako pole: odmietnutá" "$(ke -d 'a=kat-nova&rodic[]=k01' --data-urlencode 'menu=Útok' --data-urlencode 'nadpis=Útok na katalóg' | grep -q 'Vyberte, kam stránka patrí' && [ ! -f "$KONCEPT" ] && echo 1)"
+t "nová stránka so značkami v názve: odmietnutá vetou, nič sa nerozpracuje" "$(ke -d "a=kat-nova&rodic=$KID" --data-urlencode 'menu=<img src=x onerror=alert(1)>' --data-urlencode 'nadpis=Útok na katalóg' | grep -q 'nepoužívajte znaky' && [ ! -f "$KONCEPT" ] && echo 1)"
+for M in '../../index' '%2e%2e/%2e%2e/sprava' 'stránka/../../x' 'Ⅹ․․／web.config'; do
+  ke -d "a=kat-nova&rodic=$KID" --data-urlencode "menu=$M" --data-urlencode 'nadpis=Skúška adresy stránky' > /dev/null
+  C4=$(python3 -c 'import json,sys
+d=json.load(open(sys.argv[1]))["data"]["katalog"]["stranky"]; print(d[-1]["cesta"])' "$KONCEPT" 2>/dev/null)
+  t "nová stránka s názvom „$M“: adresa ostane v priečinku rodiča ($C4)" "$(echo "$C4" | grep -qE '^katalog/sypke-zmesy/[a-z0-9-]+\.html$' && echo 1)"
+  rm -f "$KONCEPT"
+done
+t "skryť, zobraziť, posunúť a odstrániť stránku s podvrhnutým id: odmietnuté, nič sa nerozpracuje" "$(ke -d 'a=kat-skryt&verzia=0' --data-urlencode 'id=../../x' | grep -q 'neexistuje' && ke -d 'a=kat-zobrazit&id[]=k01&verzia=0' | grep -q 'neexistuje' && ke -d 'a=kat-strom-posun&id=k999&smer=-1&verzia=0' | grep -q 'neexistuje' && ke -d 'a=kat-zmazat&id=k999&verzia=0' | grep -q 'neexistuje' && [ ! -f "$KONCEPT" ] && echo 1)"
+t "odstrániť viditeľnú stránku: odmietnuté (najprv skryť)" "$(ke -d "a=kat-zmazat&id=$KID&verzia=$KV" | grep -q 'Odstrániť sa dá len skrytá stránka\|Stránka má podstránky' && [ ! -f "$KONCEPT" ] && echo 1)"
+ke -d "a=kat-skryt&id=$KID&verzia=$KV" > /dev/null
+t "odstrániť skrytú stránku s podstránkami: odmietnuté" "$(ke -d "a=kat-zmazat&id=$KID&verzia=$((KV+1))" | grep -q 'Stránka má podstránky' && echo 1)"
+rm -f "$KONCEPT"
+J=$(curl -s -b "$C" -F "_t=$(tok "$C")" -F 'a=fotka-nahrat' -F 'miesto=kat:nova:../x' -F 'pole=kat_foto' -F "foto=@$FOTO;type=image/jpeg" "$NAHRAT")
+t "nahratie fotky novej stránky na miesto mimo zoznamu: odmietnuté" "$(echo "$J" | grep -q '"ok":false' && echo 1)"
+t "úkony štruktúry katalógu nič nezverejnili" "$([ "$(zaloh)" = "$Z0" ] && echo 1)"
 echo "23. vlny prípravy starých stránok: neprihlásený ani odoslaný formulár nikdy nepripravuje"
 # nová správa s ďalšími vlnami (skúšobné vlny 7 a 8, pomalý server: jedna vlna na jedno otvorenie) na webe, ktorý má vlny 4 až 6.
 # Prihlásenie a token formulára sú ešte zo starej správy: každé prihlásené otvorenie novej by už pripravilo vlnu.

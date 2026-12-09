@@ -52,6 +52,8 @@ function obrazovka_nahlad(): void
         $h .= '</ul><details class="vnutri"><summary>Podrobnosti</summary><p>' . Ui::e(implode(' ', $podrobnosti)) . '</p></details></div>';
     }
     foreach ($var as $x) $h .= '<div class="hlaska var">' . Ui::e($x) . '</div>';
+    // etapa 4b: pribudla alebo sa skryla kategória či stránka značky – počty napísané v texte by zastarali
+    if ($pv = nahlad_pocty_katalogu(Zmena::zive(), $k['data'])) $h .= '<div class="hlaska var">' . $pv . '</div>';
     // S2: stará cena ostala v textoch akcie – jedným ťuknutím ju nahradiť všade
     $nr = $_SESSION['nahrady'] ?? null;
     if ($nr && ($ia = Ulohy::index($k['data'], $nr['id'])) !== null) {
@@ -92,16 +94,31 @@ function obrazovka_nahlad(): void
     $html = array_values(array_filter($r['zmenene'], fn($p) => str_ends_with($p, '.html')));
     if (!$r['zmenene']) $h .= '<div class="hlaska ok">' . ($lenUdaje ? 'Stránky webu sa nezmenia. Zmena sa uloží len v správe.' : 'Na webe by sa nič nezmenilo.') . '</div>';
     else {
-        $poradie = array_merge($r['nove'], ['index.html', 'akcie/index.html', 'kontakt.html', 'caste-otazky.html', 'letak.html', 'doprava.html']);
-        $hlavne = array_values(array_filter($html, fn($p) => !preg_match('#^(katalog/|404\.html)#', $p)));
+        $poradie = array_merge($r['nove'], $r['zmazane'] ?? [], ['index.html', 'akcie/index.html', 'kontakt.html', 'caste-otazky.html', 'letak.html', 'doprava.html']);
+        // nová stránka (aj stránka katalógu) je vždy medzi prvými; ostatné stránky katalógu a 404 sú v zloženom zozname
+        $hlavne = array_values(array_filter($html, fn($p) => !preg_match('#^(katalog/|404\.html)#', $p) || in_array($p, $r['nove'], true) || in_array($p, $r['zmazane'] ?? [], true)));
         usort($hlavne, fn($x, $y) => (($i = array_search($x, $poradie, true)) === false ? 99 : $i) <=> (($j = array_search($y, $poradie, true)) === false ? 99 : $j) ?: strcmp($x, $y));
         // D3: skloňovanie podľa počtu
         $n = count($html);
         $h .= '<p>' . ($n === 1 ? 'Zmení sa 1 stránka' : Ui::pocet($n, '', 'Zmenia sa %d stránky', 'Zmení sa %d stránok')) . ($r['nove'] ? ' (' . Ui::pocet(count($r['nove']), '%d nová', '%d nové', '%d nových') . ')' : '')
             . '. ' . ($n === 1 ? 'Pozrite si ju:' : 'Pozrite si ich:') . '</p><ul class="zoznam stranky">';
-        foreach (array_slice($hlavne, 0, 6) as $p) $h .= '<li><a class="riadok" href="' . Ui::e(Ui::url('stranka', ['p' => $p])) . '" target="_blank" rel="noopener"><b>' . Ui::e(Kontrola::nazovStranky($p, $DK)) . '</b><small>' . (in_array($p, $r['nove'], true) ? 'nová stránka – ' : '') . 'Pozrieť stránku ↗</small></a></li>';
-        if (count($html) > count(array_slice($hlavne, 0, 6))) $h .= '<li class="pomocka">… a ďalšie stránky (päta, katalóg) s tou istou zmenou.</li>';
+        // menej ako 6 hlavných stránok: doplnia sa stránky katalógu (zmena len v katalógu ich ukáže hneď)
+        $kat = array_values(array_diff($html, $hlavne)); sort($kat, SORT_STRING);
+        $prve = array_slice(array_merge($hlavne, array_filter($kat, fn($p) => $p !== '404.html')), 0, 6);
+        $zmazane = $r['zmazane'] ?? [];
+        $riadok = fn(string $p) => in_array($p, $zmazane, true)
+            ? '<li><span class="riadok"><b>' . Ui::e(Kontrola::nazovStranky($p, Zmena::sKonstantami(Zmena::zive()))) . '</b><small>odstránená stránka – zmizne z webu</small></span></li>'
+            : '<li><a class="riadok" href="' . Ui::e(Ui::url('stranka', ['p' => $p])) . '" target="_blank" rel="noopener"><b>' . Ui::e(Kontrola::nazovStranky($p, $DK)) . '</b><small>' . (in_array($p, $r['nove'], true) ? 'nová stránka – ' : '') . 'Pozrieť stránku ↗</small></a></li>';
+        foreach ($prve as $p) $h .= $riadok($p);
         $h .= '</ul>';
+        // všetky ostatné zmenené stránky (päta, katalóg): zložené, každá s odkazom
+        $ostatne = array_values(array_diff($html, $prve));
+        if ($ostatne) {
+            sort($ostatne, SORT_STRING);
+            $h .= '<details class="vnutri ostatne-stranky"><summary>' . Ui::e(Ui::pocet(count($ostatne), '… a ďalšia %d stránka s tou istou zmenou', '… a ďalšie %d stránky s tou istou zmenou', '… a ďalších %d stránok s tou istou zmenou')) . '</summary><ul class="zoznam stranky">';
+            foreach ($ostatne as $p) $h .= $riadok($p);
+            $h .= '</ul></details>';
+        }
     }
     $h .= '<div class="dole dva">';
     if (!$r['chyby'] && $r['zmenene']) $h .= Ui::tlacidlo('zverejnit', 'Zverejniť na webe', 'hlavne siroke', [], 'nahlad');
@@ -112,6 +129,35 @@ function obrazovka_nahlad(): void
         . Ui::tlacidlo('zahodit', 'Zahodiť zmenu', 'nebezpecne', [], 'nahlad', 'Zmeny, ktoré čakajú, sa zahodia. Web ostane, ako je. Pokračovať?') . '</div>'
         . '<p class="pomocka">' . ($lenUdaje ? 'Zmena počká, kým ju neuložíte alebo nezahodíte.' : 'Zmena počká, kým ju nezverejníte alebo nezahodíte.') . ' Môžete medzitým zmeniť aj niečo iné (<a href="' . Ui::e(Ui::url()) . '">Domov</a>) a zverejniť všetko naraz.</p>';
     Ui::stranka('Náhľad zmeny', $h, $ns === '' ? 'domov' : $ns, true, $nq, 'nahlad');
+}
+
+/** Viditeľné kategórie a stránky značiek (druhá úroveň) katalógu: [kategórií, značiek] alebo null pred vlnou 6. */
+function pocty_katalogu(array $D): ?array
+{
+    $K = Vykreslenie::katalog($D);
+    if (!$K) return null;
+    $sk = Vykreslenie::kat_skryte($D); $kat = 0; $zn = 0;
+    foreach ($K['stranky'] as $x) {
+        if (isset($sk[$x['cesta']])) continue;
+        $hl = count(Vykreslenie::kat_rad($D, $x));
+        if ($hl === 1) $kat++; elseif ($hl === 2) $zn++;
+    }
+    return [$kat, $zn];
+}
+
+/** Upozornenie v náhľade (etapa 4b): zmena pridá alebo skryje kategóriu či stránku značky, ale počty „15 kategórií“
+ *  a „viac ako 40 značiek“ sú napísané v texte (úvod, vrch stránky Katalóg, popis pre Google) a samy sa nezmenia. */
+function nahlad_pocty_katalogu(array $A, array $B): string
+{
+    $pa = pocty_katalogu($A); $pb = pocty_katalogu($B);
+    if (!$pa || !$pb || $pa === $pb) return '';
+    $h = $pa[0] !== $pb[0]
+        ? '<b>Na úvode a na stránke Katalóg je napísané „15 kategórií a viac ako 40 značiek“.</b> Po tejto zmene bude v katalógu ' . Ui::e(Ui::pocet($pb[0], '%d kategória', '%d kategórie', '%d kategórií')) . '. Ak veta už nesedí, zmeňte ju:'
+        : '<b>Na úvode a na stránke Katalóg je napísané „viac ako 40 značiek“.</b> ' . ($pb[1] > $pa[1] ? 'Pribudne stránka značky.' : 'Stránka značky zmizne.') . ' Ak sa tým zmenil počet značiek, zmeňte vetu:';
+    $odk = [];
+    if (Vykreslenie::hlava($B, 'katalog/index.html') !== null) $odk[] = '<a class="tl maly" href="' . Ui::e(Ui::url('hlava', ['p' => 'katalog'])) . '">Zmeniť vetu na stránke Katalóg</a>';
+    if (Vykreslenie::stranka_google($B, 'katalog/index.html') !== null) $odk[] = '<a class="tl maly" href="' . Ui::e(Ui::url('google', ['p' => 'katalog/index.html'])) . '">Zmeniť to, ako Katalóg ukáže Google</a>';
+    return $h . ($odk ? '<span class="cipy">' . implode('', $odk) . '</span>' : '') . ' Vetu na úvode zatiaľ mení programátor.';
 }
 
 /** Náhľad jednej stránky: zo stagingu (alebo živá), s pásom „Náhľad“. Cesta len zo zoznamu pripravených súborov. */

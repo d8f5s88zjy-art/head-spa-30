@@ -14,7 +14,7 @@
 //   cennik:pdf | letak               cenník akcií a leták na stránke Akcie (PDF)
 //   hlava:<kód stránky>              veľká fotka hore hlavnej stránky (texty.stranky[stránka].hlava.foto; ObsahStranok::HLAVY)
 //   foto:<miesto>                    fotka na pevnom mieste stránky (ObsahStranok::FOTKY: Kontakt, O nás, Doprava, Služby)
-//   kat:<stránka>:hlava              veľká fotka hore stránky katalógu (katalog.stranky[].foto)
+//   kat:<stránka>:hlava              veľká fotka hore stránky katalógu (katalog.stranky[].foto); kat:nova:hlava pri novej stránke
 //   kat:<stránka>:<blok|nova>        fotky a PDF v časti stránky katalógu
 //   kat:<stránka>:<blok|nova>:<výrobok|nova>   fotky a PDF výrobku v katalógu (účel vyrobok)
 //   kat:<stránka>:<blok|nova>:<značka|nova>-foto | -logo   fotka a logo karty značky
@@ -136,6 +136,9 @@ final class Miesto
     private static function kat(array $D, array $c, array $m): ?array
     {
         if (count($c) < 3) return null;
+        // nová stránka katalógu (sprievodca): len veľká fotka hore, kým stránka ešte nie je v údajoch
+        if ($c[1] === 'nova') return count($c) === 3 && $c[2] === 'hlava' && Katalog::je($D)
+            ? ['ucel' => 'hlavicka', 'cast' => 'hlava', 'kat' => 'nova', 'nazov' => 'Nová stránka katalógu – veľká fotka hore', 'popis' => 'Katalóg: nová stránka', 'spat' => ['kat-nova', []]] + $m : null;
         [, $s, $e] = Katalog::naUpravu($D, $c[1]);
         if ($e) return null;
         $nz = Bloky::bezTucneho(Katalog::nazov($s));

@@ -278,12 +278,13 @@ final class Zmena
     {
         $n = $k['navrat'] ?? null;
         $povolene = ['hodiny', 'akcia', 'akcie', 'cennik', 'novinka', 'novinka-koniec', 'novinky', 'blok', 'galeria', 'texty', 'kontakt', 'historia', 'caste', 'otazka', 'doprava', 'katalog', 'google', 'casti', 'cast', 'foto',
-                     'zmeny', 'viac', 'dalsie', 'fotky-pridat'];
+                     'zmeny', 'viac', 'dalsie', 'fotky-pridat', 'kat', 'kat-vyrobok', 'kat-znacka', 'kat-pas', 'kat-texty'];
         if (!is_array($n) || !in_array($n[0] ?? '', $povolene, true)) return ['', []];
         $q = is_array($n[1] ?? null) ? array_filter($n[1], fn($v, $kl) => is_string($v) && (($kl === 'id' && preg_match('/^[a-z0-9-]{1,60}$/', $v)) || ($kl === 'b' && preg_match('/^[a-f0-9]{6}$/', $v))
                  || ($kl === 'cast' && preg_match('/^[a-z0-9-]{1,80}$/', $v)) || ($kl === 'p' && preg_match('#\A[a-z0-9][a-z0-9/-]*\.html\z#', $v))
                  || ($kl === 'm' && preg_match(Miesto::KLUC, $v)) || ($kl === 'foto' && preg_match(Miesto::ID_FOTKY, $v)) || ($kl === 'krok' && preg_match('/^[23]$/', $v))
-                 || ($kl === 'otvor' && preg_match('/^[a-z]{1,10}$/', $v)) || ($kl === 'z' && isset(Ui::ODKIAL[$v]))), ARRAY_FILTER_USE_BOTH) : [];
+                 || ($kl === 'otvor' && preg_match('/^[a-z]{1,10}$/', $v)) || ($kl === 'z' && isset(Ui::ODKIAL[$v]))
+                 || ($kl === 'kat' && preg_match('/^k[0-9]{2,4}$/', $v)) || ($kl === 'v' && preg_match('/^v[a-f0-9]{6}$/', $v)) || ($kl === 'zn' && preg_match('/^z[a-f0-9]{6}$/', $v))), ARRAY_FILTER_USE_BOTH) : [];
         return [$n[0], $q];
     }
 
@@ -307,21 +308,38 @@ final class Zmena
     }
 
     // ---------- súbory s oblasťami ----------
-    /** Stránky, v ktorých sú oblasti: z oblasti.json (build.py) a stránky akcií z údajov. */
+    /** Stránky, v ktorých sú oblasti: z oblasti.json (build.py), stránky akcií a noviniek z údajov a po príprave vlny 6
+     *  stránky katalógu zo stromu (aj nové zo správy). Stránka katalógu, ktorá v strome nie je (odstránená v správe), sa
+     *  už nevykresľuje; stránka katalógu bez obsahu v údajoch (príprava sa jej nepodarila) len vtedy, keď na webe je –
+     *  z kostry by bola prázdna. */
     public static function subory(array $D): array
     {
         $s = array_keys(Ulozisko::citajJson(Nastavenie::w('sprava/kostry/oblasti.json'), []));
         foreach ($D['akcie']['akcie'] as $a) if ($a['stranka']) $s[] = $a['stranka'];
         foreach ($D['novinky']['novinky'] as $n) $s[] = $n['stranka'];
+        if ($K = Vykreslenie::katalog($D)) {
+            $vStrome = [];
+            foreach ($K['stranky'] as $x) if (is_array($x) && is_string($x['cesta'] ?? null) && Vykreslenie::je_kat_podstranka($x['cesta'])
+                && (is_array($x['bloky'] ?? null) || is_file(Nastavenie::w($x['cesta'])))) $vStrome[$x['cesta']] = true;
+            $s = array_merge(array_filter($s, fn($p) => !Vykreslenie::je_kat_podstranka($p) || isset($vStrome[$p])), array_keys($vStrome));
+        }
         $s = array_values(array_unique($s));
         sort($s, SORT_STRING);
         return $s;
     }
 
-    /** Kostra novej stránky: akcia alebo novinka (sprava/kostry, vyrába build.py). */
+    /** Kostra novej stránky: akcia, novinka alebo stránka katalógu (sprava/kostry, vyrába build.py); v kostre katalógu sa
+     *  predpona ciest @@PRE@@ nahradí podľa hĺbky stránky. */
     public static function kostra(string $p = 'akcie/x.html'): string
     {
+        if (Vykreslenie::je_kat_podstranka($p)) return str_replace('@@PRE@@', str_repeat('../', substr_count($p, '/')), (string)file_get_contents(Nastavenie::w('sprava/kostry/katalog.html')));
         return file_get_contents(Nastavenie::w(str_starts_with($p, 'novinky/') ? 'sprava/kostry/novinka.html' : 'sprava/kostry/akcia.html'));
+    }
+
+    /** Stránka, ktorú správa vytvorila z kostry (nie je v oblasti.json z balíka): akcia, novinka alebo nová stránka katalógu. */
+    public static function zKostry(string $p): bool
+    {
+        return self::spravovana($p) || Vykreslenie::je_kat_podstranka($p);
     }
 
     /** Stránka, ktorú celú vyrába správa (akcia, novinka); nie prehľad akcií a noviniek. */
@@ -334,6 +352,9 @@ final class Zmena
     public static function vykresliSubor(string $p, array $DK, ?string $sucasny): string
     {
         if ($sucasny === null) {
+            // stránka katalógu, ktorú zverejnenie zmazalo a teraz sa vracia (Vrátiť): základ je jej súbor zo zálohy, takže
+            // je do bajtu ako pred zmazaním (aj mimo oblastí, s koncami riadkov webu); oblasti sa vykreslia z údajov
+            if (Vykreslenie::je_kat_podstranka($p) && ($z = self::zmazanaKopia($p)) !== null) return Vykreslenie::prepis($z, $p, $DK);
             $t = str_replace('@@ADRESA@@', $DK['k']['domena'] . $p, self::kostra($p));
             // kostru vyrobil build.py s kontaktom z času balíka; po zmene telefónu alebo e-mailu v správe má mať nová
             // stránka (lišta, päta, tlačidlá mimo oblastí) už nový kontakt
@@ -382,14 +403,14 @@ final class Zmena
     /** Pripraví zmenu do stagingu; vráti ['zmenene', 'nove', 'chyby', 'varovania']. */
     public static function priprav(): array
     {
-        if (!self::zamkni(true)) return ['zmenene' => [], 'nove' => [], 'chyby' => ['Práve sa ukladá iná zmena. Obnovte náhľad o chvíľu.'], 'varovania' => []];
+        if (!self::zamkni(true)) return ['zmenene' => [], 'nove' => [], 'zmazane' => [], 'chyby' => ['Práve sa ukladá iná zmena. Obnovte náhľad o chvíľu.'], 'varovania' => []];
         try { return self::pripravZamknuty(); } finally { self::odomkni(); }
     }
 
     private static function pripravZamknuty(): array
     {
         $k = self::koncept();
-        if (!$k) return ['zmenene' => [], 'nove' => [], 'chyby' => ['Nie je čo zverejniť.'], 'varovania' => []];
+        if (!$k) return ['zmenene' => [], 'nove' => [], 'zmazane' => [], 'chyby' => ['Nie je čo zverejniť.'], 'varovania' => []];
         $D = $k['data'];
         $DK = self::sKonstantami($D);
         $vystup = [];   // cesta => obsah
@@ -400,6 +421,8 @@ final class Zmena
             $novy = self::vykresliSubor($p, $DK, $sucasny);
             if ($novy !== $sucasny) { $vystup[$p] = $novy; if ($sucasny === null) $nove[] = $p; }
         }
+        // odstránené stránky katalógu (etapa 4b): v strome živých údajov sú, v strome zmeny nie, súbor na webe je
+        $zmazane = self::zmazaneStranky(self::zive(), $D);
         // zmena telefónu alebo e-mailu: staré podoby sa nahradia vo všetkých verejných textových súboroch (Kontakt.php).
         // Pri každom zverejnení sa mimo označených oblastí nahradí aj kontakt z balíka, ak je iný než v údajoch
         // (paryBalika); index hľadania a mapa webu sa skladajú z už opravených stránok nižšie.
@@ -438,7 +461,7 @@ final class Zmena
         $smx = Sitemap::zostav($stranky, $domena);
         $zivy = (string)@file_get_contents(Nastavenie::w('sitemap.xml'));
         if (Pomocne::bezCr($smx) !== Pomocne::bezCr($zivy)) $vystup['sitemap.xml'] = Pomocne::konceAko($smx, $zivy);
-        [$chyby, $varovania] = Kontrola::vystup($vystup, $nove, $citaj, $DK);
+        [$chyby, $varovania] = Kontrola::vystup($vystup, $nove, $citaj, $DK, $zmazane);
         if (self::nevratene()) $chyby[] = self::VETA_POCKAJ;   // predošlý zápis sa ešte nepodarilo vrátiť celý
         // staging
         $st = Nastavenie::d('staging');
@@ -449,11 +472,39 @@ final class Zmena
             $f = Nastavenie::w($p);
             $man['subory'][$p] = ['pred' => is_file($f) ? hash_file('sha256', $f) : null, 'po' => hash('sha256', $t)];
         }
+        foreach ($zmazane as $p) $man['subory'][$p] = ['pred' => hash_file('sha256', Nastavenie::w($p)), 'po' => null, 'zmazat' => true];
         $man['data_pred'] = [];
         foreach (self::MENA as $m) $man['data_pred'][$m] = hash_file('sha256', Nastavenie::d("data/$m.json"));
         $man['chyby'] = $chyby;
         Ulozisko::zapisJson("$st/navrh.json", $man);
-        return ['zmenene' => array_keys($vystup), 'nove' => $nove, 'chyby' => $chyby, 'varovania' => $varovania];
+        return ['zmenene' => array_merge(array_keys($vystup), $zmazane), 'nove' => $nove, 'zmazane' => $zmazane, 'chyby' => $chyby, 'varovania' => $varovania];
+    }
+
+    /** Stránky katalógu, ktoré zmena odstraňuje: v strome $A (živé údaje) sú, v strome $B nie, a ich súbor na webe je. */
+    public static function zmazaneStranky(array $A, array $B): array
+    {
+        $KA = Vykreslenie::katalog($A); $KB = Vykreslenie::katalog($B);
+        if (!$KA || !$KB) return [];
+        $ostava = array_flip(array_column($KB['stranky'], 'cesta'));
+        $von = [];
+        foreach ($KA['stranky'] as $x) {
+            $p = is_array($x) && is_string($x['cesta'] ?? null) ? $x['cesta'] : '';
+            if ($p !== '' && Vykreslenie::je_kat_podstranka($p) && !isset($ostava[$p]) && preg_match('#\Akatalog/[a-z0-9/-]+\.html\z#', $p) && is_file(Nastavenie::w($p))) $von[] = $p;
+        }
+        sort($von, SORT_STRING);
+        return $von;
+    }
+
+    /** Obsah stránky, ktorú zmazalo niektoré zverejnenie, z jeho zálohy (najnovšie zmazanie), alebo null. */
+    public static function zmazanaKopia(string $p): ?string
+    {
+        foreach (self::zalohy() as $m) {
+            if (empty($m['subory']['w:' . $p]['zmazat'])) continue;
+            $f = self::suborZalohy((string)$m['id'], 'w:' . $p);
+            $t = $f !== null ? @file_get_contents($f) : false;
+            if (is_string($t) && hash('sha256', $t) === ($m['subory']['w:' . $p]['pred'] ?? '')) return $t;
+        }
+        return null;
     }
 
     /** Odtlačok konceptu: zverejní sa len ten koncept, z ktorého bol pripravený náhľad. */
@@ -462,11 +513,22 @@ final class Zmena
         return hash('sha256', json_encode([$k['data'], $k['popis'], $k['zaklad'] ?? null], JSON_UNESCAPED_UNICODE));
     }
 
-    /** Stránky webu pre index hľadania a sitemap: cesta => dátum zo sitemap (nová stránka akcie či novinky dostane $dnes). */
+    /** Stránky webu pre index hľadania a sitemap: cesta => dátum zo sitemap (nová stránka akcie, novinky či katalógu dostane
+     *  $dnes). Po príprave vlny 6 sú stránky katalógu zo stromu: skrytá (aj v skrytom podstrome) a odstránená tam nie je
+     *  (to isté ako verejne_stranky v build.py). */
     private static function strankyWebu(array $D, array $sm, string $dnes): array
     {
         $stranky = [];
-        foreach ($sm as $p => $d) if (!self::spravovana($p)) $stranky[$p] = $d;
+        $K = Vykreslenie::katalog($D);
+        foreach ($sm as $p => $d) if (!self::spravovana($p) && !($K && Vykreslenie::je_kat_podstranka($p))) $stranky[$p] = $d;
+        if ($K) {
+            $sk = Vykreslenie::kat_skryte($D);
+            foreach ($K['stranky'] as $x) {
+                $p = is_array($x) && is_string($x['cesta'] ?? null) ? $x['cesta'] : null;
+                if ($p === null || isset($sk[$p]) || !Vykreslenie::je_kat_podstranka($p)) continue;
+                if (is_array($x['bloky'] ?? null) || isset($sm[$p])) $stranky[$p] = $sm[$p] ?? $dnes;   // nepripravená len tá, ktorá je v sitemap
+            }
+        }
         foreach ($D['akcie']['akcie'] as $a) if ($a['stranka'] && $a['viditelna']) $stranky[$a['stranka']] = $sm[$a['stranka']] ?? $dnes;
         foreach ($D['novinky']['novinky'] as $n) if ($n['viditelna']) $stranky[$n['stranka']] = $sm[$n['stranka']] ?? $dnes;
         return $stranky;
@@ -551,6 +613,8 @@ final class Zmena
             // ciele: súbory webu + údaje
             $ciele = [];
             foreach ($man['subory'] as $p => $h) {
+                // odstránená stránka katalógu: súbor sa zmaže (so zálohou)
+                if (!empty($h['zmazat'])) { $ciele['w:' . $p] = ['ciel' => Nastavenie::w($p), 'obsah' => '', 'zmazat' => true]; continue; }
                 // obsah zo stagingu musí byť presne ten z náhľadu (odtlačok z manifestu), inak sa nič nezapíše
                 $obsah = is_file(Nastavenie::d('staging/w/' . $p)) ? @file_get_contents(Nastavenie::d('staging/w/' . $p)) : false;
                 if (!is_string($obsah) || !hash_equals((string)$h['po'], hash('sha256', $obsah))) return 'Náhľad sa medzitým zmenil. Pozrite si náhľad znova.';
@@ -607,12 +671,13 @@ final class Zmena
         foreach ($ciele as $kl => $c) {
             $mal = is_file($c['ciel']);
             if ($mal && !@copy($c['ciel'], $zd . '/subory/' . self::bezpecneMeno($kl))) { Ulozisko::zmazStrom($zd); return 'Záloha sa nepodarila. Zmena sa nezverejnila.'; }
-            $zman['subory'][$kl] = ['novy' => !$mal, 'pred' => $mal ? hash_file('sha256', $c['ciel']) : null, 'po' => hash('sha256', $c['obsah'])];
+            // cieľ 'zmazat' (odstránená stránka katalógu): po zápise súbor nie je; záloha ho má celý (Vrátiť ho vráti)
+            $zman['subory'][$kl] = ['novy' => !$mal, 'pred' => $mal ? hash_file('sha256', $c['ciel']) : null, 'po' => !empty($c['zmazat']) ? null : hash('sha256', $c['obsah'])] + (!empty($c['zmazat']) ? ['zmazat' => true] : []);
         }
         // denník prerušeného zápisu a dočasné súbory vedľa cieľov
         $zurnal = ['zaloha' => $id, 'ciele' => []];
         foreach ($ciele as $kl => &$c) {
-            $c['tmp'] = $c['ciel'] . '.tmp-' . bin2hex(random_bytes(6));
+            $c['tmp'] = !empty($c['zmazat']) ? null : $c['ciel'] . '.tmp-' . bin2hex(random_bytes(6));
             $zurnal['ciele'][$kl] = ['ciel' => $c['ciel'], 'tmp' => $c['tmp']];
         }
         unset($c);
@@ -627,12 +692,17 @@ final class Zmena
         }
         try {
             foreach ($ciele as $c) {
+                if (!empty($c['zmazat'])) continue;
                 if (!is_dir(dirname($c['ciel'])) && !@mkdir(dirname($c['ciel']), 0755, true)) throw new RuntimeException('priečinok');
                 if (@file_put_contents($c['tmp'], $c['obsah'], LOCK_EX) !== strlen($c['obsah'])) throw new RuntimeException('zápis');
             }
             Ulozisko::resetPocitadla();
-            foreach ($ciele as $c) Ulozisko::premenuj($c['tmp'], $c['ciel']);
-            foreach ($ciele as $kl => $c) if (hash_file('sha256', $c['ciel']) !== $zman['subory'][$kl]['po']) throw new RuntimeException('overenie');
+            foreach ($ciele as $c) if (empty($c['zmazat'])) Ulozisko::premenuj($c['tmp'], $c['ciel']);
+            foreach ($ciele as $c) if (!empty($c['zmazat'])) self::zmazSubor($c['ciel']);
+            foreach ($ciele as $kl => $c) {
+                clearstatcache(true, $c['ciel']);
+                if (!empty($c['zmazat']) ? file_exists($c['ciel']) : hash_file('sha256', $c['ciel']) !== $zman['subory'][$kl]['po']) throw new RuntimeException('overenie');
+            }
         } catch (Throwable $e) {
             Dennik::chyba($e);
             return self::poZlyhani($id, []);
@@ -643,6 +713,19 @@ final class Zmena
         // ďalšia požiadavka ju spozná a uprace (obnovPrerusene).
         if (!self::potvrd($zd)) return self::poZlyhani($id, ['dovod' => 'zurnal']);
         return null;
+    }
+
+    /** Zmaže súbor (cieľ 'zmazat'); na Windows, kde ho práve drží iný proces, s opakovaním ako Ulozisko::premenuj. */
+    private static function zmazSubor(string $f): void
+    {
+        for ($i = 0; $i < 5; $i++) {
+            if ($i > 0) usleep(Ulozisko::$cakanie);
+            clearstatcache(true, $f);
+            if (!file_exists($f)) return;
+            if (!Ulozisko::zamknuty($f)) @unlink($f);
+        }
+        clearstatcache(true, $f);
+        if (file_exists($f)) throw new RuntimeException('zmazanie');
     }
 
     /** Záloha súboru v zázname Histórie (kópia pred zmenou), alebo null. */
@@ -831,6 +914,15 @@ final class Zmena
         foreach ($teraz['akcie']['akcie'] as $a) if (!in_array($a['id'], $ids, true) && $a['stranka']) { $a['viditelna'] = false; $a['na_uvode'] = false; $stare['akcie']['akcie'][] = $z($a); }
         $ids = array_column($stare['novinky']['novinky'], 'id');
         foreach ($teraz['novinky']['novinky'] as $n) if (!in_array($n['id'], $ids, true)) { $n['viditelna'] = false; $n['na_uvode'] = false; $stare['novinky']['novinky'][] = $z($n); }
+        // stránka katalógu pridaná po zálohe tiež ostane, skrytá (na svojej adrese s vetou, že tovar už nemáme; z menu,
+        // odkazov, mapy webu a hľadania zmizne); jej texty pre Google doplnil doplnStare
+        if (is_array($stare['katalog']['stranky'] ?? null) && is_array($teraz['katalog']['stranky'] ?? null)) {
+            $ids = array_column($stare['katalog']['stranky'], 'id'); $cesty = array_column($stare['katalog']['stranky'], 'cesta');
+            foreach ($teraz['katalog']['stranky'] as $x)
+                if (is_array($x) && !in_array($x['id'] ?? null, $ids, true) && !in_array($x['cesta'] ?? null, $cesty, true) && (($x['rodic'] ?? null) === null || in_array($x['rodic'], array_column($stare['katalog']['stranky'], 'id'), true))) {
+                    $x['viditelna'] = false; $stare['katalog']['stranky'][] = $z($x);
+                }
+        }
         return self::ulozKoncept($stare, 'Vrátenie zmeny z ' . date('j. n. Y H:i', $man['cas']), ['zmeny', []], $id);
     }
 

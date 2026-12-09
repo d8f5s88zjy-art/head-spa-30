@@ -1135,7 +1135,10 @@ def build_katalog_z_dat(s):
 {o('kat-podstranky')}{o('v-akcii')}{o('novinky-kat')}
 {o('kat-cta')}
 </div></div></section>'''
-    write(path, page(path, s.get('nadpis') or s['menu'], body, crumbs, hlava=o('hlava-stranky'), ld=o('ld-omrvinky'), druh='znacka' if s.get('rodic') else 'kategoria'))
+    # titulok pre page(): je v oblasti meta (z texty.stranky v údajoch); stránka pridaná v správe (etapa 4b) nemá záznam
+    # v texty.STRANKY a jej nadpis môže byť dlhší ako titulok, preto sa berie titulok z údajov
+    titulok = (V.stranka_google(VD, path) or {}).get('titulok') or s.get('nadpis') or s['menu']
+    write(path, page(path, titulok, body, crumbs, hlava=o('hlava-stranky'), ld=o('ld-omrvinky'), druh='znacka' if s.get('rodic') else 'kategoria'))
 
 
 def karta_podstranky(c):
@@ -2075,6 +2078,7 @@ KOSTRA_S_OBSAHOM = ('pata-katalog',)   # oblasti, ktoré ostávajú v kostrách 
 def zapis_kostry():
     """Podklady správy webu v sprava/kostry/ (vyrába ich len build.py, správa ich iba číta):
     akcia.html – stránka akcie s prázdnymi oblasťami a adresou @@ADRESA@@ (z nej správa skladá novú akciu),
+    novinka.html – to isté pre novinku, katalog.html – stránka katalógu s predponou ciest @@PRE@@ (nová stránka katalógu),
     konstanty.json – konštanty vykreslenia, oblasti.json – ktoré oblasti sú v ktorom súbore,
     typografia.json – pravidlá opráv a typografie z texty.py pre sprava/jadro/Typografia.php."""
     kostry = os.path.join(OUT, 'sprava', 'kostry'); os.makedirs(kostry, exist_ok=True)
@@ -2106,6 +2110,22 @@ def zapis_kostry():
         t = bez_obsahu(open(os.path.join(OUT, n['stranka']), encoding='utf-8').read()).replace(url_abs(n['stranka']), '@@ADRESA@@')
         if t != vzor_n: raise SystemExit(f'build.py: stránka {n["stranka"]} sa líši od kostry novinky mimo oblastí')
     daj('novinka.html', vzor_n)
+    # stránka katalógu (oprava 4, etapa 4b): z kostry katalog.html správa skladá novú stránku katalógu v každej hĺbke –
+    # okrem adresy (@@ADRESA@@) sa líši len predpona ciest k súborom webu (../ podľa hĺbky, @@PRE@@). Všetky stránky
+    # katalógu sa na ňu musia dať zredukovať (všetko, čo závisí od stránky, je v oblastiach)
+    if KATALOG:
+        vzor_k = None
+        for x in KATALOG['stranky']:
+            p = x['cesta']; pre = prefix(p)
+            t = bez_obsahu(open(os.path.join(OUT, p), encoding='utf-8').read()).replace(url_abs(p), '@@ADRESA@@')
+            if '@@PRE@@' in t: raise SystemExit(f'build.py: stránka {p} obsahuje @@PRE@@')
+            ine = sorted({m.group(0) for m in re.finditer(r'(?:\.\./)+', t) if m.group(0) != pre})
+            if ine: raise SystemExit(f'build.py: stránka {p} má cesty s inou predponou ako {pre}: {ine}')
+            t = re.sub(r'(?:\.\./)+', '@@PRE@@', t)
+            if vzor_k is None: vzor_k = t
+            elif t != vzor_k: raise SystemExit(f'build.py: stránka {p} sa líši od kostry stránky katalógu mimo oblastí')
+        daj('katalog.html', vzor_k)
+    elif os.path.exists(os.path.join(kostry, 'katalog.html')): os.remove(os.path.join(kostry, 'katalog.html'))
     daj('konstanty.json', json.dumps(VD['k'], ensure_ascii=False, indent=1, sort_keys=True) + '\n')
     obl = {p: [i for i, _ in V.oblasti_v(open(os.path.join(OUT, p), encoding='utf-8').read())] for p in subory_webu()}
     daj('oblasti.json', json.dumps({p: v for p, v in obl.items() if v}, ensure_ascii=False, indent=1, sort_keys=True) + '\n')

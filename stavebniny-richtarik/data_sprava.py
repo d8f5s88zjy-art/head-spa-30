@@ -342,7 +342,7 @@ def over_katalog(D, hlavicky=None):
         if hlbka > KAT_HLBKA: chyba(f'{kde}: priveľa úrovní')
         if not isinstance(s.get('viditelna'), bool) or not isinstance(s.get('verzia'), int): chyba(f'{kde}: viditeľnosť alebo verzia')
         text(s.get('menu'), KAT_DLZKY['menu'], f'{kde}: názov v menu')
-        if 'karta' in s: text(s['karta'], KAT_DLZKY['karta'], f'{kde}: text na karte')
+        if 'karta' in s: text(s['karta'], KAT_DLZKY['karta'], f'{kde}: text na karte', True)   # prázdny: karta len s nadpisom
         if 'predmet' in s: text(s['predmet'], KAT_DLZKY['predmet'], f'{kde}: predmet správy')
         d = s.get('dlazdica')
         if d is not None:

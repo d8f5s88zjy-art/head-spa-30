@@ -424,12 +424,14 @@ final class Migracia
         return [$DK, $stranky, $kroky, $info, $zleVsetky];
     }
 
-    /** Oblasti, ktoré má stránka mať po príprave: oblasti.json z balíka, pri novinke pridanej v správe kostra novinky. */
+    /** Oblasti, ktoré má stránka mať po príprave: oblasti.json z balíka, pri akcii, novinke a stránke katalógu pridanej
+     *  v správe jej kostra. */
     private static function oblastiStranky(string $p): ?array
     {
         $ocak = Ulozisko::citajJson(Nastavenie::w('sprava/kostry/oblasti.json'), []);
         if (isset($ocak[$p])) return $ocak[$p];
-        return Zmena::spravovana($p) ? array_column(Vykreslenie::oblasti_v(Zmena::kostra($p)), 0) : null;
+        // akcia, novinka a stránka katalógu pridaná v správe (oprava 4, etapa 4b): oblasti jej kostry
+        return Zmena::zKostry($p) && (!Vykreslenie::je_kat_podstranka($p) || is_file(Nastavenie::w('sprava/kostry/katalog.html'))) ? array_column(Vykreslenie::oblasti_v(Zmena::kostra($p)), 0) : null;
     }
 
     /** Kontroly pripravenej stránky (všetky musia prejsť, inak stránka ostane, ako bola): značky v pároch, očakávané

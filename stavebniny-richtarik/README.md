@@ -1790,9 +1790,55 @@ prípravy 6, `Migracia::VERZIA` = 6; verejné stránky sa prípravou nemenia, mi
   pod výrobkami; každá obrazovka bez vodorovného posúvania a s menej ako 300 poľami vo formulári); `ulohy.mjs` úlohy 5
   (text výrobku, cieľ 9 ťuknutí) a 11 (nový výrobok s 2 fotkami, cieľ 14); `bezpecnost.sh` bod 28; `staticke.json`
   bez celého katalógu (117 textov a 9 obrázkov mimo oblastí).
-- **Nie je hotové (etapa 4b):** nová stránka katalógu a kostra `kostry/katalog.html`, skrytie, zobrazenie, poradie
+- **Nie je hotové v etape 4a (hotové v etape 4b nižšie, okrem výmeny ilustrácie):** nová stránka katalógu a kostra `kostry/katalog.html`, skrytie, zobrazenie, poradie
   a odstránenie stránok, upozornenie na „15 kategórií“ a „40+ značiek“ na úvode; výmena ilustrácie dlaždice a výzvy za
   fotku (plán S).
+
+**Oprava 4, etapa 4b: katalóg II – nové stránky, skryť a zobraziť, poradie, odstrániť** (plán `PLAN-4`, časť 4.4; bez
+novej vlny, `Migracia::VERZIA` ostáva 6; adresa stránky sa nikdy nemení a presúvať stránky sa nedá):
+- **Kostra** `sprava/kostry/katalog.html` (vyrába `build.py` v `zapis_kostry`): stránka katalógu s prázdnymi oblasťami,
+  adresou `@@ADRESA@@` a predponou ciest `@@PRE@@` (`../` podľa hĺbky). Build skončí chybou, keď sa niektorá zo 42 stránok
+  na kostru nedá zredukovať. `Zmena::kostra` ju vráti s dosadenou predponou, `Zmena::subory` berie po vlne 6 stránky
+  katalógu zo stromu (odstránená stránka sa už nevykresľuje, nepripravená len keď na webe je), sitemap a index hľadania
+  majú stránky katalógu zo stromu bez skrytých (to isté ako `verejne_stranky` v `build.py`). `Kontrola::vystup` čaká pri
+  novej stránke katalógu oblasti kostry. `build.py` berie titulok novej stránky z `texty.stranky` (nadpis býva dlhší).
+- **Nová stránka** (`Katalog::novaStranka`, obrazovka `?s=kat-nova`, sprievodca v 3 krokoch: kam patrí → názov v menu,
+  nadpis 2 až 7 slov a najviac 45 znakov, veta, text na karte alebo na dlaždici, veľká fotka hore (miesto `kat:nova:hlava`)
+  → obsah na obrazovke stránky s „Pozrieť a zverejniť“). Rodič je kategória alebo stránka v 2. úrovni (najviac 3 úrovne),
+  nie skrytá. Adresa `katalog/<priečinok rodiča>/<slug z názvu>.html` je jedinečná medzi stránkami aj súbormi na webe
+  (`index` je vyhradený, `-2`, `-3`…), id `k` + číslo. Texty pre Google (`texty.stranky`) sa zložia z nadpisu (alebo názvu
+  v menu, keď je nadpis dlhší ako 31 znakov) a vety (`Seo::popis`). Nová kategória bez vlastnej ilustrácie má na dlaždici
+  postavičku Poradenstvo (len šírky 200 a 400). Nová stránka značky zapíše 9 stránok (nová, kategória s kartami, súrodenci
+  a stránky pod nimi s bočným menu) a sitemap s indexom hľadania.
+- **Skryť a zobraziť** (`Katalog::viditelnost`): skrytá stránka (aj celý jej podstrom) ostane na svojej adrese s `noindex`
+  a vetou `Vykreslenie::KAT_SKRYTA` („Tento tovar už nemáme v ponuke. Zavolajte nám, poradíme náhradu.“; vlastnú vetu
+  vezme z `texty.vety.kat_skryta`, keď ju etapa 5 pridá) namiesto vety pod nadpisom; z menu, kariet, dlaždíc, päty,
+  odkazov akcií a dopravy pri akciách, sitemap aj hľadania zmizne (PHP aj Python). Výber stránok pri akcii, novinke
+  a karte značky ju ukazuje so značkou „(skrytá)“, aby sa uložením odkaz nestratil. Skrytie stránky značky zapíše 5 stránok.
+  Podstránku pod skrytou stránkou zobraziť nejde (veta povie, ktorú zobraziť).
+- **Poradie súrodencov** (↑ ↓ v strome, `Katalog::posunStranku`): vymenia sa miesta dvoch súrodencov v poli stránok;
+  poradie kategórií zmení všetky stránky s pätou (77 v balíku), poradie značiek kategóriu a jej stránky.
+- **Odstrániť (plán S)** (`Katalog::zmazStranku`): na webe len skrytú stránku bez podstránok, na ktorú nevedie karta akcie;
+  novú stránku, ktorá ešte nie je na webe, hneď. Odkazy v údajoch sa vyčistia (výber pri akciách, kategórie noviniek,
+  stránka karty značky, odkaz v doprave pri akciách, texty pre Google, staršia veta a časti). Zverejnenie má nový druh
+  cieľa `zmazat` v `Zmena::zapisCiele`: súbor sa zálohuje, zmaže (na Windows s opakovaním) a overí, že nie je; denník
+  zápisu a vrátenie po zlyhaní ho vrátia zo zálohy. Náhľad nedovolí odstrániť stránku, na ktorú vedie odkaz z inej
+  stránky (aj mimo označených miest). Vrátiť stránku vráti zo zálohy do bajtu (`Zmena::zmazanaKopia`).
+- **Vrátiť zverejnenie s novou stránkou:** stránka pridaná po zálohe ostane, skrytá (ako akcia a novinka).
+- **Náhľad:** vety o novej, skrytej, znova zobrazenej a odstránenej stránke a o poradí; nová a odstránená stránka sú vždy
+  v zozname stránok, ostatné stránky katalógu a päty v zloženom zozname „… a ďalších N stránok“; keď pribudne alebo sa
+  skryje kategória či stránka značky, upozornenie na „15 kategórií a viac ako 40 značiek“ s odkazmi na vetu a popis pre
+  Google stránky Katalóg (vetu na úvode mení programátor do etapy 5).
+- **Obrazovky** (`sprava/obrazovky/katalog.php`): strom s „+ Nová stránka“, hľadaním (`?s=katalog&q=`, bez diakritiky),
+  ↑ ↓ a značkou „skrytá“; na stránke katalógu časť „Stránka v katalógu“ (+ Nová stránka pod…, Skryť stránku, Zobraziť
+  stránku, Odstrániť stránku) a pri novej stránke tretí krok sprievodcu. „Späť k úprave“ z náhľadu vedie na stránku katalógu
+  (`Zmena::navrat` pozná obrazovky katalógu).
+- **Testy:** `jednotky.php` časť „Oprava 4, etapa 4b“ (42 stránok z kostry = web, kontroly novej stránky a adresy, Bramac
+  9 stránok, nová kategória, skryť Calmit 5 stránok a zobraziť do bajtu, skrytý podstrom, poradie kategórií a značiek,
+  vrátenie novej stránky, odstránenie s vyčistením odkazov, jeho vrátenie do bajtu, zlyhané odstránenie, ručný odkaz);
+  `sprava_zhoda.py` varianty štruktúry (nová kategória, značka v 2. a 3. úrovni, skrytá stránka a podstrom, vlastná veta,
+  poradie, doprava so skrytým cieľom); `katalog.mjs` (Bramac s náhľadom 9 stránok a verejnou stránkou bez vodorovného
+  posúvania, skryť Calmit, poradie kategórií, hľadanie v strome); `bezpecnost.sh` bod 28b.
 
 **Testy správy** (všetky na kópii v `/dev/shm`, nikdy na hostingu ani na repozitári – bez argumentov sa nespustia;
 jednotkové aj e2e testy musia prejsť na kópii balíka s koncami riadkov LF aj na kópii prevedenej na CRLF nástrojom

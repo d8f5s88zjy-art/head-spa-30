@@ -267,7 +267,8 @@ final class Rozdiel
         $ga = $A['texty']['stranky'] ?? []; $gb = $B['texty']['stranky'] ?? [];
         $google = [];
         $gk = fn($x) => is_array($x) ? array_intersect_key($x, array_flip(['titulok', 'popis', 'pripona'])) : [];
-        foreach (is_array($gb) ? $gb : [] as $p => $x) if (!Pomocne::rovnake($gk($x), $gk($ga[$p] ?? null))) $google[] = Kontrola::nazovStranky($p, $BK);
+        // (nová stránka katalógu má texty pre Google od začiatku: tie sú súčasťou vety o novej stránke)
+        foreach (is_array($gb) ? $gb : [] as $p => $x) if (!Pomocne::rovnake($gk($x), $gk($ga[$p] ?? null)) && (isset($ga[$p]) || !Vykreslenie::je_kat_podstranka($p))) $google[] = Kontrola::nazovStranky($p, $BK);
         foreach (Obsah::POPIS_GOOGLE as $p => [$m, $k]) if (($A[$m][$k] ?? null) !== ($B[$m][$k] ?? null) && !in_array(Kontrola::nazovStranky($p, $BK), $google, true)) $google[] = Kontrola::nazovStranky($p, $BK);
         if ($google) $v[] = 'Ako ukáže Google: ' . implode(', ', array_unique($google));
         // spôsoby platby (Kontakt)
@@ -319,10 +320,30 @@ final class Rozdiel
             $v[] = 'Pás značiek na úvode: ' . implode('; ', $x);
         }
         $sa = []; foreach ($KA['stranky'] as $x) $sa[$x['id']] = $x;
+        $sbI = []; foreach ($KB['stranky'] as $x) $sbI[$x['id']] = $x;
+        // štruktúra (etapa 4b): nové a odstránené stránky, skrytie a zobrazenie, poradie súrodencov
+        $kde = fn(array $K, $rid) => $rid === null ? 'medzi kategóriami' : 'v ' . $bt((string)(array_values(array_filter($K['stranky'], fn($x) => $x['id'] === $rid))[0]['menu'] ?? ''));
+        foreach ($KB['stranky'] as $sb) if (!isset($sa[$sb['id']])) {
+            $c = count($sb['bloky'] ?? []);
+            $v[] = 'Nová stránka katalógu „' . $bt($sb['menu']) . '“ ' . $kde($KB, $sb['rodic'] ?? null) . ($c ? ' (' . Ui::pocet($c, '%d časť', '%d časti', '%d častí') . ')' : '') . (($sb['viditelna'] ?? true) === false ? ', skrytá' : '');
+        }
+        foreach ($KA['stranky'] as $s0) if (!isset($sbI[$s0['id']])) $v[] = 'Odstránená stránka katalógu „' . $bt($s0['menu']) . '“ (zmizne aj jej adresa)';
+        $poradie = function (array $K) { $o = []; foreach ($K['stranky'] as $x) $o[(string)($x['rodic'] ?? '')][] = $x['id']; return $o; };
+        $oa = $poradie($KA); $ob = $poradie($KB);
+        foreach ($ob as $rid => $ids) {
+            $spolu = array_values(array_intersect($ids, $oa[$rid] ?? []));
+            if ($spolu !== array_values(array_intersect($oa[$rid] ?? [], $ids))) $v[] = $rid === '' ? 'Katalóg: iné poradie kategórií (menu, dlaždice a päta na všetkých stránkach)' : 'Katalóg: iné poradie stránok ' . $kde($KB, $rid);
+        }
         foreach ($KB['stranky'] as $sb) {
             $s0 = $sa[$sb['id']] ?? null;
             if (!$s0 || Pomocne::rovnake($s0, $sb)) continue;
             $n = 'Katalóg – ' . $bt($sb['menu']);
+            if ((($s0['viditelna'] ?? true) !== false) !== (($sb['viditelna'] ?? true) !== false)) {
+                $pod = count(array_filter($KB['stranky'], fn($x) => in_array($sb['id'], array_column(array_slice(Vykreslenie::kat_rad($B, $x), 0, -1), 'id'), true)));
+                $v[] = ($sb['viditelna'] ?? true) === false
+                    ? "$n: stránka sa skryje" . ($pod ? ' aj s ' . Ui::pocet($pod, '%d podstránkou', '%d podstránkami', '%d podstránkami') : '') . ' (zmizne z menu, odkazov a hľadania, na svojej adrese ukáže vetu „' . Vykreslenie::kat_skryta_veta($B) . '“)'
+                    : "$n: stránka sa znova zobrazí" . ($pod ? ' aj s ' . Ui::pocet($pod, '%d podstránkou', '%d podstránkami', '%d podstránkami') : '');
+            }
             if ($s0['menu'] !== $sb['menu']) $v[] = "Katalóg: názov v menu „" . $bt($s0['menu']) . '“ → „' . $bt($sb['menu']) . '“ (na všetkých stránkach webu)';
             if (($s0['nadpis'] ?? '') !== ($sb['nadpis'] ?? '')) $v[] = "$n: nadpis „" . self::kratko($bt($sb['nadpis'] ?? ''), 60) . '“';
             if (($s0['lede'] ?? null) !== ($sb['lede'] ?? null)) $v[] = "$n: " . (($sb['lede'] ?? '') === '' ? 'bez vety pod nadpisom' : 'veta pod nadpisom „' . self::kratko((string)$sb['lede'], 60) . '“');

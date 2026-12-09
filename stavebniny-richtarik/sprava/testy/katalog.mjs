@@ -145,7 +145,61 @@ try {
   [je, nah] = await zverejni('texty');
   t('veta pod výrobkami: na každej stránke katalógu', je && (await web('katalog/dlazby.html')).includes('materiál spočítame zadarmo') && (await web('katalog/murovaci-material/ytong.html')).includes('materiál spočítame zadarmo'));
 
-  for (const c of ['katalog/index.html', 'katalog/murovaci-material/ytong.html', 'index.html']) {
+  // etapa 4b: 7. nová stránka značky Bramac pod Strešné krytiny (sprievodca v 3 krokoch, náhľad vymenuje 9 stránok)
+  await katalog();
+  await tuk(s.locator('a.tl', { hasText: '+ Nová stránka' }), 'nova-kam');
+  await tuk(s.locator('ul.strom a.riadok', { hasText: 'Pod Strešné krytiny' }), 'nova-texty');
+  await pis(s.locator('input[name=menu]'), 'Bramac');
+  await pis(s.locator('input[name=nadpis]'), 'Bramac – betónové strešné krytiny');
+  await pis(s.locator('textarea[name=karta]'), 'Betónové a keramické škridly Bramac s príslušenstvom.');
+  await tuk(s.locator('button', { hasText: 'Ďalej: obsah stránky' }), 'nova-obsah');
+  t('nová stránka: tretí krok sprievodcu, stránka ešte nie je na webe', (await s.locator('main').innerText()).includes('Krok 3 z 3') && (await s.locator('main').innerText()).includes('Stránka ešte nie je na webe'));
+  await tuk(s.locator('.pridat button', { hasText: 'Text' }), 'nova-text');
+  await s.locator('textarea[name=text]').first().fill('Betónové škridly **Bramac** Classic, Tegalit a Max s príslušenstvom na celú strechu.');
+  [je, nah] = await zverejni('bramac');
+  w = await web('katalog/stresne-kritiny/bramac.html');
+  t('nová stránka Bramac: náhľad vymenuje 9 stránok (nová, kategória, súrodenci), na webe s nadpisom, textom a v bočnom menu súrodencov', je && /Zmen\S+ sa 9 stránok \(1 nová\)/.test(nah) && nah.includes('Nová stránka katalógu „Bramac“ v Strešné krytiny')
+    && w.includes('Bramac – betónové strešné krytiny</span></span></h1>') && w.includes('<strong>Bramac</strong> Classic') && (await web('katalog/stresne-kritiny/icopal.html')).includes('>Bramac</a>')
+    && (await web('katalog/stresne-kritiny.html')).includes('Betónové a keramické škridly Bramac s príslušenstvom.') && (await web('sitemap.xml')).includes('katalog/stresne-kritiny/bramac.html'), nah.slice(0, 400));
+  // verejná stránka Bramac v tej istej veľkosti: bez vodorovného posúvania a bez chýb
+  {
+    const v = await kontext.newPage(); const ch = [];
+    v.on('pageerror', (e) => ch.push(String(e))); v.on('console', (m) => { if (m.type() === 'error') ch.push(m.text()); });
+    await v.goto(URL + 'katalog/stresne-kritiny/bramac.html?brana=0', { waitUntil: 'load' }); await v.waitForTimeout(500);
+    const r = await v.evaluate(() => ({ vod: document.documentElement.scrollWidth > window.innerWidth + 1, h1: document.querySelectorAll('h1').length, omr: document.querySelector('.crumbs')?.innerText || '' }));
+    await v.screenshot({ path: `${SNIMKY}/${W}-katalog-bramac-web.png`, fullPage: !TEL });
+    t('verejná stránka Bramac: bez vodorovného posúvania, jeden nadpis, omrvinky Katalóg › Strešné krytiny, bez chýb', !r.vod && r.h1 === 1 && r.omr.includes('Strešné krytiny') && !ch.length, JSON.stringify(r) + ch.join(' | '));
+    await v.close();
+  }
+
+  // 8. skryť Calmit: noindex a veta na jej adrese, odkazy zmiznú
+  await katalog();
+  await tuk(s.locator('ul.strom a.riadok', { hasText: 'Calmit' }), 'calmit');
+  await tuk(s.locator('button', { hasText: 'Skryť stránku' }), 'calmit-skryt');
+  await s.goto(URL + 'sprava/index.php?s=nahlad'); await obrazovka('calmit-nahlad');
+  nah = await s.locator('main').innerText();
+  await tuk(s.locator('button:has-text("Zverejniť na webe")'));
+  je = (await s.locator('main').innerText()).includes('Zmena je na webe');
+  w = await web('katalog/sypke-zmesy/calmit.html');
+  t('skryť Calmit: náhľad 5 stránok, na jej adrese noindex a veta, z kategórie a sitemap zmizne', je && /Zmen\S+ sa 5 stránok/.test(nah) && w.includes('<meta name="robots" content="noindex">') && w.includes('Tento tovar už nemáme v ponuke')
+    && !(await web('katalog/sypke-zmesy.html')).includes('sypke-zmesy/calmit.html') && !(await web('sitemap.xml')).includes('calmit'), nah.slice(0, 300));
+  await katalog(); t('strom katalógu: Calmit je označená ako skrytá', (await s.locator('ul.strom li', { hasText: 'Calmit' }).innerText()).includes('skrytá'));
+
+  // 9. poradie kategórií: Murovací materiál o jedno vyššie (všetky stránky s pätou a dlaždice)
+  await katalog();
+  await tuk(s.locator('ul.strom > li', { has: s.locator('b', { hasText: /^Murovací materiál$/ }) }).locator('button', { hasText: '↑' }), 'strom-posun');
+  await s.goto(URL + 'sprava/index.php?s=nahlad'); await obrazovka('posun-nahlad');
+  nah = await s.locator('main').innerText();
+  await tuk(s.locator('button:has-text("Zverejniť na webe")'));
+  je = (await s.locator('main').innerText()).includes('Zmena je na webe');
+  w = await web('index.html');
+  const iM = w.indexOf('katalog/murovaci-material.html'), iSz = w.indexOf('katalog/sypke-zmesy.html');
+  t('poradie kategórií: Murovací materiál prvý v dlaždiciach na úvode, zmení sa viac ako 77 stránok', je && iM > 0 && iSz > iM && nah.includes('iné poradie kategórií') && +((nah.match(/Zmen\S+ sa (\d+) stránok/) || [])[1] || 0) >= 78, nah.slice(0, 300));
+  // vyhľadanie v strome katalógu
+  await s.goto(URL + 'sprava/index.php?s=katalog&q=ytong'); await obrazovka('strom-hladat');
+  t('hľadať v katalógu: Ytong nájde jednu stránku s cestou', (await s.locator('ul.strom li').count()) === 1 && (await s.locator('ul.strom li').innerText()).includes('Murovací materiál'));
+
+  for (const c of ['katalog/index.html', 'katalog/murovaci-material/ytong.html', 'index.html', 'katalog/stresne-kritiny/bramac.html']) {
     const x = await web(c);
     t(`verejná stránka ${c}: bez kódu a značiek správy`, !/<!--[bv]:|sprava\/index\.php|name="_t"/.test(x));
   }
