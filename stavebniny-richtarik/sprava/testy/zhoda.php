@@ -59,6 +59,16 @@ if (isset($argv[2])) {
         $chyby += $z;
         unset($P['bloky']);
     }
+    if (isset($P['hlavicky'])) {   // veľká fotka hore: pripravené fotky v každej hĺbke a fotky nahraté v správe ([fotka, cesta, výstup Pythonu])
+        $z = 0;
+        foreach ($P['hlavicky'] as [$h, $c, $ocak]) {
+            $v = Vykreslenie::hlavicka_foto($D, $h, $c);
+            if ($v !== $ocak) { $z++; if ($z <= 5) fwrite(STDERR, 'ROZDIEL veľká fotka hore ' . json_encode($h, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . " ($c):\n  py:  " . substr($ocak, 0, 600) . "\n  php: " . substr($v, 0, 600) . "\n"); }
+        }
+        echo 'veľká fotka hore (pripravené v hĺbke 0 až 2, nahraté v správe): ' . count($P['hlavicky']) . " prípadov, rozdielov $z\n";
+        $chyby += $z;
+        unset($P['hlavicky']);
+    }
     if (isset($P['pravidla'])) {   // dĺžky textov, cesty a adresy: Bloky.php = data_sprava.py
         $z = 0; $n = 0;
         foreach ($P['pravidla']['limity'] as $k => $l) { $n++; if (!Pomocne::rovnake(Bloky::limity($k), $l)) { $z++; fwrite(STDERR, "ROZDIEL dĺžky textov ($k)\n"); } }

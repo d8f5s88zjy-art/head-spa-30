@@ -257,178 +257,2379 @@
  },
  "hlavicky": {
   "beton": {
+   "foto": {
+    "alt": "",
+    "avif": [],
+    "cela": false,
+    "h": 800,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      1200,
+      "img/hd/beton-1200.webp"
+     ],
+     [
+      2400,
+      "img/hd/beton.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/hd/beton-1200.webp",
+    "tel": [
+     [
+      "avif",
+      "img/hd/hlavicka/beton-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/hd/hlavicka/beton-720.webp",
+      720
+     ]
+    ],
+    "w": 1200
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/hd/hlavicka/beton-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/hd/hlavicka/beton-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><img src=\"../img/hd/beton-1200.webp\" srcset=\"../img/hd/beton-1200.webp 1200w, ../img/hd/beton.webp 2400w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1200\" height=\"800\" alt=\"\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/hd/beton-1200.webp"
   },
   "cement": {
+   "foto": {
+    "alt": "",
+    "avif": [],
+    "cela": false,
+    "h": 800,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      1200,
+      "img/hd/cement-1200.webp"
+     ],
+     [
+      2400,
+      "img/hd/cement.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/hd/cement-1200.webp",
+    "tel": [
+     [
+      "avif",
+      "img/hd/hlavicka/cement-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/hd/hlavicka/cement-720.webp",
+      720
+     ]
+    ],
+    "w": 1200
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/hd/hlavicka/cement-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/hd/hlavicka/cement-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><img src=\"../img/hd/cement-1200.webp\" srcset=\"../img/hd/cement-1200.webp 1200w, ../img/hd/cement.webp 2400w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1200\" height=\"800\" alt=\"\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/hd/cement-1200.webp"
   },
   "dlazba": {
+   "foto": {
+    "alt": "",
+    "avif": [],
+    "cela": false,
+    "h": 810,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      600,
+      "img/hd/dlazba-600.webp"
+     ],
+     [
+      1200,
+      "img/hd/dlazba-1200.webp"
+     ],
+     [
+      2400,
+      "img/hd/dlazba.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/hd/dlazba-1200.webp",
+    "tel": [
+     [
+      "avif",
+      "img/hd/hlavicka/dlazba-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/hd/hlavicka/dlazba-720.webp",
+      720
+     ]
+    ],
+    "w": 1200
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/hd/hlavicka/dlazba-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/hd/hlavicka/dlazba-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><img src=\"../img/hd/dlazba-1200.webp\" srcset=\"../img/hd/dlazba-600.webp 600w, ../img/hd/dlazba-1200.webp 1200w, ../img/hd/dlazba.webp 2400w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1200\" height=\"810\" alt=\"\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/hd/dlazba-1200.webp"
   },
   "fasada": {
+   "foto": {
+    "alt": "",
+    "avif": [],
+    "cela": false,
+    "h": 800,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      600,
+      "img/hd/fasada-600.webp"
+     ],
+     [
+      1200,
+      "img/hd/fasada-1200.webp"
+     ],
+     [
+      2400,
+      "img/hd/fasada.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/hd/fasada-1200.webp",
+    "tel": [
+     [
+      "avif",
+      "img/hd/hlavicka/fasada-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/hd/hlavicka/fasada-720.webp",
+      720
+     ]
+    ],
+    "w": 1200
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/hd/hlavicka/fasada-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/hd/hlavicka/fasada-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><img src=\"../img/hd/fasada-1200.webp\" srcset=\"../img/hd/fasada-600.webp 600w, ../img/hd/fasada-1200.webp 1200w, ../img/hd/fasada.webp 2400w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1200\" height=\"800\" alt=\"\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/hd/fasada-1200.webp"
   },
   "izolacia": {
+   "foto": {
+    "alt": "",
+    "avif": [],
+    "cela": false,
+    "h": 801,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      1200,
+      "img/hd/izolacia-1200.webp"
+     ],
+     [
+      2400,
+      "img/hd/izolacia.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/hd/izolacia-1200.webp",
+    "tel": [
+     [
+      "avif",
+      "img/hd/hlavicka/izolacia-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/hd/hlavicka/izolacia-720.webp",
+      720
+     ]
+    ],
+    "w": 1200
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/hd/hlavicka/izolacia-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/hd/hlavicka/izolacia-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><img src=\"../img/hd/izolacia-1200.webp\" srcset=\"../img/hd/izolacia-1200.webp 1200w, ../img/hd/izolacia.webp 2400w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1200\" height=\"801\" alt=\"\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/hd/izolacia-1200.webp"
   },
   "kat:dlazby-vzorkova-plocha": {
+   "foto": {
+    "alt": "Vzorková plocha betónových dlažieb a múrikov pod holým nebom",
+    "avif": [
+     [
+      480,
+      "img/kat/dlazby-vzorkova-plocha-480.avif"
+     ],
+     [
+      720,
+      "img/kat/dlazby-vzorkova-plocha-720.avif"
+     ],
+     [
+      960,
+      "img/kat/dlazby-vzorkova-plocha-960.avif"
+     ],
+     [
+      1320,
+      "img/kat/dlazby-vzorkova-plocha-1320.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 878,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      480,
+      "img/kat/dlazby-vzorkova-plocha-480.webp"
+     ],
+     [
+      720,
+      "img/kat/dlazby-vzorkova-plocha-720.webp"
+     ],
+     [
+      960,
+      "img/kat/dlazby-vzorkova-plocha-960.webp"
+     ],
+     [
+      1320,
+      "img/kat/dlazby-vzorkova-plocha-1320.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/kat/dlazby-vzorkova-plocha-1320.webp",
+    "tel": [
+     [
+      "avif",
+      "img/kat/hlavicka/dlazby-vzorkova-plocha-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/kat/hlavicka/dlazby-vzorkova-plocha-720.webp",
+      720
+     ]
+    ],
+    "w": 1320
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/kat/hlavicka/dlazby-vzorkova-plocha-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/kat/hlavicka/dlazby-vzorkova-plocha-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/kat/dlazby-vzorkova-plocha-480.avif 480w, ../img/kat/dlazby-vzorkova-plocha-720.avif 720w, ../img/kat/dlazby-vzorkova-plocha-960.avif 960w, ../img/kat/dlazby-vzorkova-plocha-1320.avif 1320w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/kat/dlazby-vzorkova-plocha-1320.webp\" srcset=\"../img/kat/dlazby-vzorkova-plocha-480.webp 480w, ../img/kat/dlazby-vzorkova-plocha-720.webp 720w, ../img/kat/dlazby-vzorkova-plocha-960.webp 960w, ../img/kat/dlazby-vzorkova-plocha-1320.webp 1320w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1320\" height=\"878\" alt=\"Vzorková plocha betónových dlažieb a múrikov pod holým nebom\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/kat/dlazby-vzorkova-plocha-1320.webp"
   },
   "kat:dvere-okna-predajna": {
+   "foto": {
+    "alt": "Ukážky interiérových dverí, zárubní a kľučiek vo vzorkovej predajni",
+    "avif": [
+     [
+      480,
+      "img/kat/dvere-okna-predajna-480.avif"
+     ],
+     [
+      720,
+      "img/kat/dvere-okna-predajna-720.avif"
+     ],
+     [
+      960,
+      "img/kat/dvere-okna-predajna-960.avif"
+     ],
+     [
+      1297,
+      "img/kat/dvere-okna-predajna-1297.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 973,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      480,
+      "img/kat/dvere-okna-predajna-480.webp"
+     ],
+     [
+      720,
+      "img/kat/dvere-okna-predajna-720.webp"
+     ],
+     [
+      960,
+      "img/kat/dvere-okna-predajna-960.webp"
+     ],
+     [
+      1297,
+      "img/kat/dvere-okna-predajna-1297.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/kat/dvere-okna-predajna-1297.webp",
+    "tel": [
+     [
+      "avif",
+      "img/kat/hlavicka/dvere-okna-predajna-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/kat/hlavicka/dvere-okna-predajna-720.webp",
+      720
+     ]
+    ],
+    "w": 1297
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/kat/hlavicka/dvere-okna-predajna-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/kat/hlavicka/dvere-okna-predajna-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/kat/dvere-okna-predajna-480.avif 480w, ../img/kat/dvere-okna-predajna-720.avif 720w, ../img/kat/dvere-okna-predajna-960.avif 960w, ../img/kat/dvere-okna-predajna-1297.avif 1297w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/kat/dvere-okna-predajna-1297.webp\" srcset=\"../img/kat/dvere-okna-predajna-480.webp 480w, ../img/kat/dvere-okna-predajna-720.webp 720w, ../img/kat/dvere-okna-predajna-960.webp 960w, ../img/kat/dvere-okna-predajna-1297.webp 1297w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1297\" height=\"973\" alt=\"Ukážky interiérových dverí, zárubní a kľučiek vo vzorkovej predajni\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/kat/dvere-okna-predajna-1297.webp"
   },
   "kat:farby-laky-chemolak": {
+   "foto": {
+    "alt": "Regály s plechovkami farieb Chemolak a vzorkovníky farieb",
+    "avif": [
+     [
+      480,
+      "img/kat/farby-laky-chemolak-480.avif"
+     ],
+     [
+      720,
+      "img/kat/farby-laky-chemolak-720.avif"
+     ],
+     [
+      960,
+      "img/kat/farby-laky-chemolak-960.avif"
+     ],
+     [
+      1320,
+      "img/kat/farby-laky-chemolak-1320.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 990,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      480,
+      "img/kat/farby-laky-chemolak-480.webp"
+     ],
+     [
+      720,
+      "img/kat/farby-laky-chemolak-720.webp"
+     ],
+     [
+      960,
+      "img/kat/farby-laky-chemolak-960.webp"
+     ],
+     [
+      1320,
+      "img/kat/farby-laky-chemolak-1320.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/kat/farby-laky-chemolak-1320.webp",
+    "tel": [
+     [
+      "avif",
+      "img/kat/hlavicka/farby-laky-chemolak-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/kat/hlavicka/farby-laky-chemolak-720.webp",
+      720
+     ]
+    ],
+    "w": 1320
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/kat/hlavicka/farby-laky-chemolak-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/kat/hlavicka/farby-laky-chemolak-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/kat/farby-laky-chemolak-480.avif 480w, ../img/kat/farby-laky-chemolak-720.avif 720w, ../img/kat/farby-laky-chemolak-960.avif 960w, ../img/kat/farby-laky-chemolak-1320.avif 1320w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/kat/farby-laky-chemolak-1320.webp\" srcset=\"../img/kat/farby-laky-chemolak-480.webp 480w, ../img/kat/farby-laky-chemolak-720.webp 720w, ../img/kat/farby-laky-chemolak-960.webp 960w, ../img/kat/farby-laky-chemolak-1320.webp 1320w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1320\" height=\"990\" alt=\"Regály s plechovkami farieb Chemolak a vzorkovníky farieb\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/kat/farby-laky-chemolak-1320.webp"
   },
   "kat:fasadny-system-rez": {
+   "foto": {
+    "alt": "Rez zatepľovacím systémom: tehlové murivo, izolačné dosky s kotvami, sieťka a omietka",
+    "avif": [
+     [
+      480,
+      "img/kat/fasadny-system-rez-480.avif"
+     ],
+     [
+      720,
+      "img/kat/fasadny-system-rez-720.avif"
+     ],
+     [
+      960,
+      "img/kat/fasadny-system-rez-960.avif"
+     ],
+     [
+      1320,
+      "img/kat/fasadny-system-rez-1320.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 990,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      480,
+      "img/kat/fasadny-system-rez-480.webp"
+     ],
+     [
+      720,
+      "img/kat/fasadny-system-rez-720.webp"
+     ],
+     [
+      960,
+      "img/kat/fasadny-system-rez-960.webp"
+     ],
+     [
+      1320,
+      "img/kat/fasadny-system-rez-1320.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/kat/fasadny-system-rez-1320.webp",
+    "tel": [
+     [
+      "avif",
+      "img/kat/hlavicka/fasadny-system-rez-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/kat/hlavicka/fasadny-system-rez-720.webp",
+      720
+     ]
+    ],
+    "w": 1320
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/kat/hlavicka/fasadny-system-rez-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/kat/hlavicka/fasadny-system-rez-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/kat/fasadny-system-rez-480.avif 480w, ../img/kat/fasadny-system-rez-720.avif 720w, ../img/kat/fasadny-system-rez-960.avif 960w, ../img/kat/fasadny-system-rez-1320.avif 1320w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/kat/fasadny-system-rez-1320.webp\" srcset=\"../img/kat/fasadny-system-rez-480.webp 480w, ../img/kat/fasadny-system-rez-720.webp 720w, ../img/kat/fasadny-system-rez-960.webp 960w, ../img/kat/fasadny-system-rez-1320.webp 1320w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1320\" height=\"990\" alt=\"Rez zatepľovacím systémom: tehlové murivo, izolačné dosky s kotvami, sieťka a omietka\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/kat/fasadny-system-rez-1320.webp"
   },
   "kat:garaz": {
+   "foto": {
+    "alt": "Plechová garáž s otvorenými dverami",
+    "avif": [
+     [
+      480,
+      "img/kat/garaz-480.avif"
+     ],
+     [
+      720,
+      "img/kat/garaz-720.avif"
+     ],
+     [
+      960,
+      "img/kat/garaz-960.avif"
+     ],
+     [
+      1297,
+      "img/kat/garaz-1297.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 973,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      480,
+      "img/kat/garaz-480.webp"
+     ],
+     [
+      720,
+      "img/kat/garaz-720.webp"
+     ],
+     [
+      960,
+      "img/kat/garaz-960.webp"
+     ],
+     [
+      1297,
+      "img/kat/garaz-1297.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/kat/garaz-1297.webp",
+    "tel": [
+     [
+      "avif",
+      "img/kat/hlavicka/garaz-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/kat/hlavicka/garaz-720.webp",
+      720
+     ]
+    ],
+    "w": 1297
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/kat/hlavicka/garaz-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/kat/hlavicka/garaz-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/kat/garaz-480.avif 480w, ../img/kat/garaz-720.avif 720w, ../img/kat/garaz-960.avif 960w, ../img/kat/garaz-1297.avif 1297w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/kat/garaz-1297.webp\" srcset=\"../img/kat/garaz-480.webp 480w, ../img/kat/garaz-720.webp 720w, ../img/kat/garaz-960.webp 960w, ../img/kat/garaz-1297.webp 1297w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1297\" height=\"973\" alt=\"Plechová garáž s otvorenými dverami\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/kat/garaz-1297.webp"
   },
   "kat:hutny-material-rury": {
+   "foto": {
+    "alt": "Oceľové rúry a profily uložené v regáli",
+    "avif": [
+     [
+      480,
+      "img/kat/hutny-material-rury-480.avif"
+     ],
+     [
+      720,
+      "img/kat/hutny-material-rury-720.avif"
+     ],
+     [
+      960,
+      "img/kat/hutny-material-rury-960.avif"
+     ],
+     [
+      1320,
+      "img/kat/hutny-material-rury-1320.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 993,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      480,
+      "img/kat/hutny-material-rury-480.webp"
+     ],
+     [
+      720,
+      "img/kat/hutny-material-rury-720.webp"
+     ],
+     [
+      960,
+      "img/kat/hutny-material-rury-960.webp"
+     ],
+     [
+      1320,
+      "img/kat/hutny-material-rury-1320.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/kat/hutny-material-rury-1320.webp",
+    "tel": [
+     [
+      "avif",
+      "img/kat/hlavicka/hutny-material-rury-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/kat/hlavicka/hutny-material-rury-720.webp",
+      720
+     ]
+    ],
+    "w": 1320
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/kat/hlavicka/hutny-material-rury-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/kat/hlavicka/hutny-material-rury-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/kat/hutny-material-rury-480.avif 480w, ../img/kat/hutny-material-rury-720.avif 720w, ../img/kat/hutny-material-rury-960.avif 960w, ../img/kat/hutny-material-rury-1320.avif 1320w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/kat/hutny-material-rury-1320.webp\" srcset=\"../img/kat/hutny-material-rury-480.webp 480w, ../img/kat/hutny-material-rury-720.webp 720w, ../img/kat/hutny-material-rury-960.webp 960w, ../img/kat/hutny-material-rury-1320.webp 1320w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1320\" height=\"993\" alt=\"Oceľové rúry a profily uložené v regáli\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/kat/hutny-material-rury-1320.webp"
   },
   "kat:izolacny-material-podkrovie": {
+   "foto": {
+    "alt": "Podkrovie zateplené minerálnou vlnou pod fóliou, role izolácie Isover a rebrík",
+    "avif": [
+     [
+      480,
+      "img/kat/izolacny-material-podkrovie-480.avif"
+     ],
+     [
+      720,
+      "img/kat/izolacny-material-podkrovie-720.avif"
+     ],
+     [
+      960,
+      "img/kat/izolacny-material-podkrovie-960.avif"
+     ],
+     [
+      1284,
+      "img/kat/izolacny-material-podkrovie-1284.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 963,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      480,
+      "img/kat/izolacny-material-podkrovie-480.webp"
+     ],
+     [
+      720,
+      "img/kat/izolacny-material-podkrovie-720.webp"
+     ],
+     [
+      960,
+      "img/kat/izolacny-material-podkrovie-960.webp"
+     ],
+     [
+      1284,
+      "img/kat/izolacny-material-podkrovie-1284.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/kat/izolacny-material-podkrovie-1284.webp",
+    "tel": [
+     [
+      "avif",
+      "img/kat/hlavicka/izolacny-material-podkrovie-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/kat/hlavicka/izolacny-material-podkrovie-720.webp",
+      720
+     ]
+    ],
+    "w": 1284
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/kat/hlavicka/izolacny-material-podkrovie-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/kat/hlavicka/izolacny-material-podkrovie-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/kat/izolacny-material-podkrovie-480.avif 480w, ../img/kat/izolacny-material-podkrovie-720.avif 720w, ../img/kat/izolacny-material-podkrovie-960.avif 960w, ../img/kat/izolacny-material-podkrovie-1284.avif 1284w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/kat/izolacny-material-podkrovie-1284.webp\" srcset=\"../img/kat/izolacny-material-podkrovie-480.webp 480w, ../img/kat/izolacny-material-podkrovie-720.webp 720w, ../img/kat/izolacny-material-podkrovie-960.webp 960w, ../img/kat/izolacny-material-podkrovie-1284.webp 1284w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1284\" height=\"963\" alt=\"Podkrovie zateplené minerálnou vlnou pod fóliou, role izolácie Isover a rebrík\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/kat/izolacny-material-podkrovie-1284.webp"
   },
   "kat:komin-stadreko": {
+   "foto": {
+    "alt": "Schéma komínového systému v reze s napojenou krbovou vložkou a kotlom",
+    "avif": [
+     [
+      480,
+      "img/kat/komin-stadreko-480.avif"
+     ],
+     [
+      720,
+      "img/kat/komin-stadreko-720.avif"
+     ],
+     [
+      960,
+      "img/kat/komin-stadreko-960.avif"
+     ],
+     [
+      1052,
+      "img/kat/komin-stadreko-1052.avif"
+     ]
+    ],
+    "cela": true,
+    "h": 1608,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      480,
+      "img/kat/komin-stadreko-480.webp"
+     ],
+     [
+      720,
+      "img/kat/komin-stadreko-720.webp"
+     ],
+     [
+      960,
+      "img/kat/komin-stadreko-960.webp"
+     ],
+     [
+      1052,
+      "img/kat/komin-stadreko-1052.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) 160px, 260px",
+    "src": "img/kat/komin-stadreko-1052.webp",
+    "tel": [],
+    "w": 1052
+   },
    "html": "<figure class=\"ph-foto cela\"><picture><source type=\"image/avif\" srcset=\"../img/kat/komin-stadreko-480.avif 480w, ../img/kat/komin-stadreko-720.avif 720w, ../img/kat/komin-stadreko-960.avif 960w, ../img/kat/komin-stadreko-1052.avif 1052w\" sizes=\"(max-width:700px) 160px, 260px\"><img src=\"../img/kat/komin-stadreko-1052.webp\" srcset=\"../img/kat/komin-stadreko-480.webp 480w, ../img/kat/komin-stadreko-720.webp 720w, ../img/kat/komin-stadreko-960.webp 960w, ../img/kat/komin-stadreko-1052.webp 1052w\" sizes=\"(max-width:700px) 160px, 260px\" width=\"1052\" height=\"1608\" alt=\"Schéma komínového systému v reze s napojenou krbovou vložkou a kotlom\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/kat/komin-stadreko-1052.webp"
   },
   "kat:krytina-blachotrapez": {
+   "foto": {
+    "alt": "Detail plechovej strešnej krytiny v červenej farbe",
+    "avif": [
+     [
+      480,
+      "img/kat/krytina-blachotrapez-480.avif"
+     ],
+     [
+      720,
+      "img/kat/krytina-blachotrapez-720.avif"
+     ],
+     [
+      762,
+      "img/kat/krytina-blachotrapez-762.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 575,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      480,
+      "img/kat/krytina-blachotrapez-480.webp"
+     ],
+     [
+      720,
+      "img/kat/krytina-blachotrapez-720.webp"
+     ],
+     [
+      762,
+      "img/kat/krytina-blachotrapez-762.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/kat/krytina-blachotrapez-762.webp",
+    "tel": [
+     [
+      "avif",
+      "img/kat/hlavicka/krytina-blachotrapez-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/kat/hlavicka/krytina-blachotrapez-720.webp",
+      720
+     ]
+    ],
+    "w": 762
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/kat/hlavicka/krytina-blachotrapez-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/kat/hlavicka/krytina-blachotrapez-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/kat/krytina-blachotrapez-480.avif 480w, ../img/kat/krytina-blachotrapez-720.avif 720w, ../img/kat/krytina-blachotrapez-762.avif 762w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/kat/krytina-blachotrapez-762.webp\" srcset=\"../img/kat/krytina-blachotrapez-480.webp 480w, ../img/kat/krytina-blachotrapez-720.webp 720w, ../img/kat/krytina-blachotrapez-762.webp 762w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"762\" height=\"575\" alt=\"Detail plechovej strešnej krytiny v červenej farbe\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/kat/krytina-blachotrapez-762.webp"
   },
   "kat:murovaci-material-porotherm": {
+   "foto": {
+    "alt": "Keramické tehly na základovej doske, za nimi zabalené palety tehál",
+    "avif": [
+     [
+      480,
+      "img/kat/murovaci-material-porotherm-480.avif"
+     ],
+     [
+      720,
+      "img/kat/murovaci-material-porotherm-720.avif"
+     ],
+     [
+      960,
+      "img/kat/murovaci-material-porotherm-960.avif"
+     ],
+     [
+      1272,
+      "img/kat/murovaci-material-porotherm-1272.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 882,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      480,
+      "img/kat/murovaci-material-porotherm-480.webp"
+     ],
+     [
+      720,
+      "img/kat/murovaci-material-porotherm-720.webp"
+     ],
+     [
+      960,
+      "img/kat/murovaci-material-porotherm-960.webp"
+     ],
+     [
+      1272,
+      "img/kat/murovaci-material-porotherm-1272.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/kat/murovaci-material-porotherm-1272.webp",
+    "tel": [
+     [
+      "avif",
+      "img/kat/hlavicka/murovaci-material-porotherm-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/kat/hlavicka/murovaci-material-porotherm-720.webp",
+      720
+     ]
+    ],
+    "w": 1272
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/kat/hlavicka/murovaci-material-porotherm-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/kat/hlavicka/murovaci-material-porotherm-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/kat/murovaci-material-porotherm-480.avif 480w, ../img/kat/murovaci-material-porotherm-720.avif 720w, ../img/kat/murovaci-material-porotherm-960.avif 960w, ../img/kat/murovaci-material-porotherm-1272.avif 1272w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/kat/murovaci-material-porotherm-1272.webp\" srcset=\"../img/kat/murovaci-material-porotherm-480.webp 480w, ../img/kat/murovaci-material-porotherm-720.webp 720w, ../img/kat/murovaci-material-porotherm-960.webp 960w, ../img/kat/murovaci-material-porotherm-1272.webp 1272w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1272\" height=\"882\" alt=\"Keramické tehly na základovej doske, za nimi zabalené palety tehál\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/kat/murovaci-material-porotherm-1272.webp"
   },
   "kat:podhlady-pvc-pergola": {
+   "foto": {
+    "alt": "Pergola s lavicami a stolom, v pozadí farebné plotovky",
+    "avif": [
+     [
+      480,
+      "img/kat/podhlady-pvc-pergola-480.avif"
+     ],
+     [
+      720,
+      "img/kat/podhlady-pvc-pergola-720.avif"
+     ],
+     [
+      960,
+      "img/kat/podhlady-pvc-pergola-960.avif"
+     ],
+     [
+      1030,
+      "img/kat/podhlady-pvc-pergola-1030.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 664,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      480,
+      "img/kat/podhlady-pvc-pergola-480.webp"
+     ],
+     [
+      720,
+      "img/kat/podhlady-pvc-pergola-720.webp"
+     ],
+     [
+      960,
+      "img/kat/podhlady-pvc-pergola-960.webp"
+     ],
+     [
+      1030,
+      "img/kat/podhlady-pvc-pergola-1030.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/kat/podhlady-pvc-pergola-1030.webp",
+    "tel": [
+     [
+      "avif",
+      "img/kat/hlavicka/podhlady-pvc-pergola-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/kat/hlavicka/podhlady-pvc-pergola-720.webp",
+      720
+     ]
+    ],
+    "w": 1030
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/kat/hlavicka/podhlady-pvc-pergola-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/kat/hlavicka/podhlady-pvc-pergola-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/kat/podhlady-pvc-pergola-480.avif 480w, ../img/kat/podhlady-pvc-pergola-720.avif 720w, ../img/kat/podhlady-pvc-pergola-960.avif 960w, ../img/kat/podhlady-pvc-pergola-1030.avif 1030w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/kat/podhlady-pvc-pergola-1030.webp\" srcset=\"../img/kat/podhlady-pvc-pergola-480.webp 480w, ../img/kat/podhlady-pvc-pergola-720.webp 720w, ../img/kat/podhlady-pvc-pergola-960.webp 960w, ../img/kat/podhlady-pvc-pergola-1030.webp 1030w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1030\" height=\"664\" alt=\"Pergola s lavicami a stolom, v pozadí farebné plotovky\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/kat/podhlady-pvc-pergola-1030.webp"
   },
   "kat:sadrokarton-podhlad": {
+   "foto": {
+    "alt": "Rošt podhľadu z kovových profilov pod OSB doskami, časť už zakrytá sadrokartónom",
+    "avif": [
+     [
+      480,
+      "img/kat/sadrokarton-podhlad-480.avif"
+     ],
+     [
+      720,
+      "img/kat/sadrokarton-podhlad-720.avif"
+     ],
+     [
+      960,
+      "img/kat/sadrokarton-podhlad-960.avif"
+     ],
+     [
+      1165,
+      "img/kat/sadrokarton-podhlad-1165.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 874,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      480,
+      "img/kat/sadrokarton-podhlad-480.webp"
+     ],
+     [
+      720,
+      "img/kat/sadrokarton-podhlad-720.webp"
+     ],
+     [
+      960,
+      "img/kat/sadrokarton-podhlad-960.webp"
+     ],
+     [
+      1165,
+      "img/kat/sadrokarton-podhlad-1165.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/kat/sadrokarton-podhlad-1165.webp",
+    "tel": [
+     [
+      "avif",
+      "img/kat/hlavicka/sadrokarton-podhlad-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/kat/hlavicka/sadrokarton-podhlad-720.webp",
+      720
+     ]
+    ],
+    "w": 1165
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/kat/hlavicka/sadrokarton-podhlad-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/kat/hlavicka/sadrokarton-podhlad-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/kat/sadrokarton-podhlad-480.avif 480w, ../img/kat/sadrokarton-podhlad-720.avif 720w, ../img/kat/sadrokarton-podhlad-960.avif 960w, ../img/kat/sadrokarton-podhlad-1165.avif 1165w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/kat/sadrokarton-podhlad-1165.webp\" srcset=\"../img/kat/sadrokarton-podhlad-480.webp 480w, ../img/kat/sadrokarton-podhlad-720.webp 720w, ../img/kat/sadrokarton-podhlad-960.webp 960w, ../img/kat/sadrokarton-podhlad-1165.webp 1165w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1165\" height=\"874\" alt=\"Rošt podhľadu z kovových profilov pod OSB doskami, časť už zakrytá sadrokartónom\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/kat/sadrokarton-podhlad-1165.webp"
   },
   "kat:stavebne-rezivo-hranoly": {
+   "foto": {
+    "alt": "Stohy stavebných hranolov na snehu",
+    "avif": [
+     [
+      480,
+      "img/kat/stavebne-rezivo-hranoly-480.avif"
+     ],
+     [
+      720,
+      "img/kat/stavebne-rezivo-hranoly-720.avif"
+     ],
+     [
+      960,
+      "img/kat/stavebne-rezivo-hranoly-960.avif"
+     ],
+     [
+      1320,
+      "img/kat/stavebne-rezivo-hranoly-1320.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 990,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      480,
+      "img/kat/stavebne-rezivo-hranoly-480.webp"
+     ],
+     [
+      720,
+      "img/kat/stavebne-rezivo-hranoly-720.webp"
+     ],
+     [
+      960,
+      "img/kat/stavebne-rezivo-hranoly-960.webp"
+     ],
+     [
+      1320,
+      "img/kat/stavebne-rezivo-hranoly-1320.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/kat/stavebne-rezivo-hranoly-1320.webp",
+    "tel": [
+     [
+      "avif",
+      "img/kat/hlavicka/stavebne-rezivo-hranoly-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/kat/hlavicka/stavebne-rezivo-hranoly-720.webp",
+      720
+     ]
+    ],
+    "w": 1320
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/kat/hlavicka/stavebne-rezivo-hranoly-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/kat/hlavicka/stavebne-rezivo-hranoly-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/kat/stavebne-rezivo-hranoly-480.avif 480w, ../img/kat/stavebne-rezivo-hranoly-720.avif 720w, ../img/kat/stavebne-rezivo-hranoly-960.avif 960w, ../img/kat/stavebne-rezivo-hranoly-1320.avif 1320w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/kat/stavebne-rezivo-hranoly-1320.webp\" srcset=\"../img/kat/stavebne-rezivo-hranoly-480.webp 480w, ../img/kat/stavebne-rezivo-hranoly-720.webp 720w, ../img/kat/stavebne-rezivo-hranoly-960.webp 960w, ../img/kat/stavebne-rezivo-hranoly-1320.webp 1320w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1320\" height=\"990\" alt=\"Stohy stavebných hranolov na snehu\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/kat/stavebne-rezivo-hranoly-1320.webp"
   },
   "kat:stresne-kritiny-strecha": {
+   "foto": {
+    "alt": "Strecha z pálených škridiel, na nej kôpka škridiel a ruka s výkresom",
+    "avif": [
+     [
+      480,
+      "img/kat/stresne-kritiny-strecha-480.avif"
+     ],
+     [
+      720,
+      "img/kat/stresne-kritiny-strecha-720.avif"
+     ],
+     [
+      960,
+      "img/kat/stresne-kritiny-strecha-960.avif"
+     ],
+     [
+      1272,
+      "img/kat/stresne-kritiny-strecha-1272.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 880,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      480,
+      "img/kat/stresne-kritiny-strecha-480.webp"
+     ],
+     [
+      720,
+      "img/kat/stresne-kritiny-strecha-720.webp"
+     ],
+     [
+      960,
+      "img/kat/stresne-kritiny-strecha-960.webp"
+     ],
+     [
+      1272,
+      "img/kat/stresne-kritiny-strecha-1272.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/kat/stresne-kritiny-strecha-1272.webp",
+    "tel": [
+     [
+      "avif",
+      "img/kat/hlavicka/stresne-kritiny-strecha-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/kat/hlavicka/stresne-kritiny-strecha-720.webp",
+      720
+     ]
+    ],
+    "w": 1272
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/kat/hlavicka/stresne-kritiny-strecha-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/kat/hlavicka/stresne-kritiny-strecha-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/kat/stresne-kritiny-strecha-480.avif 480w, ../img/kat/stresne-kritiny-strecha-720.avif 720w, ../img/kat/stresne-kritiny-strecha-960.avif 960w, ../img/kat/stresne-kritiny-strecha-1272.avif 1272w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/kat/stresne-kritiny-strecha-1272.webp\" srcset=\"../img/kat/stresne-kritiny-strecha-480.webp 480w, ../img/kat/stresne-kritiny-strecha-720.webp 720w, ../img/kat/stresne-kritiny-strecha-960.webp 960w, ../img/kat/stresne-kritiny-strecha-1272.webp 1272w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1272\" height=\"880\" alt=\"Strecha z pálených škridiel, na nej kôpka škridiel a ruka s výkresom\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/kat/stresne-kritiny-strecha-1272.webp"
   },
   "kat:stresne-okno-fakro": {
+   "foto": {
+    "alt": "Otvorené strešné okno v streche z pálených škridiel",
+    "avif": [
+     [
+      480,
+      "img/kat/stresne-okno-fakro-480.avif"
+     ],
+     [
+      720,
+      "img/kat/stresne-okno-fakro-720.avif"
+     ],
+     [
+      960,
+      "img/kat/stresne-okno-fakro-960.avif"
+     ],
+     [
+      1172,
+      "img/kat/stresne-okno-fakro-1172.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 879,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      480,
+      "img/kat/stresne-okno-fakro-480.webp"
+     ],
+     [
+      720,
+      "img/kat/stresne-okno-fakro-720.webp"
+     ],
+     [
+      960,
+      "img/kat/stresne-okno-fakro-960.webp"
+     ],
+     [
+      1172,
+      "img/kat/stresne-okno-fakro-1172.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/kat/stresne-okno-fakro-1172.webp",
+    "tel": [
+     [
+      "avif",
+      "img/kat/hlavicka/stresne-okno-fakro-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/kat/hlavicka/stresne-okno-fakro-720.webp",
+      720
+     ]
+    ],
+    "w": 1172
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/kat/hlavicka/stresne-okno-fakro-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/kat/hlavicka/stresne-okno-fakro-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/kat/stresne-okno-fakro-480.avif 480w, ../img/kat/stresne-okno-fakro-720.avif 720w, ../img/kat/stresne-okno-fakro-960.avif 960w, ../img/kat/stresne-okno-fakro-1172.avif 1172w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/kat/stresne-okno-fakro-1172.webp\" srcset=\"../img/kat/stresne-okno-fakro-480.webp 480w, ../img/kat/stresne-okno-fakro-720.webp 720w, ../img/kat/stresne-okno-fakro-960.webp 960w, ../img/kat/stresne-okno-fakro-1172.webp 1172w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1172\" height=\"879\" alt=\"Otvorené strešné okno v streche z pálených škridiel\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/kat/stresne-okno-fakro-1172.webp"
   },
   "kat:sypke-zmesy-univer-bau": {
+   "foto": {
+    "alt": "Palety vriec Univer Bau v sklade: lepidlá, omietky a suchý betón",
+    "avif": [
+     [
+      480,
+      "img/kat/sypke-zmesy-univer-bau-480.avif"
+     ],
+     [
+      720,
+      "img/kat/sypke-zmesy-univer-bau-720.avif"
+     ],
+     [
+      960,
+      "img/kat/sypke-zmesy-univer-bau-960.avif"
+     ],
+     [
+      1272,
+      "img/kat/sypke-zmesy-univer-bau-1272.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 990,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      480,
+      "img/kat/sypke-zmesy-univer-bau-480.webp"
+     ],
+     [
+      720,
+      "img/kat/sypke-zmesy-univer-bau-720.webp"
+     ],
+     [
+      960,
+      "img/kat/sypke-zmesy-univer-bau-960.webp"
+     ],
+     [
+      1272,
+      "img/kat/sypke-zmesy-univer-bau-1272.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/kat/sypke-zmesy-univer-bau-1272.webp",
+    "tel": [
+     [
+      "avif",
+      "img/kat/hlavicka/sypke-zmesy-univer-bau-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/kat/hlavicka/sypke-zmesy-univer-bau-720.webp",
+      720
+     ]
+    ],
+    "w": 1272
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/kat/hlavicka/sypke-zmesy-univer-bau-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/kat/hlavicka/sypke-zmesy-univer-bau-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/kat/sypke-zmesy-univer-bau-480.avif 480w, ../img/kat/sypke-zmesy-univer-bau-720.avif 720w, ../img/kat/sypke-zmesy-univer-bau-960.avif 960w, ../img/kat/sypke-zmesy-univer-bau-1272.avif 1272w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/kat/sypke-zmesy-univer-bau-1272.webp\" srcset=\"../img/kat/sypke-zmesy-univer-bau-480.webp 480w, ../img/kat/sypke-zmesy-univer-bau-720.webp 720w, ../img/kat/sypke-zmesy-univer-bau-960.webp 960w, ../img/kat/sypke-zmesy-univer-bau-1272.webp 1272w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1272\" height=\"990\" alt=\"Palety vriec Univer Bau v sklade: lepidlá, omietky a suchý betón\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/kat/sypke-zmesy-univer-bau-1272.webp"
   },
   "kat:tehla-termobrik": {
+   "foto": {
+    "alt": "Paleta tehál zabalená v červenej fólii s nápisom TermoBRIK",
+    "avif": [
+     [
+      480,
+      "img/kat/tehla-termobrik-480.avif"
+     ],
+     [
+      720,
+      "img/kat/tehla-termobrik-720.avif"
+     ],
+     [
+      960,
+      "img/kat/tehla-termobrik-960.avif"
+     ],
+     [
+      1123,
+      "img/kat/tehla-termobrik-1123.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 842,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      480,
+      "img/kat/tehla-termobrik-480.webp"
+     ],
+     [
+      720,
+      "img/kat/tehla-termobrik-720.webp"
+     ],
+     [
+      960,
+      "img/kat/tehla-termobrik-960.webp"
+     ],
+     [
+      1123,
+      "img/kat/tehla-termobrik-1123.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/kat/tehla-termobrik-1123.webp",
+    "tel": [
+     [
+      "avif",
+      "img/kat/hlavicka/tehla-termobrik-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/kat/hlavicka/tehla-termobrik-720.webp",
+      720
+     ]
+    ],
+    "w": 1123
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/kat/hlavicka/tehla-termobrik-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/kat/hlavicka/tehla-termobrik-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/kat/tehla-termobrik-480.avif 480w, ../img/kat/tehla-termobrik-720.avif 720w, ../img/kat/tehla-termobrik-960.avif 960w, ../img/kat/tehla-termobrik-1123.avif 1123w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/kat/tehla-termobrik-1123.webp\" srcset=\"../img/kat/tehla-termobrik-480.webp 480w, ../img/kat/tehla-termobrik-720.webp 720w, ../img/kat/tehla-termobrik-960.webp 960w, ../img/kat/tehla-termobrik-1123.webp 1123w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1123\" height=\"842\" alt=\"Paleta tehál zabalená v červenej fólii s nápisom TermoBRIK\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/kat/tehla-termobrik-1123.webp"
   },
   "komin-strecha": {
+   "foto": {
+    "alt": "",
+    "avif": [],
+    "cela": false,
+    "h": 800,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      1200,
+      "img/hd/komin-strecha-1200.webp"
+     ],
+     [
+      2400,
+      "img/hd/komin-strecha.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/hd/komin-strecha-1200.webp",
+    "tel": [
+     [
+      "avif",
+      "img/hd/hlavicka/komin-strecha-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/hd/hlavicka/komin-strecha-720.webp",
+      720
+     ]
+    ],
+    "w": 1200
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/hd/hlavicka/komin-strecha-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/hd/hlavicka/komin-strecha-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><img src=\"../img/hd/komin-strecha-1200.webp\" srcset=\"../img/hd/komin-strecha-1200.webp 1200w, ../img/hd/komin-strecha.webp 2400w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1200\" height=\"800\" alt=\"\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/hd/komin-strecha-1200.webp"
   },
   "okno-strecha": {
+   "foto": {
+    "alt": "",
+    "avif": [],
+    "cela": false,
+    "h": 774,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      1200,
+      "img/hd/okno-strecha-1200.webp"
+     ],
+     [
+      2400,
+      "img/hd/okno-strecha.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/hd/okno-strecha-1200.webp",
+    "tel": [
+     [
+      "avif",
+      "img/hd/hlavicka/okno-strecha-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/hd/hlavicka/okno-strecha-720.webp",
+      720
+     ]
+    ],
+    "w": 1200
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/hd/hlavicka/okno-strecha-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/hd/hlavicka/okno-strecha-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><img src=\"../img/hd/okno-strecha-1200.webp\" srcset=\"../img/hd/okno-strecha-1200.webp 1200w, ../img/hd/okno-strecha.webp 2400w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1200\" height=\"774\" alt=\"\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/hd/okno-strecha-1200.webp"
   },
   "podlaha-izba": {
+   "foto": {
+    "alt": "",
+    "avif": [],
+    "cela": false,
+    "h": 801,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      1200,
+      "img/hd/podlaha-izba-1200.webp"
+     ],
+     [
+      2400,
+      "img/hd/podlaha-izba.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/hd/podlaha-izba-1200.webp",
+    "tel": [
+     [
+      "avif",
+      "img/hd/hlavicka/podlaha-izba-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/hd/hlavicka/podlaha-izba-720.webp",
+      720
+     ]
+    ],
+    "w": 1200
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/hd/hlavicka/podlaha-izba-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/hd/hlavicka/podlaha-izba-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><img src=\"../img/hd/podlaha-izba-1200.webp\" srcset=\"../img/hd/podlaha-izba-1200.webp 1200w, ../img/hd/podlaha-izba.webp 2400w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1200\" height=\"801\" alt=\"\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/hd/podlaha-izba-1200.webp"
   },
   "porfix-stavba": {
+   "foto": {
+    "alt": "",
+    "avif": [],
+    "cela": false,
+    "h": 803,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      1200,
+      "img/hd/porfix-stavba-1200.webp"
+     ],
+     [
+      1613,
+      "img/hd/porfix-stavba.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/hd/porfix-stavba-1200.webp",
+    "tel": [
+     [
+      "avif",
+      "img/hd/hlavicka/porfix-stavba-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/hd/hlavicka/porfix-stavba-720.webp",
+      720
+     ]
+    ],
+    "w": 1200
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/hd/hlavicka/porfix-stavba-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/hd/hlavicka/porfix-stavba-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><img src=\"../img/hd/porfix-stavba-1200.webp\" srcset=\"../img/hd/porfix-stavba-1200.webp 1200w, ../img/hd/porfix-stavba.webp 1613w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1200\" height=\"803\" alt=\"\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/hd/porfix-stavba-1200.webp"
   },
   "predajna:01-predajna-naradie": {
+   "foto": {
+    "alt": "",
+    "avif": [
+     [
+      480,
+      "img/predajna/01-predajna-naradie-480.avif"
+     ],
+     [
+      720,
+      "img/predajna/01-predajna-naradie-720.avif"
+     ],
+     [
+      960,
+      "img/predajna/01-predajna-naradie-960.avif"
+     ],
+     [
+      1290,
+      "img/predajna/01-predajna-naradie-1290.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 985,
+    "picture": true,
+    "pos": "50% 50%",
+    "sirky": [
+     [
+      480,
+      "img/predajna/01-predajna-naradie-480.webp"
+     ],
+     [
+      720,
+      "img/predajna/01-predajna-naradie-720.webp"
+     ],
+     [
+      960,
+      "img/predajna/01-predajna-naradie-960.webp"
+     ],
+     [
+      1290,
+      "img/predajna/01-predajna-naradie-1290.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/predajna/01-predajna-naradie-1290.webp",
+    "tel": [
+     [
+      "avif",
+      "img/predajna/hlavicka/01-predajna-naradie-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/predajna/hlavicka/01-predajna-naradie-720.webp",
+      720
+     ]
+    ],
+    "w": 1290
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/predajna/hlavicka/01-predajna-naradie-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/predajna/hlavicka/01-predajna-naradie-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/predajna/01-predajna-naradie-480.avif 480w, ../img/predajna/01-predajna-naradie-720.avif 720w, ../img/predajna/01-predajna-naradie-960.avif 960w, ../img/predajna/01-predajna-naradie-1290.avif 1290w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/predajna/01-predajna-naradie-1290.webp\" srcset=\"../img/predajna/01-predajna-naradie-480.webp 480w, ../img/predajna/01-predajna-naradie-720.webp 720w, ../img/predajna/01-predajna-naradie-960.webp 960w, ../img/predajna/01-predajna-naradie-1290.webp 1290w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1290\" height=\"985\" alt=\"\" style=\"object-position:50% 50%\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/predajna/01-predajna-naradie-1290.webp"
   },
   "predajna:02-tvarnice-obloha": {
+   "foto": {
+    "alt": "",
+    "avif": [
+     [
+      480,
+      "img/predajna/02-tvarnice-obloha-480.avif"
+     ],
+     [
+      720,
+      "img/predajna/02-tvarnice-obloha-720.avif"
+     ],
+     [
+      960,
+      "img/predajna/02-tvarnice-obloha-960.avif"
+     ],
+     [
+      1290,
+      "img/predajna/02-tvarnice-obloha-1290.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 876,
+    "picture": true,
+    "pos": "50% 55%",
+    "sirky": [
+     [
+      480,
+      "img/predajna/02-tvarnice-obloha-480.webp"
+     ],
+     [
+      720,
+      "img/predajna/02-tvarnice-obloha-720.webp"
+     ],
+     [
+      960,
+      "img/predajna/02-tvarnice-obloha-960.webp"
+     ],
+     [
+      1290,
+      "img/predajna/02-tvarnice-obloha-1290.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/predajna/02-tvarnice-obloha-1290.webp",
+    "tel": [
+     [
+      "avif",
+      "img/predajna/hlavicka/02-tvarnice-obloha-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/predajna/hlavicka/02-tvarnice-obloha-720.webp",
+      720
+     ]
+    ],
+    "w": 1290
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/predajna/hlavicka/02-tvarnice-obloha-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/predajna/hlavicka/02-tvarnice-obloha-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/predajna/02-tvarnice-obloha-480.avif 480w, ../img/predajna/02-tvarnice-obloha-720.avif 720w, ../img/predajna/02-tvarnice-obloha-960.avif 960w, ../img/predajna/02-tvarnice-obloha-1290.avif 1290w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/predajna/02-tvarnice-obloha-1290.webp\" srcset=\"../img/predajna/02-tvarnice-obloha-480.webp 480w, ../img/predajna/02-tvarnice-obloha-720.webp 720w, ../img/predajna/02-tvarnice-obloha-960.webp 960w, ../img/predajna/02-tvarnice-obloha-1290.webp 1290w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1290\" height=\"876\" alt=\"\" style=\"object-position:50% 55%\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/predajna/02-tvarnice-obloha-1290.webp"
   },
   "predajna:03-baumit-sklad": {
+   "foto": {
+    "alt": "",
+    "avif": [
+     [
+      480,
+      "img/predajna/03-baumit-sklad-480.avif"
+     ],
+     [
+      720,
+      "img/predajna/03-baumit-sklad-720.avif"
+     ],
+     [
+      960,
+      "img/predajna/03-baumit-sklad-960.avif"
+     ],
+     [
+      1290,
+      "img/predajna/03-baumit-sklad-1290.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 985,
+    "picture": true,
+    "pos": "50% 55%",
+    "sirky": [
+     [
+      480,
+      "img/predajna/03-baumit-sklad-480.webp"
+     ],
+     [
+      720,
+      "img/predajna/03-baumit-sklad-720.webp"
+     ],
+     [
+      960,
+      "img/predajna/03-baumit-sklad-960.webp"
+     ],
+     [
+      1290,
+      "img/predajna/03-baumit-sklad-1290.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/predajna/03-baumit-sklad-1290.webp",
+    "tel": [
+     [
+      "avif",
+      "img/predajna/hlavicka/03-baumit-sklad-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/predajna/hlavicka/03-baumit-sklad-720.webp",
+      720
+     ]
+    ],
+    "w": 1290
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/predajna/hlavicka/03-baumit-sklad-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/predajna/hlavicka/03-baumit-sklad-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/predajna/03-baumit-sklad-480.avif 480w, ../img/predajna/03-baumit-sklad-720.avif 720w, ../img/predajna/03-baumit-sklad-960.avif 960w, ../img/predajna/03-baumit-sklad-1290.avif 1290w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/predajna/03-baumit-sklad-1290.webp\" srcset=\"../img/predajna/03-baumit-sklad-480.webp 480w, ../img/predajna/03-baumit-sklad-720.webp 720w, ../img/predajna/03-baumit-sklad-960.webp 960w, ../img/predajna/03-baumit-sklad-1290.webp 1290w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1290\" height=\"985\" alt=\"\" style=\"object-position:50% 55%\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/predajna/03-baumit-sklad-1290.webp"
   },
   "predajna:04-ytong-porfix": {
+   "foto": {
+    "alt": "",
+    "avif": [
+     [
+      480,
+      "img/predajna/04-ytong-porfix-480.avif"
+     ],
+     [
+      720,
+      "img/predajna/04-ytong-porfix-720.avif"
+     ],
+     [
+      960,
+      "img/predajna/04-ytong-porfix-960.avif"
+     ],
+     [
+      1290,
+      "img/predajna/04-ytong-porfix-1290.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 958,
+    "picture": true,
+    "pos": "55% 50%",
+    "sirky": [
+     [
+      480,
+      "img/predajna/04-ytong-porfix-480.webp"
+     ],
+     [
+      720,
+      "img/predajna/04-ytong-porfix-720.webp"
+     ],
+     [
+      960,
+      "img/predajna/04-ytong-porfix-960.webp"
+     ],
+     [
+      1290,
+      "img/predajna/04-ytong-porfix-1290.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/predajna/04-ytong-porfix-1290.webp",
+    "tel": [
+     [
+      "avif",
+      "img/predajna/hlavicka/04-ytong-porfix-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/predajna/hlavicka/04-ytong-porfix-720.webp",
+      720
+     ]
+    ],
+    "w": 1290
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/predajna/hlavicka/04-ytong-porfix-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/predajna/hlavicka/04-ytong-porfix-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/predajna/04-ytong-porfix-480.avif 480w, ../img/predajna/04-ytong-porfix-720.avif 720w, ../img/predajna/04-ytong-porfix-960.avif 960w, ../img/predajna/04-ytong-porfix-1290.avif 1290w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/predajna/04-ytong-porfix-1290.webp\" srcset=\"../img/predajna/04-ytong-porfix-480.webp 480w, ../img/predajna/04-ytong-porfix-720.webp 720w, ../img/predajna/04-ytong-porfix-960.webp 960w, ../img/predajna/04-ytong-porfix-1290.webp 1290w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1290\" height=\"958\" alt=\"\" style=\"object-position:55% 50%\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/predajna/04-ytong-porfix-1290.webp"
   },
   "predajna:05-hala-vozik": {
+   "foto": {
+    "alt": "",
+    "avif": [
+     [
+      480,
+      "img/predajna/05-hala-vozik-480.avif"
+     ],
+     [
+      720,
+      "img/predajna/05-hala-vozik-720.avif"
+     ],
+     [
+      960,
+      "img/predajna/05-hala-vozik-960.avif"
+     ],
+     [
+      1290,
+      "img/predajna/05-hala-vozik-1290.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 977,
+    "picture": true,
+    "pos": "50% 55%",
+    "sirky": [
+     [
+      480,
+      "img/predajna/05-hala-vozik-480.webp"
+     ],
+     [
+      720,
+      "img/predajna/05-hala-vozik-720.webp"
+     ],
+     [
+      960,
+      "img/predajna/05-hala-vozik-960.webp"
+     ],
+     [
+      1290,
+      "img/predajna/05-hala-vozik-1290.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/predajna/05-hala-vozik-1290.webp",
+    "tel": [
+     [
+      "avif",
+      "img/predajna/hlavicka/05-hala-vozik-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/predajna/hlavicka/05-hala-vozik-720.webp",
+      720
+     ]
+    ],
+    "w": 1290
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/predajna/hlavicka/05-hala-vozik-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/predajna/hlavicka/05-hala-vozik-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/predajna/05-hala-vozik-480.avif 480w, ../img/predajna/05-hala-vozik-720.avif 720w, ../img/predajna/05-hala-vozik-960.avif 960w, ../img/predajna/05-hala-vozik-1290.avif 1290w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/predajna/05-hala-vozik-1290.webp\" srcset=\"../img/predajna/05-hala-vozik-480.webp 480w, ../img/predajna/05-hala-vozik-720.webp 720w, ../img/predajna/05-hala-vozik-960.webp 960w, ../img/predajna/05-hala-vozik-1290.webp 1290w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1290\" height=\"977\" alt=\"\" style=\"object-position:50% 55%\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/predajna/05-hala-vozik-1290.webp"
   },
   "predajna:07-univer-bau-sklad": {
+   "foto": {
+    "alt": "",
+    "avif": [
+     [
+      480,
+      "img/predajna/07-univer-bau-sklad-480.avif"
+     ],
+     [
+      720,
+      "img/predajna/07-univer-bau-sklad-720.avif"
+     ],
+     [
+      960,
+      "img/predajna/07-univer-bau-sklad-960.avif"
+     ],
+     [
+      1290,
+      "img/predajna/07-univer-bau-sklad-1290.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 823,
+    "picture": true,
+    "pos": "50% 55%",
+    "sirky": [
+     [
+      480,
+      "img/predajna/07-univer-bau-sklad-480.webp"
+     ],
+     [
+      720,
+      "img/predajna/07-univer-bau-sklad-720.webp"
+     ],
+     [
+      960,
+      "img/predajna/07-univer-bau-sklad-960.webp"
+     ],
+     [
+      1290,
+      "img/predajna/07-univer-bau-sklad-1290.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/predajna/07-univer-bau-sklad-1290.webp",
+    "tel": [
+     [
+      "avif",
+      "img/predajna/hlavicka/07-univer-bau-sklad-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/predajna/hlavicka/07-univer-bau-sklad-720.webp",
+      720
+     ]
+    ],
+    "w": 1290
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/predajna/hlavicka/07-univer-bau-sklad-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/predajna/hlavicka/07-univer-bau-sklad-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/predajna/07-univer-bau-sklad-480.avif 480w, ../img/predajna/07-univer-bau-sklad-720.avif 720w, ../img/predajna/07-univer-bau-sklad-960.avif 960w, ../img/predajna/07-univer-bau-sklad-1290.avif 1290w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/predajna/07-univer-bau-sklad-1290.webp\" srcset=\"../img/predajna/07-univer-bau-sklad-480.webp 480w, ../img/predajna/07-univer-bau-sklad-720.webp 720w, ../img/predajna/07-univer-bau-sklad-960.webp 960w, ../img/predajna/07-univer-bau-sklad-1290.webp 1290w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1290\" height=\"823\" alt=\"\" style=\"object-position:50% 55%\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/predajna/07-univer-bau-sklad-1290.webp"
   },
   "predajna:08-predajna-pult": {
+   "foto": {
+    "alt": "",
+    "avif": [
+     [
+      480,
+      "img/predajna/08-predajna-pult-480.avif"
+     ],
+     [
+      720,
+      "img/predajna/08-predajna-pult-720.avif"
+     ],
+     [
+      960,
+      "img/predajna/08-predajna-pult-960.avif"
+     ],
+     [
+      1290,
+      "img/predajna/08-predajna-pult-1290.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 985,
+    "picture": true,
+    "pos": "50% 45%",
+    "sirky": [
+     [
+      480,
+      "img/predajna/08-predajna-pult-480.webp"
+     ],
+     [
+      720,
+      "img/predajna/08-predajna-pult-720.webp"
+     ],
+     [
+      960,
+      "img/predajna/08-predajna-pult-960.webp"
+     ],
+     [
+      1290,
+      "img/predajna/08-predajna-pult-1290.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/predajna/08-predajna-pult-1290.webp",
+    "tel": [
+     [
+      "avif",
+      "img/predajna/hlavicka/08-predajna-pult-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/predajna/hlavicka/08-predajna-pult-720.webp",
+      720
+     ]
+    ],
+    "w": 1290
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/predajna/hlavicka/08-predajna-pult-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/predajna/hlavicka/08-predajna-pult-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/predajna/08-predajna-pult-480.avif 480w, ../img/predajna/08-predajna-pult-720.avif 720w, ../img/predajna/08-predajna-pult-960.avif 960w, ../img/predajna/08-predajna-pult-1290.avif 1290w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/predajna/08-predajna-pult-1290.webp\" srcset=\"../img/predajna/08-predajna-pult-480.webp 480w, ../img/predajna/08-predajna-pult-720.webp 720w, ../img/predajna/08-predajna-pult-960.webp 960w, ../img/predajna/08-predajna-pult-1290.webp 1290w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1290\" height=\"985\" alt=\"\" style=\"object-position:50% 45%\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/predajna/08-predajna-pult-1290.webp"
   },
   "predajna:10-auta-firmy": {
+   "foto": {
+    "alt": "",
+    "avif": [
+     [
+      480,
+      "img/predajna/10-auta-firmy-480.avif"
+     ],
+     [
+      720,
+      "img/predajna/10-auta-firmy-720.avif"
+     ],
+     [
+      960,
+      "img/predajna/10-auta-firmy-960.avif"
+     ],
+     [
+      1290,
+      "img/predajna/10-auta-firmy-1290.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 985,
+    "picture": true,
+    "pos": "50% 55%",
+    "sirky": [
+     [
+      480,
+      "img/predajna/10-auta-firmy-480.webp"
+     ],
+     [
+      720,
+      "img/predajna/10-auta-firmy-720.webp"
+     ],
+     [
+      960,
+      "img/predajna/10-auta-firmy-960.webp"
+     ],
+     [
+      1290,
+      "img/predajna/10-auta-firmy-1290.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/predajna/10-auta-firmy-1290.webp",
+    "tel": [
+     [
+      "avif",
+      "img/predajna/hlavicka/10-auta-firmy-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/predajna/hlavicka/10-auta-firmy-720.webp",
+      720
+     ]
+    ],
+    "w": 1290
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/predajna/hlavicka/10-auta-firmy-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/predajna/hlavicka/10-auta-firmy-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/predajna/10-auta-firmy-480.avif 480w, ../img/predajna/10-auta-firmy-720.avif 720w, ../img/predajna/10-auta-firmy-960.avif 960w, ../img/predajna/10-auta-firmy-1290.avif 1290w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/predajna/10-auta-firmy-1290.webp\" srcset=\"../img/predajna/10-auta-firmy-480.webp 480w, ../img/predajna/10-auta-firmy-720.webp 720w, ../img/predajna/10-auta-firmy-960.webp 960w, ../img/predajna/10-auta-firmy-1290.webp 1290w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1290\" height=\"985\" alt=\"\" style=\"object-position:50% 55%\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/predajna/10-auta-firmy-1290.webp"
   },
   "predajna:11-tvarnice-porfix-cesta": {
+   "foto": {
+    "alt": "",
+    "avif": [
+     [
+      480,
+      "img/predajna/11-tvarnice-porfix-cesta-480.avif"
+     ],
+     [
+      720,
+      "img/predajna/11-tvarnice-porfix-cesta-720.avif"
+     ],
+     [
+      960,
+      "img/predajna/11-tvarnice-porfix-cesta-960.avif"
+     ],
+     [
+      1290,
+      "img/predajna/11-tvarnice-porfix-cesta-1290.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 985,
+    "picture": true,
+    "pos": "50% 55%",
+    "sirky": [
+     [
+      480,
+      "img/predajna/11-tvarnice-porfix-cesta-480.webp"
+     ],
+     [
+      720,
+      "img/predajna/11-tvarnice-porfix-cesta-720.webp"
+     ],
+     [
+      960,
+      "img/predajna/11-tvarnice-porfix-cesta-960.webp"
+     ],
+     [
+      1290,
+      "img/predajna/11-tvarnice-porfix-cesta-1290.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/predajna/11-tvarnice-porfix-cesta-1290.webp",
+    "tel": [
+     [
+      "avif",
+      "img/predajna/hlavicka/11-tvarnice-porfix-cesta-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/predajna/hlavicka/11-tvarnice-porfix-cesta-720.webp",
+      720
+     ]
+    ],
+    "w": 1290
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/predajna/hlavicka/11-tvarnice-porfix-cesta-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/predajna/hlavicka/11-tvarnice-porfix-cesta-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/predajna/11-tvarnice-porfix-cesta-480.avif 480w, ../img/predajna/11-tvarnice-porfix-cesta-720.avif 720w, ../img/predajna/11-tvarnice-porfix-cesta-960.avif 960w, ../img/predajna/11-tvarnice-porfix-cesta-1290.avif 1290w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/predajna/11-tvarnice-porfix-cesta-1290.webp\" srcset=\"../img/predajna/11-tvarnice-porfix-cesta-480.webp 480w, ../img/predajna/11-tvarnice-porfix-cesta-720.webp 720w, ../img/predajna/11-tvarnice-porfix-cesta-960.webp 960w, ../img/predajna/11-tvarnice-porfix-cesta-1290.webp 1290w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1290\" height=\"985\" alt=\"\" style=\"object-position:50% 55%\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/predajna/11-tvarnice-porfix-cesta-1290.webp"
   },
   "predajna:12-predajna-regaly": {
+   "foto": {
+    "alt": "",
+    "avif": [
+     [
+      480,
+      "img/predajna/12-predajna-regaly-480.avif"
+     ],
+     [
+      720,
+      "img/predajna/12-predajna-regaly-720.avif"
+     ],
+     [
+      960,
+      "img/predajna/12-predajna-regaly-960.avif"
+     ],
+     [
+      1290,
+      "img/predajna/12-predajna-regaly-1290.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 985,
+    "picture": true,
+    "pos": "50% 50%",
+    "sirky": [
+     [
+      480,
+      "img/predajna/12-predajna-regaly-480.webp"
+     ],
+     [
+      720,
+      "img/predajna/12-predajna-regaly-720.webp"
+     ],
+     [
+      960,
+      "img/predajna/12-predajna-regaly-960.webp"
+     ],
+     [
+      1290,
+      "img/predajna/12-predajna-regaly-1290.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/predajna/12-predajna-regaly-1290.webp",
+    "tel": [
+     [
+      "avif",
+      "img/predajna/hlavicka/12-predajna-regaly-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/predajna/hlavicka/12-predajna-regaly-720.webp",
+      720
+     ]
+    ],
+    "w": 1290
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/predajna/hlavicka/12-predajna-regaly-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/predajna/hlavicka/12-predajna-regaly-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/predajna/12-predajna-regaly-480.avif 480w, ../img/predajna/12-predajna-regaly-720.avif 720w, ../img/predajna/12-predajna-regaly-960.avif 960w, ../img/predajna/12-predajna-regaly-1290.avif 1290w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/predajna/12-predajna-regaly-1290.webp\" srcset=\"../img/predajna/12-predajna-regaly-480.webp 480w, ../img/predajna/12-predajna-regaly-720.webp 720w, ../img/predajna/12-predajna-regaly-960.webp 960w, ../img/predajna/12-predajna-regaly-1290.webp 1290w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1290\" height=\"985\" alt=\"\" style=\"object-position:50% 50%\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/predajna/12-predajna-regaly-1290.webp"
   },
   "predajna:13-dlazba-sklad": {
+   "foto": {
+    "alt": "",
+    "avif": [
+     [
+      480,
+      "img/predajna/13-dlazba-sklad-480.avif"
+     ],
+     [
+      720,
+      "img/predajna/13-dlazba-sklad-720.avif"
+     ],
+     [
+      960,
+      "img/predajna/13-dlazba-sklad-960.avif"
+     ],
+     [
+      1290,
+      "img/predajna/13-dlazba-sklad-1290.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 985,
+    "picture": true,
+    "pos": "50% 60%",
+    "sirky": [
+     [
+      480,
+      "img/predajna/13-dlazba-sklad-480.webp"
+     ],
+     [
+      720,
+      "img/predajna/13-dlazba-sklad-720.webp"
+     ],
+     [
+      960,
+      "img/predajna/13-dlazba-sklad-960.webp"
+     ],
+     [
+      1290,
+      "img/predajna/13-dlazba-sklad-1290.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/predajna/13-dlazba-sklad-1290.webp",
+    "tel": [
+     [
+      "avif",
+      "img/predajna/hlavicka/13-dlazba-sklad-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/predajna/hlavicka/13-dlazba-sklad-720.webp",
+      720
+     ]
+    ],
+    "w": 1290
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/predajna/hlavicka/13-dlazba-sklad-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/predajna/hlavicka/13-dlazba-sklad-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/predajna/13-dlazba-sklad-480.avif 480w, ../img/predajna/13-dlazba-sklad-720.avif 720w, ../img/predajna/13-dlazba-sklad-960.avif 960w, ../img/predajna/13-dlazba-sklad-1290.avif 1290w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/predajna/13-dlazba-sklad-1290.webp\" srcset=\"../img/predajna/13-dlazba-sklad-480.webp 480w, ../img/predajna/13-dlazba-sklad-720.webp 720w, ../img/predajna/13-dlazba-sklad-960.webp 960w, ../img/predajna/13-dlazba-sklad-1290.webp 1290w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1290\" height=\"985\" alt=\"\" style=\"object-position:50% 60%\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/predajna/13-dlazba-sklad-1290.webp"
   },
   "strecha": {
+   "foto": {
+    "alt": "",
+    "avif": [],
+    "cela": false,
+    "h": 801,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      1200,
+      "img/hd/strecha-1200.webp"
+     ],
+     [
+      2400,
+      "img/hd/strecha.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/hd/strecha-1200.webp",
+    "tel": [
+     [
+      "avif",
+      "img/hd/hlavicka/strecha-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/hd/hlavicka/strecha-720.webp",
+      720
+     ]
+    ],
+    "w": 1200
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/hd/hlavicka/strecha-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/hd/hlavicka/strecha-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><img src=\"../img/hd/strecha-1200.webp\" srcset=\"../img/hd/strecha-1200.webp 1200w, ../img/hd/strecha.webp 2400w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1200\" height=\"801\" alt=\"\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/hd/strecha-1200.webp"
   },
   "tehla": {
+   "foto": {
+    "alt": "",
+    "avif": [],
+    "cela": false,
+    "h": 800,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      1200,
+      "img/hd/tehla-1200.webp"
+     ],
+     [
+      2400,
+      "img/hd/tehla.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/hd/tehla-1200.webp",
+    "tel": [
+     [
+      "avif",
+      "img/hd/hlavicka/tehla-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/hd/hlavicka/tehla-720.webp",
+      720
+     ]
+    ],
+    "w": 1200
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/hd/hlavicka/tehla-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/hd/hlavicka/tehla-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><img src=\"../img/hd/tehla-1200.webp\" srcset=\"../img/hd/tehla-1200.webp 1200w, ../img/hd/tehla.webp 2400w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1200\" height=\"800\" alt=\"\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/hd/tehla-1200.webp"
   },
   "uvod:pas-dvor": {
+   "foto": {
+    "alt": "",
+    "avif": [
+     [
+      1280,
+      "img/uvod/pas-dvor-1280.avif"
+     ],
+     [
+      1848,
+      "img/uvod/pas-dvor-1920.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 1040,
+    "picture": true,
+    "pos": "20% 55%",
+    "sirky": [
+     [
+      1280,
+      "img/uvod/pas-dvor-1280.webp"
+     ],
+     [
+      1848,
+      "img/uvod/pas-dvor-1920.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/uvod/pas-dvor-1920.webp",
+    "tel": [
+     [
+      "avif",
+      "img/uvod/hlavicka/pas-dvor-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/uvod/hlavicka/pas-dvor-720.webp",
+      720
+     ]
+    ],
+    "w": 1848
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/uvod/hlavicka/pas-dvor-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/uvod/hlavicka/pas-dvor-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/uvod/pas-dvor-1280.avif 1280w, ../img/uvod/pas-dvor-1920.avif 1848w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/uvod/pas-dvor-1920.webp\" srcset=\"../img/uvod/pas-dvor-1280.webp 1280w, ../img/uvod/pas-dvor-1920.webp 1848w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1848\" height=\"1040\" alt=\"\" style=\"object-position:20% 55%\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/uvod/pas-dvor-1920.webp"
   },
   "uvod:zasoba-rezivo": {
+   "foto": {
+    "alt": "",
+    "avif": [
+     [
+      480,
+      "img/uvod/zasoba-rezivo-480.avif"
+     ],
+     [
+      720,
+      "img/uvod/zasoba-rezivo-720.avif"
+     ],
+     [
+      900,
+      "img/uvod/zasoba-rezivo-900.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 1125,
+    "picture": true,
+    "pos": "50% 52%",
+    "sirky": [
+     [
+      480,
+      "img/uvod/zasoba-rezivo-480.webp"
+     ],
+     [
+      720,
+      "img/uvod/zasoba-rezivo-720.webp"
+     ],
+     [
+      900,
+      "img/uvod/zasoba-rezivo-900.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/uvod/zasoba-rezivo-900.webp",
+    "tel": [
+     [
+      "avif",
+      "img/uvod/hlavicka/zasoba-rezivo-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/uvod/hlavicka/zasoba-rezivo-720.webp",
+      720
+     ]
+    ],
+    "w": 900
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/uvod/hlavicka/zasoba-rezivo-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/uvod/hlavicka/zasoba-rezivo-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/uvod/zasoba-rezivo-480.avif 480w, ../img/uvod/zasoba-rezivo-720.avif 720w, ../img/uvod/zasoba-rezivo-900.avif 900w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/uvod/zasoba-rezivo-900.webp\" srcset=\"../img/uvod/zasoba-rezivo-480.webp 480w, ../img/uvod/zasoba-rezivo-720.webp 720w, ../img/uvod/zasoba-rezivo-900.webp 900w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"900\" height=\"1125\" alt=\"\" style=\"object-position:50% 52%\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/uvod/zasoba-rezivo-900.webp"
   },
   "uvod:zasoba-stadreko": {
+   "foto": {
+    "alt": "",
+    "avif": [
+     [
+      480,
+      "img/uvod/zasoba-stadreko-480.avif"
+     ],
+     [
+      720,
+      "img/uvod/zasoba-stadreko-720.avif"
+     ],
+     [
+      900,
+      "img/uvod/zasoba-stadreko-900.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 1125,
+    "picture": true,
+    "pos": "50% 45%",
+    "sirky": [
+     [
+      480,
+      "img/uvod/zasoba-stadreko-480.webp"
+     ],
+     [
+      720,
+      "img/uvod/zasoba-stadreko-720.webp"
+     ],
+     [
+      900,
+      "img/uvod/zasoba-stadreko-900.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/uvod/zasoba-stadreko-900.webp",
+    "tel": [
+     [
+      "avif",
+      "img/uvod/hlavicka/zasoba-stadreko-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/uvod/hlavicka/zasoba-stadreko-720.webp",
+      720
+     ]
+    ],
+    "w": 900
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/uvod/hlavicka/zasoba-stadreko-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/uvod/hlavicka/zasoba-stadreko-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/uvod/zasoba-stadreko-480.avif 480w, ../img/uvod/zasoba-stadreko-720.avif 720w, ../img/uvod/zasoba-stadreko-900.avif 900w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/uvod/zasoba-stadreko-900.webp\" srcset=\"../img/uvod/zasoba-stadreko-480.webp 480w, ../img/uvod/zasoba-stadreko-720.webp 720w, ../img/uvod/zasoba-stadreko-900.webp 900w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"900\" height=\"1125\" alt=\"\" style=\"object-position:50% 45%\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/uvod/zasoba-stadreko-900.webp"
   },
   "uvod:zasoba-tehly": {
+   "foto": {
+    "alt": "",
+    "avif": [
+     [
+      480,
+      "img/uvod/zasoba-tehly-480.avif"
+     ],
+     [
+      720,
+      "img/uvod/zasoba-tehly-720.avif"
+     ],
+     [
+      856,
+      "img/uvod/zasoba-tehly-856.avif"
+     ]
+    ],
+    "cela": false,
+    "h": 1070,
+    "picture": true,
+    "pos": "50% 42%",
+    "sirky": [
+     [
+      480,
+      "img/uvod/zasoba-tehly-480.webp"
+     ],
+     [
+      720,
+      "img/uvod/zasoba-tehly-720.webp"
+     ],
+     [
+      856,
+      "img/uvod/zasoba-tehly-856.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/uvod/zasoba-tehly-856.webp",
+    "tel": [
+     [
+      "avif",
+      "img/uvod/hlavicka/zasoba-tehly-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/uvod/hlavicka/zasoba-tehly-720.webp",
+      720
+     ]
+    ],
+    "w": 856
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/uvod/hlavicka/zasoba-tehly-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/uvod/hlavicka/zasoba-tehly-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><source type=\"image/avif\" srcset=\"../img/uvod/zasoba-tehly-480.avif 480w, ../img/uvod/zasoba-tehly-720.avif 720w, ../img/uvod/zasoba-tehly-856.avif 856w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\"><img src=\"../img/uvod/zasoba-tehly-856.webp\" srcset=\"../img/uvod/zasoba-tehly-480.webp 480w, ../img/uvod/zasoba-tehly-720.webp 720w, ../img/uvod/zasoba-tehly-856.webp 856w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"856\" height=\"1070\" alt=\"\" style=\"object-position:50% 42%\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/uvod/zasoba-tehly-856.webp"
   },
   "zahrada": {
+   "foto": {
+    "alt": "",
+    "avif": [],
+    "cela": false,
+    "h": 800,
+    "picture": true,
+    "pos": null,
+    "sirky": [
+     [
+      1200,
+      "img/hd/zahrada-1200.webp"
+     ],
+     [
+      2400,
+      "img/hd/zahrada.webp"
+     ]
+    ],
+    "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px",
+    "src": "img/hd/zahrada-1200.webp",
+    "tel": [
+     [
+      "avif",
+      "img/hd/hlavicka/zahrada-720.avif",
+      720
+     ],
+     [
+      "webp",
+      "img/hd/hlavicka/zahrada-720.webp",
+      720
+     ]
+    ],
+    "w": 1200
+   },
    "html": "<figure class=\"ph-foto\"><picture><source media=\"(max-width:480px)\" type=\"image/avif\" srcset=\"../img/hd/hlavicka/zahrada-720.avif 720w\" sizes=\"calc(100vw - 36px)\"><source media=\"(max-width:480px)\" type=\"image/webp\" srcset=\"../img/hd/hlavicka/zahrada-720.webp 720w\" sizes=\"calc(100vw - 36px)\"><img src=\"../img/hd/zahrada-1200.webp\" srcset=\"../img/hd/zahrada-1200.webp 1200w, ../img/hd/zahrada.webp 2400w\" sizes=\"(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px\" width=\"1200\" height=\"800\" alt=\"\" fetchpriority=\"high\"></picture></figure>",
    "nahlad": "img/hd/zahrada-1200.webp"
   }

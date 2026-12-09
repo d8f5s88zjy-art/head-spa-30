@@ -222,7 +222,48 @@ def akcia_vm(D, cesta):
     else: vm['letak'] = None
     vm['pdf'] = [{'href': rel(cesta, p['subor']), 'text': pdf_text(a, p)} for p in a['pdf']]
     vm['pdfs'] = bool(vm['pdf']) or vm['cennik_odkaz']
+    # fotky tovaru nahraté v správe (akcie[].fotky): za letákom, tou istou šablónou ako časť Fotky na stránke novinky;
+    # akcia bez nich (aj staršie údaje bez kľúča fotky) nemá na stránke nič navyše
+    fotky = a.get('fotky') or []
+    vm['fotky'] = sablona('blok-fotky', blok_vm({'typ': 'fotky', 'fotky': fotky}, cesta)) if fotky else ''
     return vm
+
+
+# ---------- veľká fotka hore (hlavička akcie a novinky; šablóna hlavicka-foto.html) ----------
+HLAVICKA_SIZES = '(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px'   # build.py FOTO_SIZES
+
+
+def hlavicka_z_nahravky(o):
+    """Fotka nahratá v správe (účel hlavicka: šírky 600, 1200 a 2400 px, výrez tel pre telefón) v tom istom tvare, aký
+    majú pripravené fotky v konštantách (hlavicky[…]['foto']). Obrázok je 1200 px ako pri pripravených; None = bez fotky."""
+    webp = [x for x in (o.get('webp') or []) if isinstance(x, list) and len(x) == 2]
+    if not webp or not o.get('w') or not o.get('h'): return None
+    w, src = max([x for x in webp if x[0] <= 1200] or webp[:1], key=lambda x: x[0])
+    t = (o.get('vyrezy') or {}).get('tel') or None
+    tel = ([['avif', c, tw] for tw, c in (t.get('avif') or [])[:1]] + [['webp', t['src'], t['w']]]) if t else []
+    pos = o.get('pos') or ''
+    return {'cela': False, 'picture': True, 'tel': tel, 'avif': o.get('avif') or [], 'sirky': webp, 'sizes': HLAVICKA_SIZES, 'src': src, 'w': w,
+            'h': (o['h'] * w * 2 + o['w']) // (2 * o['w']), 'alt': o.get('popis') or '', 'pos': pos if re.fullmatch(r'\d{1,3}% \d{1,3}%', pos) else None}
+
+
+def hlavicka_foto_vm(f, cesta):
+    ss = lambda l: ', '.join(f'{rel(cesta, c)} {w}w' for w, c in l or [])
+    return {'cela': bool(f.get('cela')), 'picture': bool(f.get('picture')), 'tel': [{'typ': typ, 'src': rel(cesta, c), 'w': w} for typ, c, w in f.get('tel') or []],
+            'avif': ss(f.get('avif')), 'srcset': ss(f.get('sirky')), 'sizes': f.get('sizes') or '', 'src': rel(cesta, f['src']), 'w': f['w'], 'h': f['h'],
+            'alt': f.get('alt') or '', 'pos': f.get('pos') or None}
+
+
+def hlavicka_foto(D, h, cesta):
+    """<figure> s veľkou fotkou hore pre stránku cesta (v ľubovoľnej hĺbke). h: názov pripravenej fotky (konštanty
+    hlavicky), fotka nahratá v správe (objekt so zdroj: sprava), alebo nič (bez fotky → '')."""
+    if isinstance(h, str):
+        x = D['k']['hlavicky'].get(h)
+        if not x: return ''
+        f = x.get('foto')
+        if not isinstance(f, dict): return x.get('html', '')   # konštanty bez štruktúry (staršie): hotová fotka pre hĺbku 1
+    elif isinstance(h, dict) and h.get('zdroj') == 'sprava': f = hlavicka_z_nahravky(h)
+    else: f = None
+    return sablona('hlavicka-foto', hlavicka_foto_vm(f, cesta)) if f else ''
 
 
 def ostatne(D, cesta):
@@ -341,7 +382,7 @@ def karta_novinky(n, cesta, uvod=False):
     # karta s cenou „Najnižšia cena z cenníka“ (auto): cena z prvého cenníka v obsahu novinky, inak uložená cena
     suma = ((karta_auto(n) or k['cena']) if k.get('auto') else k['cena']) if k['druh'] == 'cena' else None
     return {'href': rel(cesta, n['stranka']), 'nazov': txt(n['nazov']), 'popis': txt((n.get('popis_uvod') if uvod else None) or n['popis']),
-            'foto': {'src': rel(cesta, k['src']), 'w': k['w'], 'h': k['h']} if k['druh'] == 'foto' else None,
+            'foto': {'src': rel(cesta, k['src']), 'w': k['w'], 'h': k['h'], 'srcset': nahlad_srcset(k, cesta)} if k['druh'] == 'foto' else None,
             'dlazdica': {'nad': txt(k['nad']), 'suma': txt(suma), 'pod': txt(k['pod'])} if k['druh'] == 'cena' else None,
             'prazdna': k['druh'] == 'prazdna'}
 
@@ -765,7 +806,7 @@ def vykresli(oid, cesta, D):
         return sablona('ld', {'json': breadcrumb_ld(D, cesta, [('index.html', 'Úvod'), ('akcie/index.html', 'Akcie'), (cesta, a['nazov'])])})
     if oid == 'hlavicka' and cesta.startswith('novinky/'):
         n = novinka(D, cesta)
-        foto = D['k']['hlavicky'].get(n.get('hlavicka') or '', {}).get('html', '')
+        foto = hlavicka_foto(D, n.get('hlavicka'), cesta)
         return sablona('hlavicka-novinka', {'nazov': txt(n['nazov']), 'h1': txt(n['seo']['h1']), 'lede': txt(n['popis'] if n['viditelna'] else NOVINKA_SKONCILA),
                                             'foto': foto, 'uvod_href': rel(cesta, 'index.html'), 'novinky_href': rel(cesta, 'novinky/index.html')})
     if oid == 'novinka-obsah': return sablona('novinka-obsah', novinka_obsah_vm(D, cesta))
@@ -790,7 +831,7 @@ def vykresli(oid, cesta, D):
     if oid == 'uvod-lede': return sablona('lede-uvod', {'text': txt(D['texty']['uvod_lede'])})
     if oid == 'hlavicka':
         a = akcia(D, cesta)
-        foto = D['k']['hlavicky'].get(a['hlavicka'] or '', {}).get('html', '')
+        foto = hlavicka_foto(D, a.get('hlavicka'), cesta)
         lede = 'Táto akcia sa už skončila. Aktuálne akcie nájdete na stránke Akcie.' if not a['viditelna'] else a['karta']
         return sablona('hlavicka-akcia', {'nazov': txt(a['nazov']), 'h1': txt(a['seo']['h1']), 'lede': txt(lede), 'foto': foto,
                                           'uvod_href': rel(cesta, 'index.html'), 'akcie_href': rel(cesta, 'akcie/index.html')})

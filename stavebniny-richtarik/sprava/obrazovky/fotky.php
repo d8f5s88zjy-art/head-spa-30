@@ -45,11 +45,13 @@ function fotky_mriezky(array $DK, array $m): array
     return $von;
 }
 
-/** Odkazy na stránky webu, kde fotka je. */
+/** Odkazy na stránky webu, kde fotka je. Stránka, ktorá ešte nie je na webe (nová akcia alebo novinka v rozpracovanej
+ *  zmene), je len menom: odkaz by nikam neviedol. */
 function foto_stranky(array $m): string
 {
     $h = '';
-    foreach ($m['stranky'] as $p => $n) $h .= ($h === '' ? '' : ', ') . '<a href="' . Ui::e(Ui::web($p)) . '" target="_blank" rel="noopener">' . Ui::e($n) . ' ↗</a>';
+    foreach ($m['stranky'] as $p => $n)
+        $h .= ($h === '' ? '' : ', ') . (is_file(Nastavenie::w($p)) ? '<a href="' . Ui::e(Ui::web($p)) . '" target="_blank" rel="noopener">' . Ui::e($n) . ' ↗</a>' : Ui::e($n) . ' (ešte nie je na webe)');
     return $h;
 }
 
@@ -95,7 +97,7 @@ function obrazovka_foto(): void
     $ciel = Ui::e(Ui::url('foto', ['m' => $m['kluc'], 'foto' => $id]));
     $form = fn(string $a, string $navyse = '') => '<form method="post" action="' . $ciel . '"' . $navyse . '>' . Ui::csrf() . '<input type="hidden" name="a" value="' . $a . '">' . $skryte;
     $velky = ($f['zdroj'] ?? '') === 'sprava' || $galeria ? (string)$f['src'] : (string)($f['src'] ?? '');
-    $h = '<p class="vela">' . Ui::e($m['nazov']) . '. Fotka ' . ($i + 1) . ' z ' . count($fotky) . '.</p>';
+    $h = '<p class="vela">' . Ui::e($m['nazov']) . (count($fotky) > 1 ? '. Fotka ' . ($i + 1) . ' z ' . count($fotky) : '') . '.</p>';
     if ($skryta) $h .= '<div class="hlaska var">Fotka je skrytá. Na webe nie je.</div>';
     if ($neplati) $h .= '<div class="hlaska var">Na webe sa neukazuje: údaje na obrázku sa líšia od údajov v správe. Vymeňte ho za obrázok s novými údajmi.</div>';
     // najdôležitejšie miesto: len tam, kde web fotku orezáva (dlaždica v galérii, výrezy pre telefón)
@@ -127,10 +129,10 @@ function obrazovka_foto(): void
         . '<div class="bez-fronty"><button class="tl druhe siroke" type="submit">Vymeniť</button></div></form>';
     // popis a tlačidlá uloženia
     $h .= $form('foto-popis', ' id="f-popis"') . '<label class="pole"><span>Čo je na fotke</span><input name="popis" value="' . Ui::e($napisane ?? $popis) . '" data-pocitadlo data-max="120"'
-        . ($galeria ? ' required' : '') . '><small>' . ($galeria ? 'Čítajú to nevidiaci a Google, napríklad „Palety tehál v areáli predajne“.' : 'Nepovinné. Ukáže sa pod fotkou.') . '</small></label>'
+        . ($galeria ? ' required' : '') . '><small>' . ($galeria ? 'Čítajú to nevidiaci a Google, napríklad „Palety tehál v areáli predajne“.' : ($m['druh'] === 'hlavicka' ? 'Nepovinné. Na stránke to nie je vidieť; čítajú to nevidiaci a Google.' : 'Nepovinné. Ukáže sa pod fotkou.')) . '</small></label>'
         . '</form>';
-    // poradie, skrytie, odstránenie
-    $h .= '<h2>Poradie</h2><div class="posun siroky">'
+    // poradie (len keď je na mieste viac fotiek), skrytie, odstránenie
+    if (count($fotky) > 1) $h .= '<h2>Poradie</h2><div class="posun siroky">'
         . ($i > 0 ? Ui::tlacidlo('foto-posun', '← Posunúť dopredu', 'druhe', ['miesto' => $m['kluc'], 'foto' => $id, 'smer' => '-1'], 'foto') : '')
         . ($i < count($fotky) - 1 ? Ui::tlacidlo('foto-posun', 'Posunúť dozadu →', 'druhe', ['miesto' => $m['kluc'], 'foto' => $id, 'smer' => '1'], 'foto') : '') . '</div>';
     $h .= '<div class="skryt">';

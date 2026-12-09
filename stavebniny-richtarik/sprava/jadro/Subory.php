@@ -373,6 +373,21 @@ final class Subory
         return ['src' => $src, 'w' => $s0, 'h' => (int)round($o['h'] * $s0 / $o['w']), 'foto' => true] + (count($o['webp']) > 1 ? ['sirky' => $o['webp']] : []);
     }
 
+    /** Veľká fotka hore akcie alebo novinky (akcie[].hlavicka, novinky[].hlavicka): celý tvar fotkaUcel (šírky, výrez
+     *  pre telefón, najdôležitejšie miesto), aby sa výrez dal neskôr vyrobiť znova okolo iného miesta. */
+    public static function naHlavicku(array $o, string $popis = ''): array
+    {
+        unset($o['varovanie']);
+        return array_merge($o, ['zdroj' => 'sprava', 'ucel' => 'hlavicka', 'pos' => (string)($o['pos'] ?? ''), 'popis' => $popis]);
+    }
+
+    /** Vlastná fotka na malej karte novinky (novinky[].karta): výrez 4 : 3 v šírkach 320 a 640 px; src a rozmery má
+     *  najväčšia, obe sú v srcset (sirky). vlastna = fotku nahral majiteľ na kartu (nie je to fotka z obsahu novinky). */
+    public static function naKartuNovinky(array $o): array
+    {
+        return ['druh' => 'foto', 'src' => $o['src'], 'w' => $o['w'], 'h' => $o['h'], 'sirky' => $o['webp'], 'vlastna' => true];
+    }
+
     /** Súbor HEIC alebo HEIF (fotka z iPhonu) podľa hlavičky – finfo ho na starších serveroch nepozná. */
     private static function jeHeic(string $subor): bool
     {

@@ -228,7 +228,56 @@ final class Vykreslenie
         } else $vm['letak'] = null;
         $vm['pdf'] = array_map(fn($p) => ['href' => self::rel($cesta, $p['subor']), 'text' => self::pdf_text($a, $p)], $a['pdf']);
         $vm['pdfs'] = $vm['pdf'] || $vm['cennik_odkaz'];
+        // fotky tovaru nahraté v správe (akcie[].fotky): za letákom, tou istou šablónou ako časť Fotky na stránke novinky;
+        // akcia bez nich (aj staršie údaje bez kľúča fotky) nemá na stránke nič navyše
+        $fotky = is_array($a['fotky'] ?? null) ? $a['fotky'] : [];
+        $vm['fotky'] = $fotky ? Sablona::sablona('blok-fotky', self::blok_vm(['typ' => 'fotky', 'fotky' => $fotky], $cesta)) : '';
         return $vm;
+    }
+
+    // ---------- veľká fotka hore (hlavička akcie a novinky; šablóna hlavicka-foto.html) ----------
+    const HLAVICKA_SIZES = '(max-width:700px) calc(100vw - 36px), (max-width:1000px) 40vw, 520px';   // build.py FOTO_SIZES
+
+    /** Fotka nahratá v správe (účel hlavicka: šírky 600, 1200 a 2400 px, výrez tel pre telefón) v tom istom tvare, aký
+     *  majú pripravené fotky v konštantách (hlavicky[…]['foto']). Obrázok je 1200 px ako pri pripravených; null = bez fotky. */
+    public static function hlavicka_z_nahravky(array $o): ?array
+    {
+        $webp = array_values(array_filter(is_array($o['webp'] ?? null) ? $o['webp'] : [], fn($x) => is_array($x) && count($x) === 2));
+        if (!$webp || empty($o['w']) || empty($o['h'])) return null;
+        $naj = null;
+        foreach ($webp as $x) if ($x[0] <= 1200 && ($naj === null || $x[0] > $naj[0])) $naj = $x;
+        [$w, $src] = $naj ?? $webp[0];
+        $t = is_array($o['vyrezy']['tel'] ?? null) ? $o['vyrezy']['tel'] : null;
+        $tel = [];
+        if ($t) {
+            foreach (array_slice(is_array($t['avif'] ?? null) ? $t['avif'] : [], 0, 1) as [$tw, $c]) $tel[] = ['avif', $c, $tw];
+            $tel[] = ['webp', $t['src'], $t['w']];
+        }
+        $pos = (string)($o['pos'] ?? '');
+        return ['cela' => false, 'picture' => true, 'tel' => $tel, 'avif' => is_array($o['avif'] ?? null) ? $o['avif'] : [], 'sirky' => $webp, 'sizes' => self::HLAVICKA_SIZES, 'src' => $src, 'w' => $w,
+                'h' => intdiv($o['h'] * $w * 2 + $o['w'], 2 * $o['w']), 'alt' => (string)($o['popis'] ?? ''), 'pos' => preg_match('/\A\d{1,3}% \d{1,3}%\z/', $pos) ? $pos : null];
+    }
+
+    public static function hlavicka_foto_vm(array $f, string $cesta): array
+    {
+        $ss = fn($l) => implode(', ', array_map(fn($x) => self::rel($cesta, $x[1]) . ' ' . $x[0] . 'w', is_array($l) ? $l : []));
+        return ['cela' => !empty($f['cela']), 'picture' => !empty($f['picture']), 'tel' => array_map(fn($x) => ['typ' => $x[0], 'src' => self::rel($cesta, $x[1]), 'w' => $x[2]], $f['tel'] ?? []),
+                'avif' => $ss($f['avif'] ?? []), 'srcset' => $ss($f['sirky'] ?? []), 'sizes' => (string)($f['sizes'] ?? ''), 'src' => self::rel($cesta, $f['src']), 'w' => $f['w'], 'h' => $f['h'],
+                'alt' => (string)($f['alt'] ?? ''), 'pos' => ($f['pos'] ?? null) ?: null];
+    }
+
+    /** <figure> s veľkou fotkou hore pre stránku $cesta (v ľubovoľnej hĺbke). $h: názov pripravenej fotky (konštanty
+     *  hlavicky), fotka nahratá v správe (objekt so zdroj: sprava), alebo nič (bez fotky → ''). */
+    public static function hlavicka_foto(array $D, $h, string $cesta): string
+    {
+        $f = null;
+        if (is_string($h)) {
+            $x = $D['k']['hlavicky'][$h] ?? null;
+            if (!$x) return '';
+            $f = $x['foto'] ?? null;
+            if (!is_array($f)) return (string)($x['html'] ?? '');   // konštanty bez štruktúry (staršie): hotová fotka pre hĺbku 1
+        } elseif (is_array($h) && ($h['zdroj'] ?? '') === 'sprava') $f = self::hlavicka_z_nahravky($h);
+        return $f ? Sablona::sablona('hlavicka-foto', self::hlavicka_foto_vm($f, $cesta)) : '';
     }
 
     public static function ostatne(array $D, string $cesta): array
@@ -370,7 +419,7 @@ final class Vykreslenie
         // karta s cenou „Najnižšia cena z cenníka“ (auto): cena z prvého cenníka v obsahu novinky, inak uložená cena
         $suma = $k['druh'] === 'cena' ? (!empty($k['auto']) ? (self::karta_auto($n) ?? $k['cena']) : $k['cena']) : null;
         return ['href' => self::rel($cesta, $n['stranka']), 'nazov' => self::txt($n['nazov']), 'popis' => self::txt(($uvod ? ($n['popis_uvod'] ?? null) : null) ?: $n['popis']),
-                'foto' => $k['druh'] === 'foto' ? ['src' => self::rel($cesta, $k['src']), 'w' => $k['w'], 'h' => $k['h']] : null,
+                'foto' => $k['druh'] === 'foto' ? ['src' => self::rel($cesta, $k['src']), 'w' => $k['w'], 'h' => $k['h'], 'srcset' => self::nahlad_srcset($k, $cesta)] : null,
                 'dlazdica' => $k['druh'] === 'cena' ? ['nad' => self::txt($k['nad']), 'suma' => self::txt($suma), 'pod' => self::txt($k['pod'])] : null,
                 'prazdna' => $k['druh'] === 'prazdna'];
     }
@@ -867,12 +916,12 @@ final class Vykreslenie
             case 'hlavicka':
                 if (str_starts_with($cesta, 'novinky/')) {
                     $n = self::novinka($D, $cesta);
-                    $foto = $D['k']['hlavicky'][$n['hlavicka'] ?? '']['html'] ?? '';
+                    $foto = self::hlavicka_foto($D, $n['hlavicka'] ?? null, $cesta);
                     return $S('hlavicka-novinka', ['nazov' => self::txt($n['nazov']), 'h1' => self::txt($n['seo']['h1']), 'lede' => self::txt($n['viditelna'] ? $n['popis'] : self::NOVINKA_SKONCILA),
                                                    'foto' => $foto, 'uvod_href' => self::rel($cesta, 'index.html'), 'novinky_href' => self::rel($cesta, 'novinky/index.html')]);
                 }
                 $a = self::akcia($D, $cesta);
-                $foto = $D['k']['hlavicky'][$a['hlavicka'] ?? '']['html'] ?? '';
+                $foto = self::hlavicka_foto($D, $a['hlavicka'] ?? null, $cesta);
                 $lede = !$a['viditelna'] ? self::SKONCILA : $a['karta'];
                 return $S('hlavicka-akcia', ['nazov' => self::txt($a['nazov']), 'h1' => self::txt($a['seo']['h1']), 'lede' => self::txt($lede), 'foto' => $foto,
                                              'uvod_href' => self::rel($cesta, 'index.html'), 'akcie_href' => self::rel($cesta, 'akcie/index.html')]);

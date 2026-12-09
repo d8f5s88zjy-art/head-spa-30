@@ -263,6 +263,50 @@ def over_faza3(D):
                     raise ChybaDat(f'{kde}: logo')
 
 
+POS = re.compile(r'\d{1,3}% \d{1,3}%')   # najdôležitejšie miesto fotky (Subory::posPlati)
+
+
+def _nahrata_fotka(f, kde, sirky='webp'):
+    """Fotka nahratá v správe (tvar Subory::fotkaUcel alebo fotka v časti stránky): rozmery, cesty len k obrázkom webu."""
+    def obr(c): return isinstance(c, str) and bool(CESTA_SUBORU.fullmatch(c)) and '..' not in c and not c.endswith(DOKUMENT)
+    def zoznam(l): return isinstance(l, list) and len(l) <= 8 and all(isinstance(x, list) and len(x) == 2 and isinstance(x[0], int) and x[0] > 0 and obr(x[1]) for x in l)
+    if not isinstance(f, dict) or f.get('zdroj') != 'sprava' or not all(isinstance(f.get(k), int) and f[k] > 0 for k in ('w', 'h')) or not obr(f.get('src')) or not obr(f.get('velka', f.get('src'))) \
+       or not zoznam(f.get(sirky) or []) or not zoznam(f.get('avif') or []) or not isinstance(f.get('popis', ''), str) or len(f.get('popis', '')) > 300 \
+       or (f.get('pos') or '') != '' and not POS.fullmatch(f['pos']):
+        raise ChybaDat(f'{kde}: fotka nahratá v správe')
+    for meno, v in (f.get('vyrezy') or {}).items():
+        if not re.fullmatch(r'[a-z]{2,10}', meno) or not isinstance(v, dict) or not obr(v.get('src')) or not all(isinstance(v.get(k), int) and v[k] > 0 for k in ('w', 'h')) \
+           or not zoznam(v.get('sirky') or []) or not zoznam(v.get('avif') or []):
+            raise ChybaDat(f'{kde}: výrez fotky {meno}')
+
+
+def over_etapa2(D, hlavicky=None):
+    """Oprava 4, etapa 2: veľká fotka hore akcie a novinky (hlavicka: názov pripravenej fotky, fotka nahratá v správe alebo
+    nič), fotky tovaru akcie (akcie[].fotky) a malá karta novinky s vlastnou nahratou fotkou (karta.vlastna, karta.sirky).
+    hlavicky: názvy pripravených fotiek (sprava/kostry/konstanty.json), ak ich volajúci má."""
+    def hlavicka(h, kde):
+        if h is None or h == '': return
+        if isinstance(h, str):
+            if not re.fullmatch(r'[a-z0-9:-]{1,60}', h) or (hlavicky is not None and h not in hlavicky): raise ChybaDat(f'{kde}: neznáma fotka hlavičky „{h}“')
+            return
+        _nahrata_fotka(h, f'{kde}, hlavicka')
+        if not h.get('webp'): raise ChybaDat(f'{kde}, hlavicka: fotka bez šírok')
+    for a in D['akcie'].get('akcie', []):
+        kde = f'data/akcie.json: akcia {a.get("id")}'
+        hlavicka(a.get('hlavicka'), kde)
+        fotky = a.get('fotky', [])
+        if not isinstance(fotky, list) or len(fotky) > 40: raise ChybaDat(f'{kde}: fotky')
+        for f in fotky: _nahrata_fotka(f, f'{kde}, fotky')
+    for n in D['novinky'].get('novinky', []):
+        kde = f'data/novinky.json: novinka {n.get("id")}'
+        hlavicka(n.get('hlavicka'), kde)
+        k = n.get('karta') or {}
+        if 'vlastna' in k and (k['vlastna'] is not True or k.get('druh') != 'foto'): raise ChybaDat(f'{kde}: karta.vlastna')
+        s = k.get('sirky')
+        if s is not None and (k.get('druh') != 'foto' or not isinstance(s, list) or not 1 <= len(s) <= 4 or any(not isinstance(x, list) or len(x) != 2 or not isinstance(x[0], int) or x[0] <= 0 for x in s)):
+            raise ChybaDat(f'{kde}: karta.sirky')
+
+
 def over(D):
     """Základná kontrola tvaru dát (podrobné kontroly robí správa pred zverejnením)."""
     over_texty(D)
@@ -302,6 +346,7 @@ def over(D):
     over_schema2(D)
     over_faza2(D)
     over_faza3(D)
+    over_etapa2(D)
     for kat, zoz in D['novinky'].get('kategorie', {}).items():
         if not re.fullmatch(r'katalog/[a-z0-9-]+\.html', kat) or any(i not in ids for i in zoz): raise ChybaDat(f'data/novinky.json: kategória {kat}')
     for a in D['galeria'].get('albumy', []):

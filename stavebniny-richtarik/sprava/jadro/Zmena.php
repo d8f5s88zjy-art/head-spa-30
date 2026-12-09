@@ -276,11 +276,12 @@ final class Zmena
     public static function navrat(?array $k): array
     {
         $n = $k['navrat'] ?? null;
-        $povolene = ['hodiny', 'akcia', 'akcie', 'cennik', 'novinka', 'novinky', 'blok', 'galeria', 'texty', 'kontakt', 'historia', 'caste', 'otazka', 'doprava', 'katalog', 'google', 'casti', 'cast', 'foto'];
+        $povolene = ['hodiny', 'akcia', 'akcie', 'cennik', 'novinka', 'novinka-koniec', 'novinky', 'blok', 'galeria', 'texty', 'kontakt', 'historia', 'caste', 'otazka', 'doprava', 'katalog', 'google', 'casti', 'cast', 'foto'];
         if (!is_array($n) || !in_array($n[0] ?? '', $povolene, true)) return ['', []];
         $q = is_array($n[1] ?? null) ? array_filter($n[1], fn($v, $kl) => is_string($v) && (($kl === 'id' && preg_match('/^[a-z0-9-]{1,60}$/', $v)) || ($kl === 'b' && preg_match('/^[a-f0-9]{6}$/', $v))
                  || ($kl === 'cast' && preg_match('/^[a-z0-9-]{1,80}$/', $v)) || ($kl === 'p' && preg_match('#\A[a-z0-9][a-z0-9/-]*\.html\z#', $v))
-                 || ($kl === 'm' && preg_match(Miesto::KLUC, $v)) || ($kl === 'foto' && preg_match(Miesto::ID_FOTKY, $v))), ARRAY_FILTER_USE_BOTH) : [];
+                 || ($kl === 'm' && preg_match(Miesto::KLUC, $v)) || ($kl === 'foto' && preg_match(Miesto::ID_FOTKY, $v)) || ($kl === 'krok' && preg_match('/^[23]$/', $v))
+                 || ($kl === 'otvor' && preg_match('/^[a-z]{1,10}$/', $v))), ARRAY_FILTER_USE_BOTH) : [];
         return [$n[0], $q];
     }
 

@@ -84,9 +84,12 @@ final class Obsah
         if (Seo::slova($nazov) < 1 || Seo::slova($nazov) > 7) return [$D, 'Názov môže mať najviac 7 slov.', [], $id];
         $popis = Kontrola::text($post['popis'] ?? '', 1000);
         if ($e = Kontrola::chybaTextu($popis, 'Krátky popis', 30, 200)) return [$D, $e, [], $id];
-        $odseky = self::odseky((string)($post['text'] ?? ''));
-        if (count($odseky) > 20) return [$D, 'Text môže mať najviac 20 odsekov.', [], $id];
-        foreach ($odseky as $o) if ($e = Kontrola::chybaTextu($o, 'Text', 2, 1500)) return [$D, $e, [], $id];
+        // text na konci stránky: len keď ho formulár poslal (obrazovka novinky ho nemá, mení sa na obrazovke Text, fotky
+        // a PDF na konci stránky – novinkaKoniec); nová novinka touto cestou (bez sprievodcu) text mať musí
+        if ($stara === null || array_key_exists('text', $post)) {
+            [$odseky, $e] = self::odsekyKonca($post['text'] ?? '');
+            if ($e) return [$D, $e, [], $id];
+        } else $odseky = $n['odseky'];
         if ($stara === null && !$odseky) return [$D, 'Napíšte aspoň jeden odsek textu novinky.', [], $id];
         // nová novinka: id a stránka
         if ($stara === null) {
@@ -137,15 +140,17 @@ final class Obsah
         if (count($pdf) > 6) return [$D, 'Novinka môže mať najviac 6 PDF.', [], $id];
         // karta v zozname noviniek: z formulára (časť „Karta v zozname noviniek“); bez nej pri novinke zo správy prvá
         // fotka, pôvodné si nechajú svoju kartu
+        $varKarta = [];
         if ($stara && array_key_exists('karta_druh', $post)) {
-            [$k, $e] = self::kartaZFormulara(array_merge($n, ['fotky' => $fotky]), $post);
+            [$k, $e, $varKarta] = self::kartaZFormulara(array_merge($n, ['fotky' => $fotky]), $post, $files);
             if ($e) return [$D, $e, [], $id];
             // novinka zo správy bez fotky dostala prvú fotku: karta ju ukáže (ako pred kartou vo formulári), ak majiteľ
             // kartu nezmenil
             if ($n['zdroj'] === 'sprava' && $k['druh'] === 'prazdna' && ($stara['karta']['druh'] ?? '') === 'prazdna' && !$stara['fotky'] && $fotky)
                 $k = array_values(self::fotkyKarty(['karta' => $k, 'fotky' => $fotky]))[0] ?? $k;
             $n['karta'] = $k;
-        } elseif ($n['zdroj'] === 'sprava') $n['karta'] = $fotky ? ['druh' => 'foto', 'src' => $fotky[0]['webp'][0][1], 'w' => $fotky[0]['webp'][0][0], 'h' => (int)round($fotky[0]['h'] * $fotky[0]['webp'][0][0] / $fotky[0]['w'])] : ['druh' => 'prazdna'];
+        } elseif ($n['zdroj'] === 'sprava' && ($stara === null || !array_key_exists('bloky', $n)))   // (novinka s obsahom v častiach stránky si kartu drží sama)
+            $n['karta'] = $fotky ? ['druh' => 'foto', 'src' => $fotky[0]['webp'][0][1], 'w' => $fotky[0]['webp'][0][0], 'h' => (int)round($fotky[0]['h'] * $fotky[0]['webp'][0][0] / $fotky[0]['w'])] : ['druh' => 'prazdna'];
         $n = self::kartaAuto($n);
         // text na úvodnej stránke (nepovinný; prázdny = krátky popis). Nezmenený pri zmene popisu zmizne (úvod ukáže nový popis).
         if (array_key_exists('popis_uvod', $post)) {
@@ -163,9 +168,15 @@ final class Obsah
                 $n['asistent']['odpoved'] = $o;
             }
         }
-        // hlavička: len z hotových fotiek hlavičiek alebo bez fotky
-        $hl = (string)($post['hlavicka'] ?? '');
-        $n['hlavicka'] = $hl === 'bez' ? null : (isset($K['hlavicky'][$hl]) ? $hl : $n['hlavicka']);
+        // veľká fotka hore: pripravená fotka, bez fotky, doterajšia (aj nahratá v správe), alebo nová z telefónu či počítača
+        $hl = is_string($post['hlavicka'] ?? null) ? $post['hlavicka'] : '';
+        $n['hlavicka'] = $hl === 'bez' ? null : (isset($K['hlavicky'][$hl]) ? $hl : ($n['hlavicka'] ?? null));
+        $varHl = [];
+        if ($stara) {
+            [$novaHl, $e, $varHl] = Nahravky::fotky($post, $files, 'hlavicka_foto', 'hlavicka:novinka:' . $stara['id'], 'hlavicka', $nazov);
+            if ($e) return [$D, $e, [], $id];
+            if ($novaHl) $n['hlavicka'] = Subory::naHlavicku($novaHl[0]);
+        }
         // kategórie katalógu
         $kat = array_values(array_filter((array)($post['kategorie'] ?? []), fn($k) => is_string($k) && isset($K['nazvy'][$k]) && substr_count($k, '/') === 1));
         foreach ($D['novinky']['kategorie'] as $k => $zoz) $D['novinky']['kategorie'][$k] = array_values(array_filter($zoz, fn($x) => $x !== $n['id'] || in_array($k, $kat, true)));
@@ -173,7 +184,7 @@ final class Obsah
         $D['novinky']['kategorie'] = array_filter($D['novinky']['kategorie']);
         ksort($D['novinky']['kategorie']);
         $na_uvode = !empty($post['na_uvode']);
-        $var = $varFotky;
+        $var = array_merge($varFotky, $varKarta, $varHl);
         $n = array_merge($n, ['nazov' => $nazov, 'popis' => $popis, 'odseky' => $odseky, 'fotky' => $fotky, 'pdf' => $pdf, 'na_uvode' => $na_uvode, 'verzia' => $n['verzia'] + 1]);
         if ($i === null) array_unshift($D['novinky']['novinky'], $n); else $D['novinky']['novinky'][$i] = $n;
         if ($na_uvode && (!$stara || !$stara['na_uvode'])) {
@@ -181,6 +192,160 @@ final class Obsah
             if (count($uvod) > 4) $var[] = 'Na úvode sú miesta pre 4 novinky. Ukážu sa prvé štyri v poradí zoznamu Novinky; „' . $uvod[4]['nazov'] . '“ sa na úvode neukáže.';
         }
         return [$D, null, $var, $n['id']];
+    }
+
+    /** Odseky textu na konci stránky novinky z textového poľa: najviac 20, každý 2 až 1500 znakov. Vráti [odseky, chyba]. */
+    private static function odsekyKonca($text): array
+    {
+        $odseky = self::odseky(is_string($text) ? $text : '');
+        if (count($odseky) > 20) return [$odseky, 'Text môže mať najviac 20 odsekov.'];
+        foreach ($odseky as $o) if ($e = Kontrola::chybaTextu($o, 'Text', 2, 1500)) return [$odseky, $e];
+        return [$odseky, null];
+    }
+
+    // ---------- nová novinka v troch krokoch (sprievodca) ----------
+    /** Krok 1: názov a krátky popis. Novinka vznikne hneď (v rozpracovanej zmene, prvá v zozname): zdroj sprava, obsah
+     *  stránky v častiach (bloky: []), nič na konci stránky. Ďalšie kroky ju len dopĺňajú; keď majiteľ zmenu zahodí,
+     *  zmizne s ňou. Nadpis stránky a texty pre Google sa zložia z názvu a popisu. Vráti [$D, chyba, id]. */
+    public static function novinkaNova(array $D, array $post): array
+    {
+        $nazov = Kontrola::text($post['nazov'] ?? '', 200);
+        if ($e = Kontrola::chybaTextu($nazov, 'Názov', 3, 45)) return [$D, $e, null];
+        if (Seo::slova($nazov) < 2 || Seo::slova($nazov) > 7) return [$D, 'Názov novinky musí mať 2 až 7 slov, napríklad Dlažba Holland sivá.', null];
+        $popis = Kontrola::text($post['popis'] ?? '', 1000);
+        if ($e = Kontrola::chybaTextu($popis, 'Krátky popis', 30, 200)) return [$D, $e, null];
+        $seo = self::seoNovinky($nazov, $popis, null);
+        if ($ch = Seo::chyby($seo['titulok'], Typografia::txt($seo['h1']), Typografia::txt($seo['popis']))) return [$D, implode(' ', $ch) . ' Skráťte alebo predĺžte názov či krátky popis.', null];
+        // nadpis stránky a názov pre Google musia byť na webe jediné: rovnaký už má iná novinka alebo akcia (náhľad by to
+        // odmietol až na konci, po fotkách a cenách)
+        $rovnaky = fn($x) => is_string($x) && $x !== '' && in_array(mb_strtolower(Typografia::txt($x)), [mb_strtolower(Typografia::txt($seo['h1'])), mb_strtolower(Typografia::txt($seo['titulok']))], true);
+        foreach ($D['novinky']['novinky'] as $x) if ($x['viditelna'] && ($rovnaky($x['seo']['h1'] ?? $x['nazov']) || $rovnaky($x['seo']['titulok'] ?? null))) return [$D, 'Novinka s nadpisom „' . ($x['seo']['h1'] ?? $x['nazov']) . '“ už je. Napíšte iný názov.', null];
+        foreach ($D['akcie']['akcie'] as $x) if ($x['viditelna'] && $x['stranka'] && ($rovnaky($x['seo']['h1'] ?? null) || $rovnaky($x['seo']['titulok'] ?? null))) return [$D, 'Nadpis „' . ($x['seo']['h1'] ?? $x['nazov']) . '“ už má akcia. Napíšte iný názov.', null];
+        $zaklad = Kontrola::slug($nazov); $slug = $zaklad; $k = 2;
+        while (self::index($D, $slug) !== null || is_file(Nastavenie::w("novinky/$slug.html")) || $slug === 'index' || $slug === 'nova') $slug = $zaklad . '-' . $k++;
+        array_unshift($D['novinky']['novinky'], ['id' => $slug, 'stranka' => "novinky/$slug.html", 'zdroj' => 'sprava', 'viditelna' => true, 'verzia' => 1, 'na_uvode' => false, 'popis_uvod' => null,
+            'karta' => ['druh' => 'prazdna'], 'hlavicka' => null, 'seo' => $seo, 'nazov' => $nazov, 'popis' => $popis, 'odseky' => [], 'fotky' => [], 'pdf' => [], 'bloky' => []]);
+        return [$D, null, $slug];
+    }
+
+    /** Novinka, ktorú sprievodca dopĺňa: [index, chyba]. Len novinka s obsahom v častiach stránky; kontrola verzie. */
+    private static function novinkaSprievodcu(array $D, string $id, $verzia): array
+    {
+        [$i, $e] = self::novinkaBlokov($D, $id, $verzia);
+        return [$i, $e];
+    }
+
+    /** Krok 2: fotky (viac naraz) a PDF. Fotky pribudnú ako časť Fotky, PDF ako časť PDF na koniec obsahu stránky; prvá
+     *  fotka ide aj na malú kartu, ak je karta bez obrázka. Bez výberu sa nič nemení. Vráti [$D, chyba, upozornenia]. */
+    public static function novinkaKrok2(array $D, string $id, array $post, array $files): array
+    {
+        [$i, $e] = self::novinkaSprievodcu($D, $id, $post['verzia'] ?? -1);
+        if ($e) return [$D, $e, []];
+        $n = $D['novinky']['novinky'][$i];
+        [$nove, $e, $var] = Nahravky::fotky($post, $files, 'foto', "blok:$id:nova", 'clanok', $n['nazov'], 12);
+        if ($e) return [$D, $e, []];
+        [$f, $e] = Nahravky::pdf($post, $files, 'pdf', "novinka:$id:pdf", $n['nazov']);
+        if ($e) return [$D, $e, []];
+        if (!$nove && $f === null) return [$D, null, []];
+        if (count($n['bloky']) + 2 > Bloky::BLOKOV) return [$D, 'Stránka môže mať najviac ' . Bloky::BLOKOV . ' častí.', []];
+        $ids = array_column($n['bloky'], 'id');
+        if ($nove) { $bid = Bloky::noveId($ids); $ids[] = $bid; $n['bloky'][] = ['id' => $bid, 'typ' => 'fotky', 'fotky' => array_map(fn($o) => Bloky::fotkaBloku($o, ''), $nove)]; }
+        if ($f !== null) {
+            $dat = $f['datum'] ? Kontrola::datum($f['datum']) : null;
+            $n['bloky'][] = ['id' => Bloky::noveId($ids), 'typ' => 'pdf', 'odkazy' => [['subor' => $f['subor'], 'text' => Typografia::txt($n['nazov'] . ' (PDF' . ($dat ? ", $dat" : '') . ')')]]];
+        }
+        // malá karta bez obrázka dostane prvú fotku novinky (ako doteraz pri novinke pridanej v správe)
+        if (($n['karta']['druh'] ?? '') === 'prazdna' && ($m = self::fotkyKarty($n))) $n['karta'] = array_values($m)[0];
+        $n['verzia']++;
+        $D['novinky']['novinky'][$i] = $n;
+        return [$D, null, $var];
+    }
+
+    /** Krok 3: cenník napísaný priamo na obrazovke (kým novinka cenník nemá; ide na začiatok obsahu stránky) a ďalšie
+     *  nastavenia (ukázať na úvode, kategórie katalógu). Vráti [$D, chyba, upozornenia, cenník z formulára pri chybe]. */
+    public static function novinkaKrok3(array $D, string $id, array $post): array
+    {
+        [$i, $e] = self::novinkaSprievodcu($D, $id, $post['verzia'] ?? -1);
+        if ($e) return [$D, $e, [], null];
+        $K = Nastavenie::konstanty();
+        $n = $D['novinky']['novinky'][$i];
+        $var = [];
+        // cenník: len keď majiteľ niečo napísal (riadok alebo nadpis) a novinka ešte cenník nemá
+        $r = is_array($post['r'] ?? null) ? $post['r'] : [];
+        $napisane = trim((is_string($post['nadpis'] ?? null) ? $post['nadpis'] : '') . implode('', array_map(fn($x) => is_array($x) ? implode('', array_filter($x, 'is_string')) : '', $r))) !== '';
+        if ($napisane && !array_filter($n['bloky'], fn($b) => ($b['typ'] ?? '') === 'cennik')) {
+            if (count($n['bloky']) >= Bloky::BLOKOV) return [$D, 'Stránka môže mať najviac ' . Bloky::BLOKOV . ' častí.', [], null];
+            [$nb, $e] = Bloky::zFormulara(['typ' => 'cennik'], $post, [], $n['nazov']);
+            if ($e) return [$D, $e, [], $nb];
+            array_unshift($n['bloky'], ['id' => Bloky::noveId(array_column($n['bloky'], 'id'))] + $nb);
+        }
+        // kde sa zobrazí: úvod a kategórie katalógu (polia len z rozbalených Ďalších nastavení; bez nich ostáva, ako je)
+        if (!empty($post['nastavenia'])) {
+            $n['na_uvode'] = !empty($post['na_uvode']);
+            $kat = array_values(array_filter((array)($post['kategorie'] ?? []), fn($k) => is_string($k) && isset($K['nazvy'][$k]) && substr_count($k, '/') === 1));
+            foreach ($D['novinky']['kategorie'] as $k => $zoz) $D['novinky']['kategorie'][$k] = array_values(array_filter($zoz, fn($x) => $x !== $n['id'] || in_array($k, $kat, true)));
+            foreach ($kat as $k) if (!in_array($n['id'], $D['novinky']['kategorie'][$k] ?? [], true)) $D['novinky']['kategorie'][$k][] = $n['id'];
+            $D['novinky']['kategorie'] = array_filter($D['novinky']['kategorie']);
+            ksort($D['novinky']['kategorie']);
+        }
+        $n = self::kartaAuto($n);
+        $n['verzia']++;
+        $D['novinky']['novinky'][$i] = $n;
+        if (!empty($n['na_uvode'])) {
+            $uvod = array_values(array_filter($D['novinky']['novinky'], fn($x) => $x['viditelna'] && !empty($x['na_uvode'])));
+            if (count($uvod) > 4) $var[] = 'Na úvode sú miesta pre 4 novinky. Ukážu sa prvé štyri v poradí zoznamu Novinky; „' . $uvod[4]['nazov'] . '“ sa na úvode neukáže.';
+        }
+        return [$D, null, $var, null];
+    }
+
+    // ---------- text, fotky a PDF na konci stránky novinky (novinky pridané v správe pred sprievodcom a doplnky starých) ----------
+    /** Má novinka niečo na konci stránky (text, fotky alebo PDF pod obsahom v častiach)? */
+    public static function maKoniec(array $n): bool
+    {
+        return !empty($n['odseky']) || !empty($n['fotky']) || !empty($n['pdf']);
+    }
+
+    /** Jednoriadkový súhrn konca stránky: „2 odseky, 1 fotka, 1 PDF“. */
+    public static function suhrnKonca(array $n): string
+    {
+        $c = [];
+        if (!empty($n['odseky'])) $c[] = Ui::pocet(count($n['odseky']), '%d odsek', '%d odseky', '%d odsekov');
+        if (!empty($n['fotky'])) $c[] = Ui::pocet(count($n['fotky']), '%d fotka', '%d fotky', '%d fotiek');
+        if (!empty($n['pdf'])) $c[] = count($n['pdf']) . ' PDF';
+        return implode(', ', $c);
+    }
+
+    /** Uloží koniec stránky novinky z jeho obrazovky: text (odseky), nové fotky (viac naraz; jednotlivé sa menia na hárku
+     *  fotky) a PDF (odstrániť, pridať). Vráti [$D, chyba, upozornenia]. */
+    public static function novinkaKoniec(array $D, string $id, array $post, array $files): array
+    {
+        $i = self::index($D, $id);
+        if ($i === null) return [$D, 'Novinka neexistuje.', []];
+        $n = $D['novinky']['novinky'][$i];
+        if ((int)($post['verzia'] ?? -1) !== (int)$n['verzia']) return [$D, 'Medzitým túto novinku niekto zmenil. Otvorte ju znova.', []];
+        [$odseky, $e] = self::odsekyKonca($post['text'] ?? '');
+        if ($e) return [$D, $e, []];
+        $fotky = array_values($n['fotky']);
+        [$nove, $e, $var] = Nahravky::fotky($post, $files, 'foto', "novinka:$id:fotky", 'clanok', $n['nazov'], 12);
+        if ($e) return [$D, $e, []];
+        if (count($fotky) + count($nove) > 12) return [$D, 'Na konci stránky môže byť najviac 12 fotiek.', []];
+        foreach ($nove as $o) $fotky[] = Subory::naGaleriu($o, '', 'sprava');
+        $pdf = [];
+        foreach ($n['pdf'] as $j => $p) if (empty($post['pdf_zmazat'][$j])) $pdf[] = $p;
+        [$f, $e] = Nahravky::pdf($post, $files, 'pdf', "novinka:$id:pdf", $n['nazov']);
+        if ($e) return [$D, $e, []];
+        if ($f !== null) {
+            $dat = $f['datum'] ? Kontrola::datum($f['datum']) : null;
+            $pdf[] = ['subor' => $f['subor'], 'text' => 'Novinka – ' . $n['nazov'] . ' (PDF' . ($dat ? ", $dat" : '') . ')'];
+        }
+        if (count($pdf) > 6) return [$D, 'Novinka môže mať najviac 6 PDF.', []];
+        $bolaBezFotky = !$n['fotky'];
+        $n = array_merge($n, ['odseky' => $odseky, 'fotky' => $fotky, 'pdf' => $pdf]);
+        // malá karta bez obrázka dostane prvú fotku novinky
+        if ($bolaBezFotky && $fotky && ($n['karta']['druh'] ?? '') === 'prazdna' && ($m = self::fotkyKarty($n))) $n['karta'] = array_values($m)[0];
+        $n['verzia']++;
+        $D['novinky']['novinky'][$i] = $n;
+        return [$D, null, $var];
     }
 
     public static function novinkaViditelnost(array $D, string $id, bool $vid): array
@@ -228,39 +393,48 @@ final class Obsah
         return $m;
     }
 
-    /** Karta novinky z formulára: Fotka (len z fotiek novinky), Cena (Nad cenou, Cena alebo Najnižšia cena z cenníka,
-     *  Pod cenou) alebo Bez obrázka. Karta, ktorá sa nezmenila, ostane do bajtu. Vráti [karta, chyba]. */
-    public static function kartaZFormulara(array $n, array $post): array
+    /** Karta novinky z formulára: Fotka (z fotiek novinky, alebo vlastná z telefónu či počítača: pole karta_vlastna,
+     *  výrez 4 : 3), Cena (Nad cenou, Cena alebo Najnižšia cena z cenníka, Pod cenou) alebo Bez obrázka. Karta, ktorá sa
+     *  nezmenila, ostane do bajtu. Vráti [karta, chyba, upozornenia]. */
+    public static function kartaZFormulara(array $n, array $post, array $files = []): array
     {
         $stara = $n['karta'];
         $druh = (string)($post['karta_druh'] ?? '');
+        // vlastná fotka na kartu: nová fotka z telefónu alebo počítača má prednosť pred každým výberom (karta bude fotka)
+        if (($n['id'] ?? '') !== '') {
+            [$nove, $e, $var] = Nahravky::fotky($post, $files, 'karta_vlastna', 'karta:novinka:' . $n['id'], 'karta-novinka', ($n['nazov'] ?? 'novinka') . ' karta');
+            if ($e) return [$stara, $e, []];
+            if ($nove) return [Subory::naKartuNovinky($nove[0]), null, $var];
+        }
         if ($druh === 'foto') {
             $m = self::fotkyKarty($n);
-            $src = (string)($post['karta_foto'] ?? '');
+            $src = is_string($post['karta_foto'] ?? null) ? $post['karta_foto'] : '';
+            // vlastná fotka karty ostáva, kým majiteľ nevyberie inú (nie je medzi fotkami novinky)
+            if (($stara['druh'] ?? '') === 'foto' && !empty($stara['vlastna']) && ($src === '' || $src === ($stara['src'] ?? ''))) return [$stara, null, []];
             // fotka karty bola odstránená: prvá fotka novinky, bez fotiek karta bez obrázka (ako pred kartou vo formulári)
             if (!isset($m[$src])) {
-                if (!$m) return ($stara['druh'] ?? '') === 'foto' ? [['druh' => 'prazdna'], null] : [$stara, 'Novinka zatiaľ nemá fotku. Pridajte fotku, alebo vyberte kartu Cena či Bez obrázka.'];
+                if (!$m) return ($stara['druh'] ?? '') === 'foto' ? [['druh' => 'prazdna'], null, []] : [$stara, 'Novinka zatiaľ nemá fotku. Pridajte fotku, alebo vyberte kartu Cena či Bez obrázka.', []];
                 $src = array_key_first($m);
             }
-            if (($stara['druh'] ?? '') === 'foto' && ($stara['src'] ?? '') === $src) return [$stara, null];
-            return [$m[$src], null];
+            if (($stara['druh'] ?? '') === 'foto' && ($stara['src'] ?? '') === $src) return [$stara, null, []];
+            return [$m[$src], null, []];
         }
         if ($druh === 'cena') {
             $nad = Kontrola::text($post['karta_nad'] ?? '', 200); $pod = Kontrola::text($post['karta_pod'] ?? '', 200);
-            if ($e = Kontrola::chybaTextu($nad, 'Nad cenou', 2, 40)) return [$stara, $e];
-            if ($pod !== '' && ($e = Kontrola::chybaTextu($pod, 'Pod cenou', 2, 50))) return [$stara, $e];
+            if ($e = Kontrola::chybaTextu($nad, 'Nad cenou', 2, 40)) return [$stara, $e, []];
+            if ($pod !== '' && ($e = Kontrola::chybaTextu($pod, 'Pod cenou', 2, 50))) return [$stara, $e, []];
             $cennik = (bool)array_filter($n['bloky'] ?? [], fn($b) => ($b['typ'] ?? '') === 'cennik');
             $auto = $cennik && !empty($post['karta_auto']);
             $c = Kontrola::text($post['karta_cena'] ?? '', 200);
             if (($stara['druh'] ?? '') === 'cena' && Bloky::rovnake($c, (string)($stara['cena'] ?? ''))) $cena = $stara['cena'];
             elseif ($c === '' && $auto) $cena = Vykreslenie::karta_auto($n) ?? '';
-            elseif (($cena = Bloky::cena($c)) === null) return [$stara, ($c === '' ? 'Napíšte cenu na kartu. ' : 'Cenu na karte sa nedá prečítať. ') . Bloky::VETA_CENA];
+            elseif (($cena = Bloky::cena($c)) === null) return [$stara, ($c === '' ? 'Napíšte cenu na kartu. ' : 'Cenu na karte sa nedá prečítať. ') . Bloky::VETA_CENA, []];
             $k = ['druh' => 'cena', 'nad' => $nad, 'cena' => $cena, 'pod' => $pod, 'auto' => $auto];
             $porovnaj = fn($x) => [$x['druh'] ?? '', $x['nad'] ?? '', $x['cena'] ?? '', $x['pod'] ?? '', !empty($x['auto'])];
-            return [$porovnaj($k) === $porovnaj($stara) ? $stara : $k, null];
+            return [$porovnaj($k) === $porovnaj($stara) ? $stara : $k, null, []];
         }
-        if ($druh === 'prazdna') return [($stara['druh'] ?? '') === 'prazdna' ? $stara : ['druh' => 'prazdna'], null];
-        return [$stara, null];
+        if ($druh === 'prazdna') return [($stara['druh'] ?? '') === 'prazdna' ? $stara : ['druh' => 'prazdna'], null, []];
+        return [$stara, null, []];
     }
 
     /** Karta s „Najnižšia cena z cenníka“ (auto): uložená cena karty sa drží rovnaká ako najnižšia cena z cenníka. Na webe
@@ -311,12 +485,12 @@ final class Obsah
         $n = $D['novinky']['novinky'][$i];
         if ($bid === 'nova') {
             $typ = (string)($post['typ'] ?? '');
-            if (!in_array($typ, Bloky::NOVE, true)) return [$D, 'Neznámy druh bloku.', [], null, $bid];
-            if (count($n['bloky']) >= Bloky::BLOKOV) return [$D, 'Stránka môže mať najviac ' . Bloky::BLOKOV . ' blokov.', [], null, $bid];
+            if (!in_array($typ, Bloky::NOVE, true)) return [$D, 'Tento druh obsahu sa nedá pridať.', [], null, $bid];
+            if (count($n['bloky']) >= Bloky::BLOKOV) return [$D, 'Stránka môže mať najviac ' . Bloky::BLOKOV . ' častí.', [], null, $bid];
             $j = null; $stary = ['typ' => $typ];
         } else {
             $j = self::indexBloku($n, $bid);
-            if ($j === null) return [$D, 'Blok neexistuje. Otvorte novinku znova.', [], null, $bid];
+            if ($j === null) return [$D, 'Táto časť stránky už neexistuje. Otvorte novinku znova.', [], null, $bid];
             $stary = $n['bloky'][$j];
         }
         [$nb, $e] = Bloky::zFormulara($stary, $post, $files, $n['nazov'], false, "blok:$id:$bid");
@@ -336,7 +510,7 @@ final class Obsah
         [$i, $e] = self::novinkaBlokov($D, $id, $verzia);
         if ($e) return [$D, $e, []];
         $j = self::indexBloku($D['novinky']['novinky'][$i], $bid);
-        if ($j === null) return [$D, 'Blok neexistuje. Otvorte novinku znova.', []];
+        if ($j === null) return [$D, 'Táto časť stránky už neexistuje. Otvorte novinku znova.', []];
         array_splice($D['novinky']['novinky'][$i]['bloky'], $j, 1);
         $D['novinky']['novinky'][$i] = self::kartaAuto($D['novinky']['novinky'][$i]);
         $D['novinky']['novinky'][$i]['verzia']++;
@@ -350,7 +524,7 @@ final class Obsah
         if ($e) return [$D, $e];
         $bl = $D['novinky']['novinky'][$i]['bloky'];
         $j = self::indexBloku($D['novinky']['novinky'][$i], $bid);
-        if ($j === null) return [$D, 'Blok neexistuje. Otvorte novinku znova.'];
+        if ($j === null) return [$D, 'Táto časť stránky už neexistuje. Otvorte novinku znova.'];
         $k = $j + $smer;
         while ($k >= 0 && $k < count($bl) && ($bl[$k]['typ'] ?? '') === 'medzera') $k += $smer;
         if ($k < 0 || $k >= count($bl)) return [$D, null];   // už je prvý alebo posledný
@@ -620,11 +794,11 @@ final class Obsah
         if ($bid === 'nova') {
             $typ = (string)($post['typ'] ?? '');
             if (!in_array($typ, self::noveVCasti($o), true)) return [$D, 'Tento druh obsahu sa tu nedá pridať.', null, $bid];
-            if (count($bl) >= 40) return [$D, 'Časť stránky môže mať najviac 40 blokov.', null, $bid];
+            if (count($bl) >= 40) return [$D, 'Tu môže byť najviac 40 častí.', null, $bid];
             $j = null; $stary = ['typ' => $typ];
         } else {
             $j = self::indexBloku(['bloky' => $bl], $bid);
-            if ($j === null) return [$D, 'Blok neexistuje. Otvorte časť stránky znova.', null, $bid];
+            if ($j === null) return [$D, 'Táto časť už neexistuje. Otvorte obrazovku znova.', null, $bid];
             $stary = $o === 'kat-obr-571' ? self::altAkoPopis($bl[$j]) : $bl[$j];
         }
         [$nb, $e] = Bloky::zFormulara($stary, $post, $files, $o === 'kat-obr-571' ? 'Leták Schiedel' : 'Akciový leták', $o === 'kat-obr-571', "cast:$id:$bid");
@@ -661,7 +835,7 @@ final class Obsah
         if ($e) return [$D, $e];
         if ($o === 'kat-obr-571') return [$D, 'Obrázok odstránite zaškrtnutím Odstrániť fotku a tlačidlom Uložiť.'];
         $j = self::indexBloku(['bloky' => $c['bloky']], $bid);
-        if ($j === null) return [$D, 'Blok neexistuje. Otvorte časť stránky znova.'];
+        if ($j === null) return [$D, 'Táto časť už neexistuje. Otvorte obrazovku znova.'];
         $bl = $c['bloky']; array_splice($bl, $j, 1);
         return [self::ulozCast($D, $p, $o, $c, $bl), null];
     }
@@ -673,7 +847,7 @@ final class Obsah
         if ($e) return [$D, $e];
         $bl = $c['bloky'];
         $j = self::indexBloku(['bloky' => $bl], $bid);
-        if ($j === null) return [$D, 'Blok neexistuje. Otvorte časť stránky znova.'];
+        if ($j === null) return [$D, 'Táto časť už neexistuje. Otvorte obrazovku znova.'];
         $k = $j + $smer;
         if ($k < 0 || $k >= count($bl)) return [$D, null];
         $b = array_splice($bl, $j, 1)[0];

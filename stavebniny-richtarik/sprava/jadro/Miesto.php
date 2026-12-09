@@ -8,8 +8,11 @@
 //   blok:<novinka>:<blok|nova>       fotky a PDF v časti stránky novinky (Fotky, Výrobky, PDF)
 //   cast:<časť>:<blok|nova>          to isté v časti stránky (Akciový leták, leták Schiedel)
 //   akcia:<id|nova>:letak | karta | pdf   fotka letáku, obrázok na karte a leták PDF akcie
+//   akcia:<id|nova>:fotky            fotky tovaru na stránke akcie (akcie[].fotky)
+//   hlavicka:akcia|novinka:<id|nova> veľká fotka hore nahratá v správe (hlavicka akcie alebo novinky; jedna fotka)
+//   karta:novinka:<id>               vlastná fotka na malej karte novinky
 //   cennik:pdf | letak               cenník akcií a leták na stránke Akcie (PDF)
-// Ďalšie etapy pridajú: hlavicka:…, karta:novinka:…, kat:…, hlava:…, grafika:…, foto:…, znacky:pas.
+// Ďalšie etapy pridajú: kat:…, hlava:…, grafika:…, foto:…, znacky:pas.
 defined('SPRAVA') || exit;
 
 final class Miesto
@@ -63,18 +66,50 @@ final class Miesto
                 return ['nazov' => $nz, 'cast' => $c[1], 'blok' => $c[2], 'stranka' => $p, 'oblast' => $o, 'stranky' => [$p => $nz], 'spat' => ['blok', ['cast' => $c[1], 'b' => $c[2]]],
                         'popis' => 'Časť stránky: ' . $nz, 'zoznam' => $typ === 'fotky' && $o !== 'kat-obr-571', 'najviac' => $o === 'kat-obr-571' ? 1 : Bloky::FOTIEK] + $m;
             case 'akcia':
-                if (count($c) !== 3 || !in_array($c[2], ['letak', 'karta', 'pdf'], true)) return null;
+                if (count($c) !== 3 || !in_array($c[2], ['letak', 'karta', 'pdf', 'fotky'], true)) return null;
                 $i = $c[1] === 'nova' ? null : Ulohy::index($D, $c[1]);
                 if ($c[1] !== 'nova' && $i === null) return null;
                 $a = $i === null ? null : $D['akcie']['akcie'][$i];
                 $str = $a && $a['stranka'] ? [$a['stranka'] => $a['nazov']] : [];
-                return ['ucel' => $c[2] === 'karta' ? 'karta' : 'letak', 'nazov' => $a ? 'Akcia ' . $a['nazov'] : 'Nová akcia', 'akcia' => $c[1], 'stranky' => $str + ($c[2] === 'karta' ? ['akcie/index.html' => 'Akcie'] : []),
-                        'spat' => ['akcia', ['id' => $c[1]]], 'popis' => $a ? 'Akcia: ' . $a['nazov'] : 'Nová akcia', 'fotky' => $c[2] !== 'pdf'] + $m;
+                // fotky tovaru: len akcia s vlastnou stránkou; po jednej (hárok fotky) sa menia fotky uloženej akcie
+                if ($c[2] === 'fotky' && $a && !$a['stranka']) return null;
+                return ['ucel' => $c[2] === 'karta' ? 'karta' : ($c[2] === 'fotky' ? 'clanok' : 'letak'), 'nazov' => $a ? 'Akcia ' . $a['nazov'] : 'Nová akcia', 'akcia' => $c[1], 'cast' => $c[2],
+                        'stranky' => $str + ($c[2] === 'karta' ? ['akcie/index.html' => 'Akcie'] : []), 'spat' => ['akcia', ['id' => $c[1]]], 'popis' => $a ? 'Akcia: ' . $a['nazov'] : 'Nová akcia',
+                        'fotky' => $c[2] !== 'pdf', 'zoznam' => $c[2] === 'fotky' && $a !== null, 'najviac' => $c[2] === 'fotky' ? Ulohy::FOTIEK : 1] + $m;
+            case 'hlavicka':
+                // veľká fotka hore akcie alebo novinky: miesto na jednu fotku; keď je nahratá v správe, dá sa na hárku fotky
+                // vymeniť, opísať, odstrániť a označiť na nej, čo musí byť vždy vidieť (výrez pre telefón)
+                if (count($c) !== 3 || !in_array($c[1], ['akcia', 'novinka'], true)) return null;
+                if ($c[1] === 'akcia') {
+                    $i = $c[2] === 'nova' ? null : Ulohy::index($D, $c[2]);
+                    if ($c[2] !== 'nova' && ($i === null || !$D['akcie']['akcie'][$i]['stranka'])) return null;
+                    $x = $i === null ? null : $D['akcie']['akcie'][$i];
+                } else {
+                    $i = Obsah::index($D, $c[2]);
+                    if ($i === null) return null;
+                    $x = $D['novinky']['novinky'][$i];
+                }
+                $kto = $c[1] === 'akcia' ? 'Akcia' : 'Novinka';
+                return ['ucel' => 'hlavicka', 'nazov' => ($x ? "$kto " . $x['nazov'] : 'Nová akcia') . ' – veľká fotka hore', 'polozka' => $c[1], 'id' => $c[2], 'stranky' => $x ? [$x['stranka'] => $x['nazov']] : [],
+                        'spat' => [$c[1], ['id' => $c[2]]], 'popis' => $x ? "$kto: " . $x['nazov'] : 'Nová akcia', 'zoznam' => $x !== null && self::jeNahrata($x['hlavicka'] ?? null)] + $m;
+            case 'karta':
+                if (count($c) !== 3 || $c[1] !== 'novinka') return null;
+                $i = Obsah::index($D, $c[2]);
+                if ($i === null) return null;
+                $n = $D['novinky']['novinky'][$i];
+                return ['ucel' => 'karta-novinka', 'nazov' => 'Novinka ' . $n['nazov'] . ' – malá karta', 'novinka' => $c[2], 'stranky' => ['novinky/index.html' => 'Novinky'], 'spat' => ['novinka', ['id' => $c[2]]],
+                        'popis' => 'Novinka: ' . $n['nazov']] + $m;
             case 'cennik':
                 if (count($c) !== 2 || !in_array($c[1], ['pdf', 'letak'], true)) return null;
                 return ['nazov' => $c[1] === 'pdf' ? 'Cenník akcií' : 'Leták na stránke Akcie', 'stranky' => ['akcie/index.html' => 'Akcie'], 'spat' => ['cennik', []], 'popis' => 'Cenník a letáky', 'fotky' => false] + $m;
         }
         return null;
+    }
+
+    /** Je to fotka nahratá v správe (objekt, nie názov pripravenej fotky)? */
+    public static function jeNahrata($h): bool
+    {
+        return is_array($h) && ($h['zdroj'] ?? '') === 'sprava' && !empty($h['webp']);
     }
 
     /** Id fotky v zozname: uložené (galéria, fotky novinky), inak odvodené z cesty k súboru (fotky v častiach stránky id
@@ -97,8 +132,22 @@ final class Miesto
             case 'cast':
                 $bl = Vykreslenie::cast($D, $m['stranka'], $m['oblast'])['bloky'] ?? []; $j = Obsah::indexBloku(['bloky' => $bl], $m['blok']);
                 return $j === null ? [] : array_values($bl[$j]['fotky'] ?? []);
+            case 'akcia':
+                $i = Ulohy::index($D, $m['akcia']);
+                return $i === null || ($m['cast'] ?? '') !== 'fotky' ? [] : array_values(array_filter((array)($D['akcie']['akcie'][$i]['fotky'] ?? []), 'is_array'));
+            case 'hlavicka':
+                $h = self::polozkaHlavicky($D, $m)['hlavicka'] ?? null;
+                return self::jeNahrata($h) ? [$h] : [];
         }
         return [];
+    }
+
+    /** Akcia alebo novinka, ktorej veľkú fotku hore miesto mení; null, keď už neexistuje. */
+    private static function polozkaHlavicky(array $D, array $m): ?array
+    {
+        if ($m['polozka'] === 'akcia') { $i = Ulohy::index($D, $m['id']); return $i === null ? null : $D['akcie']['akcie'][$i]; }
+        $i = Obsah::index($D, $m['id']);
+        return $i === null ? null : $D['novinky']['novinky'][$i];
     }
 
     /** Zapíše zoznam fotiek miesta do údajov (počítadlo verzie novinky alebo časti stránky sa zvýši, karta novinky sa
@@ -140,6 +189,20 @@ final class Miesto
                 $c['verzia'] = (int)($c['verzia'] ?? 0) + 1;
                 $D['stranky'][$m['stranka']][$m['oblast']] = $c;
                 return [$D, null];
+            case 'akcia':
+                $i = Ulohy::index($D, $m['akcia']);
+                if ($i === null || ($m['cast'] ?? '') !== 'fotky') return [$D, 'Akcia neexistuje.'];
+                $D['akcie']['akcie'][$i]['fotky'] = $fotky;   // akcia môže ostať bez fotiek tovaru
+                $D['akcie']['akcie'][$i]['verzia']++;
+                return [$D, null];
+            case 'hlavicka':
+                // jedna fotka; po odstránení je stránka bez veľkej fotky hore
+                $k = $m['polozka'] === 'akcia' ? 'akcie' : 'novinky';
+                $i = $m['polozka'] === 'akcia' ? Ulohy::index($D, $m['id']) : Obsah::index($D, $m['id']);
+                if ($i === null) return [$D, $m['polozka'] === 'akcia' ? 'Akcia neexistuje.' : 'Novinka neexistuje.'];
+                $D[$k][$k][$i]['hlavicka'] = $fotky ? $fotky[0] : null;
+                $D[$k][$k][$i]['verzia']++;
+                return [$D, null];
         }
         return [$D, 'Na tomto mieste sa fotky po jednej meniť nedajú.'];
     }
@@ -149,7 +212,7 @@ final class Miesto
     private static function kartaNovinky(array $n): array
     {
         $k = $n['karta'] ?? null;
-        if (($k['druh'] ?? '') !== 'foto' || !str_starts_with((string)($k['src'] ?? ''), 'img/s/')) return $n;
+        if (($k['druh'] ?? '') !== 'foto' || !empty($k['vlastna']) || !str_starts_with((string)($k['src'] ?? ''), 'img/s/')) return $n;
         $m = Obsah::fotkyKarty($n);
         if (!isset($m[$k['src']])) $n['karta'] = $m ? array_values($m)[0] : ['druh' => 'prazdna'];
         return $n;
@@ -167,6 +230,7 @@ final class Miesto
     {
         if ($m['druh'] === 'galeria') return Subory::naGaleriu($o, $popis, 'foto');
         if ($m['druh'] === 'novinka') return Subory::naGaleriu($o, $popis, 'sprava');
+        if ($m['druh'] === 'hlavicka') return Subory::naHlavicku($o, $popis);
         return Bloky::fotkaBloku($o, $popis);
     }
 

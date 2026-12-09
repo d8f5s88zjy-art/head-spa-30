@@ -1,10 +1,12 @@
 /* Správa webu: fotky z telefónu alebo počítača (viac naraz, každá sa pred odoslaním zmenší – zmizne EXIF aj GPS, HEIC sa
    zmení na JPEG – a nahrá sa zvlášť; formulár potom posiela len jej značku), kontrola veľkosti súborov pred odoslaním,
-   potvrdenia, ďalší riadok ceny, počítadlá znakov. Bez knižníc, v ECMAScript 5 (starší počítač v predajni); bez JS
-   funguje všetko, fotky vtedy pošle formulár sám (veľkosti a typy súborov vždy kontroluje aj server). */
+   potvrdenia, ďalší riadok cenníka, tučné písmo tlačidlom B, počítadlá znakov. Bez knižníc, v ECMAScript 5 (starší
+   počítač v predajni); bez JS funguje všetko, fotky vtedy pošle formulár sám (veľkosti a typy súborov vždy kontroluje
+   aj server). */
 (function () {
   'use strict';
   var d = document, MB = 1048576;
+  d.documentElement.className += ' js';   // prvky len pre JS (tlačidlo B, + Ďalší riadok) sa ukážu, vety pre prehliadač bez JS skryjú
   // limity nahrávania povie server (atribúty na <body>, Ui::stranka): najväčšie PDF, najväčšia fotka a najväčšia celá
   // požiadavka. Tá je vždy pod 28 MB: server Windows (IIS) väčšiu odmietne vlastnou chybovou stránkou skôr, než sa
   // dostane k správe, a majiteľ by namiesto vety videl cudziu stránku.
@@ -38,11 +40,18 @@
     return zle;
   }
   // kým sa fotka pripravuje, formulár sa nedá odoslať (inak by odišla pôvodná, nezmenšená fotka)
+  // tlačidlá, ktoré formulár odosielajú: vo formulári aj mimo neho (lišta dole patrí k formuláru atribútom form)
+  function tlacidla(f) {
+    // (id formulára atribútom: f.id by pri formulári s poľom menom „id“ vrátilo to pole)
+    var von = Array.prototype.slice.call(f.querySelectorAll('button[type=submit]')), id = f.getAttribute('id');
+    if (id) Array.prototype.forEach.call(d.querySelectorAll('button[type=submit][form="' + id + '"]'), function (b) { if (von.indexOf(b) < 0) von.push(b); });
+    return von;
+  }
   function pripravuje(f, o) {
     if (!f) return;
     f._pripravuje = Math.max(0, (f._pripravuje || 0) + o);
     if (f.hasAttribute('data-odoslane')) return;
-    Array.prototype.forEach.call(f.querySelectorAll('button[type=submit]'), function (b) { b.disabled = f._pripravuje > 0; });
+    tlacidla(f).forEach(function (b) { b.disabled = f._pripravuje > 0; });
   }
 
   // mená polí, ktoré majiteľ zmenil (proti hodnotám, s ktorými sa formulár otvoril). Keď sa úprava neuloží, lebo ju
@@ -72,23 +81,12 @@
       z.value = zm.join('\n');
     }
     // tlačidlo, ktorým sa odosiela (formulár s dvoma tlačidlami uloženia: Pozrieť a zverejniť / Uložiť a zmeniť ešte niečo)
-    var b = e.submitter && e.submitter.type === 'submit' ? e.submitter : f.querySelector('button[type=submit]');
+    var b = e.submitter && e.submitter.type === 'submit' ? e.submitter : tlacidla(f)[0];
     if (b && !f.hasAttribute('data-odoslane')) {
       f.setAttribute('data-odoslane', '1');
-      setTimeout(function () { Array.prototype.forEach.call(f.querySelectorAll('button[type=submit]'), function (x) { x.disabled = true; }); b.textContent = 'Čakajte…'; }, 0);
+      setTimeout(function () { tlacidla(f).forEach(function (x) { x.disabled = true; }); b.textContent = 'Čakajte…'; }, 0);
     }
     else if (b) e.preventDefault();
-  });
-  // ďalší riadok v tabuľke cien
-  d.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('[data-pridaj-riadok]');
-    if (!b) return;
-    var fs = b.closest('fieldset'), riadky = fs.querySelector('.riadky'), posl = riadky.lastElementChild;
-    if (!posl) return;
-    var novy = posl.cloneNode(true), n = riadky.children.length;
-    Array.prototype.forEach.call(novy.querySelectorAll('input'), function (i) { i.value = ''; i.name = i.name.replace(/\[r\]\[\d+\]/, '[r][' + n + ']'); });
-    riadky.appendChild(novy);
-    novy.querySelector('input').focus();
   });
   // počítadlo znakov: text sa nikdy neoreže (S7); nad limitom počítadlo zčervená a povie, o koľko skrátiť
   function pocitadla(koren) {
@@ -106,7 +104,7 @@
     });
   }
   pocitadla(d);
-  // riadky na obrazovke bloku (cenník, tabuľka, fotky, výrobky, parametre): ↑ ↓ posunú riadok medzi susedmi (poradie
+  // riadky cenníka (akcia aj novinka) a riadky na obrazovke časti stránky (tabuľka, výrobky, parametre): ↑ ↓ posunú riadok medzi susedmi (poradie
   // posiela formulár v poradí na obrazovke), „+“ pridá nový riadok zo vzoru <template> – kľúč vo vzore (__N__) dostane
   // nové číslo n1, n2, …; zaškrtnuté „Odstrániť“ riadok len zosvetlí (odstráni sa až pri uložení)
   d.addEventListener('click', function (e) {
@@ -115,6 +113,9 @@
     if (t.hasAttribute('data-pridaj')) {
       var zoz = d.getElementById(t.getAttribute('data-pridaj')), vzor = zoz && zoz.querySelector('template[data-kluc]');
       if (!vzor) return;
+      // cenník: prázdny riadok navyše (bez JS viditeľný, s JS skrytý) sa najprv len ukáže
+      var skryty = zoz.querySelector('.navyse');
+      if (skryty) { skryty.className = skryty.className.replace(/\s*navyse/, ''); var prve = skryty.querySelector('input:not([type=hidden])'); if (prve) prve.focus(); return; }
       var k = +(zoz.getAttribute('data-dalsi') || 1), obal = d.createElement('div');
       zoz.setAttribute('data-dalsi', k + 1);
       obal.innerHTML = vzor.innerHTML.split(vzor.getAttribute('data-kluc')).join('n' + k);
@@ -136,6 +137,27 @@
   d.addEventListener('change', function (e) {
     var c = e.target;
     if (c.hasAttribute && c.hasAttribute('data-zmazat')) { var r = c.closest('[data-riadok]'); if (r) r.classList.toggle('zmazany', c.checked); }
+  });
+  // tlačidlo B pri texte: označené slová dostanú z každej strany dve hviezdičky (na webe tučné písmo); pri slovách,
+  // ktoré už tučné sú, ich odoberie. Výber cez viac riadkov sa označí po riadkoch (tučné písmo nejde cez odsek).
+  d.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-tucne]');
+    if (!b) return;
+    var p = d.getElementById(b.getAttribute('data-tucne')), rada = b.parentNode.querySelector('small');
+    if (!p || typeof p.selectionStart !== 'number') return;
+    var z = p.selectionStart, k = p.selectionEnd, v = p.value;
+    while (z < k && /\s/.test(v.charAt(z))) z++;
+    while (k > z && /\s/.test(v.charAt(k - 1))) k--;
+    if (z === k) { if (rada) rada.textContent = 'Najprv v texte označte slová, ktoré majú byť tučné. Potom ťuknite na B.'; p.focus(); return; }
+    var pred = v.slice(0, z), vyber = v.slice(z, k), za = v.slice(k), nove;
+    if (/^\*\*[^\n]*\*\*$/.test(vyber) && vyber.length > 4) nove = vyber.slice(2, -2);
+    else if (/\*\*$/.test(pred) && /^\*\*/.test(za) && vyber.indexOf('\n') < 0) { pred = pred.slice(0, -2); za = za.slice(2); nove = vyber; }
+    else nove = vyber.split('\n').map(function (r) { var t = r.replace(/^\s+|\s+$/g, ''); return t ? r.replace(t, '**' + t.replace(/\*\*/g, '') + '**') : r; }).join('\n');
+    p.value = pred + nove + za;
+    p.focus();
+    if (p.setSelectionRange) p.setSelectionRange(pred.length, pred.length + nove.length);
+    if (rada) rada.textContent = 'Slová medzi hviezdičkami budú na webe tučné.';
+    p.dispatchEvent(new Event('input', { bubbles: true }));
   });
   // tlačidlá so slovom v hranatých zátvorkách ([otváracie hodiny], [zľava kartou] …): vložia ho do textu na miesto kurzora
   d.addEventListener('click', function (e) {
@@ -225,6 +247,35 @@
   function Nahrat(obal) {
     var inp = obal.querySelector('input[type=file]'), form = inp.form, zoz = obal.querySelector('.fotky-mriezka.nove');
     var viac = obal.getAttribute('data-nahrat') === 'viac', povinne = inp.required, fronta = [], bezi = false, spolu = 0, hotove = 0;
+    // pole, ktoré prijme fotku aj PDF (leták akcie): PDF sa odovzdá poľu na PDF v tom istom formulári (data-aj-pdf = jeho
+    // meno) a odíde s formulárom; fotka ide frontou ako inde. Len v prehliadači, ktorý vie súbor do poľa vložiť.
+    var pdfPole = null;
+    (function () {
+      var m = obal.getAttribute('data-aj-pdf'), x = m && form && form.elements ? form.elements[m] : null;
+      if (!x || x.type !== 'file' || !window.DataTransfer) return;
+      try { new DataTransfer(); } catch (e) { return; }
+      pdfPole = x; inp.multiple = true;
+      inp.setAttribute('accept', inp.getAttribute('accept') + ',application/pdf,.pdf');
+      var rada = d.createElement('small'); rada.className = 'aj-pdf-veta'; rada.textContent = 'Môžete naraz vybrať fotku letáku aj leták v PDF.';
+      inp.parentNode.appendChild(rada);
+    })();
+    function jePdf(f) { return f.type === 'application/pdf' || /\.pdf$/i.test(f.name || ''); }
+    // z výberu vyberie PDF (prvé odovzdá poľu na PDF) a vráti ostatné súbory
+    function odovzdajPdf(subory) {
+      var zoznam = Array.prototype.slice.call(subory || []);
+      if (!pdfPole) return zoznam;
+      var pdf = zoznam.filter(jePdf);
+      if (pdf.length) {
+        try {
+          var dt = new DataTransfer(); dt.items.add(pdf[0]); pdfPole.files = dt.files;
+          pdfPole.dispatchEvent(new Event('change', { bubbles: true }));
+          var v = obal.querySelector('.pdf-vybrane');
+          if (!v) { v = d.createElement('small'); v.className = 'pdf-vybrane fronta-stav'; v.setAttribute('role', 'status'); obal.appendChild(v); }
+          v.textContent = 'PDF je vybrané: ' + (pdf[0].name || 'leták.pdf') + '. Uloží sa spolu s akciou.';
+        } catch (e) { hlas(inp, 'PDF vyberte v poli na PDF nižšie.'); }
+      }
+      return zoznam.filter(function (f) { return !jePdf(f); });
+    }
     var stav = obal.querySelector('.fronta-stav');   // veta o fotkách, ktoré ostali vybrané po neuloženom formulári (Ui.php), sa prepíše
     function povedz(text) {
       if (!stav) { stav = d.createElement('small'); stav.className = 'fronta-stav'; stav.setAttribute('role', 'status'); zoz.parentNode.insertBefore(stav, zoz.nextSibling); }
@@ -348,14 +399,14 @@
     inp.addEventListener('change', function () {
       var f = Array.prototype.slice.call(inp.files || []);
       inp.value = '';   // fotky idú frontou, nie s formulárom; ten istý súbor sa dá vybrať znova
-      pridaj(f);
+      pridaj(odovzdajPdf(f));
     });
     // počítač: fotky sa dajú na pole pretiahnuť myšou
     obal.addEventListener('dragover', function (e) { e.preventDefault(); obal.classList.add('nad'); });
     obal.addEventListener('dragleave', function () { obal.classList.remove('nad'); });
     obal.addEventListener('drop', function (e) {
       e.preventDefault(); obal.classList.remove('nad');
-      pridaj(Array.prototype.filter.call((e.dataTransfer && e.dataTransfer.files) || [], function (f) { return /^image\//.test(f.type) || jeHeic(f); }));
+      pridaj(Array.prototype.filter.call(odovzdajPdf((e.dataTransfer && e.dataTransfer.files) || []), function (f) { return /^image\//.test(f.type) || jeHeic(f); }));
     });
     obal._pridaj = pridaj; obal._prepocitaj = prepocitaj;
     prepocitaj();

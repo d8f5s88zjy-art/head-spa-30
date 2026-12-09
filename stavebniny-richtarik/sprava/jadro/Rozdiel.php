@@ -29,6 +29,55 @@ final class Rozdiel
         return $m;
     }
 
+    /** Čo je v novej akcii alebo novinke: „3 ceny, 3 fotky, leták, 1 PDF“ (prázdne, keď má len názov a text). */
+    private static function obsahNovej(array $x, bool $akcia): string
+    {
+        $ceny = 0; $fotky = 0; $pdf = 0;
+        if ($akcia) {
+            foreach ($x['ceny'] ?? [] as $t) $ceny += count($t['riadky'] ?? []);
+            $fotky = count($x['fotky'] ?? []); $pdf = count($x['pdf'] ?? []);
+        } else {
+            foreach ($x['bloky'] ?? [] as $b) {
+                if (($b['typ'] ?? '') === 'cennik') $ceny += count($b['polozky'] ?? []);
+                if (($b['typ'] ?? '') === 'fotky') $fotky += count($b['fotky'] ?? []);
+                if (($b['typ'] ?? '') === 'pdf') $pdf += count($b['odkazy'] ?? []);
+            }
+            $fotky += count($x['fotky'] ?? []); $pdf += count($x['pdf'] ?? []);
+        }
+        $c = [];
+        if ($ceny) $c[] = Ui::pocet($ceny, '%d cena', '%d ceny', '%d cien');
+        if ($fotky) $c[] = Ui::pocet($fotky, '%d fotka', '%d fotky', '%d fotiek');
+        if ($akcia && !empty($x['letak'])) $c[] = 'leták';
+        if ($pdf) $c[] = $pdf . ' PDF';
+        return implode(', ', $c);
+    }
+
+    /** Veľká fotka hore akcie alebo novinky: veta o zmene, alebo null (bez zmeny). Nahratá fotka je objekt, pripravená názov. */
+    private static function hlavickaVeta($a, $b): ?string
+    {
+        if (Pomocne::rovnake($a, $b)) return null;
+        if ($b === null || $b === '') return 'bez veľkej fotky hore';
+        if (is_array($b)) {
+            if (is_array($a) && ($a['src'] ?? null) === ($b['src'] ?? null)) return ($a['pos'] ?? '') !== ($b['pos'] ?? '') ? 'iný výrez veľkej fotky hore' : 'popis veľkej fotky hore';
+            return 'nová veľká fotka hore';
+        }
+        return 'iná veľká fotka hore';
+    }
+
+    /** Fotky tovaru na stránke akcie (akcie[].fotky): pribudli, ubudli, iné poradie alebo popis. */
+    private static function fotkyTovaru(array $a, array $b, string $n): array
+    {
+        $fa = array_values(array_filter((array)($a['fotky'] ?? []), 'is_array')); $fb = array_values(array_filter((array)($b['fotky'] ?? []), 'is_array'));
+        if (Pomocne::rovnake($fa, $fb)) return [];
+        $sa = array_column($fa, 'src'); $sb = array_column($fb, 'src');
+        $nove = count(array_diff($sb, $sa)); $prec = count(array_diff($sa, $sb));
+        $v = [];
+        if ($nove) $v[] = "Akcia $n: " . Ui::pocet($nove, '%d nová fotka tovaru', '%d nové fotky tovaru', '%d nových fotiek tovaru');
+        if ($prec) $v[] = "Akcia $n: " . Ui::pocet($prec, 'odstránená %d fotka tovaru', 'odstránené %d fotky tovaru', 'odstránených %d fotiek tovaru');
+        if (!$nove && !$prec) $v[] = "Akcia $n: " . (array_values($sa) !== array_values($sb) ? 'iné poradie fotiek tovaru' : 'popis fotky tovaru');
+        return $v;
+    }
+
     /** Obrázky s údajom v obrázku (telefón, e-mail, adresa, hodiny, zľava) → či sú pri údajoch $D na webe. Kľúč je id,
      *  hodnota [názov pre Mária, na webe]. Položky albumov len viditeľné; to isté rozhoduje vykreslenie (udaje_platia). */
     private static function obrazkyUdajov(array $D): array
@@ -68,7 +117,7 @@ final class Rozdiel
         $v = [];
         if (isset($a['bloky'], $b['bloky'])) {
             $ba = self::podlaId($a['bloky']); $bb = self::podlaId($b['bloky']);
-            $nazov = fn(array $x) => Bloky::NAZVY[$x['typ'] ?? ''] ?? 'Blok';
+            $nazov = fn(array $x) => Bloky::NAZVY[$x['typ'] ?? ''] ?? 'Časť stránky';
             $kratky = fn(array $x) => self::kratko(explode(' · ', Bloky::suhrn($x), 2)[1] ?? '', 50);
             $poradie = 0;
             foreach ($b['bloky'] as $x) {
@@ -247,10 +296,10 @@ final class Rozdiel
         $aa = self::podlaId($A['akcie']['akcie']); $ab = self::podlaId($B['akcie']['akcie']);
         foreach ($ab as $id => $b) {
             $a = $aa[$id] ?? null; $n = '„' . $b['nazov'] . '“';
-            if (!$a) { $v[] = "Nová akcia $n" . ($b['na_uvode'] ? ' (aj na úvode)' : ''); continue; }
+            if (!$a) { $v[] = "Nová akcia $n" . (($o = self::obsahNovej($b, true)) !== '' ? ": $o" : '') . ($b['na_uvode'] ? ' (aj na úvode)' : ''); continue; }
             if ($a['viditelna'] !== $b['viditelna']) $v[] = ($b['viditelna'] ? 'Znova zobrazená akcia ' : 'Skrytá akcia ') . $n;
             if ($a['nazov'] !== $b['nazov']) $v[] = "Názov akcie: „{$a['nazov']}“ → $n";
-            if ($a['stitok'] !== $b['stitok']) $v[] = "Štítok akcie $n: {$a['stitok']} → {$b['stitok']}";
+            if ($a['stitok'] !== $b['stitok']) $v[] = "Červená nálepka akcie $n: {$a['stitok']} → {$b['stitok']}";
             if ($a['karta'] !== $b['karta']) $v[] = "Text akcie $n: „" . self::kratko($b['karta']) . '“';
             if (($a['na_uvode'] ?? false) !== ($b['na_uvode'] ?? false) && $b['viditelna']) $v[] = ($b['na_uvode'] ? 'Na úvod pribudne akcia ' : 'Z úvodu ustúpi akcia ') . $n;
             $ca = self::ceny($a); $cb = self::ceny($b);
@@ -264,7 +313,17 @@ final class Rozdiel
             }
             if (($a['letak']['src'] ?? null) !== ($b['letak']['src'] ?? null)) $v[] = "Akcia $n: " . ($b['letak'] ? 'nová fotka letáku' : 'bez fotky letáku');
             if (count($a['pdf']) !== count($b['pdf'])) $v[] = "Akcia $n: letákov PDF " . count($a['pdf']) . ' → ' . count($b['pdf']);
-            else foreach ($b['pdf'] as $j => $p) if (Vykreslenie::pdf_text($a, $a['pdf'][$j]) !== Vykreslenie::pdf_text($b, $p) && $a['nazov'] === $b['nazov']) $v[] = "Akcia $n: text odkazu na PDF „" . self::kratko(Vykreslenie::pdf_text($b, $p), 60) . '“';
+            else {
+                // tie isté PDF v inom poradí: jedna veta o poradí, text odkazu sa porovná s tým istým PDF (nie s tým,
+                // ktoré bolo na jeho mieste)
+                $sa = array_column($a['pdf'], 'subor'); $sb = array_column($b['pdf'], 'subor');
+                $preh = $sa !== $sb && count($sa) === count($a['pdf']) && count($sb) === count($b['pdf']) && !array_diff($sa, $sb) && !array_diff($sb, $sa);
+                if ($preh) $v[] = "Akcia $n: iné poradie letákov PDF";
+                foreach ($b['pdf'] as $j => $p) {
+                    $stare = $a['pdf'][$preh ? (int)array_search($p['subor'], $sa, true) : $j];
+                    if (Vykreslenie::pdf_text($a, $stare) !== Vykreslenie::pdf_text($b, $p) && $a['nazov'] === $b['nazov']) $v[] = "Akcia $n: text odkazu na PDF „" . self::kratko(Vykreslenie::pdf_text($b, $p), 60) . '“';
+                }
+            }
             // fáza 2: veta o zľavách, odkaz na cenník, karta bez stránky (kam vedie, text odkazu)
             if (($a['zlava_veta'] ?? true) !== ($b['zlava_veta'] ?? true)) $v[] = "Akcia $n: " . (($b['zlava_veta'] ?? true) ? 'znova s vetou o zľavách so zákazníckou kartou' : 'bez vety o zľavách so zákazníckou kartou');
             if (($a['cennik_odkaz'] ?? true) !== ($b['cennik_odkaz'] ?? true)) $v[] = "Akcia $n: " . (($b['cennik_odkaz'] ?? true) ? 'znova s odkazom na cenník akcií' : 'bez odkazu na cenník akcií');
@@ -273,7 +332,8 @@ final class Rozdiel
             // obrázok na karte: fotka tovaru nahratá alebo odstránená (miniatúru letáku hlási veta o fotke letáku)
             if (($a['nahlad']['src'] ?? null) !== ($b['nahlad']['src'] ?? null) && (!empty($a['nahlad']['foto']) || !empty($b['nahlad']['foto'])))
                 $v[] = "Akcia $n: " . (!empty($b['nahlad']['foto']) ? 'nový obrázok na karte' : (!empty($b['nahlad']) ? 'na karte bude znova leták' : 'bez obrázka na karte'));
-            if (($a['hlavicka'] ?? null) !== ($b['hlavicka'] ?? null)) $v[] = "Akcia $n: iná fotka v hlavičke";
+            if (($hv = self::hlavickaVeta($a['hlavicka'] ?? null, $b['hlavicka'] ?? null)) !== null) $v[] = "Akcia $n: $hv";
+            array_push($v, ...self::fotkyTovaru($a, $b, $n));
             if (!Pomocne::rovnake($a['seo'] ?? null, $b['seo'] ?? null) && $a['nazov'] === $b['nazov']) $v[] = "Akcia $n: texty pre Google";
             // dátum „Platí do“ je na stránke akcie a na karte („Akcia platí do …“); správa podľa neho pripomenie skrytie akcie
             if (($a['plati_do'] ?? null) !== ($b['plati_do'] ?? null))
@@ -289,7 +349,7 @@ final class Rozdiel
         $na = self::podlaId($A['novinky']['novinky']); $nb = self::podlaId($B['novinky']['novinky']);
         foreach ($nb as $id => $b) {
             $a = $na[$id] ?? null; $n = '„' . $b['nazov'] . '“';
-            if (!$a) { $v[] = "Nová novinka $n"; continue; }
+            if (!$a) { $v[] = "Nová novinka $n" . (($o = self::obsahNovej($b, false)) !== '' ? ": $o" : ''); continue; }
             if ($a['viditelna'] !== $b['viditelna']) $v[] = ($b['viditelna'] ? 'Znova zobrazená novinka ' : 'Skrytá novinka ') . $n;
             if ($a['nazov'] !== $b['nazov']) $v[] = "Názov novinky: „{$a['nazov']}“ → $n";
             if ($a['popis'] !== $b['popis']) $v[] = "Popis novinky $n: „" . self::kratko($b['popis']) . '“';
@@ -297,6 +357,7 @@ final class Rozdiel
             if (count($a['fotky']) !== count($b['fotky'])) $v[] = "Novinka $n: fotiek " . count($a['fotky']) . ' → ' . count($b['fotky']);
             if (count($a['pdf']) !== count($b['pdf'])) $v[] = "Novinka $n: PDF " . count($a['pdf']) . ' → ' . count($b['pdf']);
             if (!empty($a['na_uvode']) !== !empty($b['na_uvode'])) $v[] = (!empty($b['na_uvode']) ? 'Na úvod: novinka ' : 'Z úvodu: novinka ') . $n;
+            if (($hv = self::hlavickaVeta($a['hlavicka'] ?? null, $b['hlavicka'] ?? null)) !== null) $v[] = "Novinka $n: $hv";
             array_push($v, ...self::novinkaObsah($a, $b, $n));
         }
         if (!Pomocne::rovnake($A['novinky']['kategorie'], $B['novinky']['kategorie'])) $v[] = 'Novinky v katalógu (kategórie)';

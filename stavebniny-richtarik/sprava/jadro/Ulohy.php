@@ -6,6 +6,8 @@ defined('SPRAVA') || exit;
 final class Ulohy
 {
     const STITKY = ['Akciová cena', 'Znížené ceny', 'Na sklade', 'Doprava zdarma', 'Špeciálne zľavy', 'Zľava 10 %', 'Zľava 15 %', 'Zľava 20 %'];
+    /** Najviac fotiek tovaru na stránke akcie (akcie[].fotky). */
+    const FOTIEK = 12;
 
     // ---------- otváracie hodiny ----------
     /** [$D, chyba] z polí den[1..7][otvorene, od, do]. */
@@ -100,12 +102,12 @@ final class Ulohy
         $stara = $i === null ? null : $D['akcie']['akcie'][$i];
         $a = $stara ?? ['id' => '', 'stranka' => null, 'odkaz' => null, 'viditelna' => true, 'zdroj' => 'sprava', 'plati_do' => null, 'verzia' => 0,
                         'na_uvode' => false, 'seo' => null, 'hlavicka' => null, 'letak' => null, 'nahlad' => null, 'pdf' => [], 'ceny' => [],
-                        'cennik' => null, 'katalog' => [], 'katalog_poradie' => null, 'stitok' => '', 'nazov' => '', 'karta' => ''];
+                        'cennik' => null, 'katalog' => [], 'katalog_poradie' => null, 'stitok' => '', 'nazov' => '', 'karta' => '', 'fotky' => []];
         if ($stara && (int)($post['verzia'] ?? -1) !== (int)$stara['verzia']) return [$D, 'Medzitým túto akciu niekto zmenil. Otvorte ju znova.', [], $id];
         // karta bez vlastnej stránky (vedie do katalógu alebo na novinku): aj nová („Len karta“ pri + Pridať akciu)
         if (($stara && !$stara['stranka']) || ($stara === null && ($post['druh'] ?? '') === 'karta')) {
             $nazov = Kontrola::text($post['nazov'] ?? '', 500); $stitok = Kontrola::text(($post['stitok'] ?? '') === 'vlastny' ? ($post['stitok_vlastny'] ?? '') : ($post['stitok'] ?? ''), 200); $karta = Kontrola::text($post['karta'] ?? '', 2000);
-            foreach ([[$nazov, 'Názov', 3, 45], [$stitok, 'Štítok', 2, 18], [$karta, 'Text akcie', 10, 220]] as [$v, $n, $mi, $ma]) if ($e = Kontrola::chybaTextu($v, $n, $mi, $ma)) return [$D, $e, [], $id];
+            foreach ([[$nazov, 'Názov', 3, 45], [$stitok, 'Červená nálepka', 2, 18], [$karta, 'Text akcie', 10, 220]] as [$v, $n, $mi, $ma]) if ($e = Kontrola::chybaTextu($v, $n, $mi, $ma)) return [$D, $e, [], $id];
             // odkaz karty: text a stránka z výberu (katalóg alebo novinka); nezmenený ostane, ako je
             $ciele = self::cieleKarty($D);
             $ciel = (string)($post['odkaz_ciel'] ?? ($a['odkaz']['stranka'] ?? ''));
@@ -121,7 +123,7 @@ final class Ulohy
             $nova = array_merge($k, ['nazov' => $nazov, 'stitok' => $stitok, 'karta' => $karta, 'odkaz' => $odkaz, 'plati_do' => $plati !== '' ? $plati : null, 'verzia' => $a['verzia'] + 1]);
             if ($stara === null) {
                 $zaklad = Kontrola::slug($nazov); $slug = $zaklad; $n = 2;
-                while (self::index($D, $slug) !== null) $slug = $zaklad . '-' . $n++;
+                while (self::index($D, $slug) !== null || $slug === 'nova') $slug = $zaklad . '-' . $n++;
                 $nova['id'] = $slug;
                 array_unshift($D['akcie']['akcie'], $nova);   // nová akcia je prvá v zozname
             } else $D['akcie']['akcie'][$i] = $nova;
@@ -132,7 +134,7 @@ final class Ulohy
         if (Seo::slova($nazov) < 1 || Seo::slova($nazov) > 7) return [$D, 'Názov môže mať najviac 7 slov.', [], $id];
         $st = (string)($post['stitok'] ?? '');
         $stitok = $st === 'vlastny' ? Kontrola::text($post['stitok_vlastny'] ?? '', 200) : Kontrola::text($st, 200);
-        if ($e = Kontrola::chybaTextu($stitok, 'Štítok', 2, 18)) return [$D, $e, [], $id];
+        if ($e = Kontrola::chybaTextu($stitok, 'Červená nálepka', 2, 18)) return [$D, $e, [], $id];
         $karta = Kontrola::text($post['karta'] ?? '', 2000);
         if ($e = Kontrola::chybaTextu($karta, 'Text akcie', 30, 220)) return [$D, $e, [], $id];
         // ceny
@@ -175,7 +177,7 @@ final class Ulohy
                 $cislo = preg_replace('/\s*€.*$/u', '', $r[1]);
                 $kde = [];
                 foreach (['karta' => $karta, 'stitok' => $stitok, 'Popis pre Google' => $stara['seo']['popis'] ?? '', 'Nadpis stránky' => $stara['seo']['h1'] ?? '', 'Názov pre Google' => $stara['seo']['titulok'] ?? ''] as $k => $text)
-                    if ($cislo !== '' && preg_match('/(?<![\d,])' . preg_quote($cislo, '/') . '(?![\d,])/u', $text)) $kde[] = $k === 'karta' ? 'Text akcie' : ($k === 'stitok' ? 'Štítok' : $k);
+                    if ($cislo !== '' && preg_match('/(?<![\d,])' . preg_quote($cislo, '/') . '(?![\d,])/u', $text)) $kde[] = $k === 'karta' ? 'Text akcie' : ($k === 'stitok' ? 'Červená nálepka' : $k);
                 $nova = isset($novePodla[$r[0]]) ? preg_replace('/\s*€.*$/u', '', $novePodla[$r[0]]) : null;
                 if ($kde && $nova !== null && preg_match('/\d/', $nova)) $nahrady[] = ['stara' => $cislo, 'nova' => $nova, 'kde' => $kde];
                 elseif ($kde) $var[] = "Stará cena $cislo € je ešte v poliach: " . implode(', ', $kde) . '. Prepíšte ju, ak sa zmenila (Nadpis a texty pre Google sú v časti „Ďalšie nastavenia“).';
@@ -188,18 +190,19 @@ final class Ulohy
         if ($stara && !array_diff($kat, (array)$a['katalog']) && !array_diff((array)$a['katalog'], $kat)) $kat = $a['katalog'];
         // na úvode
         $na_uvode = !empty($post['na_uvode']);
-        // hlavička
-        $hl = (string)($post['hlavicka'] ?? '');
+        // veľká fotka hore: pripravená fotka (názov), bez fotky, alebo ostáva doterajšia (aj fotka nahratá v správe); nová
+        // fotka z telefónu alebo počítača sa berie nižšie spolu s ostatnými súbormi
+        $hl = is_string($post['hlavicka'] ?? null) ? $post['hlavicka'] : '';
         // S5: bez výberu nová akcia dostane fotku podľa tovaru v katalógu, inak hlavičku bez fotky (nie cudzí tovar)
         if ($hl === 'bez') $hl = null;
-        elseif ($hl === '' || !isset($K['hlavicky'][$hl])) $hl = $stara ? $a['hlavicka'] : ($kat ? ($K['kat_hlavicka'][$kat[0]] ?? null) : null);
+        elseif ($hl === '' || !isset($K['hlavicky'][$hl])) $hl = $stara ? ($a['hlavicka'] ?? null) : ($kat ? ($K['kat_hlavicka'][$kat[0]] ?? null) : null);
         // platí do
         $plati = trim((string)($post['plati_do'] ?? ''));
         if ($plati !== '' && Kontrola::datum($plati) === null) return [$D, 'Dátum „Platí do“ nie je platný.', [], $id];
         // nová akcia: id a stránka
         if ($stara === null) {
             $zaklad = Kontrola::slug($nazov); $slug = $zaklad; $n = 2;
-            while (self::index($D, $slug) !== null || is_file(Nastavenie::w("akcie/$slug.html")) || $slug === 'index') $slug = $zaklad . '-' . $n++;
+            while (self::index($D, $slug) !== null || is_file(Nastavenie::w("akcie/$slug.html")) || $slug === 'index' || $slug === 'nova') $slug = $zaklad . '-' . $n++;
             $a['id'] = $slug; $a['stranka'] = "akcie/$slug.html";
         }
         // SEO
@@ -231,9 +234,11 @@ final class Ulohy
             $var = array_merge($var, $varFotky);
         }
         $idPredKartou = $a['id']; $a['id'] = $stara ? $stara['id'] : '';   // miesto obrázka na karte: uložená akcia, alebo nová
+        $nahladPred = $a['nahlad'] ?? null;
         $a = self::kartaFoto($a, $post, $files, $nazov);
         if (is_string($a)) return [$D, $a, [], $id];
         $a['id'] = $idPredKartou;
+        $kartaVybrana = ($a['nahlad'] ?? null) !== $nahladPred;   // majiteľ na kartu vybral (alebo z nej odstránil) fotku sám
         // PDF letáky: odstránenie a text odkazu (prázdny text = predvolený „Leták akcie: názov (PDF, dátum)“)
         $pdf = [];
         foreach ($a['pdf'] as $j => $p) {
@@ -246,8 +251,14 @@ final class Ulohy
                     $p['text'] = Typografia::txt($t);
                 }
             }
-            $pdf[] = $p;
+            $pdf[$j] = $p;
         }
+        // poradie PDF (oprava 4, etapa 2): pole pdf_poradie[] nesie čísla riadkov v poradí, v akom ich majiteľ nechal;
+        // čísla, ktoré nepoznáme, sa preskočia a PDF, ktoré v poli chýba, ostane za ostatnými v doterajšom poradí
+        $poradie = [];
+        foreach (is_array($post['pdf_poradie'] ?? null) ? $post['pdf_poradie'] : [] as $j)
+            if (is_string($j) && ctype_digit($j) && strlen($j) < 4 && isset($pdf[(int)$j])) { $poradie[] = $pdf[(int)$j]; unset($pdf[(int)$j]); }
+        $pdf = array_merge($poradie, array_values($pdf));
         [$f, $e] = Nahravky::pdf($post, $files, 'pdf_novy', "$kde:pdf", $nazov);
         if ($e) return [$D, $e, [], $id];
         if ($f !== null) {
@@ -255,8 +266,27 @@ final class Ulohy
             array_unshift($pdf, ['subor' => $f['subor'], 'datum' => $dat]);
         }
         if (count($pdf) > 12) return [$D, 'Akcia môže mať najviac 12 letákov PDF.', [], $id];
+        // fotky tovaru z telefónu alebo počítača (viac naraz) na stránku akcie pod leták; po jednej sa menia na hárku fotky
+        $fotky = array_values(array_filter((array)($a['fotky'] ?? []), 'is_array'));
+        [$noveFotky, $e, $varFotky] = Nahravky::fotky($post, $files, 'fotky', "$kde:fotky", 'clanok', $nazov, self::FOTIEK);
+        if ($e) return [$D, $e, [], $id];
+        if (count($fotky) + count($noveFotky) > self::FOTIEK) return [$D, 'Akcia môže mať najviac ' . self::FOTIEK . ' fotiek tovaru. Najprv niektorú odstráňte.', [], $id];
+        foreach ($noveFotky as $o) $fotky[] = Bloky::fotkaBloku($o, '');
+        $var = array_merge($var, $varFotky);
+        // „Prvú fotku dať aj na malú kartu“: karta dostane prvú novú fotku tovaru (celú, zmenšenú), ak majiteľ na kartu
+        // nevybral inú fotku
+        if ($noveFotky && !empty($post['fotka_na_kartu']) && !$kartaVybrana) {
+            $k = Subory::variantZoSuboru((string)$noveFotky[0]['velka'], 'karta', '', $nazov . ' karta');
+            if (is_array($k)) $a['nahlad'] = Subory::naKartu($k);
+        }
+        // veľká fotka hore z telefónu alebo počítača (účel hlavicka: šírky do 2400 px a výrez pre telefón)
+        [$novaHl, $e, $varHl] = Nahravky::fotky($post, $files, 'hlavicka_foto', 'hlavicka:akcia:' . ($stara ? $stara['id'] : 'nova'), 'hlavicka', $nazov);
+        if ($e) return [$D, $e, [], $id];
+        if ($novaHl) { $hl = Subory::naHlavicku($novaHl[0]); $var = array_merge($var, $varHl); }
         $a = array_merge($a, ['nazov' => $nazov, 'stitok' => $stitok, 'karta' => $karta, 'ceny' => $tab, 'katalog' => $kat, 'na_uvode' => $na_uvode,
                               'hlavicka' => $hl, 'plati_do' => $plati !== '' ? $plati : null, 'pdf' => $pdf, 'seo' => $seo, 'verzia' => $a['verzia'] + 1]);
+        // fotky tovaru: kľúč pribudne až s prvou fotkou (akcia bez fotiek ostane v údajoch, ako bola)
+        if ($fotky || array_key_exists('fotky', $a)) $a['fotky'] = $fotky;
         // veta o zľavách so zákazníckou kartou a odkaz na cenník akcií (predvolene áno; uloží sa len zmena, inak údaje ostanú)
         foreach (['zlava_veta', 'cennik_odkaz'] as $k) if (!empty($post[$k . '_pole']) && !empty($post[$k]) !== (bool)($a[$k] ?? true)) $a[$k] = !empty($post[$k]);
         // S1: ceny zadané alebo zmenené v správe nemajú nad tabuľkou dátum cenníka, ale dátum zadania
@@ -294,7 +324,7 @@ final class Ulohy
         $r = fn($t) => array_reduce($pary, fn($t, $p) => preg_replace('/(?<![\d,])' . preg_quote($p['stara'], '/') . '(?![\d,])/u', $p['nova'], $t), $t);
         $a['karta'] = $r($a['karta']); $a['stitok'] = $r($a['stitok']);
         if ($a['seo']) foreach (['h1', 'titulok', 'popis'] as $k) $a['seo'][$k] = $r($a['seo'][$k]);
-        if ($e = Kontrola::chybaTextu($a['stitok'], 'Štítok', 2, 18)) return [$D, $e];
+        if ($e = Kontrola::chybaTextu($a['stitok'], 'Červená nálepka', 2, 18)) return [$D, $e];
         if ($e = Kontrola::chybaTextu($a['karta'], 'Text akcie', 30, 220)) return [$D, $e];
         if ($a['seo'] && ($ch = Seo::chyby($a['seo']['titulok'], Typografia::txt($a['seo']['h1']), Typografia::txt($a['seo']['popis'])))) return [$D, implode(' ', $ch)];
         $a['verzia']++;

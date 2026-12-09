@@ -1642,7 +1642,7 @@ $e2 = Obsah::blok($Dz, $gid, $gn['bloky'][1]['id'], ['verzia' => $gn['verzia']],
 $fb = null; foreach ($gn['bloky'] as $b) if ($b['typ'] === 'fotky') { $fb = $b; break; }
 $fp = ['verzia' => $gn['verzia'], 'poradie' => ['r0'], 'f' => ['r0' => ['popis' => 'Nový popis', 'src' => 'img/x.webp', 'w' => '1', 'subor' => 'pdf/x.pdf', 'lupa' => 'span']]];
 [$X, $e4, , $blokF] = Obsah::blok($Dz, $gid, $fb['id'], $fp, []);
-t('podsunuté: neexistujúci blok a medzera odmietnuté, kľúč riadka s cestou vynechaný', str_contains((string)$e1, 'Blok neexistuje') && str_contains((string)$e2, 'Blok neexistuje') && $e3 === null && count($blok['polozky']) === count($novM($kid)['bloky'][0]['polozky']));
+t('podsunuté: neexistujúci blok a medzera odmietnuté, kľúč riadka s cestou vynechaný', str_contains((string)$e1, 'časť stránky už neexistuje') && str_contains((string)$e2, 'časť stránky už neexistuje') && $e3 === null && count($blok['polozky']) === count($novM($kid)['bloky'][0]['polozky']));
 t('podsunuté: src, rozmery, subor a lupa z formulára sa ignorujú (len popis), neposlané fotky ostanú', $e4 === null && $blokF['fotky'][0]['src'] === $fb['fotky'][0]['src'] && $blokF['fotky'][0]['w'] === $fb['fotky'][0]['w'] && $blokF['fotky'][0]['lupa'] === $fb['fotky'][0]['lupa']
   && $blokF['fotky'][0]['popis'] === 'Nový popis' && count($blokF['fotky']) === count($fb['fotky']) && array_slice($blokF['fotky'], 1) === array_slice($fb['fotky'], 1), (string)$e4);
 // 7. súbeh: stará verzia novinky a stav obrazovky (_z)
@@ -1734,7 +1734,7 @@ $e6 = Obsah::blok($X, $nidB, 'nova', ['verzia' => $nn['verzia'], 'typ' => 'tabul
 t('nová novinka: cenník, nahratá fotka a PDF ako nové bloky (cesty z nahrávky, nie z formulára)', $e === null && $e1 === null && $e2 === null && $e3 === null && $nn['bloky'][0]['typ'] === 'cennik' && $nn['bloky'][0]['polozky'][1]['cena'] === 'na dopyt'
   && ($blokF['fotky'][0]['zdroj'] ?? '') === 'sprava' && preg_match('#^img/s/\d{4}/\d{2}/[a-z0-9-]+\.webp$#', $blokF['fotky'][0]['src'] ?? '') && preg_match('#^pdf/s/\d{4}/\d{2}/[a-z0-9-]+\.pdf$#', $blokP['odkazy'][0]['subor'] ?? '')
   && count($nn['bloky']) === 3, json_encode([$e, $e1, $e2, $e3], JSON_UNESCAPED_UNICODE));
-t('nová novinka: PDF s JavaScriptom a súbor, ktorý nie je fotka, odmietnuté; tabuľka sa nepridáva', is_string($e4) && is_string($e5) && str_contains((string)$e6, 'Neznámy druh'), json_encode([$e4, $e5, $e6], JSON_UNESCAPED_UNICODE));
+t('nová novinka: PDF s JavaScriptom a súbor, ktorý nie je fotka, odmietnuté; tabuľka sa nepridáva', is_string($e4) && is_string($e5) && str_contains((string)$e6, 'Tento druh obsahu sa nedá pridať'), json_encode([$e4, $e5, $e6], JSON_UNESCAPED_UNICODE));
 [$e, $r] = $zverejniM($X, 'Nová novinka: Palety a obaly');
 $tp = (string)file_get_contents($wM("novinky/$nidB.html"));
 t('nová novinka: stránka s cenníkom, fotkou a PDF v oblasti novinka-obsah, kontroly zverejnenia prejdú', $e === null && !$r['chyby'] && str_contains($tp, '<!--s:novinka-obsah--><div class="content"><h2 class="sh rv"><span class="dr"><span>Cenník paliet</span></span></h2><div class="cennik">')
@@ -3210,6 +3210,276 @@ t('miesto s jednou fotkou: priamo poslaná fotka má prednosť pred značkou (ma
 $_POST = $postPred; $_FILES = $filesPred;
 unset($_SESSION['ucet'], $_SESSION['nahravky']); Nahravky::$relaciaTest = null;
 if (Zmena::koncept()) Zmena::zahodKoncept();
+
+echo "Oprava 4, etapa 2: akcie a novinky (nová novinka v troch krokoch, cenník a text, veľká fotka hore, fotky tovaru, karta novinky)\n";
+if (Zmena::koncept()) Zmena::zahodKoncept();
+$_SESSION['ucet'] = 'Mário'; Nahravky::$relaciaTest = 'relacia-e2';
+$D = Zmena::zive(); $DK2 = Zmena::sKonstantami($D); $K2 = $DK2['k'];
+$nbs = fn(string $x) => str_replace("\u{a0}", ' ', $x);
+$viac2 = function (string $pole, array $subory): array { $f = ['name' => [], 'type' => [], 'tmp_name' => [], 'error' => [], 'size' => []]; foreach ($subory as $s) { $x = nahraj($s); foreach ($f as $k => $_) $f[$k][] = $x[$k]; } return [$pole => $f]; };
+// formulár uloženej akcie tak, ako ho pošle obrazovka akcie bez zmeny
+$postAkcie = function (array $a): array {
+    return ['nazov' => $a['nazov'], 'stitok' => in_array($a['stitok'], Ulohy::STITKY, true) ? $a['stitok'] : 'vlastny', 'stitok_vlastny' => $a['stitok'], 'karta' => $a['karta'], 'verzia' => $a['verzia'], 'na_uvode' => $a['na_uvode'] ? '1' : '',
+            'hlavicka' => is_string($a['hlavicka'] ?? null) ? $a['hlavicka'] : (Miesto::jeNahrata($a['hlavicka'] ?? null) ? 'ponechat' : 'bez'), 'katalog' => $a['katalog'], 'plati_do' => (string)($a['plati_do'] ?? ''),
+            'seo_h1' => $a['seo']['h1'], 'seo_titulok' => $a['seo']['titulok'], 'seo_popis' => $a['seo']['popis'], 'zlava_veta_pole' => '1', 'cennik_odkaz_pole' => '1', 'zlava_veta' => ($a['zlava_veta'] ?? true) ? '1' : '', 'cennik_odkaz' => ($a['cennik_odkaz'] ?? true) ? '1' : '',
+            'ceny' => array_map(fn($t) => ['nadpis' => $t['nadpis'], 'poznamka' => $t['poznamka'], 'r' => array_map(fn($r) => ['polozka' => $r[0], 'cena' => $r[1]], $t['riadky'])], $a['ceny'])];
+};
+$akcia2 = fn(array $X, string $id) => $X['akcie']['akcie'][Ulohy::index($X, $id)];
+$novinka2 = fn(array $X, string $id) => $X['novinky']['novinky'][Obsah::index($X, $id)];
+
+// --- spoločné časti: cenník a text ---
+$hc = Ui::cennik('ceny-0', 'ceny[0][r]', [['k' => 0, 'nazov' => 'Cement "R" 325', 'cena' => '4,42 €/vrece'], ['k' => 1]], ['mena' => ['nazov' => 'polozka', 'cena' => 'cena'], 'max' => [100, 60], 'navyse' => ['1']]);
+t('cenník (tabuľka cien akcie): mená polí a tvar údajov ostávajú, prázdny riadok navyše, vzor nového riadka a + Ďalší riadok len s JS',
+  str_contains($hc, 'name="ceny[0][r][0][polozka]" value="Cement &quot;R&quot; 325" maxlength="100"') && str_contains($hc, 'name="ceny[0][r][0][cena]" value="4,42 €/vrece" maxlength="60"')
+  && str_contains($hc, '<div class="cena-riadok navyse" data-riadok><input name="ceny[0][r][1][polozka]"') && str_contains($hc, '<template data-kluc="__N__"><div class="cena-riadok" data-riadok><input name="ceny[0][r][__N__][polozka]"')
+  && str_contains($hc, 'class="tl maly pridaj len-js" data-pridaj="ceny-0"') && !str_contains($hc, 'poradie[]') && !str_contains($hc, '[pozn]') && !str_contains($hc, 'data-hore'));
+$hn = Ui::cennik('riadky', 'r', [['k' => 'r0', 'nazov' => 'Kôra', 'pozn' => 'vrece 25 kg', 'cena' => '8,95 €', 'zmazat' => true], ['k' => 'n3']], ['mena' => ['nazov' => 'nazov', 'pozn' => 'pozn', 'cena' => 'cena'], 'ovladanie' => true]);
+$hp = Ui::cennik('riadky', 'r', [['k' => 'n0']], ['mena' => ['nazov' => 'nazov', 'pozn' => 'pozn', 'cena' => 'cena'], 'poradie' => true, 'form' => 'f-x']);
+t('cenník (novinka): Text pod názvom, poradie riadkov, ↑ ↓ a Odstrániť; ďalší nový riadok dostane voľné číslo; polia môžu patriť k formuláru atribútom form',
+  str_contains($hn, '<input type="hidden" name="poradie[]" value="r0">') && str_contains($hn, 'name="r[r0][pozn]" value="vrece 25 kg"') && str_contains($hn, 'name="r[r0][zmazat]" value="1" data-zmazat checked')
+  && str_contains($hn, 'cena-riadok s-pozn s-ovladanim zmazany') && str_contains($hn, 'data-dalsi="4"') && str_contains($hn, 'data-hore') && str_contains($hn, 'aria-label="Cena"')
+  && str_contains($hp, '<input type="hidden" name="poradie[]" value="n0" form="f-x">') && str_contains($hp, 'name="r[n0][cena]" form="f-x"') && !str_contains($hp, 'data-hore') && str_contains($hp, 'data-dalsi="1"'));
+$ht = Ui::text('text', "Prvý <odsek>\n\n**tučné**", ['tucne' => true, 'riadky' => 12, 'pomoc' => 'Odseky oddeľte prázdnym riadkom.']);
+t('text s tlačidlom B: tlačidlo len s JS, bez JS veta o dvoch hviezdičkách; text v poli je escapovaný a slovo „takto“ s hviezdičkami na obrazovke nie je',
+  str_contains($ht, '<div class="text-nastroje len-js"><button type="button" class="tl maly" data-tucne="t-text"') && str_contains($ht, '<textarea id="t-text" name="text" rows="12">Prvý &lt;odsek&gt;')
+  && str_contains($ht, '<small class="bez-js">Tučné písmo: dajte slová medzi dve hviezdičky z každej strany.</small>') && !str_contains($ht, '**takto**') && !str_contains(Ui::text('x', ''), 'data-tucne'));
+$zdrojaky2 = '';
+foreach (glob("$WEB/sprava/obrazovky/*.php") as $zf) $zdrojaky2 .= file_get_contents($zf);
+t('obrazovky akcie, novinky a časti stránky: cenník len spoločnou časťou (žiadny vlastný riadok cenníka), tučné písmo bez „**takto**“, žiadne „Odstrániť celý blok“',
+  substr_count($zdrojaky2, 'Ui::cennik(') === 3 && !str_contains($zdrojaky2, 'bf_cennik_riadok') && !str_contains($zdrojaky2, 'data-pridaj-riadok') && !str_contains($zdrojaky2, '**takto**') && !str_contains($zdrojaky2, 'celý blok')
+  && !str_contains((string)file_get_contents("$WEB/sprava/assets/sprava.js"), 'data-pridaj-riadok'));
+$bc = ['typ' => 'cennik', 'nadpis' => 'Dekoračné kamene', 'polozky' => [['nazov' => 'Kôra', 'pozn' => '', 'cena' => '8,95 €'], ['nazov' => 'Okruhliak', 'pozn' => '', 'cena' => '11,20 €'], ['nazov' => 'Zľava', 'pozn' => '', 'cena' => '20 %']]];
+t('súhrn časti v zozname: cenník „3 ceny · od 8,95 €“, nové časti v poradí Cenník, Text, Fotky, Nadpis, Zoznam, PDF', $nbs(Bloky::suhrn($bc)) === 'Cenník · Dekoračné kamene · 3 ceny · od 8,95 €'
+  && Bloky::suhrn(['typ' => 'cennik', 'polozky' => [['nazov' => 'X', 'pozn' => '', 'cena' => 'na dopyt']]]) === 'Cenník · 1 cena' && Bloky::NOVE === ['cennik', 'text', 'fotky', 'nadpis', 'zoznam', 'pdf'], Bloky::suhrn($bc));
+
+// --- veľká fotka hore: pripravená fotka do bajtu ako doteraz, nahratá z telefónu alebo počítača ---
+$ab = $akcia2($D, 'krytina-blachotrapez');
+$hlPred = Vykreslenie::vykresli('hlavicka', $ab['stranka'], $DK2);
+t('veľká fotka hore: pripravená fotka sa zo štruktúry v konštantách vykreslí do bajtu ako hotové HTML (hĺbka 1) a pre inú hĺbku s cestami od jej priečinka',
+  is_string($ab['hlavicka']) && isset($K2['hlavicky'][$ab['hlavicka']]['foto']) && Vykreslenie::hlavicka_foto($DK2, $ab['hlavicka'], $ab['stranka']) === $K2['hlavicky'][$ab['hlavicka']]['html']
+  && str_contains($hlPred, $K2['hlavicky'][$ab['hlavicka']]['html']) && str_contains(Vykreslenie::hlavicka_foto($DK2, $ab['hlavicka'], 'sluzby.html'), '<img src="img/')
+  && str_contains(Vykreslenie::hlavicka_foto($DK2, $ab['hlavicka'], 'katalog/a/b.html'), '<img src="../../img/') && Vykreslenie::hlavicka_foto($DK2, 'neexistuje', 'akcie/x.html') === '' && Vykreslenie::hlavicka_foto($DK2, null, 'akcie/x.html') === '');
+[$X, $e, $var] = Ulohy::akcia($D, 'krytina-blachotrapez', $postAkcie($ab), []);
+$ab1 = $akcia2($X, 'krytina-blachotrapez'); $bezVerzie = function (array $x): array { unset($x['verzia']); return $x; };
+t('akcia uložená bez zmeny: údaje ostanú do bajtu (bez nového kľúča fotky, pripravená veľká fotka hore ostáva), stránky sa nezmenia', $e === null && Pomocne::rovnake($bezVerzie($ab1), $bezVerzie($ab)) && !array_key_exists('fotky', $ab1)
+  && Vykreslenie::vykresli('hlavicka', $ab['stranka'], Zmena::sKonstantami($X)) === $hlPred && Vykreslenie::vykresli('akcia-telo', $ab['stranka'], Zmena::sKonstantami($X)) === Vykreslenie::vykresli('akcia-telo', $ab['stranka'], $DK2), (string)$e);
+[$X, $e, $var] = Ulohy::akcia($D, 'krytina-blachotrapez', $postAkcie($ab), ['hlavicka_foto' => nahraj("$VST/letak.jpg")]);
+$ah = $akcia2($X, 'krytina-blachotrapez'); $hl = $ah['hlavicka']; $hlHtml = Vykreslenie::vykresli('hlavicka', $ab['stranka'], Zmena::sKonstantami($X));
+t('veľká fotka hore z telefónu: akcia má fotku s účelom hlavicka (šírky 600, 1200 a 2400 px, výrez pre telefón 720 × 468)', $e === null && Miesto::jeNahrata($hl) && $hl['ucel'] === 'hlavicka' && array_column($hl['webp'], 0) === [600, 1200, 2400]
+  && ($hl['vyrezy']['tel']['w'] ?? 0) === 720 && ($hl['vyrezy']['tel']['h'] ?? 0) === 468 && !isset($hl['varovanie']) && is_file(Nastavenie::w($hl['vyrezy']['tel']['src'])), (string)$e . json_encode($hl));
+t('veľká fotka hore z telefónu: na stránke srcset všetkých šírok, obrázok 1200 px a <source> s výrezom pre telefón; text hlavičky ostáva',
+  str_contains($hlHtml, '<source media="(max-width:480px)" type="image/webp" srcset="../' . $hl['vyrezy']['tel']['src'] . ' 720w" sizes="calc(100vw - 36px)">')
+  && str_contains($hlHtml, '<img src="../' . $hl['webp'][1][1] . '" srcset="../' . $hl['webp'][0][1] . ' 600w, ../' . $hl['webp'][1][1] . ' 1200w, ../' . $hl['webp'][2][1] . ' 2400w"') && str_contains($hlHtml, 'width="1200" height="1600"')
+  && str_contains($hlHtml, 'fetchpriority="high"') && !str_contains($hlHtml, $K2['hlavicky'][$ab['hlavicka']]['nahlad']) && str_contains($hlHtml, Typografia::txt($ab['seo']['h1'])), $hlHtml);
+$mh = Miesto::najdi($X, 'hlavicka:akcia:krytina-blachotrapez'); $idh = Miesto::idFotky($hl);
+[$Xs, $es] = Miesto::stred($X, $mh, $idh, '10', '90'); $hs = $akcia2($Xs, 'krytina-blachotrapez')['hlavicka'];
+[$Xp, $ep] = Miesto::popis($Xs, $mh, $idh, 'Strecha z plechu Kingas & spol.'); $hp2 = $akcia2($Xp, 'krytina-blachotrapez')['hlavicka'];
+[$Xz, $ez] = Miesto::zmaz($Xp, $mh, $idh);
+t('veľká fotka hore: miesto hlavicka:akcia:<id> je na hárku fotky (jedna fotka, dá sa na nej označiť, čo musí byť vidieť: výrez pre telefón sa vyrobí znova), popis je opis obrázka, odstránenie nechá stránku bez fotky',
+  $mh && $mh['zoznam'] && $mh['ucel'] === 'hlavicka' && $mh['najviac'] === 1 && count(Miesto::fotky($X, $mh)) === 1 && Miesto::maStred($mh, $hl) && $es === null && $hs['pos'] === '10% 90%' && $hs['vyrezy']['tel']['src'] !== $hl['vyrezy']['tel']['src']
+  && $ep === null && str_contains(Vykreslenie::vykresli('hlavicka', $ab['stranka'], Zmena::sKonstantami($Xp)), 'alt="Strecha z plechu Kingas &amp; spol." style="object-position:10% 90%"')
+  && $ez === null && $akcia2($Xz, 'krytina-blachotrapez')['hlavicka'] === null && !str_contains(Vykreslenie::vykresli('hlavicka', $ab['stranka'], Zmena::sKonstantami($Xz)), 'ph-foto'), (string)$es . (string)$ep . (string)$ez);
+$mhPred = Miesto::najdi($D, 'hlavicka:akcia:krytina-blachotrapez');
+t('veľká fotka hore: pripravená fotka hárok fotky nemá; karta bez vlastnej stránky, neznáma akcia a nová novinka miesto nemajú', $mhPred && !$mhPred['zoznam'] && Miesto::fotky($D, $mhPred) === []
+  && Miesto::najdi($D, 'hlavicka:akcia:dlazby') === null && Miesto::najdi($D, 'hlavicka:akcia:neexistuje') === null && Miesto::najdi($D, 'hlavicka:novinka:nova') === null && Miesto::najdi($D, 'hlavicka:katalog:x') === null
+  && Miesto::najdi($D, 'hlavicka:akcia:nova') !== null && Miesto::najdi($D, 'hlavicka:novinka:dekoracne-kamene') !== null);
+$pa = $postAkcie($ah); $pa['verzia'] = $ah['verzia'];
+[$Xk, $ek] = Ulohy::akcia($X, 'krytina-blachotrapez', $pa, []);
+[$Xb, $eb] = Ulohy::akcia($X, 'krytina-blachotrapez', ['hlavicka' => 'bez'] + $pa, []);
+[$Xr, $er] = Ulohy::akcia($X, 'krytina-blachotrapez', ['hlavicka' => $ab['hlavicka']] + $pa, []);
+[$Xn, $en] = Ulohy::akcia($X, 'krytina-blachotrapez', ['hlavicka' => ['x' => 'y']] + $pa, []);
+t('veľká fotka hore: Nechať nahratú fotku ju nechá (aj podvrhnuté pole), Bez fotky ju odstráni, pripravená fotka ju nahradí', $ek === null && Pomocne::rovnake($akcia2($Xk, 'krytina-blachotrapez')['hlavicka'], $hl)
+  && $eb === null && $akcia2($Xb, 'krytina-blachotrapez')['hlavicka'] === null && $er === null && $akcia2($Xr, 'krytina-blachotrapez')['hlavicka'] === $ab['hlavicka']
+  && $en === null && Pomocne::rovnake($akcia2($Xn, 'krytina-blachotrapez')['hlavicka'], $hl), (string)$ek . (string)$eb . (string)$er . (string)$en);
+$vh = Rozdiel::vety($D, $X); $vs = Rozdiel::vety($X, $Xs); $vp = Rozdiel::vety($Xs, $Xp); $vz = Rozdiel::vety($X, $Xb); $vr = Rozdiel::vety($X, $Xr);
+t('Čo sa zmení: nová veľká fotka hore, iný výrez, popis, bez veľkej fotky hore, iná veľká fotka hore', in_array('Akcia „Krytina Blachotrapez“: nová veľká fotka hore', $vh, true) && in_array('Akcia „Krytina Blachotrapez“: iný výrez veľkej fotky hore', $vs, true)
+  && in_array('Akcia „Krytina Blachotrapez“: popis veľkej fotky hore', $vp, true) && in_array('Akcia „Krytina Blachotrapez“: bez veľkej fotky hore', $vz, true) && in_array('Akcia „Krytina Blachotrapez“: iná veľká fotka hore', $vr, true),
+  implode(' | ', array_merge($vh, $vs, $vp, $vz, $vr)));
+$nk = $novinka2($D, 'dekoracne-kamene');
+$postNovinky = fn(array $n) => ['nazov' => $n['nazov'], 'popis' => $n['popis'], 'verzia' => $n['verzia'], 'karta_druh' => $n['karta']['druh'], 'karta_nad' => (string)($n['karta']['nad'] ?? ''), 'karta_cena' => (string)($n['karta']['cena'] ?? ''),
+    'karta_pod' => (string)($n['karta']['pod'] ?? ''), 'karta_auto' => !empty($n['karta']['auto']) ? '1' : '', 'karta_foto' => (string)($n['karta']['src'] ?? ''), 'popis_uvod' => (string)($n['popis_uvod'] ?? ''), 'na_uvode' => !empty($n['na_uvode']) ? '1' : '',
+    'seo_h1' => $n['seo']['h1'], 'seo_titulok' => $n['seo']['titulok'], 'seo_popis' => $n['seo']['popis'], 'hlavicka' => is_string($n['hlavicka'] ?? null) ? $n['hlavicka'] : (Miesto::jeNahrata($n['hlavicka'] ?? null) ? 'ponechat' : 'bez'),
+    'kategorie' => array_keys(array_filter($GLOBALS['D']['novinky']['kategorie'], fn($z) => in_array($n['id'], $z, true)))] + (is_array($n['asistent'] ?? null) ? ['asistent_odpoved' => (string)$n['asistent']['odpoved']] : []);
+[$Xn0, $en0] = Obsah::novinka($D, 'dekoracne-kamene', $postNovinky($nk), []);
+t('novinka uložená bez zmeny z novej obrazovky (bez poľa Text): text, fotky a PDF na konci stránky ostanú, údaje do bajtu', $en0 === null && Pomocne::rovnake($bezVerzie($novinka2($Xn0, 'dekoracne-kamene')), $bezVerzie($nk))
+  && Pomocne::rovnake($Xn0['novinky']['kategorie'], $D['novinky']['kategorie']), (string)$en0);
+[$Xnh, $enh] = Obsah::novinka($D, 'dekoracne-kamene', $postNovinky($nk), ['hlavicka_foto' => nahraj("$VST/foto-1.jpg")]);
+$nh = $novinka2($Xnh, 'dekoracne-kamene'); $nhHtml = Vykreslenie::vykresli('hlavicka', $nk['stranka'], Zmena::sKonstantami($Xnh));
+t('veľká fotka hore novinky z telefónu: fotka 1600 px má šírky 600 a 1200, na stránke je so srcset a výrezom pre telefón; Čo sa zmení to povie', $enh === null && Miesto::jeNahrata($nh['hlavicka']) && array_column($nh['hlavicka']['webp'], 0) === [600, 1200]
+  && str_contains($nhHtml, '<source media="(max-width:480px)"') && str_contains($nhHtml, ' 600w, ../' . $nh['hlavicka']['webp'][1][1] . ' 1200w"') && in_array('Novinka „Dekoračné kamene“: nová veľká fotka hore', Rozdiel::vety($D, $Xnh), true), (string)$enh);
+
+// --- fotky tovaru akcie ---
+$ap2 = $akcia2($D, 'porfix'); $teloPred = Vykreslenie::vykresli('akcia-telo', $ap2['stranka'], $DK2);
+[$Xf, $ef, $varF] = Ulohy::akcia($D, 'porfix', $postAkcie($ap2) + ['fotka_na_kartu' => '1'], $viac2('fotky', ["$VST/foto-1.jpg", "$VST/foto-2.jpg", "$VST/foto-3.jpg"]));
+$af = $akcia2($Xf, 'porfix'); $teloF = Vykreslenie::vykresli('akcia-telo', $ap2['stranka'], Zmena::sKonstantami($Xf));
+t('fotky tovaru akcie: tri fotky naraz idú do akcie[].fotky (tvar fotky v časti stránky), na stránke sú za letákom pred PDF', $ef === null && count($af['fotky'] ?? []) === 3 && $af['fotky'][0]['zdroj'] === 'sprava' && array_column($af['fotky'][0]['webp'], 0) === [600, 1200]
+  && substr_count($teloF, '<figure class="fig">') === 3 && str_contains($teloF, '</figure><div class="akcia-fotky"') && strpos($teloF, 'akcia-fotky') < strpos($teloF, '<div class="pdfs') && strpos($teloF, 'akcia-fotky') > strpos($teloF, 'class="letak'), (string)$ef);
+t('fotky tovaru akcie: bez fotiek je stránka do bajtu ako doteraz; „Prvú novú fotku dať aj na malú kartu“ dá na kartu celú prvú fotku (300 px), leták ostáva', !str_contains($teloPred, 'akcia-fotky')
+  && str_replace(substr($teloF, strpos($teloF, '<div class="akcia-fotky"'), strpos($teloF, "</div></div>\n", strpos($teloF, 'akcia-fotky')) + 12 - strpos($teloF, '<div class="akcia-fotky"')), '', $teloF) === $teloPred
+  && !empty($af['nahlad']['foto']) && $af['nahlad']['w'] === 300 && Pomocne::rovnake($af['letak'], $ap2['letak']), json_encode($af['nahlad']));
+[$Xf0, $ef0] = Ulohy::akcia($D, 'porfix', $postAkcie($ap2), $viac2('fotky', ["$VST/foto-4.jpg"]));
+t('fotky tovaru akcie: bez zaškrtnutia karta ostáva; Čo sa zmení „3 nové fotky tovaru“', $ef0 === null && Pomocne::rovnake($akcia2($Xf0, 'porfix')['nahlad'], $ap2['nahlad']) && in_array('Akcia „Porfix“: 3 nové fotky tovaru', Rozdiel::vety($D, $Xf), true)
+  && in_array('Akcia „Porfix“: 1 nová fotka tovaru', Rozdiel::vety($D, $Xf0), true), implode(' | ', Rozdiel::vety($D, $Xf)));
+$mf2 = Miesto::najdi($Xf, 'akcia:porfix:fotky'); $idf = array_map([Miesto::class, 'idFotky'], Miesto::fotky($Xf, $mf2));
+[$Xf1, $e1] = Miesto::posun($Xf, $mf2, $idf[2], -1); [$Xf2, $e2] = Miesto::popis($Xf1, $mf2, $idf[0], 'Tvárnice Porfix na palete'); [$Xf3, $e3] = Miesto::zmaz($Xf2, $mf2, $idf[1]);
+[$nv, $env] = Nahravky::fotky([], ['foto' => nahraj("$VST/foto-5.jpg")], 'foto', 'akcia:porfix:fotky', 'clanok', 'Porfix'); [$Xf4, $e4] = Miesto::vymen($Xf3, $mf2, $idf[0], $nv[0]);
+$f4 = $akcia2($Xf4, 'porfix')['fotky'];
+t('fotky tovaru akcie: hárok fotky (miesto akcia:<id>:fotky) – posunúť, popis pod fotkou, odstrániť, vymeniť na tom istom mieste s tým istým popisom',
+  $mf2 && $mf2['zoznam'] && $mf2['najviac'] === Ulohy::FOTIEK && $mf2['ucel'] === 'clanok' && $e1 === null && array_map([Miesto::class, 'idFotky'], Miesto::fotky($Xf1, $mf2)) === [$idf[0], $idf[2], $idf[1]]
+  && $e2 === null && str_contains(Vykreslenie::vykresli('akcia-telo', $ap2['stranka'], Zmena::sKonstantami($Xf2)), '<figcaption>Tvárnice Porfix na palete</figcaption>') && $e3 === null && count($akcia2($Xf3, 'porfix')['fotky']) === 2
+  && $env === null && $e4 === null && count($f4) === 2 && $f4[0]['src'] === $nv[0]['src'] && $f4[0]['popis'] === 'Tvárnice Porfix na palete' && $akcia2($Xf4, 'porfix')['verzia'] === $af['verzia'] + 4, (string)$e1 . (string)$e2 . (string)$e3 . (string)$env . (string)$e4);
+$vf = array_merge(Rozdiel::vety($Xf, $Xf1), Rozdiel::vety($Xf1, $Xf2), Rozdiel::vety($Xf2, $Xf3));
+[$Xfz] = Miesto::zmaz(Miesto::zmaz($Xf3, $mf2, $idf[0])[0], $mf2, $idf[2]);
+t('fotky tovaru akcie: Čo sa zmení – iné poradie, popis, odstránená fotka; akcia smie ostať bez fotiek tovaru; karta bez vlastnej stránky fotky tovaru nemá', in_array('Akcia „Porfix“: iné poradie fotiek tovaru', $vf, true)
+  && in_array('Akcia „Porfix“: popis fotky tovaru', $vf, true) && in_array('Akcia „Porfix“: odstránená 1 fotka tovaru', $vf, true) && $akcia2($Xfz, 'porfix')['fotky'] === []
+  && Vykreslenie::vykresli('akcia-telo', $ap2['stranka'], Zmena::sKonstantami($Xfz)) === $teloPred && Miesto::najdi($D, 'akcia:dlazby:fotky') === null && Miesto::najdi($D, 'akcia:nova:fotky') !== null && !Miesto::najdi($D, 'akcia:nova:fotky')['zoznam'], implode(' | ', $vf));
+$plna = $Xf; $ip = Ulohy::index($plna, 'porfix'); $plna['akcie']['akcie'][$ip]['fotky'] = array_fill(0, Ulohy::FOTIEK - 1, $af['fotky'][0]);
+[, $ePl] = Ulohy::akcia($plna, 'porfix', ['verzia' => $af['verzia']] + $postAkcie($af), $viac2('fotky', ["$VST/foto-1.jpg", "$VST/foto-2.jpg"]));
+t('fotky tovaru akcie: najviac ' . Ulohy::FOTIEK . ' fotiek, ďalšia sa odmietne vetou', is_string($ePl) && str_contains($ePl, 'najviac ' . Ulohy::FOTIEK . ' fotiek tovaru'), (string)$ePl);
+// nová akcia: leták, PDF, tri fotky tovaru a tri ceny naraz
+[$Xa, $ea, $varA, $aid2] = Ulohy::akcia($D, null, ['nazov' => 'Tvárnice Presbeton zima', 'stitok' => 'Akciová cena', 'karta' => 'Zimná akcia na celý sortiment do konca februára. Pri odbere celej palety doprava po Nitre zdarma. Ceny s DPH.', 'fotka_na_kartu' => '1',
+    'ceny' => [['nadpis' => '', 'poznamka' => '', 'r' => [['polozka' => 'Tvárnica 50 cm', 'cena' => '2,40 €/ks'], ['polozka' => 'Tvárnica 40 cm', 'cena' => '2,10 €/ks'], ['polozka' => 'Tvárnica 30 cm', 'cena' => '1,80 €/ks'], 'n1' => ['polozka' => '', 'cena' => '']]]]],
+    ['letak_foto' => nahraj("$VST/letak.jpg"), 'pdf_novy' => nahraj("$VST/letak-akcia.pdf", 'application/pdf')] + $viac2('fotky', ["$VST/foto-1.jpg", "$VST/foto-2.jpg", "$VST/foto-3.jpg"]));
+$an = $ea === null ? $akcia2($Xa, (string)$aid2) : [];
+t('nová akcia na jednej obrazovke: leták, PDF, tri fotky tovaru a tri ceny; karta má prvú fotku tovaru; Čo sa zmení „Nová akcia …: 3 ceny, 3 fotky, leták, 1 PDF“', $ea === null && $aid2 === 'tvarnice-presbeton-zima' && count($an['fotky']) === 3
+  && count($an['ceny'][0]['riadky']) === 3 && $an['letak'] && count($an['pdf']) === 1 && !empty($an['nahlad']['foto']) && in_array('Nová akcia „Tvárnice Presbeton zima“: 3 ceny, 3 fotky, leták, 1 PDF', Rozdiel::vety($D, $Xa), true), (string)$ea . implode(' | ', Rozdiel::vety($D, $Xa)));
+// poradie letákov PDF akcie (pole pdf_poradie[] zo šípok ↑ ↓ na obrazovke akcie)
+$ib2 = Ulohy::index($D, 'betonove-tvarnice'); $abt = $D['akcie']['akcie'][$ib2]; $pb = $postAkcie($abt); $sb0 = array_column($abt['pdf'], 'subor');
+[$Xp, $ep] = Ulohy::akcia($D, 'betonove-tvarnice', $pb + ['pdf_poradie' => ['1', '0']], []);
+$sp1 = $ep === null ? array_column($Xp['akcie']['akcie'][$ib2]['pdf'], 'subor') : [];
+$strP = $ep === null ? Zmena::vykresliSubor('akcie/betonove-tvarnice.html', Zmena::sKonstantami($Xp), null) : '';
+t('poradie PDF akcie: druhé PDF pred prvým – v údajoch, na stránke aj v zozname zmien (jedna veta, žiadna o texte odkazu)', count($sb0) === 2 && $sp1 === array_reverse($sb0)
+  && is_string($strP) && strpos($strP, basename($sb0[1])) !== false && strpos($strP, basename($sb0[1])) < strpos($strP, basename($sb0[0]))
+  && Rozdiel::vety($D, $Xp) === ['Akcia „' . $abt['nazov'] . '“: iné poradie letákov PDF'], (string)$ep . implode(' | ', $ep === null ? Rozdiel::vety($D, $Xp) : []));
+[$Xp2, $ep2] = Ulohy::akcia($D, 'betonove-tvarnice', $pb + ['pdf_poradie' => ['9', 'x', ['1'], '-1', '00001', '1']], []);
+[$Xp3, $ep3] = Ulohy::akcia($D, 'betonove-tvarnice', $pb + ['pdf_poradie' => 'zle'], []);
+[$Xp4, $ep4] = Ulohy::akcia($D, 'betonove-tvarnice', $pb + ['pdf_poradie' => ['1', '0'], 'pdf_zmazat' => ['1' => '1'], 'pdf_text' => ['0' => 'Cenník tvárnic na stiahnutie (PDF)']], []);
+t('poradie PDF akcie: neznáme čísla sa preskočia (PDF, ktoré v poli chýba, ostane za ostatnými), pole v inom tvare nič nezmení; s odstránením a novým textom odkazu sa nepomýli',
+  $ep2 === null && array_column($Xp2['akcie']['akcie'][$ib2]['pdf'], 'subor') === array_reverse($sb0) && $ep3 === null && Rozdiel::vety($D, $Xp3) === []
+  && $ep4 === null && array_column($Xp4['akcie']['akcie'][$ib2]['pdf'], 'subor') === [$sb0[0]] && $Xp4['akcie']['akcie'][$ib2]['pdf'][0]['text'] === 'Cenník tvárnic na stiahnutie (PDF)',
+  (string)$ep2 . (string)$ep3 . (string)$ep4 . json_encode($ep4 === null ? $Xp4['akcie']['akcie'][$ib2]['pdf'] : null, JSON_UNESCAPED_UNICODE));
+t('nová akcia: pomenovať ju „Nová“ nejde na adresu nova (kľúč novej položky v správe)', Ulohy::akcia($D, null, ['nazov' => 'Nová', 'stitok' => 'Akciová cena', 'karta' => 'Skúška názvu, ktorý by dal adresu nova, tridsať znakov.'], [])[3] !== 'nova'
+  && Obsah::novinkaNova($D, ['nazov' => 'Nová nová', 'popis' => 'Skúška názvu novinky, ktorý dá bežnú adresu, tridsať znakov.'])[2] === 'nova-nova');
+
+// --- nová novinka v troch krokoch ---
+$pocetN = count($D['novinky']['novinky']);
+[$N1, $e, $nid2] = Obsah::novinkaNova($D, ['nazov' => 'Zámková dlažba Premac', 'popis' => 'Nová zámková dlažba v piatich farbách priamo na sklade v Nitre, aj s dovozom.']);
+$n1 = $e === null ? $N1['novinky']['novinky'][0] : [];
+t('nová novinka, krok 1: názov a krátky popis hneď založia novinku (prvá v zozname, zo správy, obsah v častiach stránky prázdny, nič na konci stránky, texty pre Google zložené)', $e === null && $nid2 === 'zamkova-dlazba-premac'
+  && $n1['id'] === $nid2 && $n1['stranka'] === 'novinky/zamkova-dlazba-premac.html' && $n1['zdroj'] === 'sprava' && $n1['bloky'] === [] && $n1['odseky'] === [] && $n1['fotky'] === [] && $n1['pdf'] === [] && $n1['karta'] === ['druh' => 'prazdna']
+  && $n1['seo']['h1'] === 'Zámková dlažba Premac' && $n1['viditelna'] && $n1['verzia'] === 1 && count($N1['novinky']['novinky']) === $pocetN + 1, (string)$e);
+t('nová novinka, krok 1: názov z jedného slova, krátky popis pod 30 znakov a nadpis, ktorý už má iná novinka alebo akcia, sa odmietnu hneď (nie až v náhľade)',
+  str_contains((string)Obsah::novinkaNova($D, ['nazov' => 'Dlažba', 'popis' => str_repeat('Popis novinky. ', 3)])[1], '2 až 7 slov') && Obsah::novinkaNova($D, ['nazov' => 'Dlažba Premac', 'popis' => 'Krátke.'])[1] !== null
+  && str_contains((string)Obsah::novinkaNova($D, ['nazov' => $nk['seo']['h1'], 'popis' => str_repeat('Popis novinky. ', 3)])[1], 'už je') && str_contains((string)Obsah::novinkaNova($D, ['nazov' => $ab['seo']['h1'], 'popis' => str_repeat('Popis novinky. ', 3)])[1], 'už má akcia')
+  && str_contains((string)Obsah::novinkaNova($N1, ['nazov' => 'Zámková dlažba Premac', 'popis' => str_repeat('Popis novinky. ', 3)])[1], 'už je') && Obsah::novinkaNova($D, ['nazov' => ['x'], 'popis' => ['y']])[1] !== null);
+[$N2, $e, $var2] = Obsah::novinkaKrok2($N1, $nid2, ['verzia' => 1], $viac2('foto', ["$VST/foto-3.jpg", "$VST/foto-4.jpg", "$VST/foto-5.jpg"]) + ['pdf' => nahraj("$VST/letak.pdf", 'application/pdf')]);
+$n2 = $e === null ? $novinka2($N2, $nid2) : ['bloky' => []];
+t('nová novinka, krok 2: tri fotky naraz sú časť Fotky, PDF časť PDF; prvá fotka je na malej karte; nič na konci stránky', $e === null && count($n2['bloky']) === 2 && $n2['bloky'][0]['typ'] === 'fotky' && count($n2['bloky'][0]['fotky']) === 3
+  && $n2['bloky'][1]['typ'] === 'pdf' && str_starts_with($n2['bloky'][1]['odkazy'][0]['text'], 'Zámková dlažba Premac (PDF') && $n2['karta']['druh'] === 'foto' && $n2['karta']['src'] === $n2['bloky'][0]['fotky'][0]['webp'][0][1]
+  && $n2['fotky'] === [] && $n2['pdf'] === [] && $n2['verzia'] === 2 && preg_match('/^[a-f0-9]{6}$/', $n2['bloky'][0]['id']) && $n2['bloky'][0]['id'] !== $n2['bloky'][1]['id'], (string)$e);
+[$N2b, $e2b] = Obsah::novinkaKrok2($N1, $nid2, ['verzia' => 1], []);
+t('nová novinka, krok 2: bez fotiek a PDF sa nič nemení (Ďalej bez výberu); starý formulár po zmene z iného zariadenia sa neuloží', $e2b === null && $N2b === $N1
+  && str_contains((string)Obsah::novinkaKrok2($N2, $nid2, ['verzia' => 1], $viac2('foto', ["$VST/foto-1.jpg"]))[1], 'Medzitým túto novinku niekto zmenil'));
+$r3 = ['n0' => ['nazov' => 'Premac sivá', 'pozn' => 'hrúbka 6 cm', 'cena' => '12,90 €/m²'], 'n1' => ['nazov' => 'Premac červená', 'pozn' => 'hrúbka 6 cm', 'cena' => '13.50 €/m²'], 'n2' => ['nazov' => 'Premac antracit', 'pozn' => 'hrúbka 8 cm', 'cena' => '15,20 €/m²']];
+[$N3, $e, $var3] = Obsah::novinkaKrok3($N2, $nid2, ['verzia' => 2, 'poradie' => ['n0', 'n1', 'n2'], 'r' => $r3, 'nadpis' => 'Cenník dlažby']);
+$n3 = $e === null ? $novinka2($N3, $nid2) : ['bloky' => [[]]];
+t('nová novinka, krok 3: cenník napísaný priamo na obrazovke je prvá časť stránky (ceny s typografiou), ostatné časti ostávajú', $e === null && count($n3['bloky']) === 3 && $n3['bloky'][0]['typ'] === 'cennik' && $n3['bloky'][0]['nadpis'] === 'Cenník dlažby'
+  && array_map($nbs, array_column($n3['bloky'][0]['polozky'], 'cena')) === ['12,90 €/m²', '13,50 €/m²', '15,20 €/m²'] && $n3['bloky'][1]['typ'] === 'fotky' && $n3['verzia'] === 3 && !in_array($n3['bloky'][0]['id'], [$n3['bloky'][1]['id'], $n3['bloky'][2]['id']], true), (string)$e . json_encode($n3['bloky'][0], JSON_UNESCAPED_UNICODE) . $n3['verzia']);
+[$N3x, $e3x, , $nb3] = Obsah::novinkaKrok3($N2, $nid2, ['verzia' => 2, 'poradie' => ['n0'], 'r' => ['n0' => ['nazov' => 'Premac sivá', 'pozn' => '', 'cena' => 'cena 12 a pol']]]);
+[$N3p, $e3p] = Obsah::novinkaKrok3($N2, $nid2, ['verzia' => 2, 'poradie' => ['n0', 'n1', 'n2'], 'r' => ['n0' => ['nazov' => '', 'pozn' => '', 'cena' => ''], 'n1' => ['nazov' => '', 'pozn' => '', 'cena' => '']], 'nadpis' => '']);
+[$N3d, $e3d] = Obsah::novinkaKrok3($N3, $nid2, ['verzia' => 3, 'poradie' => ['n0'], 'r' => ['n0' => ['nazov' => 'Druhý cenník', 'pozn' => '', 'cena' => '1 €']], 'nastavenia' => '1', 'na_uvode' => '1', 'kategorie' => ['katalog/dlazby.html', 'katalog/neexistuje.html', 'katalog/dlazby/dlazby-in-vest.html']]);
+$n3d = $e3d === null ? $novinka2($N3d, $nid2) : [];
+t('nová novinka, krok 3: nečitateľná cena sa odmietne vetou a nič sa neuloží; prázdne riadky cenník nezaložia; novinka s cenníkom druhý takto nedostane; Ďalšie nastavenia uložia úvod a kategóriu katalógu (len skutočnú)',
+  is_string($e3x) && str_contains($e3x, 'Premac sivá') && $N3x === $N2 && is_array($nb3) && $e3p === null && count($novinka2($N3p, $nid2)['bloky']) === 2 && $e3d === null && count($n3d['bloky']) === 3 && !empty($n3d['na_uvode'])
+  && array_keys(array_filter($N3d['novinky']['kategorie'], fn($z) => in_array($nid2, $z, true))) === ['katalog/dlazby.html'], (string)$e3x . '|' . (string)$e3p . '|' . (string)$e3d . '|' . count($novinka2($N3p, $nid2)['bloky']) . '|' . count($n3d['bloky'] ?? []) . json_encode(array_keys(array_filter($N3d['novinky']['kategorie'], fn($z) => in_array($nid2, $z, true)))) . json_encode($N3x === $N2) . json_encode(is_array($nb3)));
+t('nová novinka: krok pre novinku, ktorá neexistuje, pre novinku bez obsahu v častiach a so zlou verziou sa odmietne (preskočiť krok adresou nejde)', Obsah::novinkaKrok3($D, 'zamkova-dlazba-premac', ['verzia' => 1])[1] === 'Novinka neexistuje.'
+  && Obsah::novinkaKrok2($D, 'nova', ['verzia' => 0], [])[1] === 'Novinka neexistuje.' && str_contains((string)Obsah::novinkaKrok3($N3, $nid2, ['verzia' => 2])[1], 'Medzitým')
+  && (function () use ($N1, $nid2) { $X = $N1; unset($X['novinky']['novinky'][0]['bloky']); return str_contains((string)Obsah::novinkaKrok3($X, $nid2, ['verzia' => 1])[1], 'nedá upravovať') && str_contains((string)Obsah::novinkaKrok2($X, $nid2, ['verzia' => 1], [])[1], 'nedá upravovať'); })());
+$vn = Rozdiel::vety($D, $N3);
+t('nová novinka: Čo sa zmení „Nová novinka „Zámková dlažba Premac“: 3 ceny, 3 fotky, 1 PDF“; len s názvom a popisom bez dvojbodky', in_array('Nová novinka „Zámková dlažba Premac“: 3 ceny, 3 fotky, 1 PDF', $vn, true)
+  && in_array('Nová novinka „Zámková dlažba Premac“', Rozdiel::vety($D, $N1), true), implode(' | ', $vn));
+// celý cyklus: rozpracovaná zmena po každom kroku, zahodenie nenechá nič, zverejnenie dá stránku s cenníkom a fotkami
+$subN = array_merge(array_column($n2['bloky'][0]['fotky'][0]['webp'] ?? [], 1), [$n2['bloky'][1]['odkazy'][0]['subor'] ?? 'x']);
+$eK = Zmena::ulozKoncept($N3, 'Nová novinka: Zámková dlažba Premac', ['novinka', ['id' => $nid2, 'krok' => '3']]);
+$rN = Zmena::priprav();
+t('nová novinka: náhľad bez chýb, jedna nová stránka, Späť z náhľadu vedie na tretí krok; krok mimo 2 a 3 sa v návrate nedrží', $eK === null && !$rN['chyby'] && $rN['nove'] === ['novinky/zamkova-dlazba-premac.html']
+  && Zmena::navrat(Zmena::koncept()) === ['novinka', ['id' => $nid2, 'krok' => '3']] && Zmena::navrat(['navrat' => ['novinka', ['id' => 'x', 'krok' => '4']]]) === ['novinka', ['id' => 'x']]
+  && Zmena::navrat(['navrat' => ['novinka-koniec', ['id' => 'x']]]) === ['novinka-koniec', ['id' => 'x']] && Zmena::navrat(['navrat' => ['akcia', ['id' => 'x', 'otvor' => 'ceny']]]) === ['akcia', ['id' => 'x', 'otvor' => 'ceny']]
+  && Zmena::navrat(['navrat' => ['akcia', ['id' => 'x', 'otvor' => '../x']]]) === ['akcia', ['id' => 'x']], implode(' | ', $rN['chyby']));
+$boliSubory = count(array_filter($subN, fn($f) => is_file(Nastavenie::w($f)))) === count($subN);
+Nahravky::potvrd(); $eZ = Zmena::zahodKoncept();
+t('nová novinka: po zahodení rozpracovanej zmeny po nej nič neostane (novinka, stránka ani nahraté fotky a PDF)', $eZ === null && $boliSubory && Obsah::index(Zmena::pracovne(), $nid2) === null && !is_file(Nastavenie::w('novinky/zamkova-dlazba-premac.html'))
+  && !array_filter($subN, fn($f) => is_file(Nastavenie::w($f))), (string)$eZ . ' ' . json_encode(array_map(fn($f) => is_file(Nastavenie::w($f)), $subN)));
+// znova, tentoraz až na web
+[$N1, , $nid2] = Obsah::novinkaNova(Zmena::zive(), ['nazov' => 'Zámková dlažba Premac', 'popis' => 'Nová zámková dlažba v piatich farbách priamo na sklade v Nitre, aj s dovozom.']);
+[$N2, $eN2] = Obsah::novinkaKrok2($N1, $nid2, ['verzia' => 1], $viac2('foto', ["$VST/foto-3.jpg", "$VST/foto-4.jpg", "$VST/foto-5.jpg"]));
+[$N3, $eN3] = Obsah::novinkaKrok3($N2, $nid2, ['verzia' => 2, 'poradie' => ['n0', 'n1', 'n2'], 'r' => $r3]);
+Zmena::ulozKoncept($N3, 'Nová novinka: Zámková dlažba Premac', ['novinka', ['id' => $nid2, 'krok' => '3']]); $rN = Zmena::priprav(); $eV = $rN['chyby'] ? implode(' | ', $rN['chyby']) : Zmena::zverejni();
+$stN = (string)@file_get_contents(Nastavenie::w('novinky/zamkova-dlazba-premac.html')); $ixN = (string)file_get_contents(Nastavenie::w('novinky/index.html'));
+t('nová novinka: zverejnená stránka má nadpis, cenník s tromi cenami a tri fotky; karta s prvou fotkou je prvá v zozname Novinky', $eN2 === null && $eN3 === null && $eV === null && str_contains($stN, '<span>Zámková dlažba Premac</span></span></h1>') && substr_count($nbs($stN), ' €/m²') >= 3
+  && count(array_unique(preg_match_all('#img/s/\d{4}/\d{2}/[a-z0-9-]+-600\.webp#', $stN, $mm) ? $mm[0] : [])) === 3 && strpos($ixN, 'zamkova-dlazba-premac.html') < strpos($ixN, 'dekoracne-kamene.html') && !str_contains($stN, '<!--b:'), (string)$eN2 . '|' . (string)$eN3 . '|' . (string)$eV . '|' . substr_count($nbs($stN), ' €/m²') . '|' . count(array_unique($mm[0] ?? [])) . '|' . json_encode(array_column($novinka2($N3, $nid2)['bloky'], 'typ')));
+$Dz = Zmena::zive(); $nz = $novinka2($Dz, $nid2);
+// rovnaký nadpis už nejde ani sprievodcom, ani cez náhľad (Kontrola stráži jedinečný nadpis v celom webe)
+[$Dup, $eDup, $idDup] = Obsah::novinkaNova($Dz, ['nazov' => 'Zámková dlažba Premac nová', 'popis' => 'Druhá novinka s takmer rovnakým názvom, na skúšku jedinečného nadpisu.']);
+$Dup['novinky']['novinky'][0]['seo']['h1'] = 'Zámková dlažba Premac';
+Zmena::ulozKoncept($Dup, 'Skúška rovnakého nadpisu'); $rDup = Zmena::priprav(); Zmena::zahodKoncept();
+t('nová novinka: nadpis stránky je na webe jediný – sprievodca rovnaký názov odmietne v prvom kroku a náhľad rovnaký nadpis nepustí', str_contains((string)Obsah::novinkaNova($Dz, ['nazov' => 'Zámková dlažba Premac', 'popis' => str_repeat('Popis novinky. ', 3)])[1], 'už je')
+  && $eDup === null && (bool)array_filter($rDup['chyby'], fn($x) => str_starts_with($x, 'Rovnaký nadpis')), (string)$eDup . implode(' | ', $rDup['chyby']));
+
+// --- malá karta novinky s vlastnou fotkou z telefónu alebo počítača ---
+[$Xk1, $ek1] = Obsah::novinka($Dz, $nid2, $postNovinky($nz), ['karta_vlastna' => nahraj("$VST/letak.jpg")]);
+$k1 = $ek1 === null ? $novinka2($Xk1, $nid2)['karta'] : [];
+$ixK = Vykreslenie::vykresli('novinky-index', 'novinky/index.html', Zmena::sKonstantami($Xk1)); $uvK = Vykreslenie::vykresli('uvod-novinky', 'index.html', Zmena::sKonstantami(array_replace_recursive($Xk1, [])));
+t('karta novinky s vlastnou fotkou: výrez 4:3 (640 × 480, v srcset 320 a 640 px), označená ako vlastná; v zozname Novinky má srcset, ostatné karty ostávajú bez neho', $ek1 === null && ($k1['druh'] ?? '') === 'foto' && !empty($k1['vlastna'])
+  && [$k1['w'], $k1['h']] === [640, 480] && array_column($k1['sirky'], 0) === [320, 640] && str_contains($ixK, '<img src="../' . $k1['src'] . '" srcset="../' . $k1['sirky'][0][1] . ' 320w, ../' . $k1['src'] . ' 640w" sizes="(max-width:700px) calc(100vw - 36px), 320px" alt=""')
+  && substr_count($ixK, ' srcset=') === 1 && Vykreslenie::vykresli('novinky-index', 'novinky/index.html', Zmena::sKonstantami($Dz)) === str_replace("\r", '', Vykreslenie::oblasti_v(str_replace("\r", '', (string)file_get_contents(Nastavenie::w('novinky/index.html'))))[array_search('novinky-index', array_column(Vykreslenie::oblasti_v(str_replace("\r", '', (string)file_get_contents(Nastavenie::w('novinky/index.html')))), 0))][1]), (string)$ek1 . json_encode($k1));
+$nk1 = $novinka2($Xk1, $nid2); $mb = Miesto::najdi($Xk1, 'blok:' . $nid2 . ':' . $nk1['bloky'][1]['id']);
+[$Xk2, $ek2] = Miesto::zmaz($Xk1, $mb, Miesto::idFotky($nk1['bloky'][1]['fotky'][0]));
+[$Xk3, $ek3] = Obsah::novinka($Xk1, $nid2, $postNovinky($nk1), []);
+[$Xk4, $ek4] = Obsah::novinka($Xk1, $nid2, ['karta_foto' => $nk1['bloky'][1]['fotky'][1]['webp'][0][1]] + $postNovinky($nk1), []);
+[$Xk5, $ek5] = Obsah::novinka($Xk1, $nid2, ['karta_druh' => 'prazdna'] + $postNovinky($nk1), []);
+t('karta novinky s vlastnou fotkou: ostáva, keď sa z novinky odstráni fotka aj keď sa novinka uloží bez zmeny; iná fotka novinky alebo Bez obrázka ju nahradí', $ek2 === null && Pomocne::rovnake($novinka2($Xk2, $nid2)['karta'], $k1)
+  && $ek3 === null && Pomocne::rovnake($novinka2($Xk3, $nid2)['karta'], $k1) && $ek4 === null && $novinka2($Xk4, $nid2)['karta']['src'] === $nk1['bloky'][1]['fotky'][1]['webp'][0][1] && empty($novinka2($Xk4, $nid2)['karta']['vlastna'])
+  && $ek5 === null && $novinka2($Xk5, $nid2)['karta'] === ['druh' => 'prazdna'], (string)$ek2 . (string)$ek3 . (string)$ek4 . (string)$ek5);
+$mk = Miesto::najdi($Dz, 'karta:novinka:' . $nid2);
+t('karta novinky: miesto karta:novinka:<id> má účel karta-novinka; novinka, ktorá neexistuje, miesto nemá; fotka so značkou pre iné miesto sa nepoužije', $mk && $mk['ucel'] === 'karta-novinka' && !$mk['zoznam'] && Miesto::najdi($Dz, 'karta:novinka:neexistuje') === null
+  && Miesto::najdi($Dz, 'karta:akcia:porfix') === null && (function () use ($Dz, $nid2, $nz, $postNovinky, $novinka2, $VST) {
+      $o = Subory::fotkaUcel(nahraj("$VST/foto-1.jpg"), 'Cudzia', 'karta-novinka'); $t = Nahravky::vytvor('fotka', 'karta:novinka:dekoracne-kamene', 'karta_vlastna', $o);
+      [$X, $e] = Obsah::novinka($Dz, $nid2, ['karta_vlastna_t' => $t] + $postNovinky($nz), []); Nahravky::nechaj(); unset($_SESSION['nahravky']);
+      return $e === null && Pomocne::rovnake($novinka2($X, $nid2)['karta'], $nz['karta']); })());
+
+// --- text, fotky a PDF na konci stránky (novinky pridané v správe pred sprievodcom a doplnky starých): jedna časť ---
+[$Xs1, $es1, , $sid] = Obsah::novinka($Dz, null, ['nazov' => 'Stará cesta novinky', 'popis' => 'Novinka pridaná starým formulárom s textom a fotkou na konci stránky.', 'text' => "Prvý odsek.\n\nDruhý odsek."], ['foto' => nahraj("$VST/foto-2.jpg")]);
+$ns = $es1 === null ? $novinka2($Xs1, (string)$sid) : [];
+t('koniec stránky: novinka zo staršieho formulára má text a fotku na konci stránky; súhrn „2 odseky, 1 fotka“; novinka zo sprievodcu koniec nemá', $es1 === null && Obsah::maKoniec($ns) && Obsah::suhrnKonca($ns) === '2 odseky, 1 fotka'
+  && !Obsah::maKoniec($nz) && Obsah::suhrnKonca($nz) === '', (string)$es1);
+[$Xs2, $es2] = Obsah::novinkaKoniec($Xs1, (string)$sid, ['verzia' => $ns['verzia'], 'text' => "Prvý odsek.\n\nDruhý odsek.\n\nTretí odsek."], ['pdf' => nahraj("$VST/letak.pdf", 'application/pdf')] + $viac2('foto', ["$VST/foto-3.jpg", "$VST/foto-4.jpg"]));
+$ns2 = $es2 === null ? $novinka2($Xs2, (string)$sid) : [];
+[$Xs3, $es3] = Obsah::novinkaKoniec($Xs2, (string)$sid, ['verzia' => $ns2['verzia'] ?? 0, 'text' => '', 'pdf_zmazat' => [0 => '1']], []);
+t('koniec stránky: vlastná obrazovka uloží text, viac fotiek naraz a PDF; text smie ostať prázdny a PDF sa dá odstrániť; stará verzia a neznáma novinka sa odmietnu', $es2 === null && count($ns2['odseky']) === 3 && count($ns2['fotky']) === 3 && count($ns2['pdf']) === 1
+  && $ns2['verzia'] === $ns['verzia'] + 1 && $es3 === null && $novinka2($Xs3, (string)$sid)['odseky'] === [] && $novinka2($Xs3, (string)$sid)['pdf'] === [] && count($novinka2($Xs3, (string)$sid)['fotky']) === 3
+  && str_contains((string)Obsah::novinkaKoniec($Xs2, (string)$sid, ['verzia' => $ns['verzia'], 'text' => 'x'], [])[1], 'Medzitým') && Obsah::novinkaKoniec($Xs2, 'neexistuje', ['verzia' => 1], [])[1] === 'Novinka neexistuje.'
+  && Obsah::novinkaKoniec($Xs1, (string)$sid, ['verzia' => $ns['verzia'], 'text' => str_repeat("Odsek.\n\n", 21)], [])[1] !== null, (string)$es2 . (string)$es3);
+Nahravky::nechaj(); unset($_SESSION['nahravky']);
+
+// --- zverejnenie všetkého spolu: veľká fotka hore, fotky tovaru a karta s vlastnou fotkou prejdú kontrolou výstupu ---
+$Dz = Zmena::zive(); $ab = $akcia2($Dz, 'krytina-blachotrapez'); $ap2 = $akcia2($Dz, 'porfix'); $nz = $novinka2($Dz, $nid2);
+[$Y, $ey1] = Ulohy::akcia($Dz, 'krytina-blachotrapez', $postAkcie($ab), ['hlavicka_foto' => nahraj("$VST/letak.jpg")]);
+[$Y, $ey2] = Ulohy::akcia($Y, 'porfix', $postAkcie($ap2), $viac2('fotky', ["$VST/foto-1.jpg", "$VST/foto-2.jpg", "$VST/foto-3.jpg"]));
+[$Y, $ey3] = Obsah::novinka($Y, $nid2, $postNovinky($nz), ['karta_vlastna' => nahraj("$VST/foto-5.jpg")]);
+$eY = Zmena::ulozKoncept($Y, 'Veľká fotka hore, fotky tovaru, karta novinky'); $rY = Zmena::priprav(); $eY2 = $rY['chyby'] ? implode(' | ', $rY['chyby']) : Zmena::zverejni();
+$sb = (string)file_get_contents(Nastavenie::w('akcie/krytina-blachotrapez.html')); $sp = (string)file_get_contents(Nastavenie::w('akcie/porfix.html'));
+t('zverejnenie: veľká fotka hore z telefónu, tri fotky tovaru a karta novinky s vlastnou fotkou sú na webe (stránky akcií a zoznam Novinky); kontrola výstupu prešla bez chýb', $ey1 === null && $ey2 === null && $ey3 === null && $eY === null && $eY2 === null
+  && str_contains($sb, '<source media="(max-width:480px)"') && preg_match('#<figure class="ph-foto"><picture>.*?-2400\.webp 2400w#s', $sb) && substr_count($sp, '<figure class="fig">') === 3
+  && str_contains((string)file_get_contents(Nastavenie::w('novinky/index.html')), $novinka2(Zmena::zive(), $nid2)['karta']['sirky'][0][1] . ' 320w'), (string)$ey1 . (string)$ey2 . (string)$ey3 . (string)$eY . (string)$eY2);
+$stavPo = Zmena::stavWebu();
+t('zverejnenie: web po ňom presne zodpovedá údajom (žiadna stránka sa nelíši od vykreslenia)', !$stavPo['rozdielne'], json_encode(array_slice($stavPo['rozdielne'] ?? [], 0, 3)));
+// návrat: vrátenie zmeny vráti pripravenú fotku do bajtu
+$zY = Zmena::zalohy()[0]; $eVr = Zmena::vratit($zY['id']); if ($eVr === null) { Zmena::priprav(); $eVr = Zmena::zverejni(); }
+t('vrátenie zmeny: stránka akcie má znova pripravenú veľkú fotku hore do bajtu a je bez fotiek tovaru', $eVr === null && str_contains((string)file_get_contents(Nastavenie::w('akcie/krytina-blachotrapez.html')), $K2['hlavicky'][$ab['hlavicka']]['html'])
+  && !str_contains((string)file_get_contents(Nastavenie::w('akcie/porfix.html')), 'akcia-fotky'), (string)$eVr);
+if (Zmena::koncept()) Zmena::zahodKoncept();
+unset($_SESSION['ucet'], $_SESSION['nahravky']); Nahravky::$relaciaTest = null;
 
 echo "\nSpolu: $ok v poriadku, $zle zlých\n";
 exit($zle ? 1 : 0);

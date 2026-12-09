@@ -182,14 +182,29 @@ final class Ui
         return preg_match('/^([a-z_]+)\[([A-Za-z0-9_]+)\]$/', $pole, $m) ? $m[1] . '_t[' . $m[2] . ']' : $pole . '_t' . ($viac ? '[]' : '');
     }
 
-    /** Jedna fotka z telefónu alebo počítača (leták, obrázok na karte, fotka výrobku). $pole: meno poľa (aj pole[kľúč]);
-     *  $miesto: kľúč miesta (Miesto). $o: 'nadpis' (názov poľa), 'pomoc' (veta pod poľom), 'povinne'. S JS sa fotka
-     *  zmenší, nahrá hneď a formulár pošle len jej značku; bez JS ju pošle formulár sám. */
+    /** Mriežka uložených fotiek miesta: ťuknutie na fotku otvorí hárok fotky (vymeniť, popis, poradie, odstrániť).
+     *  $fotky: [['id', 'src', 'popis', 'pos', 'znak'], …]; $cele: náhľad ukáže celý obrázok (logá, letáky). */
+    private static function mriezka(string $miesto, array $fotky, bool $cele, string $pomoc): string
+    {
+        $h = '<ul class="fotky-mriezka' . ($cele ? ' cele' : '') . '">';
+        foreach ($fotky as $f)
+            $h .= '<li' . (($f['znak'] ?? '') !== '' ? ' class="skryta"' : '') . '><a class="nahlad-fotky" href="' . self::e(self::url('foto', ['m' => $miesto, 'foto' => $f['id']])) . '"><img src="../' . self::e($f['src']) . '" alt="' . self::e($f['popis'] !== '' ? $f['popis'] : 'Fotka bez popisu') . '" width="104" height="104" loading="lazy"'
+                . (($f['pos'] ?? '') !== '' ? ' data-pos="' . self::e($f['pos']) . '"' : '') . '>' . (($f['znak'] ?? '') !== '' ? '<span class="znak sivy">' . self::e($f['znak']) . '</span>' : '') . '</a></li>';
+        return $h . '</ul><p class="pomocka">' . self::e($pomoc) . '</p>';
+    }
+
+    /** Jedna fotka z telefónu alebo počítača (leták, obrázok na karte, fotka výrobku, veľká fotka hore). $pole: meno poľa
+     *  (aj pole[kľúč]); $miesto: kľúč miesta (Miesto). $o: 'nadpis' (názov poľa), 'vybrat' (text tlačidla), 'pomoc' (veta
+     *  pod poľom), 'povinne', 'fotky' (uložená fotka miesta ako v Ui::fotky: ťuknutie otvorí hárok fotky), 'aj_pdf' (meno
+     *  poľa PDF v tom istom formulári: s JS toto pole prijme aj PDF a odovzdá ho tam – leták ako fotka alebo PDF). S JS
+     *  sa fotka zmenší, nahrá hneď a formulár pošle len jej značku; bez JS ju pošle formulár sám. */
     public static function fotka(string $pole, string $miesto, array $o = []): string
     {
         $caka = self::cakajuceFotky($pole, $miesto, false);
-        return '<div class="nahrat" data-nahrat="jedna" data-miesto="' . self::e($miesto) . '" data-pole="' . self::e($pole) . '" data-znacka="' . self::e(self::menoZnacky($pole, false)) . '">'
-            . '<label class="pole subor pridat-fotky"><span>' . self::e($o['nadpis'] ?? 'Fotka') . '</span><span class="tl druhe siroke">Vybrať fotku</span>'
+        return '<div class="nahrat" data-nahrat="jedna" data-miesto="' . self::e($miesto) . '" data-pole="' . self::e($pole) . '" data-znacka="' . self::e(self::menoZnacky($pole, false)) . '"'
+            . (($o['aj_pdf'] ?? '') !== '' ? ' data-aj-pdf="' . self::e($o['aj_pdf']) . '"' : '') . '>'
+            . (!empty($o['fotky']) ? self::mriezka($miesto, $o['fotky'], false, 'Ťuknite na fotku: vymeniť, popis, čo musí byť vidieť, odstrániť.') : '')
+            . '<label class="pole subor pridat-fotky"><span>' . self::e($o['nadpis'] ?? 'Fotka') . '</span><span class="tl druhe siroke">' . self::e($o['vybrat'] ?? 'Vybrať fotku') . '</span>'
             . '<input type="file" name="' . self::e($pole) . '" accept="' . self::PRIJMA_FOTKY . '" data-fotka' . (!empty($o['povinne']) && $caka === '' ? ' required' : '') . '>'
             . (($o['pomoc'] ?? '') !== '' ? '<small>' . self::e($o['pomoc']) . '</small>' : '') . '</label>'
             . '<ul class="fotky-mriezka nove" aria-live="polite">' . $caka . '</ul>' . self::vetaOstali($caka) . '</div>';
@@ -207,13 +222,7 @@ final class Ui
             . '<input type="file" name="' . self::e($pole) . '[]" multiple accept="' . self::PRIJMA_FOTKY . '" data-fotka' . (!empty($o['povinne']) && $caka === '' ? ' required' : '') . '>'
             . (($o['pomoc'] ?? '') !== '' ? '<small>' . self::e($o['pomoc']) . '</small> ' : '') . '<small class="bez-fronty">' . self::VETA_BEZ_FRONTY . '</small></label>'
             . '<ul class="fotky-mriezka nove" aria-live="polite">' . $caka . '</ul>' . self::vetaOstali($caka);
-        if ($fotky) {
-            $h .= '<ul class="fotky-mriezka' . (!empty($o['cele']) ? ' cele' : '') . '">';
-            foreach ($fotky as $f)
-                $h .= '<li' . (($f['znak'] ?? '') !== '' ? ' class="skryta"' : '') . '><a class="nahlad-fotky" href="' . self::e(self::url('foto', ['m' => $miesto, 'foto' => $f['id']])) . '"><img src="../' . self::e($f['src']) . '" alt="' . self::e($f['popis'] !== '' ? $f['popis'] : 'Fotka bez popisu') . '" width="104" height="104" loading="lazy"'
-                    . (($f['pos'] ?? '') !== '' ? ' data-pos="' . self::e($f['pos']) . '"' : '') . '>' . (($f['znak'] ?? '') !== '' ? '<span class="znak sivy">' . self::e($f['znak']) . '</span>' : '') . '</a></li>';
-            $h .= '</ul><p class="pomocka">Ťuknite na fotku: vymeniť, popis, poradie, odstrániť.</p>';
-        }
+        if ($fotky) $h .= self::mriezka($miesto, $fotky, !empty($o['cele']), 'Ťuknite na fotku: vymeniť, popis, poradie, odstrániť.');
         return $h . '</div>';
     }
 
@@ -239,6 +248,64 @@ final class Ui
         $f = $form !== '' ? ' form="' . self::e($form) . '"' : '';   // tlačidlá mimo formulára (lišta na konci obrazovky) patria k formuláru s týmto id
         return '<div class="' . ($lepkave ? 'dole par' : 'ulozit par') . '"><button class="tl hlavne" type="submit" name="po" value="nahlad"' . $f . '>Pozrieť a zverejniť</button>'
              . '<button class="tl druhe" type="submit" name="po" value="spat"' . $f . '>Uložiť a zmeniť ešte niečo</button></div>';
+    }
+
+    // ---------- spoločné časti obrazoviek: cenník a text ----------
+    const VETA_CENA = 'Cenu napíšte napríklad 4,42 €/vrece, od 10,45 €/m², 9,22 – 12,36 €/m² alebo 20 %.';
+
+    /** Cenník: riadky Výrobok a Cena (pri cenníku na stránke novinky aj Text pod názvom) a „+ Ďalší riadok“. Rovnaký
+     *  pri tabuľke cien akcie aj pri cenníku novinky; mená polí a tvar údajov určuje volajúci (údaje sa nemenia).
+     *  $id: id zoznamu riadkov (jedinečné na obrazovke); $predpona: začiatok mien polí (ceny[0][r] alebo r) – pole je
+     *  predpona[kľúč][meno]; $riadky: [['k' => kľúč, 'nazov', 'pozn', 'cena', 'zmazat'], …] (uložené aj prázdne).
+     *  $o: 'mena' => ['nazov' => …, 'pozn' => …, 'cena' => …] (mená polí; bez 'pozn' riadok text pod názvom nemá),
+     *  'poradie' (poradie riadkov v poli poradie[]: cenník na stránke novinky), 'ovladanie' (↑ ↓ a Odstrániť, aj
+     *  s poradím), 'max' => [názov, cena] (maxlength), 'form' (id formulára, ku ktorému polia patria), 'navyse' (kľúče
+     *  prázdnych riadkov navyše: bez JS sú na obrazovke, aby sa dal pridať riadok; s JS ich skryje štýl a ukáže ich
+     *  tlačidlo „+ Ďalší riadok“). Vzor ďalšieho nového riadka je v <template> (kľúč __N__ dostane v sprava.js číslo
+     *  n1, n2, …). */
+    public static function cennik(string $id, string $predpona, array $riadky, array $o = []): string
+    {
+        $mena = ($o['mena'] ?? []) + ['nazov' => 'nazov', 'cena' => 'cena'];
+        $max = $o['max'] ?? [0, 0];
+        $form = ($o['form'] ?? '') !== '' ? ' form="' . self::e($o['form']) . '"' : '';
+        $ovl = !empty($o['ovladanie']);
+        $navyse = array_map('strval', $o['navyse'] ?? []);
+        $riadok = function (string $k, string $nazov, string $pozn, string $cena, bool $zmazat) use ($predpona, $mena, $max, $form, $o, $ovl, $navyse): string {
+            $m = fn(string $pole) => self::e($predpona . '[' . $k . '][' . $pole . ']');
+            $h = '<div class="cena-riadok' . (isset($mena['pozn']) ? ' s-pozn' : '') . ($ovl ? ' s-ovladanim' : '') . ($zmazat ? ' zmazany' : '') . (in_array($k, $navyse, true) ? ' navyse' : '') . '" data-riadok>'
+               . ($ovl || !empty($o['poradie']) ? '<input type="hidden" name="poradie[]" value="' . self::e($k) . '"' . $form . '>' : '')
+               . '<input name="' . $m($mena['nazov']) . '"' . $form . ' value="' . self::e($nazov) . '"' . ($max[0] ? ' maxlength="' . (int)$max[0] . '"' : '') . ' placeholder="Výrobok" aria-label="Výrobok">';
+            if (isset($mena['pozn'])) $h .= '<input name="' . $m($mena['pozn']) . '"' . $form . ' value="' . self::e($pozn) . '" placeholder="Text pod názvom" aria-label="Text pod názvom, napríklad vrece 25 kg">';
+            $h .= '<input name="' . $m($mena['cena']) . '"' . $form . ' value="' . self::e($cena) . '"' . ($max[1] ? ' maxlength="' . (int)$max[1] . '"' : '') . ' placeholder="' . (isset($mena['pozn']) ? 'Cena, napr. 11,20 €' : 'Cena, napr. 4,42 €/vrece') . '" aria-label="Cena" inputmode="text">';
+            if ($ovl)
+                $h .= '<div class="riadok-tl"><button type="button" class="tl maly" data-hore aria-label="Posunúť vyššie">↑</button><button type="button" class="tl maly" data-dole aria-label="Posunúť nižšie">↓</button>'
+                    . '<label class="prepinac maly"><input type="checkbox" name="' . $m('zmazat') . '"' . $form . ' value="1" data-zmazat' . ($zmazat ? ' checked' : '') . '> <span>Odstrániť</span></label></div>';
+            return $h . '</div>';
+        };
+        $h = ''; $dalsi = 1;
+        foreach ($riadky as $r) {
+            $k = (string)$r['k'];
+            if (preg_match('/^n(\d+)$/', $k, $mm)) $dalsi = max($dalsi, (int)$mm[1] + 1);
+            $h .= $riadok($k, (string)($r['nazov'] ?? ''), (string)($r['pozn'] ?? ''), (string)($r['cena'] ?? ''), !empty($r['zmazat']));
+        }
+        return '<div class="riadky-bloku cennik" id="' . self::e($id) . '" data-dalsi="' . $dalsi . '"><template data-kluc="__N__">' . $riadok('__N__', '', '', '', false) . '</template>' . $h . '</div>'
+             . '<button type="button" class="tl maly pridaj len-js" data-pridaj="' . self::e($id) . '">+ Ďalší riadok</button>';
+    }
+
+    /** Text: pole na dlhší text. $o: 'nadpis', 'riadky' (výška poľa), 'pomoc', 'tucne' (pole má tlačidlo B: označené slová
+     *  budú na webe tučné – len tam, kde web tučné písmo ukáže), 'max' (počítadlo znakov), 'form', 'povinne',
+     *  'placeholder', 'id'. Bez JS tlačidlo B nie je a veta povie, ako sa tučné písmo zapíše. */
+    public static function text(string $meno, string $hodnota, array $o = []): string
+    {
+        $id = (string)($o['id'] ?? 't-' . preg_replace('/[^a-z0-9]+/i', '-', $meno));
+        $tucne = !empty($o['tucne']);
+        return '<div class="pole text-pole"><label for="' . self::e($id) . '"><span>' . self::e($o['nadpis'] ?? 'Text') . '</span></label>'
+            . ($tucne ? '<div class="text-nastroje len-js"><button type="button" class="tl maly" data-tucne="' . self::e($id) . '" aria-label="Tučné písmo"><b>B</b></button><small>Označte slová a ťuknite na B: na webe budú tučné.</small></div>' : '')
+            . '<textarea id="' . self::e($id) . '" name="' . self::e($meno) . '" rows="' . (int)($o['riadky'] ?? 6) . '"' . (($o['form'] ?? '') !== '' ? ' form="' . self::e($o['form']) . '"' : '')
+            . (!empty($o['povinne']) ? ' required' : '') . (!empty($o['max']) ? ' data-pocitadlo data-max="' . (int)$o['max'] . '"' : '')
+            . (($o['placeholder'] ?? '') !== '' ? ' placeholder="' . self::e($o['placeholder']) . '"' : '') . '>' . self::e($hodnota) . '</textarea>'
+            . (($o['pomoc'] ?? '') !== '' ? '<small>' . self::e($o['pomoc']) . '</small>' : '')
+            . ($tucne ? '<small class="bez-js">Tučné písmo: dajte slová medzi dve hviezdičky z každej strany.</small>' : '') . '</div>';
     }
 
     /** Odtlačky vložených skriptov stránky pre hlavičku CSP náhľadu. Prehliadač ráta odtlačok z textu skriptu po tom, čo

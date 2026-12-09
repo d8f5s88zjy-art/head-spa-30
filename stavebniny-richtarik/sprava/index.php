@@ -73,7 +73,7 @@ $nahrat = $post && $s === 'fotka-nahrat';
 if ($post && Prostredie::privelkaPoziadavka()) {
     if ($nahrat) odpoved_json(['ok' => false, 'veta' => 'Fotka je väčšia, než server prijme (najviac ' . (int)floor(Subory::maxFotka() / 1048576) . ' MB). Vyberte menšiu fotku.']);
     $q = [];
-    foreach (['id' => '/^[a-z0-9-]{1,80}$/', 'cast' => '/^[a-z0-9-]{1,80}$/', 'b' => '/^([a-f0-9]{6}|nova)$/', 'typ' => '/^[a-z]{1,12}$/', 'druh' => '/^karta$/', 'm' => Miesto::KLUC, 'foto' => Miesto::ID_FOTKY] as $k => $vz) if (is_string($_GET[$k] ?? null) && preg_match($vz, $_GET[$k])) $q[$k] = $_GET[$k];
+    foreach (['id' => '/^[a-z0-9-]{1,80}$/', 'cast' => '/^[a-z0-9-]{1,80}$/', 'b' => '/^([a-f0-9]{6}|nova)$/', 'typ' => '/^[a-z]{1,12}$/', 'druh' => '/^karta$/', 'm' => Miesto::KLUC, 'foto' => Miesto::ID_FOTKY, 'krok' => '/^[23]$/', 'otvor' => '/^[a-z]{1,10}$/'] as $k => $vz) if (is_string($_GET[$k] ?? null) && preg_match($vz, $_GET[$k])) $q[$k] = $_GET[$k];
     Ui::presmeruj($s, $q, Prostredie::vetaPrivelke(), 'chyba');
 }
 if ($post && !Pristup::overPost()) {
@@ -103,6 +103,9 @@ if ($post) {
         case 'hodiny': akcia_hodiny();
         case 'vynimka-pridat': case 'vynimka-zmazat': akcia_vynimka($a);
         case 'novinka': akcia_novinka();
+        case 'novinka-nova': akcia_novinka_nova();
+        case 'novinka-krok': akcia_novinka_krok();
+        case 'novinka-koniec': akcia_novinka_koniec();
         case 'novinka-skryt': case 'novinka-zobrazit': case 'novinka-vyssie': case 'novinka-nizsie': akcia_novinky_zoznam($a);
         case 'blok-ulozit': case 'blok-pridat': case 'blok-zmazat': case 'blok-vyssie': case 'blok-nizsie': akcia_blok($a);
         case 'novinka-nahradit-cenu': akcia_novinka_nahradit_cenu();
@@ -142,6 +145,7 @@ switch ($s) {
     case 'hodiny': obrazovka_hodiny();
     case 'novinky': obrazovka_novinky();
     case 'novinka': obrazovka_novinka();
+    case 'novinka-koniec': obrazovka_novinka_koniec();
     case 'blok': obrazovka_blok();
     case 'galeria': obrazovka_galeria();
     case 'foto': obrazovka_foto();

@@ -706,8 +706,9 @@ KAT_FOTO_ALT = {   # opis toho, čo je na fotke (značky len tie, ktoré sú na 
 # fotky, ktoré sa v hlavičke ukazujú celé na bielom (object-fit contain), nie orezané na rám 4 : 3: schéma komína na výšku
 KAT_FOTO_CELA = {'komin-stadreko': '(max-width:700px) 160px, 260px'}
 # fotky hlavičiek akcií sú v data/akcie.json (pole hlavicka; nová akcia zo správy si vyberá z existujúcich hlavičiek,
-# sprava/kostry/konstanty.json → hlavicky)
-HLAVICKA_FOTO.update({a['stranka']: a['hlavicka'] for a in AKCIE if a['stranka']})
+# sprava/kostry/konstanty.json → hlavicky). Akcia môže mať aj vlastnú veľkú fotku hore nahratú v správe (objekt namiesto
+# názvu): tú vykreslí oblasť hlavicka z údajov (vykreslenie.hlavicka_foto), page() ju neskladá.
+HLAVICKA_FOTO.update({a['stranka']: a['hlavicka'] if isinstance(a['hlavicka'], str) else None for a in AKCIE if a['stranka']})
 
 
 # Telefón (do 480 px): rám fotky je celá šírka obsahu × 230 px, preto dostane výrez 720 × 468 (zdroj/hlavicky.sh) namiesto
@@ -1903,10 +1904,42 @@ ASISTENT_NOVINKY = {'betonove-vyrobky': 'betónové výrobky', 'dekoracne-kamene
                     'topstone-oprava-starych-chodnikov': 'kamenný koberec Bianka', 'vyrobky-z-plastu': 'výrobky z recyklovaného plastu'}
 
 
+def hlavicka_struktura(h):
+    """Fotka hlavičky (foto_hlavicky pre stránku v hĺbke 1, cesty s ../) ako štruktúra s cestami od koreňa webu. Správa aj
+    nastroje/vykreslenie.py z nej vykreslia tú istú fotku pre stránku v ľubovoľnej hĺbke (šablóna hlavicka-foto.html,
+    vykreslenie.hlavicka_foto); hotové HTML v poli html ostáva na porovnanie do bajtu (konstanty()).
+    {'cela', 'picture', 'tel': [[typ, cesta, šírka]], 'avif': [[šírka, cesta]], 'sirky': [[šírka, cesta]], 'sizes', 'src', 'w', 'h', 'alt', 'pos'}"""
+    m = re.fullmatch(r'<figure class="ph-foto( cela)?">(<picture>)?((?:<source [^>]*>)*)<img ([^>]*)>(</picture>)?</figure>', h)
+    assert m and bool(m.group(2)) == bool(m.group(5)), f'neznámy tvar fotky hlavičky: {h}'
+    def cesta(c):
+        assert c.startswith('../') and '..' not in c[3:], c
+        return c[3:]
+    def sirky(ss): return [[int(x.rsplit(' ', 1)[1][:-1]), cesta(x.rsplit(' ', 1)[0])] for x in ss.split(', ')]
+    tel, avif, sizes = [], [], None
+    for s in re.findall(r'<source ([^>]*)>', m.group(3)):
+        a = dict(re.findall(r'([a-z]+)="([^"]*)"', s))
+        if 'media' in a:
+            assert a['media'] == FOTO_TEL and a['sizes'] == 'calc(100vw - 36px)' and a['type'] in ('image/avif', 'image/webp'), s
+            (w, c), = sirky(a['srcset']); tel.append([a['type'][6:], c, w])
+        else:
+            assert a['type'] == 'image/avif' and not avif, s
+            avif = sirky(a['srcset']); sizes = a['sizes']
+    a = dict(re.findall(r'([a-z]+)="([^"]*)"', m.group(4)))
+    assert set(a) <= {'src', 'srcset', 'sizes', 'width', 'height', 'alt', 'style', 'fetchpriority'} and a.get('sizes', sizes) == (sizes or a.get('sizes')), m.group(4)
+    pos = None
+    if 'style' in a:
+        assert a['style'].startswith('object-position:'), a['style']
+        pos = a['style'][len('object-position:'):]
+    return {'cela': bool(m.group(1)), 'picture': bool(m.group(2)), 'tel': tel, 'avif': avif, 'sirky': sirky(a['srcset']) if 'srcset' in a else [],
+            'sizes': a.get('sizes'), 'src': cesta(a['src']), 'w': int(a['width']), 'h': int(a['height']), 'alt': html.unescape(a['alt']), 'pos': pos}
+
+
 def konstanty():
     """Konštanty pre vykreslenie oblastí (nastroje/vykreslenie.py aj sprava/jadro/Vykreslenie.php): doména, farba, titulky
     stránok s oblasťou meta, názvy stránok katalógu (odkazy „Tento tovar v katalógu“) a hotové fotky hlavičiek, z ktorých
-    si nová akcia vyberá (správa ich na hostingu nevie vyrobiť: výrez pre telefón robí zdroj/hlavicky.sh)."""
+    si nová akcia vyberá (správa ich na hostingu nevie vyrobiť: výrez pre telefón robí zdroj/hlavicky.sh). Každá fotka
+    hlavičky je tu dvakrát: ako hotové HTML pre stránku v hĺbke 1 (html) a ako štruktúra (foto), z ktorej ju vykreslenie
+    zloží pre ľubovoľnú hĺbku – obe musia dať tie isté bajty."""
     nazvy = {}
     for s, c in PAGES.items():
         if not c.startswith('katalog/') or c == 'katalog/index.html': continue
@@ -1917,7 +1950,11 @@ def konstanty():
     for sp in specy:
         h = foto_hlavicky('akcie/x.html', sp)
         src = re.search(r'<img src="\.\./([^"]+)"', h).group(1)
-        hlavicky[sp] = {'html': h, 'nahlad': src}
+        hlavicky[sp] = {'html': h, 'nahlad': src, 'foto': hlavicka_struktura(h)}
+        for cesta in ('akcie/x.html', 'sluzby.html', 'katalog/a/b.html'):   # štruktúra = hotová fotka, v každej hĺbke
+            if V.sablona('hlavicka-foto', V.hlavicka_foto_vm(hlavicky[sp]['foto'], cesta)) != foto_hlavicky(cesta, sp):
+                raise SystemExit(f'build.py: fotka hlavičky {sp} zo štruktúry sa líši od hotovej fotky ({cesta})')
+    if V.HLAVICKA_SIZES != FOTO_SIZES: raise SystemExit('build.py: vykreslenie.HLAVICKA_SIZES sa líši od FOTO_SIZES')
     hladanie = {'katalog/index.html': {'k': 'Katalóg', 'ponuka': ''}}   # kategória a sortiment v hľadaní (build_search_index)
     for s, c in PAGES.items():
         sl = s.split('__')
@@ -1929,6 +1966,8 @@ def konstanty():
 
 
 VD = dict(DATA, k=konstanty())   # dáta + konštanty pre vykreslenie oblastí
+try: data_sprava.over_etapa2(DATA, set(VD['k']['hlavicky']))   # pripravená fotka hlavičky v údajoch musí existovať
+except data_sprava.ChybaDat as _e: raise SystemExit(f'build.py: {_e}')
 
 
 def subory_webu():

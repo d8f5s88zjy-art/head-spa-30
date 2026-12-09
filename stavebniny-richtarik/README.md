@@ -1569,6 +1569,66 @@ stránky sa bez úpravy majiteľa nemenia, `Migracia::VERZIA` ostáva 4):
   a PHP premenované na `.jpg`, priveľká fotka, neznáme miesto, cudzie id fotky, hlavičky odpovede JSON) a `ulohy.mjs`
   (3 fotky do galérie 8 ťuknutí, cieľ najviac 10; výmena fotky 9 namiesto 14; nová novinka s 3 fotkami naraz).
 
+**Oprava 4, etapa 2: akcie a novinky – pridať novú a opraviť starú** (plán `PLAN-4`, časť 4.2; žiadna príprava stránok,
+verejné stránky sa bez úpravy majiteľa nemenia, `Migracia::VERZIA` ostáva 4):
+- **Domov:** riadok „Rýchlo“ s tlačidlami **+ Nová akcia** a **+ Nová novinka**.
+- **Nová akcia** je jedna obrazovka s tromi očíslovanými krokmi (1. Názov a text, 2. Leták a fotky, 3. Ceny) a zloženými
+  Ďalšími nastaveniami. Pole letáku prijme naraz fotku letáku aj leták v PDF (`data-aj-pdf`: `sprava.js` PDF odovzdá poľu
+  na PDF; bez JS sú to dve polia ako doteraz). **Fotky tovaru** (`akcie[].fotky`, tvar fotky časti stránky, najviac
+  `Ulohy::FOTIEK` = 12, miesto `akcia:<id|nova>:fotky`) sa vykreslia v `akcia-telo` pod letákom šablónou `blok-fotky`;
+  akcia bez kľúča `fotky` má stránku bajt po bajte ako doteraz. „Prvú novú fotku dať aj na malú kartu akcie“ je pri
+  novej akcii zaškrtnuté. Tabuľka cien novej akcie má tri prázdne riadky.
+- **Obrazovka akcie:** jeden formulár `f-akcia` so zloženými časťami s počtami – **Ceny (N)** sú prvé a otvorené (zmena
+  ceny je najčastejšia úprava: 5 ťuknutí, tretí riadok ceny je vidieť bez posunu), Názov, text a nálepka, Leták a PDF,
+  Fotky tovaru a malá karta, Ďalšie nastavenia. Časť sa otvorí aj adresou (`otvor=ceny|texty|letak|fotky|dalsie`
+  a kotva). Pri uloženej tabuľke je prázdny riadok navyše s JS skrytý a ukáže ho „+ Ďalší riadok“. Tlačidlá **Pozrieť
+  a zverejniť** a **Uložiť a zmeniť ešte niečo** sú v lište dole mimo formulára (atribút `form`); počas nahrávania
+  fotky sú vypnuté aj tie.
+- **Akcia s cenami len na letáku** (bez riadkov cien, s letákom alebo PDF – dnes Pezinská tehla, Fakro, Náradie, Porfix
+  a Ytong): karta „Ceny tejto akcie sú len na letáku…“ s **Pridať tabuľku cien** (otvorí Ceny s tromi prázdnymi
+  riadkami) a **Vymeniť leták**. Žiadne ceny sa nevymýšľajú: tabuľku vyplní majiteľ.
+- **Nová novinka v troch krokoch:** 1. názov a popis (`a=novinka-nova` hneď založí položku v rozpracovanej zmene:
+  `bloky: []`, `zdroj: 'sprava'`; rovnaký nadpis alebo názov pre Google ako iná stránka odmietne už tu), 2. fotky a PDF
+  viac naraz (`a=novinka-krok`, `krok=2` → časti Fotky a PDF), 3. obsah (`krok=3`: cenník priamo na obrazovke, kým
+  novinka cenník nemá, zoznam častí s + Cenník, Text, Fotky, Nadpis, Zoznam, PDF, zložené Ďalšie nastavenia). Kroky
+  sú len pre novinku, ktorá ešte nie je na webe (`?s=novinka&id=<id>&krok=3`, `spat_novinky`); krok pre novinku na webe,
+  krok mimo 2 a 3 a starú verziu formulára server odmietne. Zahodenie zmeny novinku zmaže celú.
+- **Obrazovka novinky a časti stránky:** riadky častí s malým náhľadom (fotka, alebo znak druhu) a jednoriadkovým
+  súhrnom (`Bloky::suhrn`: „Cenník · 3 ceny · od 2,95 €/ks“), **+ Pridať** hore (a dole pri viac než 5 častiach), text,
+  fotky a PDF z konca stránky starších noviniek ako jedna časť „Text, fotky a PDF na konci stránky“ s vlastnou
+  obrazovkou (`?s=novinka-koniec`, úkon `novinka-koniec`), dve tlačidlá uloženia v lište dole na obrazovke novinky,
+  časti stránky aj konca stránky.
+- **Spoločné časti** `Ui::cennik` (riadky Výrobok, Text pod názvom, Cena; + Ďalší riadok, poradie, odstránenie; jediný
+  zápis tabuľky cien pre akciu, cenník novinky aj krok 3) a `Ui::text` (tlačidlo **B**: označené slová budú na webe
+  tučné; bez JS veta o dvoch hviezdičkách).
+- **Veľká fotka hore z telefónu alebo počítača** pri akcii aj novinke (účel `hlavicka`, miesto
+  `hlavicka:akcia|novinka:<id|nova>`): `hlavicka` v údajoch je reťazec (pripravená fotka), objekt nahrávky
+  (`Subory::naHlavicku`) alebo nič. Na webe `<picture>` so `<source media="(max-width:480px)">` pre výrez `tel`
+  a `srcset` 600/1200/2400 (šablóna `hlavicka-foto.html`); hárok fotky dá vybrať, čo musí byť vždy vidieť, a výrez
+  vyrobí znova. `build.py` zapisuje `konstanty.json hlavicky[<meno>].foto` ako štruktúru vedľa `html`; vykreslenie
+  v PHP aj v Pythone prepočíta cesty pripravených fotiek pre každú hĺbku stránky a pripravené fotky ostali bajt po bajte.
+- **Malá karta novinky s vlastnou fotkou** (účel `karta-novinka`, výrez 4 : 3, `srcset` 320/640, miesto
+  `karta:novinka:<id>`, `novinky[].karta = {druh: 'foto', src, w, h, sirky, vlastna: true}`).
+- **Žiadny mŕtvy odkaz „na webe“:** akcia a novinka, ktorá je len v rozpracovanej zmene, má namiesto odkazu vetu „ešte
+  nie je na webe“ (obrazovka, zoznamy, hárok fotky).
+- **Čo sa zmení** (`Rozdiel.php`): nová akcia a novinka vymenujú, čo v nich je („3 ceny, 3 fotky, leták, 1 PDF“), vety
+  pre fotky tovaru, veľkú fotku hore (nová, iná, iný výrez, bez fotky) a vlastnú fotku karty.
+- **Testy:** `jednotky.php` časť „Oprava 4, etapa 2“ (spoločné časti, veľká fotka hore – pripravené bajt po bajte,
+  nahratá so `srcset` a výrezom pre telefón –, fotky tovaru, kroky novinky: založenie, zlé vstupy, preskočenie kroku,
+  zmena z iného zariadenia, zahodenie nič nenechá, zverejnenie a Vrátiť), `zhoda.php` a `sprava_zhoda.py` (nahratá
+  veľká fotka hore, 1 a 3 fotky tovaru, karta novinky), `e2e.mjs` časti 8a a 8p (nová novinka v troch krokoch, nová
+  akcia s letákom, PDF, 3 fotkami tovaru a 3 cenami, veľká fotka hore z telefónu aj s výrezom, akcia s cenami len na
+  letáku → Pridať tabuľku cien, poradie PDF, vlastná fotka karty novinky; so `START=oprava3` novinka, ktorú majiteľ pridal správou
+  opravy 3), `bezpecnost.sh` časť 25 (nové úkony bez prihlásenia a kontrolného poľa, podvrhnuté id a krok, značky
+  v názve a cenníku, značka fotky z inej akcie, podvrhnuté polia fotky) a `ulohy.mjs` s limitmi etapy (`LIMITY`: cena
+  v akcii 5 ťuknutí bez posunu, nová akcia najviac 20, nová novinka najviac 26 ťuknutí a 6 obrazoviek, výmena letáku
+  najviac 11).
+- **Poradie letákov PDF akcie:** pri akcii s viac PDF sú pri každom šípky ↑ ↓ (s JS; pole `pdf_poradie[]` nesie poradie
+  riadkov, `Ulohy::akcia` podľa neho PDF zoradí, neznáme čísla preskočí); zoznam zmien povie „iné poradie letákov PDF“
+  a text odkazu porovnáva s tým istým PDF. PDF v časti stránky novinky sa posúvali už predtým.
+- **Nespravené z plánu etapy:** trvalé zmazanie akcie alebo novinky [N]. Vety „nový blok…“ v zozname zmien a zvyšné
+  tlačidlá „Pozrieť náhľad“ prepíše etapa 7a.
+
 **Testy správy** (všetky na kópii v `/dev/shm`, nikdy na hostingu ani na repozitári – bez argumentov sa nespustia;
 jednotkové aj e2e testy musia prejsť na kópii balíka s koncami riadkov LF aj na kópii prevedenej na CRLF nástrojom
 `python3 -I sprava/testy/crlf.py <kópia balíka>`, ktorý urobí to isté čo FTP v textovom režime):

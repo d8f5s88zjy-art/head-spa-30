@@ -61,6 +61,7 @@ def pripady():
     P['oblasti'] = oblasti_varianty(D)
     P['asistent'] = asistent_varianty(D)
     P['bloky'] = bloky_varianty()
+    P['hlavicky'] = hlavicky_varianty()
     P['pravidla'] = pravidla_blokov()
     return P
 
@@ -84,6 +85,43 @@ def bloky_varianty():
         for cesta in ('letak.html', 'katalog/stresne-kritiny/tondach.html', 'katalog/a/b/c.html'):
             for spoj in ('\n', ''):
                 von.append([bl, cesta, spoj, V.bloky_html(bl, cesta, spoj)])
+    return von
+
+
+NAHRATA_HLAVICKA = {'zdroj': 'sprava', 'ucel': 'hlavicka', 'id': '1a2b3c4d', 'src': 'img/s/2026/12/strecha-1a2b3c4d-2400.webp', 'velka': 'img/s/2026/12/strecha-1a2b3c4d-2400.webp',
+                    'webp': [[600, 'img/s/2026/12/strecha-1a2b3c4d-600.webp'], [1200, 'img/s/2026/12/strecha-1a2b3c4d-1200.webp'], [2400, 'img/s/2026/12/strecha-1a2b3c4d-2400.webp']],
+                    'avif': [[600, 'img/s/2026/12/strecha-1a2b3c4d-600.avif'], [1200, 'img/s/2026/12/strecha-1a2b3c4d-1200.avif'], [2400, 'img/s/2026/12/strecha-1a2b3c4d-2400.avif']],
+                    'w': 2400, 'h': 1601, 'pos': '30% 70%', 'popis': 'Strecha „Kingas“ & plech',
+                    'vyrezy': {'tel': {'src': 'img/s/2026/12/strecha-1a2b3c4d-tel-720.webp', 'w': 720, 'h': 468, 'avif': [[720, 'img/s/2026/12/strecha-1a2b3c4d-tel-720.avif']]}}}
+
+
+def nahrate_hlavicky():
+    """Veľká fotka hore nahratá v správe v tvaroch, aké vyrobí Subory::fotkaUcel: všetky šírky s AVIF a výrezom pre telefón,
+    server bez AVIF, úzka fotka (jedna šírka, výrez užší než 720 px), bez miesta pos a bez popisu, poškodený objekt."""
+    import copy
+    h = NAHRATA_HLAVICKA
+    bez_avif = copy.deepcopy(h); del bez_avif['avif']; del bez_avif['vyrezy']['tel']['avif']; bez_avif['pos'] = ''; bez_avif['popis'] = ''
+    uzka = {'zdroj': 'sprava', 'ucel': 'hlavicka', 'id': '5e6f7a8b', 'src': 'img/s/2026/12/mala-5e6f7a8b-500.webp', 'velka': 'img/s/2026/12/mala-5e6f7a8b-500.webp',
+            'webp': [[500, 'img/s/2026/12/mala-5e6f7a8b-500.webp']], 'w': 500, 'h': 333, 'pos': '', 'popis': '',
+            'vyrezy': {'tel': {'src': 'img/s/2026/12/mala-5e6f7a8b-tel-500.webp', 'w': 500, 'h': 325}}}
+    stvorec = dict(copy.deepcopy(h), w=2400, h=2399, pos='100% 0%')   # výška obrázka 1200 px sa ráta rovnako v PHP aj v Pythone
+    return [h, bez_avif, uzka, stvorec, dict(copy.deepcopy(h), vyrezy={}), {'zdroj': 'sprava', 'webp': []}, {'zdroj': 'web'}]
+
+
+def hlavicky_varianty():
+    """Veľká fotka hore (oprava 4, etapa 2): každá pripravená fotka z konštánt a fotky nahraté v správe pre stránku
+    v hĺbke 0, 1 a 2; pripravená fotka v hĺbke 1 musí byť do bajtu hotové HTML z konštánt. [[fotka, cesta, výstup Pythonu], …]"""
+    from nastroje import vykreslenie as V
+    K = json.load(open(os.path.join(ROOT, 'sprava', 'kostry', 'konstanty.json'), encoding='utf-8'))
+    D = {'k': K}; von = []
+    for sp, x in K['hlavicky'].items():
+        for cesta in ('sluzby.html', 'akcie/cement-325-r.html', 'katalog/murovaci-material/ytong.html'):
+            v = V.hlavicka_foto(D, sp, cesta)
+            if cesta.count('/') == 1 and v != x['html']: raise SystemExit(f'sprava_zhoda: pripravená fotka hlavičky {sp} sa v hĺbke 1 líši od hotového HTML v konštantách')
+            von.append([sp, cesta, v])
+    for h in nahrate_hlavicky() + ['neexistuje', None, '']:
+        for cesta in ('index.html', 'novinky/nova.html', 'katalog/a/b.html'):
+            von.append([h, cesta, V.hlavicka_foto(D, h, cesta)])
     return von
 
 
@@ -373,6 +411,25 @@ def oblasti_varianty(D):
         G3 = copy.deepcopy(G)   # staršie letáky bez bloku PDF: letáky zo stránky Akcie v novom bloku pod nadpisom
         G3['stranky']['letak.html']['letak-stare']['bloky'] = [b for b in G3['stranky']['letak.html']['letak-stare']['bloky'] if b['typ'] != 'pdf']
         von.append(['letak-stare', 'letak.html', V.vykresli('letak-stare', 'letak.html', G3), G3])
+    # oprava 4, etapa 2: veľká fotka hore nahratá v správe (akcia aj novinka, v každom tvare z nahrate_hlavicky), fotky tovaru
+    # akcie (jedna aj tri, s popisom aj bez, akcia s letákom aj bez neho, skrytá akcia), malá karta novinky s nahratou fotkou
+    # (srcset 320 a 640 px) vedľa karty s fotkou z obsahu novinky (bez srcset)
+    foto = lambda i, popis: {'zdroj': 'sprava', 'velka': f'img/s/2026/12/tovar-{i}a2b3c4d-1200.webp', 'src': f'img/s/2026/12/tovar-{i}a2b3c4d-1200.webp', 'w': 1200, 'h': 900,
+                             'webp': [[600, f'img/s/2026/12/tovar-{i}a2b3c4d-600.webp'], [1200, f'img/s/2026/12/tovar-{i}a2b3c4d-1200.webp']],
+                             'avif': [[600, f'img/s/2026/12/tovar-{i}a2b3c4d-600.avif']] if i % 2 else [], 'popis': popis}
+    for i, h in enumerate(nahrate_hlavicky()):
+        E2 = copy.deepcopy(dict(D, k=K)); E2.pop('verzia', None)
+        a = next(x for x in E2['akcie']['akcie'] if x['id'] == 'krytina-blachotrapez'); a['hlavicka'] = h
+        a['fotky'] = [foto(1, 'Krytina „Kingas“ & lesklá')] if i % 2 else [foto(1, 'Krytina „Kingas“ & lesklá'), foto(2, ''), foto(3, 'Tretia fotka')]
+        b = next(x for x in E2['akcie']['akcie'] if x['id'] == 'porfix'); b['fotky'] = [foto(4, '')]; b['letak'] = None if i % 2 else b['letak']
+        c = next(x for x in E2['akcie']['akcie'] if x['id'] == 'cement-325-r'); c['fotky'] = [foto(5, 'Skrytá')]; c['viditelna'] = False
+        n = next(x for x in E2['novinky']['novinky'] if x['id'] == 'dekoracne-kamene'); n['hlavicka'] = h
+        n['karta'] = {'druh': 'foto', 'src': 'img/s/2026/12/karta-9a8b7c6d-640.webp', 'w': 640, 'h': 480, 'vlastna': True,
+                      'sirky': [[320, 'img/s/2026/12/karta-9a8b7c6d-320.webp'], [640, 'img/s/2026/12/karta-9a8b7c6d-640.webp']]}
+        if i % 2: n['karta'] = dict(n['karta'], src='img/s/2026/12/karta-9a8b7c6d-300.webp', w=300, h=225, sirky=[[300, 'img/s/2026/12/karta-9a8b7c6d-300.webp']])
+        for oid, c2 in [('hlavicka', 'akcie/krytina-blachotrapez.html'), ('akcia-telo', 'akcie/krytina-blachotrapez.html'), ('akcia-telo', 'akcie/porfix.html'), ('akcia-telo', 'akcie/cement-325-r.html'),
+                        ('hlavicka', 'novinky/dekoracne-kamene.html'), ('novinky-index', 'novinky/index.html'), ('uvod-novinky', 'index.html')]:
+            von.append([oid, c2, V.vykresli(oid, c2, E2), E2])
     return [von, X]
 
 

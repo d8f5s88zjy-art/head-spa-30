@@ -5,8 +5,9 @@ defined('SPRAVA') || exit;
 final class Kontrola
 {
     /** Oblasti s obsahom z blokov a doplnkov: veľká zmena veľkosti stránky v nich je zámer majiteľa (skrytá novinka bez
-     *  starého obsahu, odstránený veľký blok), nie chyba vykreslenia – kontrola veľkosti vtedy len upozorní. */
-    const BLOKOVE = ['novinka-obsah', 'novinka-doplnok', 'letak-stare', 'letak-reklama', 'kat-obr-571'];
+     *  starého obsahu, odstránený veľký blok, tucet fotiek tovaru na stránke akcie), nie chyba vykreslenia – kontrola
+     *  veľkosti vtedy len upozorní. */
+    const BLOKOVE = ['novinka-obsah', 'novinka-doplnok', 'letak-stare', 'letak-reklama', 'kat-obr-571', 'akcia-telo'];
 
     // ---------- vstupy ----------
     /** Čistý jednoriadkový text: NFC, bez riadiacich znakov a značiek, orezaný, najviac $max znakov. */

@@ -2,15 +2,29 @@
 // Obrazovky: novinky, oznam k otváracím hodinám, fotky v galérii, texty stránok a kontakt.
 defined('SPRAVA') || exit;
 
-function vyber_hlavicky(string $akt, bool $bez = true): string
+function vyber_hlavicky(string $akt, bool $bez = true, string $form = ''): string
 {
     $K = Nastavenie::konstanty();
-    $h = '<div class="hlavicky">' . ($bez ? '<label class="hl bez"><input type="radio" name="hlavicka" value="bez"' . ($akt === '' ? ' checked' : '') . '><span>Bez fotky</span></label>' : '');
-    foreach ($K['hlavicky'] as $spec => $x) $h .= '<label class="hl"><input type="radio" name="hlavicka" value="' . Ui::e($spec) . '"' . ($spec === $akt ? ' checked' : '') . ' aria-label="Fotka ' . Ui::e($spec) . '"><img src="../' . Ui::e($x['nahlad']) . '" alt="" loading="lazy" width="120" height="90"></label>';
+    $fa = $form !== '' ? ' form="' . Ui::e($form) . '"' : '';
+    $h = '<div class="hlavicky">' . ($bez ? '<label class="hl bez"><input type="radio" name="hlavicka" value="bez"' . ($akt === '' ? ' checked' : '') . $fa . '><span>Bez fotky</span></label>' : '');
+    foreach ($K['hlavicky'] as $spec => $x) $h .= '<label class="hl"><input type="radio" name="hlavicka" value="' . Ui::e($spec) . '"' . ($spec === $akt ? ' checked' : '') . $fa . ' aria-label="Fotka ' . Ui::e($spec) . '"><img src="../' . Ui::e($x['nahlad']) . '" alt="" loading="lazy" width="120" height="90"></label>';
     return $h . '</div>';
 }
 
 // ---------- novinky ----------
+/** Je novinka už na webe? Nová novinka zo sprievodcu je len v rozpracovanej zmene: odkaz „na webe“ by nikam neviedol. */
+function novinka_na_webe(array $n): bool
+{
+    return Obsah::index(Zmena::zive(), (string)$n['id']) !== null && is_file(Nastavenie::w($n['stranka']));
+}
+
+/** Kam sa vrátiť z úpravy časti novinky: novinka, ktorá ešte nie je na webe a má obsah v častiach, sa dopĺňa na
+ *  obrazovke tretieho kroku sprievodcu, ostatné na svojej obrazovke. Vráti [obrazovka, parametre]. */
+function spat_novinky(array $n): array
+{
+    return ['novinka', ['id' => $n['id']] + (array_key_exists('bloky', $n) && !novinka_na_webe($n) ? ['krok' => '3'] : [])];
+}
+
 function obrazovka_novinky(): void
 {
     $D = Zmena::pracovne();
@@ -18,98 +32,255 @@ function obrazovka_novinky(): void
     $skr = count($D['novinky']['novinky']) - $vid;
     $h = '<p class="vela">' . Ui::pocet($vid, '%d novinka na webe', '%d novinky na webe', '%d noviniek na webe') . ($skr ? ', ' . Ui::pocet($skr, '%d skrytá', '%d skryté', '%d skrytých') : '') . '. Prvé štyri označené „na úvode“ sú aj na úvodnej stránke.</p>'
        . '<p><a class="tl hlavne siroke" href="' . Ui::e(Ui::url('novinka', ['id' => 'nova'])) . '">+ Pridať novinku</a></p><ul class="zoznam">';
+    $zive = array_column(Zmena::zive()['novinky']['novinky'], 'id');
     foreach ($D['novinky']['novinky'] as $n) {
         $stav = !$n['viditelna'] ? '<span class="znak sivy">skrytá</span>' : (!empty($n['na_uvode']) ? '<span class="znak">na úvode</span>' : '');
-        $h .= '<li class="' . ($n['viditelna'] ? '' : 'skryta') . '"><a class="riadok" href="' . Ui::e(Ui::url('novinka', ['id' => $n['id']])) . '"><b>' . Ui::e($n['nazov']) . '</b>' . $stav . '</a>'
+        if (!in_array($n['id'], $zive, true)) $stav .= '<span class="znak sivy">ešte nie je na webe</span>';
+        // (novinka zo sprievodcu, ktorá ešte nie je na webe, sa otvorí na jeho treťom kroku)
+        $h .= '<li class="' . ($n['viditelna'] ? '' : 'skryta') . '"><a class="riadok" href="' . Ui::e(Ui::url('novinka', in_array($n['id'], $zive, true) ? ['id' => $n['id']] : spat_novinky($n)[1])) . '"><b>' . Ui::e($n['nazov']) . '</b>' . $stav . '</a>'
             . '<div class="posun">' . Ui::tlacidlo('novinka-vyssie', '↑', 'maly', ['id' => $n['id']], 'novinky') . Ui::tlacidlo('novinka-nizsie', '↓', 'maly', ['id' => $n['id']], 'novinky') . '</div></li>';
     }
     Ui::stranka('Novinky', $h . '</ul>');
 }
 
+// ---------- nová novinka v troch krokoch ----------
+/** Riadok „Krok N z 3“ pod nadpisom sprievodcu. */
+function novinka_krok_veta(int $krok, string $co, ?array $n = null): string
+{
+    return '<p class="krok"><b>Krok ' . $krok . ' z 3:</b> ' . Ui::e($co) . ($n ? ' · novinka „' . Ui::e($n['nazov']) . '“' : '') . '</p>';
+}
+
+/** Krok 1: názov a krátky popis. Odoslaním novinka vznikne v rozpracovanej zmene. */
+function novinka_krok1(): void
+{
+    $f = $_SESSION['formular'] ?? null; unset($_SESSION['formular']);
+    if (!is_array($f) || ($f['a'] ?? '') !== 'novinka-nova') $f = null;
+    $v = fn($k) => is_string($f[$k] ?? null) ? $f[$k] : '';
+    $h = novinka_krok_veta(1, 'názov a krátky popis')
+       . '<form method="post" action="index.php?s=novinka&amp;id=nova">' . Ui::csrf() . '<input type="hidden" name="a" value="novinka-nova">'
+       . '<label class="pole"><span>Názov novinky</span><input name="nazov" required value="' . Ui::e($v('nazov')) . '" data-pocitadlo data-max="45" placeholder="napr. Dlažba Holland sivá"><small>2 až 7 slov, najviac 45 znakov.</small></label>'
+       . '<label class="pole"><span>Krátky popis (na malú kartu a pod nadpis stránky)</span><textarea name="popis" required rows="3" data-pocitadlo data-max="200" placeholder="Jednou alebo dvoma vetami: čo je nové a pre koho.">' . Ui::e($v('popis')) . '</textarea><small>30 až 200 znakov.</small></label>'
+       . '<div class="dole"><button class="tl hlavne siroke" type="submit">Ďalej: fotky</button></div></form>'
+       . '<p class="pomocka">Potom pridáte fotky, ceny a ďalší obsah. Na webe bude novinka až po ťuknutí Zverejniť.</p>';
+    Ui::stranka('Nová novinka', $h, 'novinky');
+}
+
+/** Krok 2: fotky (viac naraz) a PDF. */
+function novinka_krok2(array $n): void
+{
+    $id = $n['id'];
+    $fotiek = 0;
+    foreach ($n['bloky'] as $b) if (($b['typ'] ?? '') === 'fotky') $fotiek += count($b['fotky'] ?? []);
+    $h = novinka_krok_veta(2, 'fotky a PDF', $n)
+       . ($fotiek ? '<p class="pomocka">Novinka už má ' . Ui::e(Ui::pocet($fotiek, '%d fotku', '%d fotky', '%d fotiek')) . '. Tu pridáte ďalšie.</p>' : '')
+       . '<form method="post" action="' . Ui::e(Ui::url('novinka', ['id' => $id, 'krok' => '2'])) . '" enctype="multipart/form-data">' . Ui::csrf()
+       . '<input type="hidden" name="a" value="novinka-krok"><input type="hidden" name="krok" value="2"><input type="hidden" name="id" value="' . Ui::e($id) . '"><input type="hidden" name="verzia" value="' . (int)$n['verzia'] . '">'
+       . Ui::fotky('foto', "blok:$id:nova", ['pomoc' => 'Môžete vybrať viac fotiek naraz. Prvá fotka bude aj na malej karte novinky.'])
+       . Ui::subory('pdf', "novinka:$id:pdf", ['nadpis' => 'PDF (leták, technický list) – nepovinné'])
+       . '<div class="dole"><button class="tl hlavne siroke" type="submit">Ďalej: ceny a obsah</button></div></form>'
+       . '<p class="pomocka">Fotky aj PDF môžete pridať aj neskôr. Bez nich ťuknite rovno Ďalej.</p>';
+    Ui::stranka('Nová novinka', $h, 'novinky');
+}
+
+/** Krok 3: ceny a obsah stránky. Kým novinka cenník nemá, píše sa priamo tu (tri prázdne riadky); pod ním zoznam častí
+ *  stránky s Pridať (tlačidlá Pridať odosielajú ten istý formulár, aby sa rozpísaný cenník nestratil) a zložené Ďalšie
+ *  nastavenia. Dve tlačidlá: Pozrieť a zverejniť, Uložiť a zmeniť ešte niečo. */
+function novinka_krok3(array $D, array $n): void
+{
+    $K = Nastavenie::konstanty();
+    $id = $n['id'];
+    $f = $_SESSION['formular'] ?? null; unset($_SESSION['formular']);
+    $P = is_array($f) && ($f['a'] ?? '') === 'novinka-krok' && ($f['id'] ?? '') === $id ? $f : null;
+    $maCennik = (bool)array_filter($n['bloky'], fn($b) => ($b['typ'] ?? '') === 'cennik');
+    $h = novinka_krok_veta(3, 'ceny a obsah stránky', $n)
+       . '<form id="f-krok3" method="post" action="' . Ui::e(Ui::url('novinka', ['id' => $id, 'krok' => '3'])) . '">' . Ui::csrf()
+       . '<input type="hidden" name="a" value="novinka-krok"><input type="hidden" name="krok" value="3"><input type="hidden" name="id" value="' . Ui::e($id) . '"><input type="hidden" name="verzia" value="' . (int)$n['verzia'] . '">';
+    if (!$maCennik) {
+        // cenník rovno tu: tri prázdne riadky (po chybe to, čo majiteľ napísal)
+        $kl = bf_poradie($P, [], false) ?: ['n0', 'n1', 'n2'];
+        $rows = array_map(fn($k) => ['k' => $k, 'nazov' => bf($P, ['r', $k, 'nazov'], ''), 'pozn' => bf($P, ['r', $k, 'pozn'], ''), 'cena' => bf($P, ['r', $k, 'cena'], '')], $kl);
+        $h .= '<h2 id="ceny">Ceny (nepovinné)</h2><p class="pomocka">Napíšte výrobky a ceny, na stránke z nich bude cenník. ' . Ui::e(Bloky::VETA_CENA) . ' Prázdny riadok sa vynechá.</p>'
+            . Ui::cennik('riadky', 'r', $rows, ['mena' => ['nazov' => 'nazov', 'pozn' => 'pozn', 'cena' => 'cena'], 'poradie' => true])
+            . '<label class="pole"><span>Nadpis cenníka (nepovinné)</span><input name="nadpis" value="' . Ui::e(bf($P, ['nadpis'], '')) . '" data-pocitadlo data-max="' . Bloky::NADPIS . '" placeholder="napr. Cenník dlažby"></label>';
+    }
+    $h .= '</form>' . zoznam_blokov($n, 'f-krok3');
+    // ďalšie nastavenia patria k tomu istému formuláru (atribút form): kde sa novinka ukáže
+    $akt = [];
+    foreach ($D['novinky']['kategorie'] as $kk => $zoz) if (in_array($id, $zoz, true)) $akt[] = $kk;
+    $fa = ' form="f-krok3"';
+    $h .= '<details class="dalsie-nast"><summary>Ďalšie nastavenia</summary><input type="hidden" name="nastavenia" value="1"' . $fa . '>'
+        . '<label class="prepinac"><input type="checkbox" name="na_uvode" value="1"' . $fa . (!empty($n['na_uvode']) ? ' checked' : '') . '> <span>Ukázať na úvodnej stránke (najviac 4 novinky)</span></label>'
+        . '<details class="kat vnutri"><summary>Súvisí s kategóriou katalógu</summary><div class="stlpce">';
+    foreach ($K['nazvy'] as $p => $nz) if (substr_count($p, '/') === 1) $h .= '<label class="prepinac maly"><input type="checkbox" name="kategorie[]" value="' . Ui::e($p) . '"' . $fa . (in_array($p, $akt, true) ? ' checked' : '') . '> <span>' . Ui::e($nz) . '</span></label>';
+    $h .= '</div></details><p class="pomocka">Malú kartu, veľkú fotku hore a to, ako stránku ukáže Google, správa pripraví sama. Zmeníte ich tu (najprv uložte, čo ste napísali):</p>'
+        . '<p><a class="tl druhe siroke" href="' . Ui::e(Ui::url('novinka', ['id' => $id])) . '">Všetky nastavenia novinky</a></p></details>'
+        . Ui::ulozit(true, 'f-krok3');
+    Ui::stranka('Nová novinka', $h, 'novinky');
+}
+
+function akcia_novinka_nova(): void
+{
+    [$D, $e, $nid] = Obsah::novinkaNova(Zmena::pracovne(), $_POST);
+    if ($e) { $_SESSION['formular'] = $_POST; Ui::presmeruj('novinka', ['id' => 'nova'], $e, 'chyba'); }
+    $i = Obsah::index($D, (string)$nid);
+    if ($e = Zmena::ulozKoncept($D, 'Nová novinka: ' . $D['novinky']['novinky'][$i]['nazov'], ['novinka', ['id' => $nid, 'krok' => '3']])) { $_SESSION['formular'] = $_POST; Ui::presmeruj('novinka', ['id' => 'nova'], $e, 'chyba'); }
+    Ui::presmeruj('novinka', ['id' => $nid, 'krok' => '2']);
+}
+
+/** Kroky 2 a 3 sprievodcu novou novinkou. Krok mimo poradia (novinka neexistuje alebo už je na webe) sa odmietne. */
+function akcia_novinka_krok(): void
+{
+    $id = is_string($_POST['id'] ?? null) ? $_POST['id'] : '';
+    $krok = ($_POST['krok'] ?? '') === '2' ? '2' : (($_POST['krok'] ?? '') === '3' ? '3' : '');
+    $D = Zmena::pracovne();
+    $i = preg_match('/^[a-z0-9-]{1,80}$/', $id) ? Obsah::index($D, $id) : null;
+    if ($i === null || $krok === '') Ui::presmeruj('novinky', [], 'Novinka neexistuje. Začnite znova tlačidlom + Pridať novinku.', 'chyba');
+    $n = $D['novinky']['novinky'][$i];
+    if (novinka_na_webe($n) || !array_key_exists('bloky', $n)) Ui::presmeruj('novinka', ['id' => $id], 'Táto novinka už je na webe. Upravte ju tu.', 'var');
+    $popis = 'Nová novinka: ' . $n['nazov'];
+    $q = ['id' => $id, 'krok' => $krok];
+    if ($krok === '2') {
+        [$X, $e, $var] = Obsah::novinkaKrok2($D, $id, $_POST, $_FILES);
+        if ($e) Ui::presmeruj('novinka', $q, $e, 'chyba');
+        if ($X !== $D && ($e = Zmena::ulozKoncept($X, $popis, ['novinka', ['id' => $id, 'krok' => '3']]))) Ui::presmeruj('novinka', $q, $e, 'chyba');
+        Ui::presmeruj('novinka', ['id' => $id, 'krok' => '3'], $var ? implode(' ', $var) : null, 'var');
+    }
+    [$X, $e, $var] = Obsah::novinkaKrok3($D, $id, $_POST);
+    // tlačidlo Pridať (nová časť stránky) odoslalo ten istý formulár: rozpísaný cenník sa uloží a otvorí sa nová časť
+    $pridat = is_string($_POST['pridat'] ?? null) && in_array($_POST['pridat'], Bloky::NOVE, true) ? $_POST['pridat'] : null;
+    if ($pridat !== null && !$e) {
+        if ($e = Zmena::ulozKoncept($X, $popis, ['novinka', $q])) { $_SESSION['formular'] = $_POST; Ui::presmeruj('novinka', $q, $e, 'chyba'); }
+        Ui::presmeruj('blok', ['id' => $id, 'b' => 'nova', 'typ' => $pridat]);
+    }
+    uloz_a_nahlad($X, $e, $popis, 'novinka', $q, $var);
+}
+
 function obrazovka_novinka(): void
 {
-    $D = Zmena::pracovne();
-    $K = Nastavenie::konstanty();
+    $D = Zmena::pracovne(); $DK = Zmena::sKonstantami($D);
+    $K = $DK['k'];
     $id = (string)($_GET['id'] ?? '');
-    $nova = $id === 'nova';
-    $i = $nova ? null : Obsah::index($D, $id);
-    if (!$nova && $i === null) Ui::chyba('Novinka neexistuje.', 404);
-    $n = $nova ? ['nazov' => '', 'popis' => '', 'odseky' => [], 'fotky' => [], 'pdf' => [], 'na_uvode' => false, 'hlavicka' => null, 'verzia' => 0, 'viditelna' => true, 'zdroj' => 'sprava', 'id' => '', 'karta' => ['druh' => 'prazdna'], 'seo' => null]
-               : $D['novinky']['novinky'][$i];
+    if ($id === 'nova') novinka_krok1();   // (krok v adrese pri novinke, ktorá ešte nevznikla, neplatí: začína sa od prvého)
+    $i = Obsah::index($D, $id);
+    if ($i === null) Ui::chyba('Novinka neexistuje.', 404);
+    $n = $D['novinky']['novinky'][$i];
+    $naWebe = novinka_na_webe($n);
+    $maBloky = array_key_exists('bloky', $n);
+    $krok = is_string($_GET['krok'] ?? null) ? $_GET['krok'] : '';
+    if ($krok !== '') {
+        // kroky sprievodcu len pri novinke, ktorá ešte nie je na webe; inak obyčajná obrazovka novinky
+        if (!in_array($krok, ['2', '3'], true) || $naWebe || !$maBloky) Ui::presmeruj('novinka', ['id' => $id]);
+        if ($krok === '2') novinka_krok2($n);
+        novinka_krok3($D, $n);
+    }
     $f = $_SESSION['formular'] ?? null; unset($_SESSION['formular']);
+    if (!is_array($f) || ($f['a'] ?? '') !== 'novinka') $f = null;
     $v = fn($k, $d) => is_string($f[$k] ?? null) ? $f[$k] : $d;
-    // polia hlavného formulára sú aj nad zoznamom blokov (ten má vlastné malé formuláre ↑ ↓): patria k nemu atribútom form
+    // polia hlavného formulára sú aj nad zoznamom častí stránky (ten má vlastné malé formuláre ↑ ↓): patria k nemu atribútom form
     $fa = ' form="f-novinka"';
     $h = '';
-    if (!$nova) {
-        $h .= '<p class="odkazy"><a href="' . Ui::e(Ui::web($n['stranka'])) . '" target="_blank" rel="noopener">Otvoriť novinku na webe ↗</a></p>';
-        if (!$n['viditelna']) $h .= '<div class="hlaska var">Novinka je skrytá. Na webe je len stránka s vetou, že už nie je v ponuke.</div>';
-    }
+    if ($naWebe) $h .= '<p class="odkazy naweb"><a href="' . Ui::e(Ui::web($n['stranka'])) . '" target="_blank" rel="noopener">Otvoriť novinku na webe ↗</a></p>';
+    else $h .= '<p class="pomocka">Táto novinka ešte nie je na webe. Bude tam, keď ťuknete Pozrieť a zverejniť a potom Zverejniť.</p>';
+    if (!$n['viditelna']) $h .= '<div class="hlaska var">Novinka je skrytá. Na webe je len stránka s vetou, že už nie je v ponuke.</div>';
     $h .= '<label class="pole"><span>Názov novinky</span><input name="nazov"' . $fa . ' required value="' . Ui::e($v('nazov', $n['nazov'])) . '" data-pocitadlo data-max="45" placeholder="napr. Dlažba Holland – nové farby"><small>2 až 7 slov, najviac 45 znakov.</small></label>'
-        . '<label class="pole"><span>Krátky popis (na karte a pod nadpisom)</span><textarea name="popis"' . $fa . ' required rows="3" data-pocitadlo data-max="200">' . Ui::e($v('popis', $n['popis'])) . '</textarea><small>30 až 200 znakov.</small></label>';
-    $maBloky = !$nova && array_key_exists('bloky', $n);
+        . '<label class="pole"><span>Krátky popis (na malej karte a pod nadpisom)</span><textarea name="popis"' . $fa . ' required rows="3" data-pocitadlo data-max="200">' . Ui::e($v('popis', $n['popis'])) . '</textarea><small>30 až 200 znakov.</small></label>';
     if ($maBloky) $h .= zoznam_blokov($n);
-    elseif (!$nova) $h .= '<div class="hlaska var">' . ($n['zdroj'] === 'sprava'
+    else $h .= '<div class="hlaska var">' . ($n['zdroj'] === 'sprava'
         ? 'Cenník, nadpisy a ďalší obsah pridáte, keď správa pripraví stránky noviniek. Stane sa to samo pri ďalšom otvorení správy.'
-        : 'Pôvodný obsah tejto novinky sa zatiaľ nedá upravovať (príprava sa nepodarila). Zavolajte programátora.') . '</div>';
-    if (!$nova) {
-        // karta v zozname noviniek a na úvode
-        $k = $n['karta'];
-        $druh = $v('karta_druh', $k['druh'] ?? 'prazdna');
-        $cennik = (bool)array_filter($n['bloky'] ?? [], fn($b) => ($b['typ'] ?? '') === 'cennik');
-        $h .= '<h2>Karta v zozname noviniek</h2><p class="pomocka">Takto je novinka v zozname Novinky a na úvodnej stránke.</p>'
-            . '<fieldset class="pole"><legend>Obrázok na karte</legend><div class="cipy">';
-        foreach (['foto' => 'Fotka', 'cena' => 'Cena', 'prazdna' => 'Bez obrázka'] as $kd => $nz)
-            $h .= '<label class="cip"><input type="radio" name="karta_druh"' . $fa . ' value="' . $kd . '"' . ($druh === $kd ? ' checked' : '') . '><span>' . $nz . '</span></label>';
-        $h .= '</div></fieldset><fieldset class="tabulka"><legend>Cena na karte</legend>'
-            . '<label class="pole"><span>Nad cenou</span><input name="karta_nad"' . $fa . ' value="' . Ui::e($v('karta_nad', $k['nad'] ?? $n['nazov'])) . '" data-pocitadlo data-max="40" placeholder="napr. Dekoračné kamene"></label>'
-            . '<label class="pole"><span>Cena</span><input name="karta_cena"' . $fa . ' value="' . Ui::e($v('karta_cena', $k['cena'] ?? '')) . '" placeholder="napr. od 8,95 €"></label>'
-            . ($cennik ? '<label class="prepinac"><input type="checkbox" name="karta_auto"' . $fa . ' value="1"' . (($f ? !empty($f['karta_auto']) : !empty($k['auto'])) ? ' checked' : '') . '> <span>Najnižšia cena z cenníka' . (($a = Vykreslenie::karta_auto($n)) !== null ? ' (teraz ' . Ui::e($a) . ')' : '') . '</span></label>' : '')
-            . '<label class="pole"><span>Pod cenou (nepovinné)</span><input name="karta_pod"' . $fa . ' value="' . Ui::e($v('karta_pod', $k['pod'] ?? '')) . '" data-pocitadlo data-max="50" placeholder="napr. za vrece 25 kg s DPH"></label></fieldset>';
-        $fotky = Obsah::fotkyKarty($n);
-        if ($fotky) {
-            $vyb = $v('karta_foto', ($k['druh'] ?? '') === 'foto' ? $k['src'] : '');
-            $h .= '<fieldset class="pole"><legend>Fotka na karte</legend><div class="hlavicky">';
-            foreach ($fotky as $src => $x) $h .= '<label class="hl"><input type="radio" name="karta_foto"' . $fa . ' value="' . Ui::e($src) . '"' . ($src === $vyb ? ' checked' : '') . ' aria-label="Fotka ' . Ui::e(basename($src)) . '"><img src="../' . Ui::e($src) . '" alt="" loading="lazy" width="120" height="90"></label>';
-            $h .= '</div></fieldset>';
-        }
-        $h .= '<label class="pole"><span>Text na úvodnej stránke (nepovinné)</span><textarea name="popis_uvod"' . $fa . ' rows="3" data-pocitadlo data-max="200">' . Ui::e($v('popis_uvod', (string)($n['popis_uvod'] ?? ''))) . '</textarea><small>Ak necháte prázdne, na úvode bude krátky popis.</small></label>';
-    }
-    // nadpis stránky a texty pre Google (ako pri akcii); odpoveď chatu na otázku o cene
-    $seo = $n['seo'] ?? ['h1' => '', 'titulok' => '', 'popis' => ''];
-    $h .= '<details class="dalsie-nast"' . (!empty($_SESSION['otvor_dalsie']) ? ' open' : '') . '><summary>Ďalšie nastavenia: nadpis a texty pre Google</summary>';
-    unset($_SESSION['otvor_dalsie']);
-    $h .= '<p class="pomocka">' . ($nova ? 'Ak necháte prázdne, správa ich zloží z názvu a krátkeho popisu.' : 'Ak niečo prepíšete, správa to už sama nezmení. Keď vymažete všetky tri polia, zloží ich znova z názvu a popisu.') . '</p>'
-        . '<label class="pole"><span>Nadpis stránky</span><input name="seo_h1"' . $fa . ' value="' . Ui::e($v('seo_h1', $nova ? '' : $seo['h1'])) . '" data-pocitadlo data-max="45"><small>2 až 7 slov.</small></label>'
-        . '<label class="pole"><span>Názov pre Google</span><input name="seo_titulok"' . $fa . ' value="' . Ui::e($v('seo_titulok', $nova ? '' : $seo['titulok'])) . '" data-pocitadlo data-max="31"><small>Najviac 31 znakov; za ním sa pridá „| Stavebniny Richtárik Nitra“.</small></label>'
-        . '<label class="pole"><span>Popis pre Google</span><textarea name="seo_popis"' . $fa . ' rows="3" data-pocitadlo data-max="155">' . Ui::e($v('seo_popis', $nova ? '' : $seo['popis'])) . '</textarea><small>120 až 155 znakov.</small></label>';
-    if (is_array($n['asistent'] ?? null))
-        $h .= '<label class="pole"><span>Odpoveď chatu na otázku o cene</span><textarea name="asistent_odpoved"' . $fa . ' rows="4" data-pocitadlo data-max="600">' . Ui::e($v('asistent_odpoved', (string)$n['asistent']['odpoved'])) . '</textarea><small>Takto odpovie chat na webe, keď sa zákazník opýta na cenu.</small></label>';
-    $h .= '</details>';
-    $h .= '<form id="f-novinka" method="post" action="index.php?s=novinka&amp;id=' . Ui::e($id) . '" enctype="multipart/form-data">' . Ui::csrf()
+        : 'Pôvodný obsah tejto novinky sa zatiaľ nedá upravovať (príprava sa nepodarila). Zavolajte programátora.') . '</div>'
+        . (Obsah::maKoniec($n) || $n['zdroj'] === 'sprava' ? '<ul class="zoznam bloky">' . riadok_konca($n) . '</ul>' : '');
+    // malá karta v zozname noviniek a na úvode
+    $k = $n['karta'];
+    $druh = $v('karta_druh', $k['druh'] ?? 'prazdna');
+    $cennik = (bool)array_filter($n['bloky'] ?? [], fn($b) => ($b['typ'] ?? '') === 'cennik');
+    $kv = Vykreslenie::karta_novinky($n, $n['stranka']);
+    $h .= '<form id="f-novinka" class="sekcie" method="post" action="index.php?s=novinka&amp;id=' . Ui::e($id) . '" enctype="multipart/form-data">' . Ui::csrf()
         . '<input type="hidden" name="a" value="novinka"><input type="hidden" name="id" value="' . Ui::e($id) . '"><input type="hidden" name="verzia" value="' . (int)$n['verzia'] . '">'
-        . ($nova ? '' : '<h2>Text, fotky a PDF na konci stránky</h2>')
-        . '<label class="pole"><span>' . ($n['zdroj'] === 'sprava' ? 'Text novinky' : 'Ďalší text na konci stránky (nepovinné)') . '</span><textarea name="text" rows="7" placeholder="Odseky oddeľte prázdnym riadkom.">' . Ui::e($v('text', implode("\n\n", $n['odseky']))) . '</textarea><small>Odseky oddeľte prázdnym riadkom.</small></label>';
-    $h .= '<h2>Fotky</h2>';
-    foreach ($n['fotky'] as $j => $x) $h .= '<div class="foto-riadok"><img src="../' . Ui::e($x['webp'][0][1]) . '" alt="" width="96" height="72"><label class="pole"><span>Popis fotky</span><input name="foto_popis[' . $j . ']" value="' . Ui::e($x['popis']) . '"></label><label class="prepinac"><input type="checkbox" name="foto_zmazat[' . $j . ']" value="1"> <span>Odstrániť fotku</span></label></div>';
-    $kde = 'novinka:' . ($nova ? 'nova' : $n['id']);
-    $h .= Ui::fotky('foto', "$kde:fotky", ['pomoc' => 'Môžete vybrať viac fotiek naraz.'])
-        . '<label class="pole"><span>Popis novej fotky (nepovinné)</span><input name="foto_popis_novy" value=""><small>Keď pridáte viac fotiek naraz, popis dostane prvá.</small></label>';
-    $h .= '<h2>PDF (nepovinné)</h2>';
-    $riadky = [];
-    foreach ($n['pdf'] as $j => $p) $riadky[] = '<label class="prepinac"><input type="checkbox" name="pdf_zmazat[' . $j . ']" value="1"> <span>Odstrániť: ' . Ui::e($p['text']) . '</span></label>';
-    $h .= Ui::subory('pdf', "$kde:pdf", ['nadpis' => 'Pridať PDF (leták, technický list)', 'riadky' => $riadky]);
-    $h .= '<h2>Kde sa zobrazí</h2><label class="prepinac"><input type="checkbox" name="na_uvode" value="1"' . (($f ? !empty($f['na_uvode']) : !empty($n['na_uvode'])) ? ' checked' : '') . '> <span>Ukázať na úvodnej stránke (najviac 4 novinky)</span></label>'
-        . '<details class="kat"><summary>Súvisí s kategóriou katalógu</summary><div class="stlpce">';
+        . '<details id="karta" class="sekcia"' . ($f !== null ? ' open' : '') . '><summary>Malá karta v zozname (' . ($kv['foto'] ? 'fotka' : ($kv['dlazdica'] ? 'cena ' . Ui::e($kv['dlazdica']['suma']) : 'bez obrázka')) . ')</summary>'
+        . '<p class="pomocka">Takto je novinka v zozname Novinky a na úvodnej stránke.</p>'
+        . '<fieldset class="pole"><legend>Obrázok na karte</legend><div class="cipy">';
+    foreach (['foto' => 'Fotka', 'cena' => 'Cena', 'prazdna' => 'Bez obrázka'] as $kd => $nz)
+        $h .= '<label class="cip"><input type="radio" name="karta_druh" value="' . $kd . '"' . ($druh === $kd ? ' checked' : '') . '><span>' . $nz . '</span></label>';
+    $h .= '</div></fieldset><fieldset class="tabulka"><legend>Cena na karte</legend>'
+        . '<label class="pole"><span>Nad cenou</span><input name="karta_nad" value="' . Ui::e($v('karta_nad', $k['nad'] ?? $n['nazov'])) . '" data-pocitadlo data-max="40" placeholder="napr. Dekoračné kamene"></label>'
+        . '<label class="pole"><span>Cena</span><input name="karta_cena" value="' . Ui::e($v('karta_cena', $k['cena'] ?? '')) . '" placeholder="napr. od 8,95 €"></label>'
+        . ($cennik ? '<label class="prepinac"><input type="checkbox" name="karta_auto" value="1"' . (($f ? !empty($f['karta_auto']) : !empty($k['auto'])) ? ' checked' : '') . '> <span>Najnižšia cena z cenníka' . (($a = Vykreslenie::karta_auto($n)) !== null ? ' (teraz ' . Ui::e($a) . ')' : '') . '</span></label>' : '')
+        . '<label class="pole"><span>Pod cenou (nepovinné)</span><input name="karta_pod" value="' . Ui::e($v('karta_pod', $k['pod'] ?? '')) . '" data-pocitadlo data-max="50" placeholder="napr. za vrece 25 kg s DPH"></label></fieldset>';
+    // fotka na karte: z fotiek novinky, alebo vlastná z telefónu či počítača (výrez 4 : 3)
+    $fotky = Obsah::fotkyKarty($n);
+    $vlastna = ($k['druh'] ?? '') === 'foto' && !empty($k['vlastna']);
+    $vyb = $v('karta_foto', ($k['druh'] ?? '') === 'foto' ? $k['src'] : '');
+    $h .= '<fieldset class="pole"><legend>Fotka na karte</legend>';
+    if ($fotky || $vlastna) {
+        $h .= '<div class="hlavicky">';
+        if ($vlastna) $h .= '<label class="hl"><input type="radio" name="karta_foto" value="' . Ui::e($k['src']) . '"' . ($k['src'] === $vyb ? ' checked' : '') . ' aria-label="Vlastná fotka na kartu"><img src="../' . Ui::e($k['src']) . '" alt="" loading="lazy" width="120" height="90"></label>';
+        foreach ($fotky as $src => $x) $h .= '<label class="hl"><input type="radio" name="karta_foto" value="' . Ui::e($src) . '"' . ($src === $vyb ? ' checked' : '') . ' aria-label="Fotka ' . Ui::e(basename($src)) . '"><img src="../' . Ui::e($src) . '" alt="" loading="lazy" width="120" height="90"></label>';
+        $h .= '</div><p class="pomocka">Vyberte z fotiek novinky, alebo nahrajte vlastnú fotku len na kartu:</p>';
+    }
+    $h .= Ui::fotka('karta_vlastna', "karta:novinka:$id", ['nadpis' => 'Vlastná fotka na kartu', 'pomoc' => 'Z telefónu alebo počítača. Web ju oreže na šírku (4 : 3).']) . '</fieldset>'
+        . '<label class="pole"><span>Text na úvodnej stránke (nepovinné)</span><textarea name="popis_uvod" rows="3" data-pocitadlo data-max="200">' . Ui::e($v('popis_uvod', (string)($n['popis_uvod'] ?? ''))) . '</textarea><small>Ak necháte prázdne, na úvode bude krátky popis.</small></label></details>';
+    // ďalšie nastavenia: kde sa zobrazí, veľká fotka hore, ako stránku ukáže Google, odpoveď chatu na otázku o cene
+    $seo = $n['seo'] ?? ['h1' => '', 'titulok' => '', 'popis' => ''];
+    $h .= '<details id="dalsie" class="sekcia dalsie-nast"' . (!empty($_SESSION['otvor_dalsie']) || $f !== null ? ' open' : '') . '><summary>Ďalšie nastavenia</summary>';
+    unset($_SESSION['otvor_dalsie']);
+    $h .= '<label class="prepinac"><input type="checkbox" name="na_uvode" value="1"' . (($f ? !empty($f['na_uvode']) : !empty($n['na_uvode'])) ? ' checked' : '') . '> <span>Ukázať na úvodnej stránke (najviac 4 novinky)</span></label>'
+        . '<details class="kat vnutri"><summary>Súvisí s kategóriou katalógu</summary><div class="stlpce">';
     $akt = [];
     foreach ($D['novinky']['kategorie'] as $kk => $zoz) if (in_array($n['id'], $zoz, true)) $akt[] = $kk;
     foreach ($K['nazvy'] as $p => $nz) if (substr_count($p, '/') === 1) $h .= '<label class="prepinac maly"><input type="checkbox" name="kategorie[]" value="' . Ui::e($p) . '"' . (in_array($p, $akt, true) ? ' checked' : '') . '> <span>' . Ui::e($nz) . '</span></label>';
-    $h .= '</div></details><fieldset class="pole"><legend>Fotka v hlavičke stránky</legend>' . vyber_hlavicky((string)($n['hlavicka'] ?? '')) . '</fieldset>';
-    $h .= '<div class="dole"><button class="tl hlavne siroke" type="submit">Pozrieť náhľad</button></div></form>';
-    if (!$nova) $h .= '<div class="skryt">' . ($n['viditelna']
+    $h .= '</div></details>' . pole_velka_fotka('novinka', $n, Miesto::jeNahrata($n['hlavicka'] ?? null) ? 'ponechat' : (is_string($n['hlavicka'] ?? null) ? $n['hlavicka'] : ''))
+        . '<h3>Ako stránku ukáže Google</h3><p class="pomocka">Ak niečo prepíšete, správa to už sama nezmení. Keď vymažete všetky tri polia, zloží ich znova z názvu a popisu.</p>'
+        . '<label class="pole"><span>Nadpis stránky</span><input name="seo_h1" value="' . Ui::e($v('seo_h1', $seo['h1'])) . '" data-pocitadlo data-max="45"><small>2 až 7 slov.</small></label>'
+        . '<label class="pole"><span>Názov pre Google</span><input name="seo_titulok" value="' . Ui::e($v('seo_titulok', $seo['titulok'])) . '" data-pocitadlo data-max="31"><small>Najviac 31 znakov; za ním sa pridá „| Stavebniny Richtárik Nitra“.</small></label>'
+        . '<label class="pole"><span>Popis pre Google</span><textarea name="seo_popis" rows="3" data-pocitadlo data-max="155">' . Ui::e($v('seo_popis', $seo['popis'])) . '</textarea><small>120 až 155 znakov.</small></label>';
+    if (is_array($n['asistent'] ?? null))
+        $h .= '<label class="pole"><span>Odpoveď chatu na otázku o cene</span><textarea name="asistent_odpoved" rows="4" data-pocitadlo data-max="600">' . Ui::e($v('asistent_odpoved', (string)$n['asistent']['odpoved'])) . '</textarea><small>Takto odpovie chat na webe, keď sa zákazník opýta na cenu.</small></label>';
+    $h .= '</details></form>';
+    $h .= '<div class="skryt">' . ($n['viditelna']
         ? Ui::tlacidlo('novinka-skryt', 'Skryť novinku z webu', 'nebezpecne', ['id' => $n['id']], 'novinky', 'Novinka zmizne zo zoznamu, z úvodu, z katalógu a z hľadania. Stránka ostane s vetou, že už nie je v ponuke. Pokračovať?')
-        : Ui::tlacidlo('novinka-zobrazit', 'Znova zobraziť novinku', 'druhe', ['id' => $n['id']], 'novinky')) . '</div>';
-    Ui::stranka($nova ? 'Nová novinka' : $n['nazov'], $h, 'novinky');
+        : Ui::tlacidlo('novinka-zobrazit', 'Znova zobraziť novinku', 'druhe', ['id' => $n['id']], 'novinky')) . '</div>' . Ui::ulozit(true, 'f-novinka');
+    Ui::stranka($n['nazov'], $h, 'novinky');
+}
+
+/** Riadok zoznamu častí stránky: text, fotky a PDF na konci stránky novinky (jedna časť s vlastnou obrazovkou). */
+function riadok_konca(array $n): string
+{
+    $u = Ui::e(Ui::url('novinka-koniec', ['id' => $n['id']]));
+    $prva = $n['fotky'][0] ?? null;
+    return '<li><a class="riadok s-nahladom" href="' . $u . '">' . nahlad_casti($prva ? Miesto::nahlad($prva) : null, '¶') . '<span class="txt"><b>Text, fotky a PDF na konci stránky</b><small>' . Ui::e(Obsah::maKoniec($n) ? Obsah::suhrnKonca($n) : 'zatiaľ prázdne') . '</small></span></a></li>';
+}
+
+/** Text, fotky a PDF na konci stránky novinky (novinky pridané v správe skôr a doplnky starých): jedna časť stránky. */
+function obrazovka_novinka_koniec(): void
+{
+    $D = Zmena::pracovne(); $DK = Zmena::sKonstantami($D);
+    $id = (string)($_GET['id'] ?? '');
+    $i = Obsah::index($D, $id);
+    if ($i === null) Ui::chyba('Novinka neexistuje.', 404);
+    $n = $D['novinky']['novinky'][$i];
+    $f = $_SESSION['formular'] ?? null; unset($_SESSION['formular']);
+    if (!is_array($f) || ($f['a'] ?? '') !== 'novinka-koniec') $f = null;
+    $m = Miesto::najdi($D, "novinka:$id:fotky");
+    $h = '<p class="vela">Novinka „' . Ui::e($n['nazov']) . '“. Táto časť je na konci stránky, pod ostatným obsahom.</p>'
+       . '<form id="f-koniec" method="post" action="' . Ui::e(Ui::url('novinka-koniec', ['id' => $id])) . '" enctype="multipart/form-data">' . Ui::csrf()
+       . '<input type="hidden" name="a" value="novinka-koniec"><input type="hidden" name="id" value="' . Ui::e($id) . '"><input type="hidden" name="verzia" value="' . (int)$n['verzia'] . '">'
+       . Ui::text('text', is_string($f['text'] ?? null) ? $f['text'] : implode("\n\n", $n['odseky']), ['nadpis' => 'Text', 'riadky' => 7, 'pomoc' => 'Odseky oddeľte prázdnym riadkom.'])
+       . '<h2>Fotky</h2>' . Ui::fotky('foto', "novinka:$id:fotky", ['fotky' => $m ? fotky_mriezky($DK, $m) : [], 'pomoc' => 'Môžete vybrať viac fotiek naraz. Popis doplníte ťuknutím na fotku.'])
+       . '<h2>PDF</h2>';
+    $riadky = [];
+    foreach ($n['pdf'] as $j => $p) $riadky[] = '<label class="prepinac"><input type="checkbox" name="pdf_zmazat[' . $j . ']" value="1"> <span>Odstrániť: ' . Ui::e($p['text']) . '</span></label>';
+    $h .= Ui::subory('pdf', "novinka:$id:pdf", ['nadpis' => 'Pridať PDF (leták, technický list)', 'riadky' => $riadky]) . '</form>' . Ui::ulozit(true, 'f-koniec');
+    Ui::stranka('Koniec stránky novinky', $h, 'novinka', true, ['id' => $id]);
+}
+
+function akcia_novinka_koniec(): void
+{
+    $id = is_string($_POST['id'] ?? null) && preg_match('/^[a-z0-9-]{1,80}$/', $_POST['id']) ? $_POST['id'] : '';
+    $D = Zmena::pracovne();
+    $i = Obsah::index($D, $id);
+    if ($i === null) Ui::presmeruj('novinky', [], 'Novinka neexistuje.', 'chyba');
+    [$X, $e, $var] = Obsah::novinkaKoniec($D, $id, $_POST, $_FILES);
+    uloz_a_nahlad($X, $e, 'Novinka: ' . $D['novinky']['novinky'][$i]['nazov'], 'novinka-koniec', ['id' => $id], $var, null, ['novinka', ['id' => $id]]);
 }
 
 function akcia_novinka(): void
@@ -119,7 +290,9 @@ function akcia_novinka(): void
     [$D, $e, $var, $nid] = Obsah::novinka(Zmena::pracovne(), $nova ? null : $id, $_POST, $_FILES);
     if ($e && (str_contains($e, '„Ďalšie nastavenia“') || str_contains($e, 'pre Google') || str_contains($e, 'Odpoveď chatu') || str_contains($e, 'Nadpis stránky'))) $_SESSION['otvor_dalsie'] = 1;
     $i = Obsah::index($D, (string)$nid);
-    uloz_a_nahlad($D, $e, ($nova ? 'Nová novinka: ' : 'Novinka: ') . ($i !== null ? $D['novinky']['novinky'][$i]['nazov'] : ''), 'novinka', ['id' => $nova && !$e ? $nid : $id], $var);
+    // „Uložiť a zmeniť ešte niečo“ pri novinke, ktorá ešte nie je na webe, vráti na tretí krok sprievodcu
+    uloz_a_nahlad($D, $e, ($nova ? 'Nová novinka: ' : 'Novinka: ') . ($i !== null ? $D['novinky']['novinky'][$i]['nazov'] : ''), 'novinka', ['id' => $nova && !$e ? $nid : $id], $var, null,
+        $i !== null && !$nova ? spat_novinky($D['novinky']['novinky'][$i]) : null);
 }
 
 function akcia_novinky_zoznam(string $a): void

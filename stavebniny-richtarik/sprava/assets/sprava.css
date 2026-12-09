@@ -199,3 +199,53 @@ small.varovanie{display:block;margin:6px 0;color:#4a3200;background:#fff1cc;bord
 .vyrez img{display:block;max-width:100%;height:auto;border-radius:8px;border:1px solid var(--ciara)}
 .vyrez figcaption{font-size:14px;color:var(--sivy)}
 .posun.siroky{flex-wrap:wrap;gap:10px}
+/* akcie a novinky (oprava 4, etapa 2): cenník (jedna spoločná časť pre tabuľku cien akcie aj cenník novinky), zložené
+   časti obrazovky akcie a novinky (Ceny prvé a otvorené), kroky novej novinky, zoznam častí stránky s malým náhľadom,
+   text s tlačidlom B, karta „ceny len na letáku“, Rýchlo na Domove */
+.len-js{display:none}
+.js button.len-js{display:inline-flex}
+.js div.len-js{display:flex}
+.js span.len-js{display:inline}
+.js .bez-js{display:none}
+.riadky-bloku.cennik{margin:4px 0}
+.cena-riadok.zmazany{opacity:.55}
+.js .cena-riadok.navyse{display:none}
+.cena-riadok .riadok-tl{margin-top:2px}
+.cena-riadok.s-ovladanim{background:#fff;border:1px solid var(--ciara);border-radius:var(--r);padding:10px 12px;margin:10px 0}
+details.sekcia{margin:8px 0;padding:0 12px;border:2px solid var(--ciara);border-radius:var(--r)}
+details.sekcia>summary{font-size:19px;font-weight:700;padding:10px 0;min-height:48px;display:flex;align-items:center;gap:8px;list-style:none}
+details.sekcia>summary::-webkit-details-marker{display:none}
+details.sekcia>summary::before{content:"▸";color:var(--tehla);flex:none;width:18px}
+details.sekcia[open]>summary::before{content:"▾"}
+details.sekcia[open]{border-color:#b9b2a9;padding-bottom:10px}
+details.sekcia .tabulka{border:0;padding:0;margin:4px 0;background:none}
+details.sekcia .tabulka legend{padding:0;font-size:16px;color:var(--sivy)}
+details.vnutri,details.sekcia details.nova-tabulka{margin:6px 0}
+details.sekcia details.nova-tabulka:not([open]){padding-bottom:0}
+details.sekcia .tl.pridaj{margin:4px 0 6px}
+form.sekcie~.skryt{margin-top:14px}
+form.sekcie~.dole{margin-top:10px}
+details.vnutri>summary,details.sekcia details.nova-tabulka>summary{padding:10px 0;min-height:48px}
+main:has(>.dole.par:last-child){padding-bottom:8px}
+details.vnutri>summary{font-weight:600;font-size:17px}
+.odkazy.naweb{margin:4px 0 8px}
+.krok{background:#fff;border-radius:10px;padding:10px 12px;margin:0 0 14px;border-left:6px solid var(--tehla)}
+.riadok.s-nahladom{display:flex;gap:12px;align-items:center}
+.riadok.s-nahladom>.txt{min-width:0;flex:1}
+.nahlad-casti{flex:none;width:56px;height:56px;border-radius:8px;object-fit:cover;background:#ece9e4;color:var(--sivy);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:17px}
+.text-nastroje{gap:10px;align-items:center;margin:0 0 6px}
+.text-nastroje .tl{min-width:52px;font-size:20px}
+.text-pole label>span{display:block;font-weight:600;margin-bottom:6px}
+.text-pole small{display:block}
+.len-letak .dva-stlpce{margin-top:10px}
+.len-letak p{margin:0}
+.len-letak .tl{font-size:16px;padding:8px 10px;text-align:center}
+.velka-fotka .nahlad-letaku img{width:160px;height:120px;object-fit:cover}
+.rychlo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:12px 0}
+.rychlo .tl{font-size:17px;padding:8px 10px;text-align:center}
+.aj-pdf-veta{display:block}
+.pdf-vybrane{background:#e4f1e7;border-radius:8px;padding:6px 10px}
+@media (min-width:700px){
+ .cena-riadok.s-pozn{grid-template-columns:1.5fr 1.3fr 1.2fr}
+ .cena-riadok .riadok-tl{grid-column:1/-1}
+}

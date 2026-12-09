@@ -97,7 +97,7 @@ t "úvodzovky v texte bloku escapované, ** ako <strong>, & ako &amp;" "$(grep -
 t "pole src vo formulári cenníka sa do údajov nedostane" "$([ -f "$T/host/sprava-data/koncept/navrh.json" ] && ! grep -q 'ucty.json' "$T/host/sprava-data/koncept/navrh.json" && echo 1)"
 T1=$(tok "$C" '?s=nahlad'); curl -s -b "$C" -c "$C" -o /dev/null -d "_t=$T1&a=zahodit" "$B/sprava/index.php"
 NOVG=$(curl -s -b "$C" -c "$C" "$B/sprava/index.php?s=novinka&id=garaze-zahradne-domceky")
-BF=$(echo "$NOVG" | grep -o 'b=[0-9a-f]\{6\}"><b>Fotky</b>' | head -1 | grep -o '[0-9a-f]\{6\}')
+BF=$(echo "$NOVG" | grep -o 'b=[0-9a-f]\{6\}">\(<img[^>]*>\|<span[^>]*>[^<]*</span>\)<span class="txt"><b>Fotky</b>' | head -1 | grep -o 'b=[0-9a-f]\{6\}' | cut -c3-)
 VG=$(curl -s -b "$C" -c "$C" "$B/sprava/index.php?s=blok&id=garaze-zahradne-domceky&b=$BF" | grep -o 'name="verzia" value="[0-9]*"' | head -1 | grep -o '[0-9]*')
 SRC0=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); n=[x for x in d["novinky"] if x["id"]=="garaze-zahradne-domceky"][0]; print([b for b in n["bloky"] if b["typ"]=="fotky"][0]["fotky"][0]["src"])' "$T/host/sprava-data/data/novinky.json")
 T1=$(tok "$C" "?s=blok&id=garaze-zahradne-domceky&b=$BF")
@@ -277,6 +277,44 @@ t "pridať fotku platnou značkou: uložené do rozpracovanej zmeny" "$(grep -q 
 t "tá istá značka druhýkrát neplatí" "$(uk -d "a=fotky-pridat&miesto=galeria:predajna&foto_t[]=$ZN&po=spat" | grep -q 'Nevybrali ste fotku' && echo 1)"
 curl -s -L -b "$C" -c "$C" -o /dev/null -d "_t=$(tok "$C" '?s=nahlad')&a=zahodit" "$B/sprava/index.php?s=nahlad"
 t "po skúškach fotiek nič nezostalo rozpracované" "$([ ! -f "$KONCEPT" ] && echo 1)"
+echo "25. akcie a novinky: nová novinka v troch krokoch, veľká fotka hore, fotky tovaru, karta novinky"
+curl -s -b "$C" "$B/sprava/index.php?s=pomoc" | grep -q 'Ako to funguje' || { T1=$(tok "$C"); curl -s -L -b "$C" -c "$C" -o /dev/null --data-urlencode "heslo=$HESLO" -d "_t=$T1&a=prihlasit&meno=Mário" "$B/sprava/index.php"; }
+T1=$(tok "$C" '?s=novinky'); NOVINKY="$T/host/sprava-data/data/novinky.json"; AKCIE="$T/host/sprava-data/data/akcie.json"
+N0=$(sha256sum "$NOVINKY" | cut -c1-64); A0=$(sha256sum "$AKCIE" | cut -c1-64)
+POPIS='Popis novinky na skúšku sprievodcu, dosť dlhý na kontrolu dĺžky.'
+for a in novinka-nova novinka-krok novinka-koniec; do
+  t "$a bez kontrolného poľa → 403" "$([ "$(kod -b "$C" -d "a=$a&id=dekoracne-kamene&krok=3&verzia=1" --data-urlencode 'nazov=Skúšobná novinka útok' --data-urlencode "popis=$POPIS" $B/sprava/index.php)" = 403 ] && echo 1)"
+  curl -s -L -b "$C3" -c "$C3" -o "$T/anon.html" -d "_t=$T3&a=$a&id=dekoracne-kamene&krok=3&verzia=1&text=Text%20od%20neprihlaseneho" --data-urlencode 'nazov=Skúšobná novinka útok' --data-urlencode "popis=$POPIS" "$B/sprava/index.php"
+  t "$a bez prihlásenia (s platným kontrolným poľom): prihlasovacia stránka, nič sa neuloží" "$(grep -q 'name="heslo"' "$T/anon.html" && [ ! -f "$KONCEPT" ] && echo 1)"
+done
+un() { curl -s -L -b "$C" -c "$C" -d "_t=$(tok "$C" '?s=novinky')" "$@" "$B/sprava/index.php?s=novinky"; }
+t "krok 3 pre novinku, ktorá neexistuje (aj cesta namiesto id): odmietnutý vetou, nič sa nerozpracuje" "$(un -d 'a=novinka-krok&krok=3&id=neexistuje&verzia=1' | grep -q 'Novinka neexistuje' && un -d 'a=novinka-krok&krok=3&verzia=1' --data-urlencode 'id=../../sprava-data' | grep -q 'Novinka neexistuje' && un -d 'a=novinka-krok&krok=2&id[]=x&verzia=1' | grep -q 'Novinka neexistuje' && [ ! -f "$KONCEPT" ] && echo 1)"
+t "krok sprievodcu pre novinku, ktorá už je na webe, a krok mimo 2 a 3: odmietnuté, nič sa nerozpracuje" "$(un -d 'a=novinka-krok&krok=3&id=dekoracne-kamene&verzia=1&nastavenia=1&na_uvode=1' | grep -q 'už je na webe' && un -d 'a=novinka-krok&krok=9&id=dekoracne-kamene&verzia=1' | grep -q 'Novinka neexistuje' && [ ! -f "$KONCEPT" ] && echo 1)"
+t "krok v adrese pri novinke na webe neplatí (otvorí sa jej obrazovka) a pri novej novinke ukáže prvý krok" "$(curl -s -L -b "$C" "$B/sprava/index.php?s=novinka&id=dekoracne-kamene&krok=3" | grep -q 'Otvoriť novinku na webe' && curl -s -L -b "$C" "$B/sprava/index.php?s=novinka&id=nova&krok=3" | grep -q 'Krok 1 z 3' && echo 1)"
+t "nová novinka: značky v názve odmietnuté vetou, nič sa nerozpracuje" "$(un -d 'a=novinka-nova' --data-urlencode 'nazov=Novinka <img src=x onerror=alert(1)>' --data-urlencode "popis=$POPIS" | grep -q 'nepoužívajte znaky' && [ ! -f "$KONCEPT" ] && echo 1)"
+t "koniec stránky novinky s podvrhnutým id: odmietnutý" "$(un -d 'a=novinka-koniec&id=neexistuje&verzia=1&text=Text' | grep -q 'Novinka neexistuje' && un -d 'a=novinka-koniec&verzia=1&text=Text' --data-urlencode 'id=../../x' | grep -q 'Novinka neexistuje' && [ ! -f "$KONCEPT" ] && echo 1)"
+# sprievodca: krok 1 založí novinku v rozpracovanej zmene; starý formulár (iná verzia) a značky v cenníku sa odmietnu
+un -d 'a=novinka-nova' --data-urlencode 'nazov=Skúšobná novinka útok' --data-urlencode "popis=$POPIS" > "$T/krok1.html"
+t "nová novinka, krok 1: novinka je len v rozpracovanej zmene (živé údaje bez zmeny), ďalší je krok 2" "$(grep -q 'Krok 2 z 3' "$T/krok1.html" && [ -f "$KONCEPT" ] && grep -q 'skusobna-novinka-utok' "$KONCEPT" && [ "$(sha256sum "$NOVINKY" | cut -c1-64)" = "$N0" ] && [ ! -f "$T/host/www/novinky/skusobna-novinka-utok.html" ] && echo 1)"
+t "krok 3 so starou verziou formulára: Medzitým túto novinku niekto zmenil" "$(un -d 'a=novinka-krok&krok=3&id=skusobna-novinka-utok&verzia=7' | grep -q 'Medzitým túto novinku niekto zmenil' && echo 1)"
+un -d 'a=novinka-krok&krok=3&id=skusobna-novinka-utok&verzia=1&poradie[]=n0' --data-urlencode 'r[n0][nazov]=<script>alert(1)</script>' --data-urlencode 'r[n0][cena]=1 €' --data-urlencode 'pridat="><script>alert(2)</script>' > "$T/krok3.html"
+t "krok 3: značky v cenníku odmietnuté vetou a na obrazovke escapované; podvrhnuté pole pridat nič nespustí" "$(grep -q 'nepoužívajte znaky' "$T/krok3.html" && ! grep -q '<script>alert' "$T/krok3.html" && grep -q 'Krok 3 z 3' "$T/krok3.html" && echo 1)"
+t "adresa obrazovky akcie: hodnota otvor so značkami sa na stránku nedostane" "$(O=$(curl -s -b "$C" "$B/sprava/index.php?s=akcia&id=porfix&otvor=%22%3E%3Cscript%3Ealert(1)%3C/script%3E"); echo "$O" | grep -q 'Porfix' && ! echo "$O" | grep -q '<script>alert' && echo 1)"
+# miesta na fotky: veľká fotka hore a karta novinky len pri položke, ktorá existuje; fotky tovaru len pri akcii so stránkou
+T1=$(tok "$C" '?s=galeria'); S0=$(subory_s); ZLE0=0
+for m in 'hlavicka:akcia:neexistuje' 'hlavicka:novinka:nova' 'hlavicka:novinka:neexistuje' 'hlavicka:akcia:dlazby' 'hlavicka:katalog:x' 'karta:novinka:neexistuje' 'karta:akcia:porfix' 'akcia:dlazby:fotky' 'akcia:neexistuje:fotky' 'hlavicka:akcia:../x'; do
+  nahr "$FOTO" "$m" hlavicka_foto | grep -q '"ok":false' || ZLE0=$((ZLE0+1))
+done
+t "nahrávanie veľkej fotky hore, karty novinky a fotiek tovaru na položku, ktorá neexistuje alebo ich nemá: odmietnuté, nič sa nezapíše" "$([ "$ZLE0" = 0 ] && [ "$(subory_s)" = "$S0" ] && echo 1)" "zle $ZLE0"
+ZH=$(nahr "$FOTO" 'hlavicka:akcia:porfix' hlavicka_foto | grep -o '"t":"[0-9a-f]*"' | cut -d'"' -f4)
+VY=$(python3 -c 'import json,sys; print([a["verzia"] for a in json.load(open(sys.argv[1]))["akcie"] if a["id"]=="ytong"][0])' "$AKCIE")
+YT() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); a=[x for x in d["data"]["akcie"]["akcie"] if x["id"]==sys.argv[2]][0]; print(json.dumps(a.get("hlavicka")))' "$KONCEPT" "$1" 2>/dev/null; }
+un -d "a=akcia&id=ytong&verzia=$VY&hlavicka_foto_t=$ZH&stitok=Akciová cena&hlavicka[zdroj]=sprava&hlavicka[src]=img/logo.webp&hlavicka[webp][0][0]=600&hlavicka[webp][0][1]=../../sprava-data/x.webp&po=spat" --data-urlencode 'nazov=Ytong' --data-urlencode 'karta=Pórobetónové tvárnice Ytong za akciové ceny podľa letáku, ceny s DPH.' > "$T/ytong.html"
+t "značka veľkej fotky hore nahratej pre inú akciu neplatí a fotka podvrhnutá poľami formulára sa neuloží (akcia si nechá doterajšiu)" "$([ -n "$ZH" ] && grep -q 'Uložené do rozpracovanej zmeny' "$T/ytong.html" && YT ytong | grep -vq 'sprava\|logo\|sprava-data' && [ "$(YT ytong | cut -c1)" = '"' ] && echo 1)" "$(YT ytong | cut -c1-120)"
+t "hárok fotky pri pripravenej veľkej fotke hore a úkon s ňou: miesto fotku nemá, nič sa nezmení" "$(curl -s -L -b "$C" -c "$C" "$B/sprava/index.php?s=foto&m=hlavicka:akcia:porfix&foto=x" | grep -q 'Táto fotka sa tu už nedá upraviť' && un -d 'a=foto-zmazat&miesto=hlavicka:akcia:porfix&foto=x' | grep -q 'Toto miesto na fotky už neexistuje' && [ "$(YT porfix | cut -c1)" = '"' ] && echo 1)"
+t "úkony s fotkami tovaru s cudzím id fotky a pri karte bez stránky: odmietnuté" "$(un -d 'a=foto-zmazat&miesto=akcia:porfix:fotky&foto=08-predajna-pult' | grep -q 'Fotka neexistuje' && un -d 'a=fotky-pridat&miesto=akcia:dlazby:fotky' | grep -q 'Toto miesto na fotky už neexistuje' && echo 1)"
+curl -s -L -b "$C" -c "$C" -o /dev/null -d "_t=$(tok "$C" '?s=nahlad')&a=zahodit" "$B/sprava/index.php?s=nahlad"
+t "po zahodení rozpracovanej zmeny po skúškach nič neostalo: novinka zo sprievodcu zmizla, údaje aj stránky sú ako predtým" "$([ ! -f "$KONCEPT" ] && [ "$(sha256sum "$NOVINKY" | cut -c1-64)" = "$N0" ] && [ "$(sha256sum "$AKCIE" | cut -c1-64)" = "$A0" ] && [ ! -f "$T/host/www/novinky/skusobna-novinka-utok.html" ] && curl -s -L -b "$C" "$B/sprava/index.php?s=novinka&id=skusobna-novinka-utok&krok=3" | grep -q 'Novinka neexistuje' && echo 1)"
 echo "23. vlny prípravy starých stránok: neprihlásený ani odoslaný formulár nikdy nepripravuje"
 # nová správa s ďalšími vlnami (skúšobné vlny 5 až 7, pomalý server: jedna vlna na jedno otvorenie) na webe, ktorý má vlnu 4.
 # Prihlásenie a token formulára sú ešte zo starej správy: každé prihlásené otvorenie novej by už pripravilo vlnu.
