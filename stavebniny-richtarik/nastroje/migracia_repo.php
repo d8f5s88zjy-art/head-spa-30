@@ -32,6 +32,9 @@ foreach (Migracia::kroky() as $k) {
     $r = ['ok' => [], 'zle' => []];
     foreach ($k->stranky($DK) as $p) {
         $text = $stranky[$p] ?? (is_file("$R/$p") ? file_get_contents("$R/$p") : null);
+        // oblasť kroku už prevzala novšia oblasť (vrch stránky z vlny 5 prevzal vetu pod nadpisom): krok nemá čo robiť
+        $obl = Migracia::oblastKroku($k->id(), $p);
+        if ($obl !== null && $text !== null && !str_contains($text, "<!--s:$obl-->") && Migracia::maOblast($text, $obl)) { $r['ok'][] = $p; continue; }
         [$novy, $zmena, $dovod, $i] = $k->stranka($p, $text, $DK);
         if ($dovod === null && $novy !== null) {
             $X = $DK;

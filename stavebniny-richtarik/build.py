@@ -856,6 +856,12 @@ def prechadzka_js():
 
 
 META_OBLAST = {'kontakt.html', 'akcie/index.html', 'letak.html'}   # stránky, ktorých titulok a popis závisia od dát správy
+# Vrch hlavných stránok (malý nápis, nadpis, veta pod ním a veľká fotka hore) je po príprave vlny 5 v data/texty.json
+# (stranky[stránka].hlava, oblasť hlava-stranky; mení ho správa: Vrch stránky). Omrvinky ostávajú programátorovi (tie isté
+# názvy ako v menu): sú v konštantách vykreslenia (omrvinky) a page() overí, že sedia s omrvinkami stránky.
+OMRVINKY_HLAVNE = {'sluzby.html': 'Služby', 'doprava.html': 'Doprava', 'caste-otazky.html': 'Časté otázky', 'o-nas.html': 'O nás', 'kontakt.html': 'Kontakt',
+                   'letak.html': 'Akciové letáky', 'galeria/index.html': 'Galéria', 'akcie/index.html': 'Akcie', 'novinky/index.html': 'Novinky',
+                   'katalog/index.html': 'Katalóg'}
 
 
 def page(path, title, body, crumbs=None, extra_head='', head=None, home=False, head_img=None, druh='', cta_obr=''):
@@ -887,6 +893,9 @@ def page(path, title, body, crumbs=None, extra_head='', head=None, home=False, h
         band = f'<section class="page-head"><div class="wrap">{crumb}</div></section>'
     akcia = path in SPRAVOVANE   # akcia alebo novinka: hlavička, titulok a omrvinky z dát správy
     if akcia: band = oblast('hlavicka', band)
+    if path in OMRVINKY_HLAVNE and V.hlava(VD, path) is not None:   # vrch hlavnej stránky z dát správy (vlna 5)
+        if [tuple(x) for x in crumbs or []] != [('index.html', 'Úvod'), (None, OMRVINKY_HLAVNE[path])]: raise SystemExit(f'build.py: omrvinky {path} sa líšia od OMRVINKY_HLAVNE')
+        band = oblast('hlava-stranky', V.vykresli('hlava-stranky', path, VD))
     crumb = band
     titul = html.escape(texty.titulok(path, title))
     # texty pre Google každej stránky sú v data/texty.json (stranky), majiteľ ich mení v správe (Texty pre Google): oblasť meta;
@@ -1238,6 +1247,8 @@ def build_galeria():
         g = f'<div class="galeria rv">{g}</div>'
         n = g.count("data-lb")   # riadky mriežky pri 4 a 2 stĺpcoch: odhad výšky albumu pod prvým (content-visibility, RP2-09)
         secs += f'<div class="album" style="--r:{-(-n // 4)};--rt:{-(-n // 2)}"><h2 class="sh rv"><span>{t}</span><small>{n} fotografií</small></h2>{g}</div>'
+    # po príprave vlny 5 sú staré albumy výstav v data/galeria.json (majiteľ ich premenuje, dopĺňa, pridáva nové albumy)
+    if VD['galeria'].get('dalsie_albumy'): secs = oblast('galeria-albumy', V.vykresli('galeria-albumy', path, VD))
     body = f'''<section class="sec"><div class="wrap">
 {oblast('galeria-predajna', V.vykresli('galeria-predajna', path, VD))}
 {secs}
@@ -1282,12 +1293,15 @@ def build_sluzby():
     # 8 t auto je Iveco: Máriove grafiky z 16. 11. 2026 (IMG_0312 rozvoz, IMG_0310 leták „Prečo nakupovať u nás“), README.
     # Dnešné biele Iveco je na Máriovej fotke predajna:10-auta-firmy (hlavička Služieb a Dopravy, HLAVICKA_FOTO).
     veta = 'Na rozvoz tovaru máme auto Avia 3,5 t a nákladné auto Iveco 8 t s mechanickou rukou'
+    doprava = f'''<h2 class="sh rv"><span>Vlastná doprava</span><small><a href="{rel(p, 'doprava.html')}">Doprava a podmienky</a></small></h2>
+<div class="sl-doprava"><div class="txt rv"><p>{veta}. Podmienky dopravy pri jednotlivých akciách nájdete na stránke <a href="{rel(p, 'doprava.html')}">Doprava</a>, ďalšie odpovede na stránke <a href="{rel(p, 'caste-otazky.html')}">Časté otázky</a>.</p></div>
+{rozvoz_figura(p)}</div>'''
+    # po príprave vlny 5 je Vlastná doprava v data/texty.json (sluzby_doprava, oblasť sluzby-doprava)
+    if 'sluzby_doprava' in VD['texty']: doprava = oblast('sluzby-doprava', V.vykresli('sluzby-doprava', p, VD))
     body = f'''<section class="sec sluzby-page"><div class="wrap">
 <div class="srv-grid"><div class="srvs">{oblast('sluzby-polozky', V.vykresli('sluzby-polozky', p, VD))}</div></div>
 {oblast('sluzby-zlavy', V.vykresli('sluzby-zlavy', p, VD))}
-<h2 class="sh rv"><span>Vlastná doprava</span><small><a href="{rel(p, 'doprava.html')}">Doprava a podmienky</a></small></h2>
-<div class="sl-doprava"><div class="txt rv"><p>{veta}. Podmienky dopravy pri jednotlivých akciách nájdete na stránke <a href="{rel(p, 'doprava.html')}">Doprava</a>, ďalšie odpovede na stránke <a href="{rel(p, 'caste-otazky.html')}">Časté otázky</a>.</p></div>
-{rozvoz_figura(p)}</div>
+{doprava}
 </div></section>'''
     # výzva pred pätou: piktogramy Zavolajte nám a Napíšte nám (oblasť správy sluzby-kontakt; číslo a e-mail sú v obrázku,
     # preto len pri zhode s data/firma.json – ako karty Kontaktu; bez nich je výzva bez obrázka ako na ostatných stránkach)
@@ -1313,10 +1327,19 @@ TABULA_ONAS = ('<figure class="fig ftab"><a href="img/grafika/tabula-siroka-v.we
                'alt="Firemná tabuľa s logom RS a nápisom Richtárik Stavebniny" loading="lazy" decoding="async" width="820" height="421"></picture></a></figure>')
 
 
+def foto_stranky(p, miesto, html_dnes):
+    """Fotka na pevnom mieste stránky: po príprave vlny 5 z data/texty.json (foto_stranok, oblasť miesta; majiteľ ju vymení
+    z telefónu alebo počítača), inak dnešné HTML."""
+    return oblast(miesto, V.vykresli(miesto, p, VD)) if V.foto_stranky(VD, miesto) is not None else html_dnes
+
+
 def build_o_nas():
     p = PAGES['o-nas']
+    foto = foto_stranky(p, 'onas-foto', '<a href="img/p/110.webp" data-lb="1" data-cap="Predajňa Stavebniny Richtárik, Novozámocká 62/68"><img src="img/p/110.webp" alt="Predajňa Stavebniny Richtárik v Nitre" loading="lazy" width="533" height="400"></a>')
+    a, b = TABULA_ONAS.index('<a '), TABULA_ONAS.rindex('</a>') + 4
+    tabula = TABULA_ONAS[:a] + foto_stranky(p, 'onas-tabula', TABULA_ONAS[a:b]) + TABULA_ONAS[b:]
     body = f'''<section class="sec o-nas-page"><div class="wrap">
-<div class="content"><div class="figs rv n1"><figure class="fig"><a href="img/p/110.webp" data-lb="1" data-cap="Predajňa Stavebniny Richtárik, Novozámocká 62/68"><img src="img/p/110.webp" alt="Predajňa Stavebniny Richtárik v Nitre" loading="lazy" width="533" height="400"></a></figure>{TABULA_ONAS}</div>
+<div class="content"><div class="figs rv n1"><figure class="fig">{foto}</figure>{tabula}</div>
 <div class="txt rv">{oblast('onas-text', V.vykresli('onas-text', p, VD))}</div></div>
 {fakty_onas(p)}
 </div></section>'''
@@ -1448,7 +1471,7 @@ def build_kontakt():
   <div class="kbox kpred"><h2 class="h3">Predajňa a sklad</h2><address>{FIRMA['majitel']}<br>{FIRMA['ulica']}<br>{FIRMA['mesto']}</address><a class="btn ghost small" href="{FIRMA['mapa']}" target="_blank" rel="noopener">Navigovať do predajne</a>{oblast('kontakt-tabula', V.vykresli('kontakt-tabula', p, VD))}</div>
   <div class="kbox khod"><h2 class="h3">Otváracie hodiny</h2>{oblast('hodiny-kontakt', V.vykresli('hodiny-kontakt', p, VD))}</div>
   <div class="kbox kfir"><h2 class="h3">Firemné údaje a platba</h2><address>IČO {FIRMA['ico']}<br>DIČ {FIRMA['dic']}{platby}</address></div>
-  <figure class="kdvor">{predajna_picture('', '02-tvarnice-obloha', '(max-width:700px) calc(100vw - 36px), (max-width:900px) 600px, 1200px')}<figcaption><span>Novozámocká 62/68, Nitra, Horné Krškany</span><span class="cta"><a class="btn ghost small" href="#prehliadka">{PP_ODKAZ}</a></span></figcaption></figure>
+  <figure class="kdvor">{foto_stranky(p, 'kontakt-dvor', predajna_picture('', '02-tvarnice-obloha', '(max-width:700px) calc(100vw - 36px), (max-width:900px) 600px, 1200px'))}<figcaption><span>Novozámocká 62/68, Nitra, Horné Krškany</span><span class="cta"><a class="btn ghost small" href="#prehliadka">{PP_ODKAZ}</a></span></figcaption></figure>
 </div>
 {prehliadka_sekcia('')}
 <div class="txt rv kpartner"><p>Odkaz na stavebnú firmu z Nitry: <a href="{FIZOSK}" target="_blank" rel="noopener">Stavebná firma FIZO SK – www.fizosk.sk</a>.</p></div>
@@ -1479,6 +1502,8 @@ def build_doprava():
     # podmienky dopravy pri akciách (za cenníkom a pri ďalších akciách) sú oblasť správy doprava-akcie z data/texty.json
     # (doprava_akcie, fáza 2): mení ich majiteľ v Texty stránok → Doprava pri akciách; položka skrytej akcie sa nevykreslí
     auto = rozvoz_figura(p)   # Máriova grafika Rozvoz: na počítači vpravo od štyroch bodov, na telefóne pod nimi
+    a, b = auto.index('<picture>'), auto.rindex('</picture>') + 10   # po príprave vlny 5 obrázok z údajov (oblasť doprava-foto)
+    auto = auto[:a] + foto_stranky(p, 'doprava-foto', auto[a:b]) + auto[b:]
     body = f'''<section class="sec doprava-page s-autom"><div class="wrap">
 <div class="srv-grid"><div class="srvs">
 {oblast('doprava-polozky', V.vykresli('doprava-polozky', p, VD))}</div>{auto}</div>
@@ -1962,11 +1987,12 @@ def konstanty():
     return {'domena': DOMENA, 'og_img': OG_IMG[0], 'farba': FARBA, 'pripona': texty.PRIPONA, 'hladanie': hladanie, 'kontakt_obr': KONTAKT_OBR, 'grafika_udaje': GRAFIKA_UDAJE,
             'grafika_pri': GRAFIKA_PRI, 'sluzby_obr': SLUZBY_OBR, 'asistent_novinky': ASISTENT_NOVINKY,
             'stranky': {p: texty.STRANKY[p]['t'] for p in sorted(META_OBLAST)}, 'nazvy': nazvy, 'hlavicky': hlavicky,
-            'kat_hlavicka': kat_hlavicka, 'predvolena_hlavicka': HLAVICKA_FOTO['akcie/index.html']}
+            'kat_hlavicka': kat_hlavicka, 'predvolena_hlavicka': HLAVICKA_FOTO['akcie/index.html'],
+            'omrvinky': {p: [['index.html', 'Úvod'], [None, t]] for p, t in OMRVINKY_HLAVNE.items()}}
 
 
 VD = dict(DATA, k=konstanty())   # dáta + konštanty pre vykreslenie oblastí
-try: data_sprava.over_etapa2(DATA, set(VD['k']['hlavicky']))   # pripravená fotka hlavičky v údajoch musí existovať
+try: data_sprava.over_etapa2(DATA, set(VD['k']['hlavicky'])); data_sprava.over_etapa3(DATA, set(VD['k']['hlavicky']))   # pripravená fotka hlavičky v údajoch musí existovať
 except data_sprava.ChybaDat as _e: raise SystemExit(f'build.py: {_e}')
 
 

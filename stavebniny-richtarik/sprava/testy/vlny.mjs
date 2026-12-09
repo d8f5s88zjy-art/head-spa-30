@@ -1,10 +1,11 @@
 // End-to-end test vĺn prípravy starých stránok v Chromiu (Playwright) na KÓPII webu (spúšťa ho sprava/testy/e2e.sh).
 //   node sprava/testy/vlny.mjs <kópia webu> <priečinok údajov> <port> <šírka> <výška> <priečinok snímok>
-// Správa má v prevádzke jednu vlnu (4); ďalšie vlny tu zastupujú skúšobné vlny 5 až 7 (sprava/testy/skusobne-vlny.php,
-// zapína ich router.php premennou RS_VLNY). Server php -S si test spúšťa sám, lebo ho medzi krokmi nahrádza „novšou
-// správou“ – presne ako keď pomocník nahrá na hosting ďalší balík:
+// Správa má v prevádzke vlny 4 a 5; ďalšie vlny tu zastupujú skúšobné vlny 6 a 7 (sprava/testy/skusobne-vlny.php,
+// zapína ich router.php premennou RS_VLNY; RS_PO_VLNU=4 je správa opravy 3, ktorá pozná len vlnu 4). Server php -S si test
+// spúšťa sám, lebo ho medzi krokmi nahrádza „novšou správou“ – presne ako keď pomocník nahrá na hosting ďalší balík:
 //   1. web so starou správou, správa s vlnou 4: prvé nastavenie, po prihlásení príprava vlny 4;
-//   2. správa s vlnou 5: príprava vlny 5 a majiteľ si rozpracuje zmenu hodín (rozpracovaná zmena medzi dvoma vlnami);
+//   2. správa s vlnou 5 (vrch stránok, albumy, služby na úvode, fotky): príprava vlny 5 a majiteľ si rozpracuje zmenu
+//      hodín (rozpracovaná zmena medzi dvoma vlnami);
 //   3. správa s vlnami 5 až 7 na pomalom serveri (jedna vlna na jedno otvorenie): vlny čakajú, Domov povie prečo;
 //      po zverejnení pokračujú samy cez obrazovku „Pripravujem správu“ (načíta sa znova sama) až po Domov;
 //   4. História: Technické záznamy, „Vrátiť prípravu opravy 4“ vráti vlny 7 a 6 a zastaví sa pri zverejnení majiteľa
@@ -73,7 +74,7 @@ const hlasky = async () => (await s.locator('.hlaska').allInnerTexts()).join(' '
 
 try {
   // ---------- 1. správa s vlnou 4 (ako oprava 3): prvé nastavenie, príprava po prihlásení ----------
-  await spusti();
+  await spusti({ RS_PO_VLNU: '4' });
   await s.goto(URL + 'sprava/');
   await s.click('button:has-text("Vytvoriť overovací kód")');
   await s.waitForSelector('input[name=kod]');
@@ -86,12 +87,13 @@ try {
   t('správa s jednou vlnou: po prihlásení príprava vlny 4, bez obrazovky Pripravujem', verzia().migracia.verzia === 4 && (await hlasky()).includes('Správa je aktualizovaná') && !stranky.some((x) => x.includes('Pripravujem správu')), JSON.stringify(zalohy()));
 
   // ---------- 2. správa s vlnou 5: príprava vlny 5; majiteľ si rozpracuje zmenu ----------
-  oblasti('5'); await spusti({ RS_VLNY: '5', RS_CAS_VLNY: '0' });
+  await spusti();
   stranky.length = 0;
   await s.goto(URL + 'sprava/index.php');
   await s.waitForSelector('.domov');
   t('nová vlna 5: pripraví sa pri otvorení správy, jediná vlna ide bez obrazovky Pripravujem, oznam hovorí len o novej časti', verzia().migracia.verzia === 5 && !stranky.some((x) => x.includes('Pripravujem správu'))
-    && (await hlasky()).includes('vrch stránok (skúška)') && !(await hlasky()).includes('Staré novinky') && web('sluzby.html').includes('<!--s:test-hlava-->') && !web('sluzby.html').includes('sluzby-lede'), await hlasky());
+    && (await hlasky()).includes('Teraz zmeníte aj nadpis a veľkú fotku hore na hlavných stránkach') && !(await hlasky()).includes('Staré novinky') && web('sluzby.html').includes('<!--s:hlava-stranky-->') && !web('sluzby.html').includes('sluzby-lede')
+    && web('galeria/index.html').includes('<!--s:galeria-albumy-->') && web('index.html').includes('<!--s:uvod-sluzby-->'), await hlasky());
   await s.goto(URL + 'sprava/index.php?s=hodiny');
   await s.fill('input[name="den[6][do]"]', '12:30');
   await s.locator('.dole.par button[name=po][value=nahlad]').first().click();
@@ -99,7 +101,7 @@ try {
   t('rozpracovaná zmena hodín po vlne 5 je uložená (web sa nezmenil)', fs.existsSync(`${DATA}/koncept/navrh.json`) && !web('kontakt.html').includes('12:30'));
 
   // ---------- 3. správa s vlnami 5 až 7 na pomalom serveri: čaká na rozpracovanú zmenu, potom pokračuje sama ----------
-  oblasti('5,6,7'); await spusti({ RS_VLNY: '5,6,7', RS_CAS_VLNY: '0' });
+  oblasti('6,7'); await spusti({ RS_VLNY: '6,7', RS_CAS_VLNY: '0' });
   stranky.length = 0;
   await s.goto(URL + 'sprava/index.php');
   await s.waitForSelector('.domov');
@@ -128,7 +130,7 @@ try {
   t('obrazovka Pripravujem: veta s krokom, pokračuje sama bez skriptu (meta refresh), bez formulára', pripravujem.length > 0 && /Pripravujem správu na novú verziu \(krok 4 z 4\)\. Nič netreba robiť, pokračuje sama\./.test(pripravujem[0])
     && pripravujem[0].includes('<meta http-equiv="refresh" content="1">') && !pripravujem[0].includes('<script') && !pripravujem[0].includes('<form'), (pripravujem[0] || '').slice(0, 300));
   const domov = await obrazovka('domov-po-vlnach');
-  t('Domov po vlnách: zmena hodín je na webe, jeden oznam o nových častiach, web sa inak nezmenil', domov.includes('Zmena je na webe') && domov.includes('pás značiek na úvode (skúška)') && domov.includes('vrch stránky Galéria (skúška)')
+  t('Domov po vlnách: zmena hodín je na webe, jeden oznam o nových častiach, web sa inak nezmenil', domov.includes('Zmena je na webe') && domov.includes('menu na úvode (skúška)') && domov.includes('päta stránky Galéria (skúška)')
     && web('kontakt.html').includes('12:30') && web('index.html').includes('<!--s:test-pas-->') && web('galeria/index.html').includes('<!--s:test-vrch-->'), domov.slice(0, 600));
   // obrazovka Pripravujem tak, ako ju vidí majiteľ (stránka sa v teste zastaví, aby sa dala odmerať a odfotiť)
   if (pripravujem.length) {
@@ -150,25 +152,25 @@ try {
   await s.click('details.technicke > summary');
   const hist = await obrazovka('zmeny-technicke-zaznamy');
   t('Zmeny: Technické záznamy sú zložené, po otvorení s jedným tlačidlom Vrátiť prípravu opravy 4', zlozene && hist.includes('Technické záznamy') && (await s.locator('button:has-text("Vrátiť prípravu opravy 4")').count()) === 1
-    && hist.includes('Príprava starých stránok na úpravy: skúška: vrch galérie'));
+    && hist.includes('Príprava starých stránok na úpravy: skúška: päta galérie'));
   await s.locator('button:has-text("Vrátiť prípravu opravy 4")').scrollIntoViewIfNeeded();
   await s.screenshot({ path: `${SNIMKY}/${W}-vlny-technicke-zaznamy.png` });
   await s.click('button:has-text("Vrátiť prípravu opravy 4")');
   await s.waitForSelector('.hlaska');
   const veta = await hlasky();
   t('Vrátiť prípravu opravy 4: vráti vlny 7 a 6, zastaví sa pri zverejnení majiteľa a povie prečo', veta.includes('Vrátené sú 2 časti prípravy') && veta.includes('Ďalšia časť sa vrátiť nedá') && veta.includes('lebo po nej ste zverejnili ďalšie zmeny')
-    && verzia().migracia.verzia === 5 && verzia().migracia.stav === 'vratena' && !web('index.html').includes('test-pas') && !web('galeria/index.html').includes('test-vrch') && web('sluzby.html').includes('<!--s:test-hlava-->')
+    && verzia().migracia.verzia === 5 && verzia().migracia.stav === 'vratena' && !web('index.html').includes('test-pas') && !web('galeria/index.html').includes('test-vrch') && web('sluzby.html').includes('<!--s:hlava-stranky-->')
     && web('kontakt.html').includes('12:30'), veta);
   await obrazovka('zmeny-po-vrateni');
   await s.goto(URL + 'sprava/index.php');
   await s.waitForSelector('.domov');
   t('po vrátení sa príprava sama nespustí', verzia().migracia.verzia === 5 && verzia().migracia.stav === 'vratena');
   const domovVr = await obrazovka('domov-po-vrateni');
-  t('Domov po vrátení: povie, čo sa zatiaľ nedá upravovať, a kde prípravu spustiť znova', domovVr.includes('Príprava je vrátená') && domovVr.includes('pás značiek na úvode (skúška)')
+  t('Domov po vrátení: povie, čo sa zatiaľ nedá upravovať, a kde prípravu spustiť znova', domovVr.includes('Príprava je vrátená') && domovVr.includes('menu na úvode (skúška)')
     && domovVr.includes('Znova ju spustíte vo Viac → Skontrolovať server') && (await s.locator('.hlaska a[href="index.php?s=kontrola"]').count()) === 1, domovVr.slice(0, 500));
   await s.goto(URL + 'sprava/index.php?s=kontrola');
   const kon = await obrazovka('kontrola-po-vrateni');
-  t('kontrola servera po vrátení: povie, čo sa nedá upravovať, a ponúkne Pripraviť znova', kon.includes('Príprava je vrátená') && kon.includes('pás značiek na úvode (skúška)') && (await s.locator('button:has-text("Pripraviť znova")').count()) === 1);
+  t('kontrola servera po vrátení: povie, čo sa nedá upravovať, a ponúkne Pripraviť znova', kon.includes('Príprava je vrátená') && kon.includes('menu na úvode (skúška)') && (await s.locator('button:has-text("Pripraviť znova")').count()) === 1);
   stranky.length = 0;
   await s.click('button:has-text("Pripraviť znova")');
   await s.waitForSelector('ul.body', { timeout: 30000 });

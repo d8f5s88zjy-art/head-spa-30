@@ -12,7 +12,9 @@
 //   hlavicka:akcia|novinka:<id|nova> veľká fotka hore nahratá v správe (hlavicka akcie alebo novinky; jedna fotka)
 //   karta:novinka:<id>               vlastná fotka na malej karte novinky
 //   cennik:pdf | letak               cenník akcií a leták na stránke Akcie (PDF)
-// Ďalšie etapy pridajú: kat:…, hlava:…, grafika:…, foto:…, znacky:pas.
+//   hlava:<kód stránky>              veľká fotka hore hlavnej stránky (texty.stranky[stránka].hlava.foto; ObsahStranok::HLAVY)
+//   foto:<miesto>                    fotka na pevnom mieste stránky (ObsahStranok::FOTKY: Kontakt, O nás, Doprava, Služby)
+// Ďalšie etapy pridajú: kat:…, znacky:pas.
 defined('SPRAVA') || exit;
 
 final class Miesto
@@ -32,9 +34,11 @@ final class Miesto
             case 'galeria':
                 if (count($c) !== 2) return null;
                 foreach ($D['galeria']['albumy'] as $a) if ($a['id'] === $c[1]) {
-                    $str = $a['id'] === 'letaky' ? ['letak.html' => 'Akciový leták'] : ['galeria/index.html' => 'Galéria'];
-                    return ['ucel' => $a['id'] === 'letaky' ? 'letak' : ($a['id'] === 'grafika' ? 'grafika' : 'galeria'), 'nazov' => 'Galéria – ' . $a['nadpis'], 'album' => $a['id'], 'album_nadpis' => $a['nadpis'],
-                            'stranky' => $str, 'spat' => ['galeria', []], 'popis' => 'Galéria', 'zoznam' => true, 'najviac' => 40] + $m;
+                    $str = $a['id'] === 'letaky' ? ['letak.html' => 'Akciový leták'] : ($a['id'] === 'na-webe' ? ['kontakt.html' => 'Kontakt', 'sluzby.html' => 'Služby'] : ['galeria/index.html' => 'Galéria']);
+                    // album majiteľa (staré albumy výstav a nové) sa upravuje na vlastnej obrazovke albumu
+                    $moj = !in_array($a['id'], Vykreslenie::ALBUMY_PEVNE, true) && !empty($D['galeria']['dalsie_albumy']);
+                    return ['ucel' => $a['id'] === 'letaky' ? 'letak' : (in_array($a['id'], ['grafika', 'na-webe'], true) ? 'grafika' : 'galeria'), 'nazov' => 'Galéria – ' . $a['nadpis'], 'album' => $a['id'], 'album_nadpis' => $a['nadpis'],
+                            'stranky' => $str, 'spat' => $moj ? ['album', ['id' => $a['id']]] : ['galeria', []], 'popis' => 'Galéria', 'zoznam' => true, 'najviac' => $a['id'] === 'na-webe' ? count($a['fotky']) : 40] + $m;
                 }
                 return null;
             case 'novinka':
@@ -99,6 +103,19 @@ final class Miesto
                 $n = $D['novinky']['novinky'][$i];
                 return ['ucel' => 'karta-novinka', 'nazov' => 'Novinka ' . $n['nazov'] . ' – malá karta', 'novinka' => $c[2], 'stranky' => ['novinky/index.html' => 'Novinky'], 'spat' => ['novinka', ['id' => $c[2]]],
                         'popis' => 'Novinka: ' . $n['nazov']] + $m;
+            case 'hlava':
+                // veľká fotka hore hlavnej stránky (jedna fotka; pripravené fotky a Bez fotky sú v úprave vrchu stránky)
+                $p = ObsahStranok::HLAVY[$c[1]] ?? null;
+                if (count($c) !== 2 || $p === null || ($hl = Vykreslenie::hlava($D, $p)) === null) return null;
+                $nz = Kontrola::nazovStranky($p, Zmena::sKonstantami($D));
+                return ['ucel' => 'hlavicka', 'nazov' => 'Stránka ' . $nz . ' – veľká fotka hore', 'stranka' => $p, 'stranky' => [$p => $nz], 'spat' => ['hlava', ['p' => $c[1]]],
+                        'popis' => 'Vrch stránky ' . $nz, 'zoznam' => self::jeNahrata($hl['foto'] ?? null)] + $m;
+            case 'foto':
+                // fotka na pevnom mieste stránky: dá sa vymeniť a opísať (odstrániť nie, miesto na stránke ostáva)
+                $x = ObsahStranok::FOTKY[$c[1]] ?? null;
+                if (count($c) !== 2 || $x === null || ($f = ObsahStranok::fotkaMiesta($D, $c[1])) === null) return null;
+                return ['nazov' => $x[2] . ' – ' . $x[0], 'stranka' => $x[1], 'miesto' => $c[1], 'stranky' => [$x[1] => $x[2]], 'spat' => ['fotky-stranok', []],
+                        'popis' => 'Fotka na stránke ' . $x[2], 'zoznam' => ($f['zdroj'] ?? '') === 'sprava'] + $m;
             case 'cennik':
                 if (count($c) !== 2 || !in_array($c[1], ['pdf', 'letak'], true)) return null;
                 return ['nazov' => $c[1] === 'pdf' ? 'Cenník akcií' : 'Leták na stránke Akcie', 'stranky' => ['akcie/index.html' => 'Akcie'], 'spat' => ['cennik', []], 'popis' => 'Cenník a letáky', 'fotky' => false] + $m;
@@ -138,6 +155,12 @@ final class Miesto
             case 'hlavicka':
                 $h = self::polozkaHlavicky($D, $m)['hlavicka'] ?? null;
                 return self::jeNahrata($h) ? [$h] : [];
+            case 'hlava':
+                $h = Vykreslenie::hlava($D, $m['stranka'])['foto'] ?? null;
+                return self::jeNahrata($h) ? [$h] : [];
+            case 'foto':
+                $f = ObsahStranok::fotkaMiesta($D, $m['miesto']);
+                return $f && ($f['zdroj'] ?? '') === 'sprava' ? [$f] : [];
         }
         return [];
     }
@@ -158,6 +181,8 @@ final class Miesto
         switch ($m['druh']) {
             case 'galeria':
                 foreach ($D['galeria']['albumy'] as $ai => $a) if ($a['id'] === $m['album']) {
+                    // obrázky na stránkach (Zavolajte nám, Napíšte nám, hodiny) majú pevné miesto: dajú sa len vymeniť
+                    if ($a['id'] === 'na-webe' && array_map([self::class, 'idFotky'], $fotky) !== array_map([self::class, 'idFotky'], $a['fotky'])) return [$D, 'Obrázky na stránkach sa dajú len vymeniť (ťuknite na obrázok a zvoľte Vymeniť).'];
                     // albumy grafiky (Letáky a bannery, Logo a firemná grafika) smú ostať prázdne: ich časť potom z webu zmizne celá
                     if (!in_array($a['id'], Obsah::ALBUMY_GRAFIKY, true) && !array_filter($fotky, fn($x) => $x['viditelna'] ?? true)) return [$D, 'V albume musí ostať aspoň jedna fotka.'];
                     $D['galeria']['albumy'][$ai]['fotky'] = $fotky;
@@ -203,6 +228,13 @@ final class Miesto
                 $D[$k][$k][$i]['hlavicka'] = $fotky ? $fotky[0] : null;
                 $D[$k][$k][$i]['verzia']++;
                 return [$D, null];
+            case 'hlava':
+                if (Vykreslenie::hlava($D, $m['stranka']) === null) return [$D, ObsahStranok::VETA_NEPRIPRAVENE];
+                $D['texty']['stranky'][$m['stranka']]['hlava']['foto'] = $fotky ? $fotky[0] : null;   // po odstránení bez veľkej fotky
+                return [$D, null];
+            case 'foto':
+                if (count($fotky) !== 1) return [$D, 'Táto fotka sa dá len vymeniť za inú. Miesto na stránke ostáva.'];
+                return ObsahStranok::zapisFotku($D, $m['miesto'], $fotky[0]);
         }
         return [$D, 'Na tomto mieste sa fotky po jednej meniť nedajú.'];
     }
@@ -230,7 +262,8 @@ final class Miesto
     {
         if ($m['druh'] === 'galeria') return Subory::naGaleriu($o, $popis, 'foto');
         if ($m['druh'] === 'novinka') return Subory::naGaleriu($o, $popis, 'sprava');
-        if ($m['druh'] === 'hlavicka') return Subory::naHlavicku($o, $popis);
+        if ($m['druh'] === 'hlavicka' || $m['druh'] === 'hlava') return Subory::naHlavicku($o, $popis);
+        if ($m['druh'] === 'foto') return Subory::naGaleriu($o, $popis, 'foto');
         return Bloky::fotkaBloku($o, $popis);
     }
 
@@ -271,7 +304,7 @@ final class Miesto
         $fotky = self::fotky($D, $m); $i = self::index($fotky, $id);
         if ($i === null) return [$D, 'Fotka neexistuje.'];
         $st = $fotky[$i];
-        $n = self::doUdajov($m, $o, in_array($m['druh'], ['galeria', 'novinka'], true) ? (string)($st['popis'] ?? '') : Bloky::bezTucneho(self::popisFotky($st)));
+        $n = self::doUdajov($m, $o, in_array($m['druh'], ['galeria', 'novinka', 'foto', 'hlava'], true) ? (string)($st['popis'] ?? '') : Bloky::bezTucneho(self::popisFotky($st)));
         if (isset($st['id'])) $n['id'] = $st['id'];
         if (array_key_exists('viditelna', $st)) $n['viditelna'] = $st['viditelna'];
         $fotky[$i] = $n;
@@ -284,7 +317,7 @@ final class Miesto
         $fotky = self::fotky($D, $m); $i = self::index($fotky, $id);
         if ($i === null) return [$D, 'Fotka neexistuje.'];
         $f = $fotky[$i];
-        if (in_array($m['druh'], ['galeria', 'novinka'], true)) {
+        if (in_array($m['druh'], ['galeria', 'novinka', 'foto', 'hlava'], true)) {
             $p = Kontrola::text($popis, 200);
             if ($p === (string)($f['popis'] ?? '')) return [$D, null];
             if ($m['druh'] === 'galeria' || $p !== '') { if ($e = Kontrola::chybaTextu($p, 'Popis fotky', $m['druh'] === 'galeria' ? 10 : 2, 120)) return [$D, $e . ($m['druh'] === 'galeria' ? ' Napíšte, čo je na fotke, napríklad „Palety tehál v areáli predajne“.' : '')]; }
@@ -329,6 +362,7 @@ final class Miesto
     public static function viditelnost(array $D, array $m, $id, bool $vid): array
     {
         if ($m['druh'] !== 'galeria') return [$D, 'Túto fotku možno len odstrániť.'];
+        if ($m['album'] === 'na-webe') return [$D, 'Obrázky na stránkach sa dajú len vymeniť (ťuknite na obrázok a zvoľte Vymeniť).'];
         $fotky = self::fotky($D, $m); $i = self::index($fotky, $id);
         if ($i === null) return [$D, 'Fotka neexistuje.'];
         $fotky[$i]['viditelna'] = $vid;
@@ -339,6 +373,7 @@ final class Miesto
      *  galérie (nie letáky a grafika, tie sú celé) a fotka s výrezmi (pre telefón, na kartu). */
     public static function maStred(array $m, array $f): bool
     {
+        if (($f['zdroj'] ?? '') === 'stary-web') return false;   // stará fotka výstavy: web ju ukazuje celú v starom tvare
         return ($m['druh'] === 'galeria' && !in_array($m['album'], Obsah::ALBUMY_GRAFIKY, true)) || !empty($f['vyrezy']);
     }
 

@@ -434,7 +434,57 @@ def oblasti_varianty(D):
         for oid, c2 in [('hlavicka', 'akcie/krytina-blachotrapez.html'), ('akcia-telo', 'akcie/krytina-blachotrapez.html'), ('akcia-telo', 'akcie/porfix.html'), ('akcia-telo', 'akcie/cement-325-r.html'),
                         ('hlavicka', 'novinky/dekoracne-kamene.html'), ('novinky-index', 'novinky/index.html'), ('uvod-novinky', 'index.html')]:
             von.append([oid, c2, V.vykresli(oid, c2, E2), E2])
+    von += varianty_etapy3(D, K)
     return [von, X]
+
+
+def varianty_etapy3(D, K):
+    """Oprava 4, etapa 3: vrch stránky v hĺbke 0 až 2 (pripravená, nahratá a žiadna fotka; veta skladaná, vlastná a bez vety),
+    albumy galérie (0, 1, 5 a 6 albumov majiteľa, skrytá fotka, stará fotka výstavy s popiskou), karty služieb na úvode,
+    Vlastná doprava, grafiky s údajom vymenené v Galérii (aj skryté) a fotky na pevných miestach stránok nahraté v správe."""
+    import copy
+    from nastroje import vykreslenie as V
+    if not isinstance(D['texty'].get('uvod_sluzby'), list): return []
+    von = []
+    nah = lambda meno, w=1200, h=900, popis='Fotka „predajne“ & dvor', mini=False: dict({'zdroj': 'sprava', 'id': 'foto-' + meno, 'velka': f'img/s/2026/12/{meno}-1a2b3c4d-1920.webp', 'src': f'img/s/2026/12/{meno}-1a2b3c4d-{w}.webp',
+        'w': w, 'h': h, 'pos': '30% 70%', 'popis': popis, 'viditelna': True, 'webp': [[600, f'img/s/2026/12/{meno}-1a2b3c4d-600.webp'], [w, f'img/s/2026/12/{meno}-1a2b3c4d-{w}.webp'], [1920, f'img/s/2026/12/{meno}-1a2b3c4d-1920.webp']],
+        'avif': [[600, f'img/s/2026/12/{meno}-1a2b3c4d-600.avif']]}, **({'vyrezy': {'mini': {'src': f'img/s/2026/12/{meno}-1a2b3c4d-mini-312.webp', 'w': 312, 'h': 234,
+        'sirky': [[208, f'img/s/2026/12/{meno}-1a2b3c4d-mini-208.webp'], [312, f'img/s/2026/12/{meno}-1a2b3c4d-mini-312.webp']], 'avif': []}}} if mini else {}))
+    E = copy.deepcopy(dict(D, k=K)); E.pop('verzia', None)
+    E['k']['omrvinky']['katalog/x/y.html'] = [['index.html', 'Úvod'], ['katalog/index.html', 'Katalóg'], [None, 'Skúška „Y“']]
+    fotky = [list(K['hlavicky'])[0], NAHRATA_HLAVICKA, None]
+    for i, p in enumerate(['sluzby.html', 'akcie/index.html', 'novinky/index.html', 'letak.html', 'kontakt.html', 'galeria/index.html', 'katalog/x/y.html']):
+        for j, lede in enumerate(['auto', 'Vlastná „veta“ & <b>tučná</b> – 3,5 t', None]):
+            X = copy.deepcopy(E)
+            X['texty']['stranky'].setdefault(p, {})['hlava'] = {'nad': 'Malý „nápis“', 'h1': f'Nadpis {i} & <spol.> 3,5 t', 'lede': lede, 'foto': fotky[(i + j) % 3]}
+            von.append(['hlava-stranky', p, V.vykresli('hlava-stranky', p, X), X])
+    # albumy: 0, 1, 5 a 6 albumov majiteľa, skrytá a nahratá fotka v starom albume
+    st = [a for a in E['galeria']['albumy'] if a.get('zdroj') == 'stary-web']
+    for n in [0, 1, 5, 6]:
+        X = copy.deepcopy(E)
+        moje = copy.deepcopy(st[:min(n, len(st))])
+        if n == 6: moje.append({'id': 'novy', 'nadpis': 'Nový „album“ & spol.', 'fotky': [nah('album'), dict(nah('album2'), viditelna=False)]})
+        if moje: moje[0]['fotky'][1]['viditelna'] = False; moje[0]['fotky'][2]['cap'] = 'Popiska „stará“'; moje[0]['fotky'].insert(0, nah('vystava'))
+        X['galeria']['albumy'] = [a for a in X['galeria']['albumy'] if a.get('zdroj') != 'stary-web'] + moje
+        von.append(['galeria-albumy', 'galeria/index.html', V.vykresli('galeria-albumy', 'galeria/index.html', X), X])
+    # karty služieb na úvode a Vlastná doprava
+    X = copy.deepcopy(E)
+    X['texty']['uvod_sluzby'] = [['Doprava „na stavbu“ & <x>', 'Zavolajte {telefon}, dovezieme 3,5 t.']] + [[f'Služba {k}', f'Text služby {k} s {{telefon}}.'] for k in range(8)]
+    X['texty']['sluzby_doprava'] = dict(X['texty']['sluzby_doprava'], nadpis='Vlastná „doprava“', text='Podmienky sú na stránke [Doprava] a v [Časté otázky] – 3,5 t & viac.', obr=nah('rozvoz', 905, 598))
+    for oid, c in [('uvod-sluzby', 'index.html'), ('sluzby-doprava', 'sluzby.html')]: von.append([oid, c, V.vykresli(oid, c, X), X])
+    # grafiky s údajom vymenené v Galérii (viditeľné aj skryté) a fotky na stránkach nahraté v správe
+    for skryta in [False, True]:
+        X = copy.deepcopy(E)
+        for a in X['galeria']['albumy']:
+            for k, f in enumerate(a['fotky']):
+                if (a['id'], f['id']) in [('grafika', 'vizitka'), ('grafika', 'tabula-vysoka'), ('grafika', 'karta'), ('na-webe', 'zavolajte'), ('na-webe', 'napiste'), ('na-webe', 'hodiny')]:
+                    a['fotky'][k] = dict(nah(f['id'], 960, 640, f.get('popis', ''), mini=f['id'] == 'karta'), id=f['id'], viditelna=not (skryta and f['id'] in ('vizitka', 'zavolajte')))
+        for m in ['kontakt-dvor', 'onas-foto', 'onas-tabula', 'doprava-foto']: X['texty']['foto_stranok'][m] = nah(m, 1200, 800, f'Fotka {m} „x“ & y')
+        for oid, c in [('pata-grafika', 'kontakt.html'), ('pata-grafika', 'katalog/dlazby.html'), ('pata-grafika', '404.html'), ('kontakt-tabula', 'kontakt.html'), ('uvod-karta', 'index.html'),
+                       ('uvod-karta-mini', 'index.html'), ('sluzby-zlavy', 'sluzby.html'), ('kontakt-karty', 'kontakt.html'), ('sluzby-kontakt', 'sluzby.html'), ('hodiny-kontakt', 'kontakt.html'),
+                       ('kontakt-dvor', 'kontakt.html'), ('onas-foto', 'o-nas.html'), ('onas-tabula', 'o-nas.html'), ('doprava-foto', 'doprava.html')]:
+            von.append([oid, c, V.vykresli(oid, c, X), X])
+    return von
 
 
 

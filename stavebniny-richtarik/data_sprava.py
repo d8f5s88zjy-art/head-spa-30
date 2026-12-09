@@ -238,8 +238,11 @@ def over_faza3(D):
     if st is not None:
         if not isinstance(st, (dict, list)) or (isinstance(st, list) and st): raise ChybaDat('data/texty.json: stranky')
         for p, s in (st.items() if isinstance(st, dict) else []):
-            if not CESTA_STRANKY.fullmatch(p) or '..' in p or not isinstance(s, dict) or not isinstance(s.get('titulok'), str) or not s['titulok'] or len(s['titulok']) > 70 \
-               or ('popis' in s and (not isinstance(s['popis'], str) or not 50 <= len(s['popis']) <= 300)) or s.get('pripona', False) not in (False,) or any(k not in ('titulok', 'popis', 'pripona') for k in s):
+            # záznam stránky má texty pre Google (vlna 4), vrch stránky (vlna 5, kľúč hlava) alebo oboje; Kontakt, Akcie a Leták
+            # majú titulok v konštantách, preto len hlava
+            google = not isinstance(s, dict) or 'titulok' in s or 'hlava' not in s
+            if not CESTA_STRANKY.fullmatch(p) or '..' in p or not isinstance(s, dict) or (google and (not isinstance(s.get('titulok'), str) or not s['titulok'] or len(s['titulok']) > 70)) \
+               or ('popis' in s and (not isinstance(s['popis'], str) or not 50 <= len(s['popis']) <= 300)) or s.get('pripona', False) not in (False,) or any(k not in ('titulok', 'popis', 'pripona', 'hlava') for k in s):
                 raise ChybaDat(f'data/texty.json: stranky {p}')
     pl = D['firma'].get('platby')
     if pl is not None:
@@ -307,6 +310,75 @@ def over_etapa2(D, hlavicky=None):
             raise ChybaDat(f'{kde}: karta.sirky')
 
 
+WEB_ATRIBUTY = ('src', 'srcset', 'sizes', 'width', 'height', 'alt', 'style', 'loading', 'decoding', 'fetchpriority')   # pôvodný obrázok (zdroj web)
+
+
+def _foto_miesta(f, kde, hlavicky=None):
+    """Fotka na pevnom mieste stránky (texty.foto_stranok, obrázok Vlastnej dopravy): pôvodná (zdroj web: atribúty dnešného
+    obrázka, cesty len k obrázkom webu) alebo nahratá v správe."""
+    def obr(c): return isinstance(c, str) and bool(CESTA_SUBORU.fullmatch(c)) and '..' not in c and not c.endswith(DOKUMENT)
+    def hodnota(v): return isinstance(v, str) and len(v) <= 600 and not re.search(r'["<>]', v)
+    if not isinstance(f, dict): raise ChybaDat(f'{kde}: fotka')
+    if f.get('zdroj') == 'sprava': return _nahrata_fotka(f, kde)
+    img = f.get('img')
+    if f.get('zdroj') != 'web' or set(f) - {'zdroj', 'odkaz', 'avif', 'img'} or not isinstance(img, list) or not 1 <= len(img) <= 12 \
+       or any(not isinstance(a, list) or len(a) != 2 or a[0] not in WEB_ATRIBUTY or not hodnota(a[1]) for a in img) or not any(a[0] == 'src' and obr(a[1]) for a in img):
+        raise ChybaDat(f'{kde}: pôvodná fotka')
+    for a in img:
+        if a[0] == 'srcset' and not all(obr(x.strip().rsplit(' ', 1)[0]) for x in a[1].split(',')): raise ChybaDat(f'{kde}: pôvodná fotka, srcset')
+    o, av = f.get('odkaz'), f.get('avif')
+    if o is not None and (not isinstance(o, dict) or set(o) != {'href', 'cap'} or not obr(o['href']) or not hodnota(o['cap'])): raise ChybaDat(f'{kde}: pôvodná fotka, odkaz')
+    if av is not None and (not isinstance(av, dict) or set(av) != {'srcset', 'sizes'} or not hodnota(av['srcset']) or not hodnota(av['sizes'])
+                           or not all(obr(x.strip().rsplit(' ', 1)[0]) for x in av['srcset'].split(','))): raise ChybaDat(f'{kde}: pôvodná fotka, avif')
+
+
+def over_etapa3(D, hlavicky=None):
+    """Oprava 4, etapa 3 (vlna 5): vrch hlavných stránok (texty.stranky[stránka].hlava), služby na úvode (uvod_sluzby),
+    Vlastná doprava (sluzby_doprava), fotky na stránkach (foto_stranok), obrázok pri službe (sluzby[i][2]), staré albumy
+    galérie (zdroj stary-web), album na-webe (verejny false) a značka dalsie_albumy."""
+    T = D['texty']
+    for p, s in (T.get('stranky') or {}).items() if isinstance(T.get('stranky'), dict) else []:
+        h = s.get('hlava') if isinstance(s, dict) else None
+        if h is None: continue
+        kde = f'data/texty.json: stranky {p}, hlava'
+        if not isinstance(h, dict) or set(h) - {'nad', 'h1', 'lede', 'foto'} or not isinstance(h.get('nad', ''), str) or len(h.get('nad', '')) > 60 \
+           or not isinstance(h.get('h1'), str) or not 1 <= len(h['h1']) <= 80 or (h.get('lede') is not None and (not isinstance(h['lede'], str) or len(h['lede']) > 300)):
+            raise ChybaDat(kde)
+        f = h.get('foto')
+        if isinstance(f, str):
+            if not re.fullmatch(r'[a-z0-9:-]{1,60}', f) or (hlavicky is not None and f not in hlavicky): raise ChybaDat(f'{kde}: neznáma fotka „{f}“')
+        elif f is not None:
+            _nahrata_fotka(f, f'{kde}, foto')
+            if not f.get('webp'): raise ChybaDat(f'{kde}, foto: fotka bez šírok')
+    us = T.get('uvod_sluzby')
+    if us is not None and (not isinstance(us, list) or len(us) > 12 or any(not isinstance(x, list) or len(x) != 2 or not all(isinstance(y, str) and 0 < len(y) <= 300 for y in x) for x in us)):
+        raise ChybaDat('data/texty.json: uvod_sluzby')
+    sd = T.get('sluzby_doprava')
+    if sd is not None:
+        if not isinstance(sd, dict) or set(sd) != {'nadpis', 'text', 'odkaz', 'obr'} or any(not isinstance(sd[k], str) or not sd[k] or len(sd[k]) > 400 for k in ('nadpis', 'text', 'odkaz')):
+            raise ChybaDat('data/texty.json: sluzby_doprava')
+        _foto_miesta(sd['obr'], 'data/texty.json: sluzby_doprava.obr')
+    fs = T.get('foto_stranok')
+    if fs is not None:
+        if not isinstance(fs, dict) or any(k not in ('kontakt-dvor', 'onas-foto', 'onas-tabula', 'doprava-foto') for k in fs): raise ChybaDat('data/texty.json: foto_stranok')
+        for k, f in fs.items(): _foto_miesta(f, f'data/texty.json: foto_stranok.{k}')
+    for i, x in enumerate(T.get('sluzby') or []):
+        if len(x) == 3 and x[2] is not None: _nahrata_fotka(x[2], f'data/texty.json: sluzby[{i}], obrázok')
+    G = D['galeria']; ids = set()
+    if not isinstance(G.get('dalsie_albumy', False), bool): raise ChybaDat('data/galeria.json: dalsie_albumy')
+    for a in G.get('albumy', []):
+        kde = f'data/galeria.json: album {a.get("id")}'
+        if not ID.match(str(a.get('id'))) or a['id'] in ids or not isinstance(a.get('nadpis'), str) or not 1 <= len(a['nadpis']) <= 80 or not isinstance(a.get('fotky'), list) \
+           or a.get('zdroj') not in (None, 'stary-web') or not isinstance(a.get('verejny', True), bool) or (a['id'] == 'na-webe') == a.get('verejny', True):
+            raise ChybaDat(kde)
+        ids.add(a['id']); fid = set()
+        for f in a['fotky']:
+            if not isinstance(f, dict) or not isinstance(f.get('id', ''), str) or f.get('id') in fid: raise ChybaDat(f'{kde}: fotka {f.get("id") if isinstance(f, dict) else f}')
+            fid.add(f.get('id'))
+            if f.get('zdroj') == 'stary-web' and (not all(isinstance(f.get(k), int) and f[k] > 0 for k in ('w', 'h')) or not isinstance(f.get('popis'), str) or not isinstance(f.get('cap', ''), str)):
+                raise ChybaDat(f'{kde}: fotka {f.get("id")}')
+
+
 def over(D):
     """Základná kontrola tvaru dát (podrobné kontroly robí správa pred zverejnením)."""
     over_texty(D)
@@ -347,10 +419,11 @@ def over(D):
     over_faza2(D)
     over_faza3(D)
     over_etapa2(D)
+    over_etapa3(D)
     for kat, zoz in D['novinky'].get('kategorie', {}).items():
         if not re.fullmatch(r'katalog/[a-z0-9-]+\.html', kat) or any(i not in ids for i in zoz): raise ChybaDat(f'data/novinky.json: kategória {kat}')
     for a in D['galeria'].get('albumy', []):
-        if a.get('id') not in ('predajna', 'letaky', 'grafika'): raise ChybaDat(f'data/galeria.json: album {a.get("id")}')
+        if not ID.match(str(a.get('id'))): raise ChybaDat(f'data/galeria.json: album {a.get("id")}')
         for f in a.get('fotky', []):   # údaje v obrázku (Máriove grafiky): len známe kľúče (vykreslenie.udaje_platia)
             if any(k not in ('hodiny', 'mobil', 'pevna', 'email', 'ulica', 'psc', 'mesto', 'majitel', 'zlava') for k in f.get('plati_pri') or []):
                 raise ChybaDat(f'data/galeria.json: fotka {f.get("id")}, plati_pri {f.get("plati_pri")}')
@@ -365,5 +438,5 @@ def over(D):
     T = D['texty']
     for k in ('uvod_lede', 'sluzby_uvod'):
         if not isinstance(T.get(k), str) or not T[k]: raise ChybaDat(f'data/texty.json: {k}')
-    for k in ('sluzby', 'doprava'):
-        if not T.get(k) or any(len(x) != 2 for x in T[k]): raise ChybaDat(f'data/texty.json: {k}')
+    for k in ('sluzby', 'doprava'):   # služba môže mať aj vlastný obrázok (tretí prvok, etapa 3)
+        if not T.get(k) or any(len(x) not in ((2, 3) if k == 'sluzby' else (2,)) for x in T[k]): raise ChybaDat(f'data/texty.json: {k}')

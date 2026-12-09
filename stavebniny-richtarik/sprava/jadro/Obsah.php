@@ -628,7 +628,7 @@ final class Obsah
 
     // ---------- galéria ----------
     /** Albumy Máriových grafík (rámiky s celým obrázkom; položka môže mať plati_pri – údaje, ktoré má v obrázku). */
-    const ALBUMY_GRAFIKY = ['letaky', 'grafika'];
+    const ALBUMY_GRAFIKY = ['letaky', 'grafika', 'na-webe'];
 
     private static function album(array $D, string $album): ?int
     {
@@ -707,13 +707,14 @@ final class Obsah
         }
         foreach (['sluzby', 'doprava'] as $k) {
             $zoz = [];
-            foreach (array_slice((array)($post[$k] ?? []), 0, 12) as $r) {
+            foreach (array_slice((array)($post[$k] ?? []), 0, 12, true) as $j => $r) {
                 if (!is_array($r)) continue;
                 $t = Kontrola::text($r['nazov'] ?? '', 200); $d = Kontrola::text($r['text'] ?? '', 1000);
                 if ($t === '' && $d === '') continue;
                 if ($e = Kontrola::chybaTextu($t, 'Nadpis bodu', 3, 60)) return [$D, $e];
                 if ($e = self::chybaTextuStranky($d, "Text bodu „{$t}“", 20, 300, $k === 'doprava')) return [$D, $e];
-                $zoz[] = [$t, $d];
+                // fotka služby (texty.sluzby[i][2]) ostáva pri svojom riadku
+                $zoz[] = $k === 'sluzby' && is_int($j) && is_array($D['texty']['sluzby'][$j][2] ?? null) ? [$t, $d, $D['texty']['sluzby'][$j][2]] : [$t, $d];
             }
             if (count($zoz) < 2) return [$D, 'V zozname „' . self::TEXTY[$k][0] . '“ musia ostať aspoň 2 body.'];
             $T[$k] = $zoz;
@@ -727,8 +728,9 @@ final class Obsah
             if ($e = Kontrola::chybaTextu($v, "„{$n}“", 0, 250)) return [$D, $e];
             if (!is_string($T[$k]) || !Bloky::rovnake($v, $T[$k])) $T[$k] = $v;
         }
-        $D['texty'] = $T;
-        return [$D, null];
+        $X = $D; $X['texty'] = $T;
+        // karty služieb na úvode a Vlastná doprava (po príprave vlny 5)
+        return ObsahStranok::sluzby($D, $X, $post);
     }
 
     const NOVINKY_LEDE = ['uvod_novinky_lede' => 'Úvod – veta pod nadpisom Novinky', 'novinky_lede' => 'Novinky – veta pod nadpisom'];
@@ -903,14 +905,16 @@ final class Obsah
         if ($pole) $d = strtr($d, array_flip($pole[2]));
         if ($e = Kontrola::chybaTextu(str_replace(array_keys($pole[2] ?? []), 'xxxxx', $d), '„Popis pre Google“', 50, 300)) return [$D, $e];
         $X = $D;
+        // celý záznam stránky (aj vrch stránky z vlny 5, ktorý pri Kontakte, Akciách a Letáku býva bez titulku) ostane
+        $cely = is_array($D['texty']['stranky'][$p] ?? null) ? $D['texty']['stranky'][$p] : [];
         [$t0] = Vykreslenie::seo(Zmena::sKonstantami($D), $p);
-        if (!Bloky::rovnake($t, $t0)) $X['texty']['stranky'][$p] = array_merge($st, ['titulok' => $t]);
+        if (!Bloky::rovnake($t, $t0)) $X['texty']['stranky'][$p] = array_merge($cely, $st, ['titulok' => $t]);
         if ($pole) {
             if (!Bloky::rovnake($d, (string)$D[$pole[0]][$pole[1]])) {
                 $X[$pole[0]][$pole[1]] = $d;
                 if ($p === 'kontakt.html') unset($X['firma']['kontakt_popis_kratky']);   // vlastný popis: bez staršej kratšej náhrady
             }
-        } elseif (!Bloky::rovnake($d, (string)($st['popis'] ?? ''))) $X['texty']['stranky'][$p] = array_merge($X['texty']['stranky'][$p] ?? $st, ['popis' => $d]);
+        } elseif (!Bloky::rovnake($d, (string)($st['popis'] ?? ''))) $X['texty']['stranky'][$p] = array_merge($cely, $X['texty']['stranky'][$p] ?? $st, ['popis' => $d]);
         if (Pomocne::rovnake($X, $D)) return [$D, 'Texty sú rovnaké ako na webe, nie je čo zmeniť.'];
         // dĺžky ako pri akcii a novinke (Seo::chyby), z textov tak, ako budú na webe (premenné doplnené, typografia)
         $XK = Zmena::sKonstantami($X);

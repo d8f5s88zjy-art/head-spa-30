@@ -2735,6 +2735,108 @@
   "katalog/sypke-zmesy/holcim.html": "Holcim – cement vo vreciach"
  },
  "og_img": "img/og-stavebniny-richtarik.jpg",
+ "omrvinky": {
+  "akcie/index.html": [
+   [
+    "index.html",
+    "Úvod"
+   ],
+   [
+    null,
+    "Akcie"
+   ]
+  ],
+  "caste-otazky.html": [
+   [
+    "index.html",
+    "Úvod"
+   ],
+   [
+    null,
+    "Časté otázky"
+   ]
+  ],
+  "doprava.html": [
+   [
+    "index.html",
+    "Úvod"
+   ],
+   [
+    null,
+    "Doprava"
+   ]
+  ],
+  "galeria/index.html": [
+   [
+    "index.html",
+    "Úvod"
+   ],
+   [
+    null,
+    "Galéria"
+   ]
+  ],
+  "katalog/index.html": [
+   [
+    "index.html",
+    "Úvod"
+   ],
+   [
+    null,
+    "Katalóg"
+   ]
+  ],
+  "kontakt.html": [
+   [
+    "index.html",
+    "Úvod"
+   ],
+   [
+    null,
+    "Kontakt"
+   ]
+  ],
+  "letak.html": [
+   [
+    "index.html",
+    "Úvod"
+   ],
+   [
+    null,
+    "Akciové letáky"
+   ]
+  ],
+  "novinky/index.html": [
+   [
+    "index.html",
+    "Úvod"
+   ],
+   [
+    null,
+    "Novinky"
+   ]
+  ],
+  "o-nas.html": [
+   [
+    "index.html",
+    "Úvod"
+   ],
+   [
+    null,
+    "O nás"
+   ]
+  ],
+  "sluzby.html": [
+   [
+    "index.html",
+    "Úvod"
+   ],
+   [
+    null,
+    "Služby"
+   ]
+  ]
+ },
  "predvolena_hlavicka": "predajna:04-ytong-porfix",
  "pripona": " | Stavebniny Richtárik Nitra",
  "sluzby_obr": [

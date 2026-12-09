@@ -1696,6 +1696,52 @@ a úpravami majiteľa, potom `richtarik-sprava-oprava-2.zip` alebo `-3.zip` z `n
   Akciovom letáku), úvod je „V správe pribudlo:“ namiesto vety „Na webe sa tým nič nezmenilo“, ktorá by mu odporovala
   (`co_je_nove_uvod`, test v `jednotky.php`). Pridať fotky: zložené zoznamy sa volajú „Akcie (N)“ a „Novinky (N)“.
 
+**Oprava 4, etapa 3: vrch stránok, albumy, obrázky s údajom, služby na úvode, fotky na stránkach** (plán `PLAN-4`,
+časť 4.3; vlna prípravy 5, `Migracia::VERZIA` = 5; verejné stránky sa prípravou nemenia, mimo značiek bajt po bajte):
+- **Vlna 5** (`Migracia::VLNY[5]`, jeden záznam v Zmenách, dá sa vrátiť ako celok, reťazové vrátenie a doplnenie
+  starších záloh ako pri vlne 4):
+  - `KrokHlavaStranky` – oblasť `hlava-stranky` okolo celého `section.page-head` na 10 hlavných stránkach (Služby,
+    Doprava, Časté otázky, O nás, Kontakt, Leták, Galéria, Akcie, Novinky, Katalóg); prevezme staršie oblasti vety pod
+    nadpisom (`Migracia::NAHRADENE`: sluzby-lede, zlava-lede, novinky-lede, letak-lede, kat-lede – prevziať sa smie len
+    oblasť, ktorá je presne ako vykreslenie z údajov). Údaje `texty.stranky[stránka].hlava = {nad, h1, lede, foto}`
+    (vnorené vedľa textov pre Google; `lede: 'auto'` = veta sa skladá ako doteraz, `foto`: pripravená fotka, nahratá
+    alebo `null`). Kontakt, Akcie a Leták majú v `texty.stranky` len `hlava` (titulok majú konštantný).
+  - `KrokGaleriaAlbumy` – oblasť `galeria-albumy` s piatimi starými albumami výstav (59 fotiek, `zdroj: 'stary-web'`,
+    staré značky `--r/--rt` zachované), mená albumov `Kontrola::slug` (zrážka s iným albumom dostane `-2`),
+    `galeria.dalsie_albumy = true`.
+  - `KrokGrafikaPolozky` – len údaje: album `na-webe` „Obrázky na stránkach“ (`verejny: false`) so Zavolajte nám,
+    Napíšte nám a hodinami (`zdroj: 'web'`, `plati_pri`).
+  - `KrokUvodSluzby` (`uvod-sluzby`, `texty.uvod_sluzby` – úvod je bez typografie, text ide na web len escapovaný),
+    `KrokSluzbyDoprava` (`sluzby-doprava`, `texty.sluzby_doprava`), `KrokFotkyStranok` (`kontakt-dvor`, `onas-foto`,
+    `onas-tabula`, `doprava-foto`; `texty.foto_stranok[miesto]` s atribútmi dnešného obrázka, šablóna `foto-miesto`).
+  - Krok staršej vlny sa na stránke, ktorej jeho oblasť prevzala novšia oblasť, už nespúšťa (`Migracia::beh`,
+    `nastroje/migracia_repo.php`).
+- **Grafiky čítajú položku albumu:** `pata-grafika` (vizitka), `kontakt-tabula` (tabula-vysoka), `uvod-karta`,
+  `uvod-karta-mini` a `sluzby-zlavy` (karta, malá s výrezom `mini`), `kontakt-karty` a `sluzby-kontakt` (zavolajte,
+  napiste), `hodiny-kontakt` (hodiny). Pôvodná položka = dnešné bajty a podmienka údajov; po Vymeniť v Galérii nahratý
+  obrázok (`Vykreslenie::grafika_html`, šablóna `obrazok`), podmienka `plati_pri` zaniká. Album na-webe sa dá len
+  vymeniť (nie pridať, odstrániť ani skryť).
+- **Obrazovky** (`sprava/obrazovky/stranky.php`, údaje `jadro/ObsahStranok.php`): **Vrch stránok** (`?s=hlava`, `&p=<kód>`:
+  malý nápis, nadpis 2 až 7 slov a najviac 45 znakov, iný ako na ostatných stránkach, veta – pri skladanej „Ako doteraz“,
+  veľká fotka z telefónu, z pripravených alebo bez), **Fotky na stránkach** (`?s=fotky-stranok`: 4 fotky a obrázok
+  Vlastnej dopravy, popis z pôvodnej fotky), **Galéria** so zoznamom albumov (poradie ↑↓, + Nový album) a obrazovka
+  **albumu** (`?s=album&id=`: názov, fotky, odstrániť so zaškrtnutím). **Texty stránok**: karty služieb na úvode
+  (aj „Na úvode rovnako ako na stránke Služby“) a Vlastná doprava. Miesta fotiek `hlava:<kód>` a `foto:<miesto>`
+  (hárok fotky: vymeniť, popis). Ďalšie stránky, Pridať fotky a Čo je nové ich spomenú.
+- **Náhľad** (`Rozdiel`): vrch stránky, albumy podľa mena (nový, premenovaný, odstránený, poradie), služby na úvode,
+  Vlastná doprava, fotky na stránkach; texty pre Google porovnáva len titulok, popis a príponu. `Obsah::google` nechá
+  vrch stránky v zázname, `Obsah::texty` nechá fotku služby (`texty.sluzby[i][2]`).
+- **Testy:** `jednotky.php` – časť „Oprava 4, základy“ beží so skutočnou vlnou 5 a skúšobnými vlnami 6 a 7
+  (`skusobne-vlny.php`: menu na úvode, päta Galérie; `Migracia::$poVlnu = 4` je správa opravy 3), nová časť „Oprava 4,
+  etapa 3“ (vlna 5, S-albumy, Google pri Kontakte, vrch stránky s pravidlami a fotkou z telefónu, albumy, vizitka na 77
+  stránkach a Vrátiť do bajtu, Zavolajte nám, 5 fotiek na stránkach, karty na úvode, telefón po všetkom);
+  `sprava_zhoda.py` – vrch stránky v hĺbke 0 až 2 s každou vetou a fotkou, 0/1/5/6 albumov, grafiky a fotky nahraté
+  v správe (aj skryté); `e2e.mjs` 8r; `vlny.mjs` (vlna 5 skutočná); `bezpecnost.sh` bod 27; `staticke.json` bez
+  častí, ktoré vlna 5 sprístupnila (113 položiek).
+- **Nie je hotové (do ďalšej etapy alebo na rozhodnutie):** fotka pri každej službe (`texty.sluzby[i][2]` sa ukladá
+  a nestratí, ale obrazovka ani vykreslenie ju zatiaľ nepoužívajú), upozornenie na staré tvary adresy po zmene ulice,
+  prehľad „Fotky na webe“ a spoločné fotky „zmeniť aj tam“ (plán ich má ako S a N).
+
 **Testy správy** (všetky na kópii v `/dev/shm`, nikdy na hostingu ani na repozitári – bez argumentov sa nespustia;
 jednotkové aj e2e testy musia prejsť na kópii balíka s koncami riadkov LF aj na kópii prevedenej na CRLF nástrojom
 `python3 -I sprava/testy/crlf.py <kópia balíka>`, ktorý urobí to isté čo FTP v textovom režime):

@@ -263,7 +263,7 @@ const ULOHY = {
     const vymenena = /img\/s\/\d{4}\/\d{2}\/[a-z0-9-]+-600\.webp/.test(web) && !web.includes(prva.replace(/^\.\.\//, ''));
     koniec(ok && vymenena ? 'hotovo (fotka v obsahu novinky vymenená)' : 'nepodarilo sa');
     // ostatné miesta: úvod, katalóg (veľkú fotku hore akcie a novinky už možno nahrať z telefónu alebo počítača)
-    pozn('Fotky na úvode, v Službách, O nás, Kontakte, v katalógu a v piatich albumoch výstav v Galérii sa zatiaľ nedajú vymeniť.');
+    pozn('Fotky na úvode, pri jednotlivých službách a v katalógu sa zatiaľ nedajú vymeniť.');
   },
 
   async 7() {

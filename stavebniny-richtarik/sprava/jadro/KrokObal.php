@@ -121,4 +121,58 @@ abstract class KrokObal extends KrokFazy3
         $z = self::useckyZnaciek(Pomocne::bezCr($orig), $ids);
         return $z === null ? null : self::uprav($orig, [], $z);
     }
+
+    /** Cesta k súboru zo stránky $p (relatívna, s ../ podľa hĺbky) → cesta od koreňa webu; null, keď nevedie k obrázku webu. */
+    public static function cestaOdKorena(string $c, string $p): ?string
+    {
+        $pre = str_repeat('../', substr_count($p, '/'));
+        if ($pre !== '') { if (!str_starts_with($c, $pre)) return null; $c = substr($c, strlen($pre)); }
+        return preg_match(Bloky::CESTA, $c) && !str_contains($c, '..') && preg_match('#\Aimg/#', $c) ? $c : null;
+    }
+
+    /** srcset zo stránky $p → srcset s cestami od koreňa webu (šírky a hustoty ostávajú); null pri neznámej ceste. */
+    public static function srcsetOdKorena(string $s, string $p): ?string
+    {
+        $von = [];
+        foreach (explode(', ', $s) as $x) {
+            if (!preg_match('#\A(\S+)( \d+[wx])?\z#', $x, $m)) return null;
+            $c = self::cestaOdKorena($m[1], $p);
+            if ($c === null) return null;
+            $von[] = $c . ($m[2] ?? '');
+        }
+        return implode(', ', $von);
+    }
+
+    /** Pôvodný obrázok na pevnom mieste stránky (zdroj web) z HTML bez CR: <img>, alebo <picture> s jedným <source
+     *  type="image/avif">, voliteľne v odkaze na veľký obrázok <a href data-lb="1" data-cap>. Atribúty obrázka sa uložia
+     *  v poradí, ako sú (šablóna foto-miesto ich vypíše rovnako), cesty od koreňa webu. Vráti údaje alebo null (neznámy tvar,
+     *  cesta mimo obrázkov webu, alebo vykreslenie sa líši od stránky). */
+    public static function fotoWeb(string $h, string $p, string $miesto): ?array
+    {
+        $dek = fn(string $v) => html_entity_decode($v, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $f = ['zdroj' => 'web', 'odkaz' => null, 'avif' => null, 'img' => []];
+        $vnutri = $h;
+        if (preg_match('#\A<a href="([^"<>]*)" data-lb="1" data-cap="([^"<>]*)">(<(?:img|picture)\b.*)</a>\z#s', $h, $m)) {
+            $href = self::cestaOdKorena($dek($m[1]), $p);
+            if ($href === null) return null;
+            $f['odkaz'] = ['href' => $href, 'cap' => $dek($m[2])]; $vnutri = $m[3];
+        }
+        if (preg_match('#\A<picture><source type="image/avif" srcset="([^"<>]*)" sizes="([^"<>]*)">(<img [^<>]*>)</picture>\z#', $vnutri, $m)) {
+            $ss = self::srcsetOdKorena($dek($m[1]), $p);
+            if ($ss === null) return null;
+            $f['avif'] = ['srcset' => $ss, 'sizes' => $dek($m[2])]; $vnutri = $m[3];
+        }
+        if (!preg_match('#\A<img((?: [a-z]+="[^"<>]*")+)>\z#', $vnutri, $m)) return null;
+        preg_match_all('# ([a-z]+)="([^"<>]*)"#', $m[1], $at, PREG_SET_ORDER);
+        foreach ($at as [, $n, $v]) {
+            $v = $dek($v);
+            if (!in_array($n, ['src', 'srcset', 'sizes', 'width', 'height', 'alt', 'style', 'loading', 'decoding', 'fetchpriority'], true)) return null;
+            if ($n === 'src' && ($v = self::cestaOdKorena($v, $p)) === null) return null;
+            if ($n === 'srcset' && ($v = self::srcsetOdKorena($v, $p)) === null) return null;
+            $f['img'][] = [$n, $v];
+        }
+        if (!in_array('src', array_column($f['img'], 0), true)) return null;
+        try { $r = Sablona::sablona('foto-miesto', Vykreslenie::foto_miesto_vm($f, $p, $miesto)); } catch (Throwable $e) { return null; }
+        return $r === $h ? $f : null;
+    }
 }

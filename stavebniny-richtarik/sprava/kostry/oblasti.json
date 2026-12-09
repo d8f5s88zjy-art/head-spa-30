@@ -33,7 +33,7 @@
  ],
  "akcie/index.html": [
   "meta",
-  "zlava-lede",
+  "hlava-stranky",
   "akcie-index",
   "hodiny-pata",
   "pata-grafika"
@@ -149,13 +149,16 @@
  "caste-otazky.html": [
   "meta",
   "faq-ld",
+  "hlava-stranky",
   "faq",
   "hodiny-pata",
   "pata-grafika"
  ],
  "doprava.html": [
   "meta",
+  "hlava-stranky",
   "doprava-polozky",
+  "doprava-foto",
   "doprava-cennik-odkaz",
   "doprava-cennik-veta",
   "doprava-akcie",
@@ -164,7 +167,9 @@
  ],
  "galeria/index.html": [
   "meta",
+  "hlava-stranky",
   "galeria-predajna",
+  "galeria-albumy",
   "galeria-grafika",
   "hodiny-pata",
   "pata-grafika"
@@ -179,6 +184,7 @@
   "uvod-cennik-veta",
   "uvod-akcie",
   "uvod-karta",
+  "uvod-sluzby",
   "uvod-novinky-lede",
   "uvod-novinky",
   "uvod-onas",
@@ -258,6 +264,7 @@
  ],
  "katalog/index.html": [
   "meta",
+  "hlava-stranky",
   "hodiny-pata",
   "pata-grafika"
  ],
@@ -478,16 +485,18 @@
  "kontakt.html": [
   "meta",
   "ld-firma",
+  "hlava-stranky",
   "kontakt-karty",
   "kontakt-tabula",
   "hodiny-kontakt",
   "kontakt-platby",
+  "kontakt-dvor",
   "hodiny-pata",
   "pata-grafika"
  ],
  "letak.html": [
   "meta",
-  "letak-lede",
+  "hlava-stranky",
   "letak-cennik",
   "letak-stare",
   "galeria-letaky",
@@ -542,7 +551,7 @@
  ],
  "novinky/index.html": [
   "meta",
-  "novinky-lede",
+  "hlava-stranky",
   "novinky-index",
   "hodiny-pata",
   "pata-grafika"
@@ -576,6 +585,9 @@
  ],
  "o-nas.html": [
   "meta",
+  "hlava-stranky",
+  "onas-foto",
+  "onas-tabula",
   "onas-text",
   "karta-zlavy",
   "hodiny-pata",
@@ -583,9 +595,10 @@
  ],
  "sluzby.html": [
   "meta",
-  "sluzby-lede",
+  "hlava-stranky",
   "sluzby-polozky",
   "sluzby-zlavy",
+  "sluzby-doprava",
   "sluzby-kontakt",
   "hodiny-pata",
   "pata-grafika"

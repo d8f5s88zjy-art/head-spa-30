@@ -132,6 +132,9 @@ if ($post) {
         case 'google': akcia_google();
         case 'cast-letaky': akcia_cast_letaky();
         case 'nahradit-suvis': akcia_nahradit_suvis();
+        case 'hlava': akcia_hlava();
+        case 'foto-miesto': akcia_foto_miesto();
+        case 'album-novy': case 'album-nazov': case 'album-vyssie': case 'album-nizsie': case 'album-zmazat': akcia_album($a);
     }
     Ui::chyba('Neznámy úkon.');
 }
@@ -176,5 +179,8 @@ switch ($s) {
     case 'google': obrazovka_google();
     case 'casti': obrazovka_casti();
     case 'cast': obrazovka_cast();
+    case 'hlava': obrazovka_hlava();
+    case 'fotky-stranok': obrazovka_fotky_stranok();
+    case 'album': obrazovka_album();
     default: obrazovka_domov();
 }

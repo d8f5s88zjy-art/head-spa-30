@@ -1,10 +1,45 @@
 {
   "migracia": {
-    "cas": 1796655876,
+    "cas": 1796822889,
     "kroky": {
       "doprava-akcie": {
         "ok": [
           "doprava.html"
+        ],
+        "zle": []
+      },
+      "fotky-stranok": {
+        "ok": [
+          "kontakt.html",
+          "o-nas.html",
+          "doprava.html"
+        ],
+        "zle": []
+      },
+      "galeria-albumy": {
+        "ok": [
+          "galeria/index.html"
+        ],
+        "zle": []
+      },
+      "grafika-polozky": {
+        "ok": [
+          "kontakt.html"
+        ],
+        "zle": []
+      },
+      "hlava-stranky": {
+        "ok": [
+          "sluzby.html",
+          "doprava.html",
+          "caste-otazky.html",
+          "o-nas.html",
+          "kontakt.html",
+          "letak.html",
+          "galeria/index.html",
+          "akcie/index.html",
+          "novinky/index.html",
+          "katalog/index.html"
         ],
         "zle": []
       },
@@ -123,6 +158,18 @@
         ],
         "zle": []
       },
+      "sluzby-doprava": {
+        "ok": [
+          "sluzby.html"
+        ],
+        "zle": []
+      },
+      "uvod-sluzby": {
+        "ok": [
+          "index.html"
+        ],
+        "zle": []
+      },
       "zlavy-fakty": {
         "ok": [
           "index.html",
@@ -133,7 +180,7 @@
     },
     "stav": "hotova",
     "ucet": "repozitár",
-    "verzia": 4
+    "verzia": 5
   },
   "revizia": 1,
   "schema": 2

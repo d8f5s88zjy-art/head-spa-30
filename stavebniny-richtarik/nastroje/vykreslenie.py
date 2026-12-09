@@ -266,6 +266,146 @@ def hlavicka_foto(D, h, cesta):
     return sablona('hlavicka-foto', hlavicka_foto_vm(f, cesta)) if f else ''
 
 
+# ---------- vrch hlavných stránok (oblasť hlava-stranky; texty.stranky[stránka].hlava, šablóna hlava-stranky.html) ----------
+def hlava_auto(D, cesta):
+    """Veta pod nadpisom, ktorú stránka skladá z iných údajov (hlava.lede = 'auto'): to isté, čo dávala oblasť, ktorú vrch
+    stránky prevzal (sluzby-lede, zlava-lede, novinky-lede, letak-lede). Iná stránka None. To isté v PHP."""
+    if cesta == 'sluzby.html': return txt(D['texty'].get('sluzby_uvod') or '')
+    if cesta == 'akcie/index.html': return zlava(D)
+    if cesta == 'novinky/index.html': return novinky_lede(D, False)
+    if cesta == 'letak.html': return txt(f'Cenník akcií z {cennik_aktualny(D)["datum"]} a staršie akciové letáky na stiahnutie.')
+    return None
+
+
+def hlava(D, cesta):
+    """Vrch stránky z údajov {nad, h1, lede (text, None = bez vety, 'auto'), foto}, alebo None (pred prípravou vlny 5)."""
+    s = D['texty'].get('stranky')
+    s = s.get(cesta) if isinstance(s, dict) else None
+    return s['hlava'] if isinstance(s, dict) and isinstance(s.get('hlava'), dict) else None
+
+
+def hlava_stranky_vm(D, cesta):
+    h = hlava(D, cesta)
+    o = (D['k'].get('omrvinky') or {}).get(cesta)
+    if h is None or not o: raise ChybajuUdaje(f'vrch stránky {cesta}')
+    l = h.get('lede')
+    lede = (hlava_auto(D, cesta) or '') if l == 'auto' else (txt(l) if isinstance(l, str) else '')
+    return {'nad': txt(h.get('nad') or ''), 'h1': txt(h.get('h1') or ''), 'lede': lede, 'foto': hlavicka_foto(D, h.get('foto'), cesta),
+            'omrvinky': [{'href': rel(cesta, x[0]), 'text': x[1]} for x in o[:-1]], 'posledna': o[-1][1]}
+
+
+# ---------- obrázok nahratý v správe na pevnom mieste stránky (šablóna obrazok.html) ----------
+def obrazok_vm(f, pre, sizes, o=None):
+    """Obrázok v tvare fotkaUcel (aj vymenená položka albumu); pre ide pred každú cestu (relatívna cesta stránky, na 404
+    '/'), sizes rám na stránke; o: lupa, a_trieda, trieda, alt, pos, vyrez. Šírky väčšie než obrázok do srcset nejdú.
+    To isté ako Vykreslenie::obrazok_vm v PHP."""
+    o = o or {}
+    v = (f.get('vyrezy') or {}).get(o['vyrez']) if o.get('vyrez') else None
+    v = v if isinstance(v, dict) else None
+    src = v['src'] if v else f['src']; w = int(v['w'] if v else f['w']); h = int(v['h'] if v else f['h'])
+    sir = (v.get('sirky') or []) if v else [x for x in (f.get('webp') or []) if x[0] <= w]
+    if not sir: sir = [[w, src]]
+    av = (v.get('avif') or []) if v else [x for x in (f.get('avif') or []) if x[0] <= w]
+    ss = lambda l: ', '.join(f'{pre}{c} {s}w' for s, c in l)
+    pos = f.get('pos') or ''
+    popis = txt(f.get('popis') or '')
+    return {'lupa': bool(o.get('lupa')), 'a_trieda': o.get('a_trieda') or '', 'trieda': o.get('trieda') or '', 'velka': pre + (f.get('velka') or f['src']), 'popis': popis,
+            'avif': ss(av), 'sizes': sizes, 'src': pre + src, 'webp': ss(sir), 'w': w, 'h': h, 'alt': popis if o.get('alt') else '',
+            'pos': pos if o.get('pos') and not v and re.fullmatch(r'\d{1,3}% \d{1,3}%', pos) else None}
+
+
+def polozka(D, album, id):
+    """Položka albumu galérie podľa id (vizitka, tabuľa, karta v albume grafika; zavolajte, napiste, hodiny v na-webe), alebo None."""
+    for a in D['galeria'].get('albumy') or []:
+        if a.get('id') == album:
+            return next((f for f in a.get('fotky') or [] if f.get('id') == id), None)
+    return None
+
+
+def grafika_html(D, album, id, pre, sizes, o=None):
+    """Obrázok, ktorý majiteľ nahral namiesto grafiky s údajom (zdroj sprava): HTML zo šablóny obrazok, '' keď je skrytý,
+    None keď nie je vymenený (vtedy dnešné bajty a podmienka údajov)."""
+    f = polozka(D, album, id)
+    if not f or f.get('zdroj') != 'sprava' or not f.get('webp') or not f.get('src') or not f.get('w') or not f.get('h'): return None
+    if not f.get('viditelna', True): return ''
+    return sablona('obrazok', obrazok_vm(f, pre, sizes, o))
+
+
+# ---------- fotky na stránkach (šablóna foto-miesto.html; texty.foto_stranok, obrázok vo Vlastnej doprave) ----------
+FOTO_MIESTA = {'kontakt-dvor': ('(max-width:700px) calc(100vw - 36px), (max-width:900px) 600px, 1200px', False),
+               'onas-foto': ('(max-width:760px) calc(100vw - 36px), 380px', True),
+               'onas-tabula': ('(max-width:760px) calc(100vw - 36px), 380px', True),
+               'doprava-foto': ('(max-width:488px) calc(100vw - 36px), 452px', False),
+               'sluzby-doprava': ('(max-width:488px) calc(100vw - 36px), 452px', False)}
+
+
+def srcset_rel(s, cesta):
+    von = []
+    for x in s.split(','):
+        x = x.strip(); i = x.rfind(' ')
+        von.append(rel(cesta, x) if i < 0 else rel(cesta, x[:i]) + x[i:])
+    return ', '.join(von)
+
+
+def foto_miesto_vm(f, cesta, miesto):
+    """Fotka na pevnom mieste stránky: pôvodná (zdroj web: atribúty dnešného obrázka) alebo nahratá v správe."""
+    if not isinstance(f, dict): raise ChybajuUdaje(f'fotka {miesto}')
+    if f.get('zdroj') == 'web':
+        img = [{'n': a[0], 'v': rel(cesta, a[1]) if a[0] == 'src' else (srcset_rel(a[1], cesta) if a[0] == 'srcset' else a[1])} for a in f.get('img') or []]
+        o = f.get('odkaz') if isinstance(f.get('odkaz'), dict) else None; av = f.get('avif') if isinstance(f.get('avif'), dict) else None
+        return {'web': {'odkaz': {'href': rel(cesta, o['href']), 'cap': o['cap']} if o else None,
+                        'avif': {'srcset': srcset_rel(av['srcset'], cesta), 'sizes': av['sizes']} if av else None, 'img': img}, 'nahrata': ''}
+    if f.get('zdroj') != 'sprava' or not f.get('src') or not f.get('w') or not f.get('h'): raise ChybajuUdaje(f'fotka {miesto}')
+    sizes, lupa = FOTO_MIESTA.get(miesto, ('100vw', False))
+    return {'web': None, 'nahrata': sablona('obrazok', obrazok_vm(f, rel(cesta, ''), sizes, {'lupa': lupa, 'alt': True, 'pos': True}))}
+
+
+def foto_stranky(D, miesto):
+    f = (D['texty'].get('foto_stranok') or {}).get(miesto) if isinstance(D['texty'].get('foto_stranok'), dict) else None
+    return f if isinstance(f, dict) else None
+
+
+# ---------- služby na úvode a Vlastná doprava na Službách ----------
+def uvod_sluzby_vm(D):
+    """Karty služieb na úvode (texty.uvod_sluzby): úvod je písaný ručne bez typografie, text ide na web, ako je (escapovaný)."""
+    z = D['texty'].get('uvod_sluzby')
+    if not isinstance(z, list): raise ChybajuUdaje('služby na úvode')
+    f = D['firma']
+    return {'polozky': [{'prva': i == 0, 'n': f'{i + 1:02d}', 'nazov': x[0] if len(x) > 0 else '',
+                         'popis': html.escape(x[1] if len(x) > 1 else '', quote=True).replace('{telefon}', f'<a href="tel:{f["mobil_tel"]}">{f["mobil"]}</a>')} for i, x in enumerate(z)]}
+
+
+def sluzby_doprava_vm(D, cesta):
+    """Vlastná doprava na Službách (texty.sluzby_doprava): [Doprava] a [Časté otázky] sú odkazy, obrázok pôvodný alebo nahratý."""
+    s = D['texty'].get('sluzby_doprava')
+    if not isinstance(s, dict): raise ChybajuUdaje('vlastná doprava')
+    d = rel(cesta, 'doprava.html')
+    t = html.escape(txt(s.get('text') or ''), quote=True).replace('[Doprava]', f'<a href="{d}">Doprava</a>').replace('[Časté otázky]', f'<a href="{rel(cesta, "caste-otazky.html")}">Časté otázky</a>')
+    return {'nadpis': txt(s.get('nadpis') or ''), 'odkaz': txt(s.get('odkaz') or ''), 'doprava_href': d, 'text': t,
+            'obr': sablona('foto-miesto', foto_miesto_vm(s.get('obr'), cesta, 'sluzby-doprava'))}
+
+
+# ---------- ďalšie albumy na stránke Galéria (oblasť galeria-albumy) ----------
+ALBUMY_PEVNE = ('predajna', 'letaky', 'grafika', 'na-webe')
+
+
+def galeria_albumy_vm(D, cesta):
+    if not D['galeria'].get('dalsie_albumy'): raise ChybajuUdaje('ďalšie albumy galérie')
+    von = []
+    for a in D['galeria']['albumy']:
+        if a['id'] in ALBUMY_PEVNE or a.get('verejny', True) is False: continue
+        fotky = []
+        for f in a['fotky']:
+            if not fotka_na_webe(D, f): continue
+            if f.get('zdroj') == 'stary-web':
+                fotky.append({'stara': True, 'velka': rel(cesta, f['velka']), 'src': rel(cesta, f['src']), 'w': f['w'], 'h': f['h'], 'popis': f.get('popis') or '', 'cap': f.get('cap', a['nadpis'])})
+            else: fotky.append(dict(fotka_vm(f, cesta), stara=False))
+        if not fotky: continue
+        n = len(fotky)
+        von.append({'nadpis': txt(a['nadpis']), 'pocet': fotografie(n), 'r': (n + 3) // 4, 'rt': (n + 1) // 2, 'fotky': fotky})
+    return {'albumy': von}
+
+
 def ostatne(D, cesta):
     return [{'href': rel(cesta, a['stranka']), 'stitok': txt(a['stitok']), 'nazov': txt(a['nazov'])}
             for a in viditelne(D) if a['stranka'] and a['stranka'] != cesta]
@@ -611,10 +751,14 @@ def kontakt_karty_vm(D):
     a e-mail rozdelený pri @, aby ich zmena kontaktu v správe nenahradila). Inak je karta bez obrázka, text je vždy z dát."""
     f, o = D['firma'], D['k']['kontakt_obr']
     meno, _, domena = f['email'].partition('@')
+    # obrázok s číslom a e-mailom (dnešný, len kým údaje platia), alebo obrázok, ktorý ho v Galérii nahradil (album na-webe)
+    web_tel = cislice(f['mobil']) == o['zavolajte']['mobil'] and cislice(f['pevna']) == o['zavolajte']['pevna']
+    web_mail = [meno, domena] == o['napiste']['email']
+    nt = grafika_html(D, 'na-webe', 'zavolajte', '', '(max-width:900px) 132px, 240px')
+    nm = grafika_html(D, 'na-webe', 'napiste', '', '(max-width:900px) 132px, 240px')
     return {'mobil': f['mobil'], 'mobil_tel': f['mobil_tel'], 'pevna': f['pevna'], 'pevna_tel': f['pevna_tel'], 'email': f['email'],
-            'email_meno': meno, 'email_domena': domena,
-            'obr_tel': cislice(f['mobil']) == o['zavolajte']['mobil'] and cislice(f['pevna']) == o['zavolajte']['pevna'],
-            'obr_mail': [meno, domena] == o['napiste']['email']}
+            'email_meno': meno, 'email_domena': domena, 'obr_tel': nt is None and web_tel, 'obr_mail': nm is None and web_mail,
+            'tel_nahrata': nt or '', 'mail_nahrata': nm or '', 'web_tel': web_tel, 'web_mail': web_mail}
 
 
 def karta3d(D):
@@ -625,7 +769,32 @@ def karta3d(D):
 def sluzby_kontakt_vm(D):
     """Výzva pred pätou na Službách: piktogramy Zavolajte nám a Napíšte nám s tou istou podmienkou ako karty Kontaktu."""
     k = kontakt_karty_vm(D)
-    return {'obr': k['obr_tel'] or k['obr_mail'], 'obr_tel': k['obr_tel'], 'obr_mail': k['obr_mail']}
+    s = '(max-width:640px) calc(50vw - 24px), 160px'
+    nt = grafika_html(D, 'na-webe', 'zavolajte', '', s) or ''; nm = grafika_html(D, 'na-webe', 'napiste', '', s) or ''
+    return {'obr': k['obr_tel'] or k['obr_mail'] or nt != '' or nm != '', 'obr_tel': k['obr_tel'], 'obr_mail': k['obr_mail'], 'tel_nahrata': nt, 'mail_nahrata': nm}
+
+
+def grafika_miesta_vm(D, oid, cesta):
+    """Grafiky s údajom v obrázku na stránkach (vizitka v päte, tabuľa na Kontakte, 3D karta, obrázok hodín): dnešný
+    obrázok s podmienkou údajov, alebo obrázok, ktorý ho v Galérii nahradil. To isté v PHP."""
+    if oid == 'pata-grafika':
+        pre = '/' if cesta == '404.html' else rel(cesta, '')   # 404 má adresy od koreňa (build_404)
+        n = grafika_html(D, 'grafika', 'vizitka', pre, '(max-width:520px) calc(100vw - 36px), 440px', {'lupa': True, 'alt': True})
+        return {'obr': n is None and udaje_platia(D, D['k']['grafika_pri']['vizitka']), 'pre': pre, 'nahrata': n or ''}
+    if oid == 'kontakt-tabula':
+        n = grafika_html(D, 'grafika', 'tabula-vysoka', '', '112px', {'lupa': True, 'a_trieda': 'ktab', 'alt': True})
+        return {'obr': n is None and udaje_platia(D, D['k']['grafika_pri']['tabula']), 'nahrata': n or ''}
+    if oid == 'uvod-karta':
+        return {'karta3d': karta3d(D), 'nahrata': grafika_html(D, 'grafika', 'karta', '', '(max-width:700px) calc(100vw - 36px), 520px', {'trieda': 'k3d', 'alt': True}) or ''}
+    if oid == 'uvod-karta-mini':
+        return {'karta3d': karta3d(D), 'nahrata': grafika_html(D, 'grafika', 'karta', '', '(max-width:700px) 84px, 104px', {'trieda': 'f-kmini', 'vyrez': 'mini'}) or ''}
+    if oid == 'sluzby-zlavy':
+        return {'zlava': zlava(D), 'karta3d': karta3d(D), 'akcie_href': rel(cesta, 'akcie/index.html'),
+                'nahrata': grafika_html(D, 'grafika', 'karta', '', '(max-width:700px) min(100vw - 72px, 320px), 240px', {'trieda': 'k3d', 'alt': True}) or ''}
+    if oid == 'hodiny-kontakt':
+        n = grafika_html(D, 'na-webe', 'hodiny', '', '96px', {'trieda': 'khod-obr'})
+        return {'riadky': hodiny_riadky(D), 'vynimky': vynimky(D), 'obr': n is None and udaje_platia(D, ['hodiny']), 'nahrata': n or ''}
+    raise KeyError(f'neznáma grafika {oid}')
 
 
 # ---------- znalosti asistenta (R-1) ----------
@@ -783,7 +952,7 @@ def asistent_js(D, js):
 def vykresli(oid, cesta, D):
     """Obsah oblasti oid v súbore cesta (relatívna cesta od koreňa webu)."""
     if oid == 'hodiny-pata': return sablona('hodiny-pata', {'riadky': hodiny_riadky(D), 'vynimky': vynimky(D)})
-    if oid == 'hodiny-kontakt': return sablona('hodiny-kontakt', {'riadky': hodiny_riadky(D), 'vynimky': vynimky(D), 'obr': udaje_platia(D, ['hodiny'])})
+    if oid in ('hodiny-kontakt', 'pata-grafika', 'kontakt-tabula', 'uvod-karta', 'uvod-karta-mini', 'sluzby-zlavy'): return sablona(oid, grafika_miesta_vm(D, oid, cesta))
     if oid == 'kontakt-karty': return sablona('kontakt-karty', kontakt_karty_vm(D))
     if oid == 'hodiny-uvod-info': return sablona('hodiny-uvod-info', {'riadky': hodiny_riadky(D)})
     if oid == 'hodiny-uvod': return sablona('hodiny-uvod', {'riadky': hodiny_riadky(D), 'vynimky': vynimky(D)})
@@ -816,13 +985,7 @@ def vykresli(oid, cesta, D):
     if oid == 'novinky-kat': return sablona('novinky-kat', novinky_kat_vm(D, cesta))
     if oid == 'galeria-predajna': return sablona(oid, galeria_vm(D, 'predajna', cesta))
     if oid in ('galeria-letaky', 'galeria-grafika'): return sablona('galeria-grafika', grafika_vm(D, oid[8:], cesta))
-    if oid == 'sluzby-zlavy': return sablona('sluzby-zlavy', {'zlava': zlava(D), 'karta3d': karta3d(D), 'akcie_href': rel(cesta, 'akcie/index.html')})
-    if oid == 'uvod-karta': return sablona('uvod-karta', {'karta3d': karta3d(D)})
-    # miniatúra tej istej 3D karty v páse faktov úvodu (Mário 18. 11. 2026); má v obrázku adresu a kontakty – tá istá podmienka
-    if oid == 'uvod-karta-mini': return sablona('uvod-karta-mini', {'karta3d': karta3d(D)})
     if oid == 'sluzby-kontakt': return sablona('sluzby-kontakt', sluzby_kontakt_vm(D))
-    if oid == 'pata-grafika': return sablona('pata-grafika', {'obr': udaje_platia(D, D['k']['grafika_pri']['vizitka']), 'pre': '/' if cesta == '404.html' else rel(cesta, '')})   # 404 má adresy od koreňa (build_404)
-    if oid == 'kontakt-tabula': return sablona('kontakt-tabula', {'obr': udaje_platia(D, D['k']['grafika_pri']['tabula'])})
     if oid == 'sluzby-lede': return sablona('lede', {'text': txt(D['texty']['sluzby_uvod'])})
     if oid == 'sluzby-polozky': return sablona('sluzby-polozky', sluzby_polozky_vm(D))
     if oid == 'doprava-polozky': return sablona('doprava-polozky', polozky_vm(D, D['texty']['doprava']))
@@ -852,6 +1015,12 @@ def vykresli(oid, cesta, D):
     if oid in ('letak-stare', 'letak-reklama'): return cast_html(D, cesta, oid)
     if oid == 'kat-obr-571': return sablona('kat-obr', kat_obr_vm(D, cesta))
     if oid == 'kontakt-platby': return sablona('kontakt-platby', platby_vm(D))
+    # oprava 4, vlna 5: vrch stránok, ďalšie albumy galérie, služby na úvode, Vlastná doprava, fotky na stránkach
+    if oid == 'hlava-stranky': return sablona('hlava-stranky', hlava_stranky_vm(D, cesta))
+    if oid == 'galeria-albumy': return sablona('galeria-albumy', galeria_albumy_vm(D, cesta))
+    if oid == 'uvod-sluzby': return sablona('uvod-sluzby', uvod_sluzby_vm(D))
+    if oid == 'sluzby-doprava': return sablona('sluzby-doprava', sluzby_doprava_vm(D, cesta))
+    if oid in ('kontakt-dvor', 'onas-foto', 'onas-tabula', 'doprava-foto'): return sablona('foto-miesto', foto_miesto_vm(foto_stranky(D, oid), cesta, oid))
     raise KeyError(f'neznáma oblasť {oid}')
 
 

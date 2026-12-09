@@ -47,7 +47,7 @@ t "neprihlásené požiadavky nespustia prípravu starých stránok (schéma 1, 
 HESLO="tri-slova-$RANDOM-$RANDOM"
 T1=$(tok "$C"); curl -s -b "$C" -c "$C" -o /dev/null --data-urlencode "meno=Mário" --data-urlencode "heslo=$HESLO" --data-urlencode "heslo2=$HESLO" -d "_t=$T1&a=prvy-ucet" "$B/sprava/index.php"
 t "účet vytvorený po správnom kóde" "$(curl -s -b "$C" $B/sprava/ | grep -q 'data-caka="0"' && echo 1)"
-t "prvé otvorenie správy po prihlásení pripraví staré stránky (schéma 2, jeden záznam v Histórii)" "$([ "$(schema)" = 2 ] && [ "$(zaloh)" = 1 ] && echo 1)"
+t "prvé otvorenie správy po prihlásení pripraví staré stránky (schéma 2, záznam v Histórii za každú vlnu: 4 a 5)" "$([ "$(schema)" = 2 ] && [ "$(zaloh)" = 2 ] && echo 1)"
 echo "5. CSRF a 6. relácia"
 t "POST bez tokenu → 403" "$([ "$(kod -b "$C" -d 'a=zahodit' $B/sprava/index.php)" = 403 ] && echo 1)"
 t "príprava starých stránok (migracia-znova) bez tokenu → 403" "$([ "$(kod -b "$C" -d 'a=migracia-znova' $B/sprava/index.php)" = 403 ] && echo 1)"
@@ -338,8 +338,25 @@ t "Pridať fotky s miestom mimo zoznamu: späť na výber miesta s vetou" "$(ech
 P=$(curl -s -b "$C" "$B/sprava/index.php?s=co-je-nove")
 t "Čo je nové: obrazovka prihláseného, bez formulára a bez cudzích adries" "$(echo "$P" | grep -q '<h1>Čo je nové v správe</h1>' && ! echo "$P" | grep -q 'https\?://' && [ -f "$T/host/sprava-data/videl.json" ] && echo 1)"
 t "nové obrazovky nič nezverejnili ani nezapísali do Histórie" "$([ "$(zaloh)" = "$Z0" ] && [ ! -f "$KONCEPT" ] && echo 1)"
+echo "27. vrch stránok, fotky na stránkach a albumy galérie (oprava 4, etapa 3)"
+curl -s -b "$C" "$B/sprava/index.php?s=pomoc" | grep -q 'Ako to funguje' || { T1=$(tok "$C"); curl -s -L -b "$C" -c "$C" -o /dev/null --data-urlencode "heslo=$HESLO" -d "_t=$T1&a=prihlasit&meno=Mário" "$B/sprava/index.php"; }
+rm -f "$KONCEPT"; Z0=$(zaloh)
+for a in hlava foto-miesto album-novy album-nazov album-zmazat album-vyssie; do
+  t "$a bez kontrolného poľa → 403" "$([ "$(kod -b "$C" -d "a=$a&p=sluzby&miesto=onas-foto&id=vystava-agrokomplex-2011&potvrdit=1" --data-urlencode 'nadpis=Album útok' --data-urlencode 'h1=Nadpis od útočníka' $B/sprava/index.php)" = 403 ] && echo 1)"
+  curl -s -L -b "$C3" -c "$C3" -o "$T/anon.html" -d "_t=$T3&a=$a&p=sluzby&miesto=onas-foto&id=vystava-agrokomplex-2011&potvrdit=1&nad=Sluzby" --data-urlencode 'nadpis=Album útok' --data-urlencode 'h1=Nadpis od útočníka' "$B/sprava/index.php"
+  t "$a bez prihlásenia (s platným kontrolným poľom): prihlasovacia stránka, nič sa neuloží" "$(grep -q 'name="heslo"' "$T/anon.html" && [ ! -f "$KONCEPT" ] && echo 1)"
+done
+ue() { curl -s -L -b "$C" -c "$C" -d "_t=$(tok "$C" '?s=texty')" "$@" "$B/sprava/index.php"; }
+t "vrch stránky s podvrhnutou stránkou (cesta, pole namiesto textu): odmietnutý, nič sa nerozpracuje" "$(ue -d 'a=hlava&nad=X' --data-urlencode 'p=../../sprava-data' | grep -q 'Stránka neexistuje' && ue -d 'a=hlava&p[]=sluzby' | grep -q 'Stránka neexistuje' && [ ! -f "$KONCEPT" ] && echo 1)"
+t "vrch stránky so značkami v nadpise: odmietnutý vetou, nič sa nerozpracuje" "$(ue -d 'a=hlava&p=sluzby&nad=Služby&lede_auto=1' --data-urlencode 'h1=Služby <script>alert(1)</script> zadarmo' | grep -q 'nepoužívajte znaky' && [ ! -f "$KONCEPT" ] && echo 1)"
+t "fotka na stránke s miestom mimo zoznamu: odmietnutá vetou" "$(ue -d 'a=foto-miesto' --data-urlencode 'miesto=../../ucty' | grep -q 'Toto miesto na stránke neexistuje' && [ ! -f "$KONCEPT" ] && echo 1)"
+t "album: pevné albumy (predajňa, grafika, obrázky na stránkach) sa nedajú premenovať ani odstrániť; neznámy album odmietnutý" "$(ue -d 'a=album-zmazat&id=grafika&potvrdit=1' | grep -q 'Album neexistuje' && ue -d 'a=album-nazov&id=predajna' --data-urlencode 'nadpis=Iný názov' | grep -q 'Album neexistuje' && ue -d 'a=album-zmazat&id=na-webe&potvrdit=1' | grep -q 'Album neexistuje' && ue -d 'a=album-nazov' --data-urlencode 'id=../x' --data-urlencode 'nadpis=Iný názov' | grep -q 'Album neexistuje' && [ ! -f "$KONCEPT" ] && echo 1)"
+t "nový album so značkami v názve: odmietnutý vetou, nič sa nerozpracuje" "$(ue -d 'a=album-novy' --data-urlencode 'nadpis=<img src=x onerror=alert(1)>' | grep -q 'nepoužívajte znaky' && [ ! -f "$KONCEPT" ] && echo 1)"
+J=$(curl -s -b "$C" -F "_t=$(tok "$C")" -F 'a=fotka-nahrat' -F 'miesto=hlava:../../x' -F 'pole=hlava_foto' -F "foto=@$FOTO;type=image/jpeg" "$NAHRAT")
+t "nahratie fotky na miesto vrchu stránky mimo zoznamu: odmietnuté" "$(echo "$J" | grep -q '"ok":false' && echo 1)"
+t "úkony etapy 3 nič nezverejnili" "$([ "$(zaloh)" = "$Z0" ] && echo 1)"
 echo "23. vlny prípravy starých stránok: neprihlásený ani odoslaný formulár nikdy nepripravuje"
-# nová správa s ďalšími vlnami (skúšobné vlny 5 až 7, pomalý server: jedna vlna na jedno otvorenie) na webe, ktorý má vlnu 4.
+# nová správa s ďalšími vlnami (skúšobné vlny 6 a 7, pomalý server: jedna vlna na jedno otvorenie) na webe, ktorý má vlny 4 a 5.
 # Prihlásenie a token formulára sú ešte zo starej správy: každé prihlásené otvorenie novej by už pripravilo vlnu.
 curl -s -b "$C" "$B/sprava/index.php?s=pomoc" | grep -q 'Ako to funguje' || { T1=$(tok "$C"); curl -s -L -b "$C" -c "$C" -o /dev/null --data-urlencode "heslo=$HESLO" -d "_t=$T1&a=prihlasit&meno=Mário" "$B/sprava/index.php"; }
 PRIHLASENY=$(curl -s -b "$C" "$B/sprava/index.php?s=pomoc" | grep -c 'Ako to funguje'); TP=$(tok "$C" '?s=viac')
@@ -348,7 +365,7 @@ php "$R/sprava/testy/skusobne-vlny.php" "$T/host/www" > /dev/null
 start "RS_VLNY=1 RS_CAS_VLNY=0"
 vlna() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("migracia",{}).get("verzia"))' "$T/host/sprava-data/data/verzia.json"; }
 uvod() { sha256sum "$T/host/www/index.html" "$T/host/www/sluzby.html" | cut -c1-64 | tr -d '\n'; }
-t "pred skúškou: web má vlnu 4 a majiteľ je prihlásený" "$([ "$(vlna)" = 4 ] && [ "$PRIHLASENY" -ge 1 ] && [ -n "$TP" ] && echo 1)" "vlna $(vlna)"
+t "pred skúškou: web má vlnu 5 a majiteľ je prihlásený" "$([ "$(vlna)" = 5 ] && [ "$PRIHLASENY" -ge 1 ] && [ -n "$TP" ] && echo 1)" "vlna $(vlna)"
 Z0=$(zaloh); U0=$(uvod); V0=$(vlna)
 CA="$T/c-anonym.txt"
 for A in "/sprava/" "/sprava/index.php" "/sprava/index.php?s=historia" "/sprava/index.php?s=kontrola" "/sprava/index.php?s=obnova"; do curl -s -b "$CA" -c "$CA" -o /dev/null "$B$A"; done
@@ -361,7 +378,7 @@ t "Vrátiť prípravu opravy 4 bez prihlásenia (s platným tokenom): prihlasova
 t "odoslaný formulár prihláseného (platný token) nepripraví žiadnu vlnu: odpoveď je presmerovanie, verzia ostáva" "$([ "$(kod -b "$C" -d "_t=$TP&a=nahlad" "$B/sprava/index.php")" = 303 ] && [ "$(vlna)" = "$V0" ] && [ "$(zaloh)" = "$Z0" ] && [ "$(uvod)" = "$U0" ] && echo 1)"
 # prihlásený majiteľ otvorí správu: vlny idú po jednej, medzi nimi obrazovka Pripravujem správu (GET, bez skriptu)
 P1=$(curl -s -b "$C" -c "$C" "$B/sprava/index.php")
-t "prihlásené otvorenie správy pripraví ďalšiu vlnu a ukáže Pripravujem správu (meta refresh, bez formulára)" "$([ "$(vlna)" = 5 ] && echo "$P1" | grep -q 'Pripravujem správu na novú verziu (krok 3 z 4)' && echo "$P1" | grep -q '<meta http-equiv="refresh" content="1">' && ! echo "$P1" | grep -q '<form\|<script' && echo 1)" "vlna $(vlna)"
+t "prihlásené otvorenie správy pripraví ďalšiu vlnu a ukáže Pripravujem správu (meta refresh, bez formulára)" "$([ "$(vlna)" = 6 ] && echo "$P1" | grep -q 'Pripravujem správu na novú verziu (krok 4 z 4)' && echo "$P1" | grep -q '<meta http-equiv="refresh" content="1">' && ! echo "$P1" | grep -q '<form\|<script' && echo 1)" "vlna $(vlna)"
 t "obrazovka Pripravujem má bezpečnostné hlavičky (bez rámov, bez indexovania, bez kešu)" "$(curl -s -D - -o /dev/null -b "$C" "$B/sprava/index.php" | tr -d '\r' | grep -ci '^X-Frame-Options: DENY\|^X-Robots-Tag: noindex\|^Cache-Control: no-store' | grep -q '^3$' && echo 1)"
 curl -s -o /dev/null -b "$C" "$B/sprava/index.php"; curl -s -o /dev/null -b "$C" "$B/sprava/index.php"
 t "po poslednej vlne je správa na Domove a verejné stránky nemajú značky správy" "$([ "$(vlna)" = 7 ] && curl -s -b "$C" "$B/sprava/index.php" | grep -q 'class="domov"' && ! curl -s "$B/index.html" | grep -q '<!--[bv]:' && echo 1)" "vlna $(vlna)"

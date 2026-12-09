@@ -85,13 +85,19 @@ final class Rozdiel
     {
         if (!isset($D['k'])) $D = Zmena::sKonstantami($D);   // údaje webu a konceptu konštanty nenesú
         $k = Vykreslenie::kontakt_karty_vm($D);
-        $m = ['k-tel' => ['obrázok Zavolajte nám (Kontakt a Služby)', $k['obr_tel'], 'img/ilu/kontakt-zavolajte-288.webp'], 'k-mail' => ['obrázok Napíšte nám (Kontakt a Služby)', $k['obr_mail'], 'img/ilu/kontakt-napiste-288.webp'],
-              'k-hod' => ['obrázok otváracích hodín (Kontakt)', Vykreslenie::udaje_platia($D, ['hodiny']), 'img/ilu/kontakt-hodiny-288.webp'],
+        // obrázok z albumu Obrázky na stránkach (na-webe), ktorý majiteľ vymenil za svoj, sa podľa údajov neskrýva
+        $nahr = fn(string $id) => ($x = Vykreslenie::polozka($D, 'na-webe', $id)) !== null && ($x['zdroj'] ?? '') === 'sprava';
+        $m = ['k-tel' => ['obrázok Zavolajte nám (Kontakt a Služby)', $k['web_tel'], 'img/ilu/kontakt-zavolajte-288.webp', 'galeria:na-webe', 'zavolajte'], 'k-mail' => ['obrázok Napíšte nám (Kontakt a Služby)', $k['web_mail'], 'img/ilu/kontakt-napiste-288.webp', 'galeria:na-webe', 'napiste'],
+              'k-hod' => ['obrázok otváracích hodín (Kontakt)', Vykreslenie::udaje_platia($D, ['hodiny']), 'img/ilu/kontakt-hodiny-288.webp', 'galeria:na-webe', 'hodiny'],
               'k-tab' => ['tabuľa s adresou a otváracou dobou (Kontakt)', Vykreslenie::udaje_platia($D, $D['k']['grafika_pri']['tabula']), null],
               'karta3d' => ['3D zákaznícka karta (úvod a Služby, namiesto nej bude doterajšia plochá karta)', Vykreslenie::karta3d($D), null],
               's-zl' => ['ikona zliav (Služby)', Vykreslenie::udaje_platia($D, ['zlava']), null]];
+        foreach (['k-tel' => 'zavolajte', 'k-mail' => 'napiste', 'k-hod' => 'hodiny'] as $kl => $id) {
+            if ($nahr($id)) unset($m[$kl]);
+            elseif (Vykreslenie::polozka($D, 'na-webe', $id) === null) { unset($m[$kl][3], $m[$kl][4]); }   // pred prípravou vlny 5 album ešte nie je
+        }
         foreach ($D['galeria']['albumy'] as $a) foreach ($a['fotky'] as $f)
-            if (!empty($f['plati_pri']) && ($f['viditelna'] ?? true))
+            if ($a['id'] !== 'na-webe' && !empty($f['plati_pri']) && ($f['viditelna'] ?? true))
                 $m['g-' . $a['id'] . '-' . $f['id'] . '-' . $f['src']] = [$f['popis'] . ' (' . $a['nadpis'] . ')', Vykreslenie::udaje_platia($D, $f['plati_pri']), Miesto::nahlad($f), 'galeria:' . $a['id'], (string)$f['id']];
         return $m;
     }
@@ -123,7 +129,7 @@ final class Rozdiel
         }
         $v = [];
         if ($skr) $v[] = self::VETA_SKRYJU . implode(', ', $skr)
-            . '. Obrázky v Galérii a letáky nahradíte novými v Galérii (ťuknite na obrázok a zvoľte Vymeniť), obrázky na úvode, na Kontakte a v Službách vymení programátor.';
+            . '. Obrázky v Galérii a letáky nahradíte novými v Galérii (ťuknite na obrázok a zvoľte Vymeniť), obrázky z Kontaktu tiež (Galéria → Obrázky na stránkach). Ostatné obrázky na úvode a v Službách vymení programátor.';
         if ($vrat) $v[] = 'Na web sa vrátia obrázky: ' . implode(', ', $vrat) . '.';
         return $v;
     }
@@ -260,7 +266,8 @@ final class Rozdiel
         // texty pre Google
         $ga = $A['texty']['stranky'] ?? []; $gb = $B['texty']['stranky'] ?? [];
         $google = [];
-        foreach (is_array($gb) ? $gb : [] as $p => $x) if (!Pomocne::rovnake($x, $ga[$p] ?? null)) $google[] = Kontrola::nazovStranky($p, $BK);
+        $gk = fn($x) => is_array($x) ? array_intersect_key($x, array_flip(['titulok', 'popis', 'pripona'])) : [];
+        foreach (is_array($gb) ? $gb : [] as $p => $x) if (!Pomocne::rovnake($gk($x), $gk($ga[$p] ?? null))) $google[] = Kontrola::nazovStranky($p, $BK);
         foreach (Obsah::POPIS_GOOGLE as $p => [$m, $k]) if (($A[$m][$k] ?? null) !== ($B[$m][$k] ?? null) && !in_array(Kontrola::nazovStranky($p, $BK), $google, true)) $google[] = Kontrola::nazovStranky($p, $BK);
         if ($google) $v[] = 'Ako ukáže Google: ' . implode(', ', array_unique($google));
         // spôsoby platby (Kontakt)
@@ -380,8 +387,15 @@ final class Rozdiel
         }
         if (!Pomocne::rovnake($A['novinky']['kategorie'], $B['novinky']['kategorie'])) $v[] = 'Novinky v katalógu (kategórie)';
         // galéria
-        foreach ($B['galeria']['albumy'] as $i => $b) {
-            $a = self::podlaId($A['galeria']['albumy'][$i]['fotky'] ?? []); $fb = self::podlaId($b['fotky']);
+        $albA = []; foreach ($A['galeria']['albumy'] as $x) $albA[$x['id']] = $x;
+        $albB = []; foreach ($B['galeria']['albumy'] as $x) $albB[$x['id']] = $x;
+        foreach ($albA as $id => $x) if (!isset($albB[$id])) $v[] = "Galéria: odstránený album „{$x['nadpis']}“";
+        $spol = fn(array $o, array $druhe) => array_values(array_filter(array_keys($o), fn($id) => isset($druhe[$id])));
+        if ($spol($albA, $albB) !== $spol($albB, $albA)) $v[] = 'Galéria: iné poradie albumov';
+        foreach ($B['galeria']['albumy'] as $b) {
+            if (!isset($albA[$b['id']])) { $v[] = "Galéria: nový album „{$b['nadpis']}“ (" . Ui::pocet(count($b['fotky']), '%d fotka', '%d fotky', '%d fotiek') . ')'; continue; }
+            if ($albA[$b['id']]['nadpis'] !== $b['nadpis']) $v[] = "Galéria: album „{$albA[$b['id']]['nadpis']}“ sa volá „{$b['nadpis']}“";
+            $a = self::podlaId($albA[$b['id']]['fotky']); $fb = self::podlaId($b['fotky']);
             foreach ($fb as $id => $f) {
                 $o = $a[$id] ?? null;
                 if (!$o) $v[] = "Galéria {$b['nadpis']}: nová fotka „" . self::kratko($f['popis'], 50) . '“';
@@ -397,8 +411,40 @@ final class Rozdiel
         // texty
         foreach (Obsah::TEXTY as $k => [$n]) if (($A['texty'][$k] ?? null) !== ($B['texty'][$k] ?? null))
             $v[] = is_string($B['texty'][$k]) ? "$n: „" . self::kratko($A['texty'][$k], 40) . '“ → „' . self::kratko($B['texty'][$k], 60) . '“' : "$n (zmenený text)";
-        array_push($v, ...self::zlavyVety($A, $B), ...self::casteVety($A, $B), ...self::dopravaVety($A, $B), ...self::faza3Vety($A, $B));
+        array_push($v, ...self::zlavyVety($A, $B), ...self::casteVety($A, $B), ...self::dopravaVety($A, $B), ...self::faza3Vety($A, $B), ...self::etapa3Vety($A, $B));
         if (count($v) > 30) $v = array_merge(array_slice($v, 0, 29), ['… a ďalšie zmeny (' . (count($v) - 29) . ')']);
+        return $v;
+    }
+
+    /** Vrch stránok, karty služieb na úvode, Vlastná doprava a fotky na stránkach (oprava 4, etapa 3). */
+    private static function etapa3Vety(array $A, array $B): array
+    {
+        $v = []; $BK = Zmena::sKonstantami($B);
+        $sa = is_array($A['texty']['stranky'] ?? null) ? $A['texty']['stranky'] : []; $sb = is_array($B['texty']['stranky'] ?? null) ? $B['texty']['stranky'] : [];
+        foreach ($sb as $p => $x) {
+            $ha = $sa[$p]['hlava'] ?? null; $hb = is_array($x) ? ($x['hlava'] ?? null) : null;
+            if (!is_array($ha) || !is_array($hb) || Pomocne::rovnake($ha, $hb)) continue;
+            $co = [];
+            if (($ha['nad'] ?? '') !== ($hb['nad'] ?? '')) $co[] = 'malý nápis „' . self::kratko((string)($hb['nad'] ?? ''), 30) . '“';
+            if (($ha['h1'] ?? '') !== ($hb['h1'] ?? '')) $co[] = 'nadpis „' . self::kratko((string)($hb['h1'] ?? ''), 50) . '“';
+            if (($ha['lede'] ?? null) !== ($hb['lede'] ?? null)) $co[] = ($hb['lede'] ?? null) === 'auto' ? 'veta pod nadpisom ako doteraz' : (($hb['lede'] ?? '') === '' ? 'bez vety pod nadpisom' : 'veta pod nadpisom „' . self::kratko((string)$hb['lede'], 50) . '“');
+            if (!Pomocne::rovnake($ha['foto'] ?? null, $hb['foto'] ?? null)) $co[] = ($hb['foto'] ?? null) === null ? 'bez veľkej fotky' : 'iná veľká fotka';
+            $v[] = 'Vrch stránky ' . Kontrola::nazovStranky((string)$p, $BK) . ': ' . implode(', ', $co ?: ['zmenený']);
+        }
+        $ua = $A['texty']['uvod_sluzby'] ?? null; $ub = $B['texty']['uvod_sluzby'] ?? null;
+        if ($ua !== null && $ub !== null && !Pomocne::rovnake($ua, $ub))
+            $v[] = 'Služby na úvode: ' . ($ub === 'sluzby' ? 'rovnako ako na stránke Služby' : (is_array($ub) ? Ui::pocet(count($ub), '%d karta', '%d karty', '%d kariet') : 'zmenené'));
+        $da = $A['texty']['sluzby_doprava'] ?? null; $db = $B['texty']['sluzby_doprava'] ?? null;
+        if (is_array($da) && is_array($db) && !Pomocne::rovnake($da, $db)) {
+            $co = [];
+            if (($da['nadpis'] ?? '') !== ($db['nadpis'] ?? '')) $co[] = 'nadpis „' . self::kratko((string)($db['nadpis'] ?? ''), 40) . '“';
+            if (($da['text'] ?? '') !== ($db['text'] ?? '')) $co[] = 'text';
+            if (!Pomocne::rovnake($da['obr'] ?? null, $db['obr'] ?? null)) $co[] = 'iný obrázok';
+            $v[] = 'Vlastná doprava na Službách: ' . implode(', ', $co ?: ['zmenená']);
+        }
+        $fa = is_array($A['texty']['foto_stranok'] ?? null) ? $A['texty']['foto_stranok'] : []; $fb = is_array($B['texty']['foto_stranok'] ?? null) ? $B['texty']['foto_stranok'] : [];
+        $mena = ['kontakt-dvor' => 'fotka dvora na Kontakte', 'onas-foto' => 'fotka v O nás', 'onas-tabula' => 'fotka tabule v O nás', 'doprava-foto' => 'obrázok na Doprave'];
+        foreach ($fb as $m => $x) if (isset($fa[$m]) && !Pomocne::rovnake($fa[$m], $x)) $v[] = 'Na stránke: ' . ($mena[$m] ?? $m) . ' – ' . (($x['zdroj'] ?? '') === 'sprava' ? 'nová fotka' : 'pôvodná fotka');
         return $v;
     }
 }

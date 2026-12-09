@@ -283,7 +283,7 @@ final class Ui
 
     /** Mriežka uložených fotiek miesta: ťuknutie na fotku otvorí hárok fotky (vymeniť, popis, poradie, odstrániť).
      *  $fotky: [['id', 'src', 'popis', 'pos', 'znak'], …]; $cele: náhľad ukáže celý obrázok (logá, letáky). */
-    private static function mriezka(string $miesto, array $fotky, bool $cele, string $pomoc): string
+    public static function mriezka(string $miesto, array $fotky, bool $cele, string $pomoc): string
     {
         $h = '<ul class="fotky-mriezka' . ($cele ? ' cele' : '') . '">';
         foreach ($fotky as $f)

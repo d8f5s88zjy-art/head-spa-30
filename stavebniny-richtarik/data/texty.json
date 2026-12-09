@@ -75,6 +75,171 @@
     ],
     "dalsie_uvod": "Pri ďalších akciách zo stránky [Akcie] (bez dátumu, platnosť potvrdí predajňa):"
   },
+  "foto_stranok": {
+    "doprava-foto": {
+      "avif": {
+        "sizes": "(max-width:488px) calc(100vw - 36px), 452px",
+        "srcset": "img/ilu/rozvoz-452.avif 452w, img/ilu/rozvoz-905.avif 905w"
+      },
+      "img": [
+        [
+          "src",
+          "img/ilu/rozvoz-905.webp"
+        ],
+        [
+          "srcset",
+          "img/ilu/rozvoz-452.webp 452w, img/ilu/rozvoz-905.webp 905w"
+        ],
+        [
+          "sizes",
+          "(max-width:488px) calc(100vw - 36px), 452px"
+        ],
+        [
+          "width",
+          "905"
+        ],
+        [
+          "height",
+          "598"
+        ],
+        [
+          "alt",
+          "Ilustrácia: nákladné auto Iveco s hydraulickou rukou vezie palety tehál, reziva a cementu"
+        ],
+        [
+          "loading",
+          "lazy"
+        ],
+        [
+          "decoding",
+          "async"
+        ]
+      ],
+      "odkaz": null,
+      "zdroj": "web"
+    },
+    "kontakt-dvor": {
+      "avif": {
+        "sizes": "(max-width:700px) calc(100vw - 36px), (max-width:900px) 600px, 1200px",
+        "srcset": "img/predajna/02-tvarnice-obloha-480.avif 480w, img/predajna/02-tvarnice-obloha-720.avif 720w, img/predajna/02-tvarnice-obloha-960.avif 960w, img/predajna/02-tvarnice-obloha-1290.avif 1290w"
+      },
+      "img": [
+        [
+          "src",
+          "img/predajna/02-tvarnice-obloha-1290.webp"
+        ],
+        [
+          "srcset",
+          "img/predajna/02-tvarnice-obloha-480.webp 480w, img/predajna/02-tvarnice-obloha-720.webp 720w, img/predajna/02-tvarnice-obloha-960.webp 960w, img/predajna/02-tvarnice-obloha-1290.webp 1290w"
+        ],
+        [
+          "sizes",
+          "(max-width:700px) calc(100vw - 36px), (max-width:900px) 600px, 1200px"
+        ],
+        [
+          "width",
+          "1290"
+        ],
+        [
+          "height",
+          "876"
+        ],
+        [
+          "alt",
+          "Palety betónových tvárnic v areáli predajne Stavebnín Richtárik pod modrou oblohou"
+        ],
+        [
+          "style",
+          "object-position:50% 55%"
+        ],
+        [
+          "loading",
+          "lazy"
+        ],
+        [
+          "decoding",
+          "async"
+        ]
+      ],
+      "odkaz": null,
+      "zdroj": "web"
+    },
+    "onas-foto": {
+      "avif": null,
+      "img": [
+        [
+          "src",
+          "img/p/110.webp"
+        ],
+        [
+          "alt",
+          "Predajňa Stavebniny Richtárik v Nitre"
+        ],
+        [
+          "loading",
+          "lazy"
+        ],
+        [
+          "width",
+          "533"
+        ],
+        [
+          "height",
+          "400"
+        ]
+      ],
+      "odkaz": {
+        "cap": "Predajňa Stavebniny Richtárik, Novozámocká 62/68",
+        "href": "img/p/110.webp"
+      },
+      "zdroj": "web"
+    },
+    "onas-tabula": {
+      "avif": {
+        "sizes": "(max-width:760px) calc(100vw - 36px), 380px",
+        "srcset": "img/ilu/tabula-siroka-o-480.avif 480w, img/ilu/tabula-siroka-o-820.avif 820w"
+      },
+      "img": [
+        [
+          "src",
+          "img/ilu/tabula-siroka-o-480.webp"
+        ],
+        [
+          "srcset",
+          "img/ilu/tabula-siroka-o-480.webp 480w, img/ilu/tabula-siroka-o-820.webp 820w"
+        ],
+        [
+          "sizes",
+          "(max-width:760px) calc(100vw - 36px), 380px"
+        ],
+        [
+          "alt",
+          "Firemná tabuľa s logom RS a nápisom Richtárik Stavebniny"
+        ],
+        [
+          "loading",
+          "lazy"
+        ],
+        [
+          "decoding",
+          "async"
+        ],
+        [
+          "width",
+          "820"
+        ],
+        [
+          "height",
+          "421"
+        ]
+      ],
+      "odkaz": {
+        "cap": "Firemná tabuľa Richtárik Stavebniny",
+        "href": "img/grafika/tabula-siroka-v.webp"
+      },
+      "zdroj": "web"
+    }
+  },
   "katalog_lede": {
     "katalog/dlazby.html": "Zámková dlažba, terasové platne, obrubníky, palisády a ploty. Pri väčšom odbere poskytujeme množstevné zľavy.",
     "katalog/dvere-okna.html": "Interiérové, vchodové a bezpečnostné dvere Masonite v siedmich dekoroch. Bežné druhy máme priamo na sklade, ostatné na objednávku.",
@@ -128,21 +293,94 @@
       "V predajni môžete platiť platobnou kartou cez terminál VÚB banky."
     ]
   ],
+  "sluzby_doprava": {
+    "nadpis": "Vlastná doprava",
+    "obr": {
+      "avif": {
+        "sizes": "(max-width:488px) calc(100vw - 36px), 452px",
+        "srcset": "img/ilu/rozvoz-452.avif 452w, img/ilu/rozvoz-905.avif 905w"
+      },
+      "img": [
+        [
+          "src",
+          "img/ilu/rozvoz-905.webp"
+        ],
+        [
+          "srcset",
+          "img/ilu/rozvoz-452.webp 452w, img/ilu/rozvoz-905.webp 905w"
+        ],
+        [
+          "sizes",
+          "(max-width:488px) calc(100vw - 36px), 452px"
+        ],
+        [
+          "width",
+          "905"
+        ],
+        [
+          "height",
+          "598"
+        ],
+        [
+          "alt",
+          "Ilustrácia: nákladné auto Iveco s hydraulickou rukou vezie palety tehál, reziva a cementu"
+        ],
+        [
+          "loading",
+          "lazy"
+        ],
+        [
+          "decoding",
+          "async"
+        ]
+      ],
+      "odkaz": null,
+      "zdroj": "web"
+    },
+    "odkaz": "Doprava a podmienky",
+    "text": "Na rozvoz tovaru máme auto Avia 3,5 t a nákladné auto Iveco 8 t s mechanickou rukou. Podmienky dopravy pri jednotlivých akciách nájdete na stránke [Doprava], ďalšie odpovede na stránke [Časté otázky]."
+  },
   "sluzby_uvod": "Od výberu materiálu po dopravu na stavbu: poradenstvo, výpočet spotreby a cenová ponuka sú u nás zadarmo.",
   "stranky": {
     "404.html": {
       "popis": "Stránka sa nenašla. Pokračujte do katalógu, na akcie alebo nám zavolajte na 0905 622 223. Stavebniny Richtárik, Nitra – Horné Krškany.",
       "titulok": "Stránka sa nenašla"
     },
+    "akcie/index.html": {
+      "hlava": {
+        "foto": "predajna:04-ytong-porfix",
+        "h1": "Aktuálne akcie na vybrané druhy výrobkov",
+        "lede": "auto",
+        "nad": "Akcie"
+      }
+    },
     "caste-otazky.html": {
+      "hlava": {
+        "foto": null,
+        "h1": "Časté otázky",
+        "lede": "Doprava, zľavy, platba a cenová ponuka. Ďalšie otázky vám zodpovieme na 0905 622 223.",
+        "nad": "Časté otázky"
+      },
       "popis": "Časté otázky o Stavebninách Richtárik v Nitre: doprava po Slovensku, zákaznícka karta a zľavy, platba kartou, splátky a cenová ponuka zadarmo.",
       "titulok": "Časté otázky: doprava a zľavy"
     },
     "doprava.html": {
+      "hlava": {
+        "foto": "predajna:10-auta-firmy",
+        "h1": "Doprava materiálu po celom Slovensku",
+        "lede": "Materiál dovezieme vlastnými autami na miesto stavby, ktoré určíte, aj autom s mechanickou rukou.",
+        "nad": "Doprava"
+      },
       "popis": "Doprava stavebného materiálu po celom Slovensku vlastnými autami Avia 3,5 t a 8 t s mechanickou rukou. Dovezieme na miesto, ktoré určíte.",
       "titulok": "Doprava stavebného materiálu"
     },
     "galeria/index.html": {
+      "hlava": {
+        "foto": "predajna:02-tvarnice-obloha",
+        "h1": "Z predajne, skladu a výstav",
+        "lede": "Naša predajňa a sklad v Horných Krškanoch a naše stánky na výstavách Domexpo, Agrokomplex a Gardenia v Nitre.",
+        "nad": "Galéria"
+      },
       "popis": "Fotogaléria Stavebnín Richtárik: predajňa a sklad v Nitre – Horných Krškanoch a výstavy Domexpo, Agrokomplex a Gardenia, kde sme vystavovali.",
       "titulok": "Fotogaléria predajne a skladu"
     },
@@ -192,6 +430,12 @@
       "titulok": "Hutný materiál, betonárska oceľ"
     },
     "katalog/index.html": {
+      "hlava": {
+        "foto": "predajna:11-tvarnice-porfix-cesta",
+        "h1": "Katalóg stavebného materiálu",
+        "lede": "15 kategórií a viac ako 40 značiek popredných slovenských aj svetových výrobcov. Vyberte kategóriu alebo hľadajte podľa výrobku alebo značky.",
+        "nad": "Katalóg"
+      },
       "popis": "Katalóg stavebného materiálu v Nitre: 15 kategórií a viac ako 40 značiek od základov po strechu. Výpočet spotreby a cenová ponuka zadarmo.",
       "titulok": "Katalóg stavebného materiálu"
     },
@@ -323,15 +567,49 @@
       "popis": "Cement Holcim vo vreciach: Extracem 42,5 R a Multicem 32,5 R a cementové spojivo Profimalt na omietky a malty. Stavebniny Richtárik, Nitra.",
       "titulok": "Holcim – cement vo vreciach"
     },
+    "kontakt.html": {
+      "hlava": {
+        "foto": "predajna:13-dlazba-sklad",
+        "h1": "Predajňa a sklad v Nitre – Horných Krškanoch",
+        "lede": "Príďte do predajne na Novozámockej 62/68, poradíme vám s výberom materiálu a cenovú ponuku pripravíme zadarmo.",
+        "nad": "Kontakt"
+      }
+    },
+    "letak.html": {
+      "hlava": {
+        "foto": null,
+        "h1": "Akciové letáky na stiahnutie",
+        "lede": "auto",
+        "nad": "Akciový leták"
+      }
+    },
     "novinky/index.html": {
+      "hlava": {
+        "foto": "zahrada",
+        "h1": "Novinky v sortimente",
+        "lede": "auto",
+        "nad": "Novinky"
+      },
       "popis": "Novinky v sortimente Stavebnín Richtárik v Nitre: dekoračné kamene, ohybný obklad Delap, kamenný koberec Bianka, garáže a výrobky z plastu.",
       "titulok": "Novinky v sortimente"
     },
     "o-nas.html": {
+      "hlava": {
+        "foto": "predajna:08-predajna-pult",
+        "h1": "Rodinná firma od roku 1997",
+        "lede": null,
+        "nad": "O nás"
+      },
       "popis": "Stavebniny Richtárik sú rodinná firma z Nitry založená v roku 1997. Predávame stavebný materiál, poradenstvo a cenové ponuky sú u nás zadarmo.",
       "titulok": "O nás – rodinná firma od 1997"
     },
     "sluzby.html": {
+      "hlava": {
+        "foto": "predajna:10-auta-firmy",
+        "h1": "Výpočet materiálu, poradenstvo a doprava",
+        "lede": "auto",
+        "nad": "Služby"
+      },
       "popis": "Služby Stavebnín Richtárik v Nitre: bezplatný výpočet spotreby, poradenstvo a cenová ponuka, množstevné zľavy, doprava, platba kartou a splátky.",
       "titulok": "Výpočet materiálu a poradenstvo"
     }
@@ -341,5 +619,31 @@
   "uvod_onas": [
     "Stavebniny Richtárik založil Zoltán Richtárik v roku 1997. Predávame a sprostredkúvame stavebný materiál, majiteľ aj personál majú dlhoročné skúsenosti v stavebníctve.",
     "Poradenstvo a cenové ponuky sú u nás zadarmo. Najdôležitejšia je pre nás vaša spokojnosť."
+  ],
+  "uvod_sluzby": [
+    [
+      "Doprava po celom Slovensku",
+      "Materiál dovezieme na miesto stavby, ktoré určíte, autami Avia 3,5 t a Iveco 8 t s mechanickou rukou."
+    ],
+    [
+      "Cenová ponuka zadarmo",
+      "Pošlite nám projekt alebo zoznam materiálu e-mailom, prípadne ho prineste do predajne."
+    ],
+    [
+      "Výpočet spotreby materiálu",
+      "Zadarmo spočítame, koľko tehál, izolácie, krytiny alebo omietky na stavbu potrebujete."
+    ],
+    [
+      "Poradenstvo zadarmo",
+      "Zaškolený personál s dlhoročnými skúsenosťami v stavebníctve vám poradí s výberom materiálu."
+    ],
+    [
+      "Množstevné zľavy",
+      "Pri väčšom odbere. Stavebné firmy, živnostníci a predajne stavebnín majú navyše špeciálne zľavy."
+    ],
+    [
+      "Platba kartou a na splátky",
+      "V predajni môžete platiť kartou cez terminál VÚB banky a stavebný materiál kúpiť aj na splátky cez Quatro."
+    ]
   ]
 }

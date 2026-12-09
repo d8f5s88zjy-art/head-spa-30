@@ -187,9 +187,12 @@ function obrazovka_dalsie(): void
     $c = Vykreslenie::cennik_aktualny($D);
     $hod = implode(', ', array_map(fn($r) => $r['kratko'] . ' ' . $r['cas'], Vykreslenie::hodiny_riadky($D)));
     $casti = Obsah::casti($D);
+    $hlavy = ObsahStranok::hlavy($D);
     $h = '<p class="vela">Ťuknite na stránku alebo jej časť, ktorú chcete zmeniť.</p>'
+       . ($hlavy ? '<h2>Vrch stránok a fotky</h2><ul class="zoznam">' . $riadok('hlava', [], 'Vrch stránok', 'Nadpis, veta pod ním a veľká fotka hore na ' . Ui::pocet(count($hlavy), '%d stránke', '%d stránkach', '%d stránkach'))
+           . $riadok('fotky-stranok', [], 'Fotky na stránkach', 'Fotky na Kontakte, v O nás, na Doprave a obrázok vo Vlastnej doprave') . '</ul>' : '')
        . '<h2>Služby, O nás, Doprava</h2><ul class="zoznam">'
-       . $riadok('texty', [], 'Služby', 'Veta pod nadpisom a zoznam služieb', '#sluzby')
+       . $riadok('texty', [], 'Služby', 'Veta pod nadpisom a zoznam služieb' . (is_array($T['uvod_sluzby'] ?? null) ? ', karty na úvode, Vlastná doprava' : ''), '#sluzby')
        . $riadok('texty', [], 'O nás', 'Text o firme', '#onas')
        . $riadok('texty', [], 'Doprava', 'Hlavné body o doprave', '#doprava')
        . (is_array($T['doprava_akcie'] ?? null) ? $riadok('doprava', [], 'Doprava pri akciách', 'Podmienky dopravy pri jednotlivých akciách') : '')
@@ -252,7 +255,7 @@ function obrazovka_fotky_pridat(): void
     $h = '<p class="vela">Kam chcete fotky pridať? Potom ich vyberiete z telefónu alebo z počítača, aj viac naraz.</p><h2>Galéria</h2><ul class="zoznam kam">';
     foreach ($D['galeria']['albumy'] as $a) {
         $m = Miesto::najdi($D, 'galeria:' . $a['id']);
-        if (!$m) continue;
+        if (!$m || $a['id'] === 'na-webe') continue;   // obrázky na stránkach sa len vymieňajú (Galéria)
         $h .= '<li><a class="riadok" href="' . Ui::e(Ui::url('fotky-pridat', ['m' => $m['kluc'], 'z' => 'f'])) . '"><b>' . Ui::e($a['nadpis']) . '</b><small>' . Ui::e(Ui::pocet(count($a['fotky']), '%d fotka', '%d fotky', '%d fotiek') . ' · stránka ' . implode(', ', $m['stranky'])) . '</small></a></li>';
     }
     $h .= '</ul>';
@@ -271,6 +274,7 @@ function obrazovka_fotky_pridat(): void
         $h .= '</ul></details>';
     }
     $h .= '<p class="pomocka">Leták akcie, veľkú fotku hore a obrázok na malej karte zmeníte priamo pri akcii alebo novinke.</p>';
+    if (ObsahStranok::hlavy($D)) $h .= '<p class="pomocka">Veľkú fotku hore na hlavných stránkach zmeníte vo <a href="' . Ui::e(Ui::url('hlava')) . '">Vrchu stránok</a>, fotky na Kontakte, v O nás a na Doprave vo <a href="' . Ui::e(Ui::url('fotky-stranok')) . '">Fotkách na stránkach</a>.</p>';
     Ui::stranka('Pridať fotky', $h, 'domov', true, [], 'hub');
 }
 
@@ -296,6 +300,8 @@ function obrazovka_co_je_nove(): void
         ['Zmeny a Vrátiť', 'V Zmenách vidíte, čo čaká na zverejnenie a čo ste zverejnili. Každé zverejnenie vrátite jedným ťuknutím, aj hneď zo zelenej hlášky po zverejnení.', true],
         ['Fotky z telefónu aj z počítača', 'Pridať fotky → vyberte kam → vyberte fotky, aj viac naraz. Ťuknutím na fotku ju vymeníte, opíšete, posuniete alebo odstránite.', true],
         ['Nová akcia a nová novinka', 'Nová akcia je na jednej obrazovke (názov, leták a fotky, ceny). Nová novinka má tri kroky.', true],
+        ['Vrch stránok a fotky na stránkach', 'Nadpis, veta pod ním a veľká fotka hore na hlavných stránkach. Fotky na Kontakte, v O nás a na Doprave vymeníte za svoje (Domov → Ďalšie stránky).', (bool)ObsahStranok::hlavy(Zmena::pracovne())],
+        ['Albumy v Galérii', 'Staré albumy výstav premenujete, doplníte o fotky alebo odstránite. Pribudol Nový album. Obrázky Zavolajte nám, Napíšte nám a hodín na Kontakte vymeníte v Galérii.', !empty(Zmena::pracovne()['galeria']['dalsie_albumy'])],
         ['Dve tlačidlá pri každej úprave', 'Pozrieť a zverejniť ukáže, čo sa zmení, a potom to zverejníte. Uložiť a zmeniť ešte niečo zmenu odloží, aby ste mohli zmeniť aj niečo iné a zverejniť všetko naraz.', true],
     ];
     $h = '<p class="vela">' . Ui::e(co_je_nove_uvod()) . '</p><ul class="nove">';

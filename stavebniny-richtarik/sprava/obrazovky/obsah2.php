@@ -343,22 +343,28 @@ function akcia_vynimka(string $a): void
 // ---------- galéria ----------
 /** Čo je kde: veta pod nadpisom albumu. */
 const GALERIA_KDE = ['letaky' => 'Stránka Akciový leták, časť Letáky a bannery. Opravený leták alebo banner nahráte tak, že naň ťuknete a zvolíte Vymeniť.',
-                     'grafika' => 'Stránka Galéria. Obrázok s telefónom, e-mailom alebo hodinami sa ukazuje, len kým sú údaje v správe rovnaké ako na ňom.'];
+                     'grafika' => 'Stránka Galéria. Obrázok s telefónom, e-mailom alebo hodinami sa ukazuje, len kým sú údaje v správe rovnaké ako na ňom. Vizitka je aj v päte každej stránky, zákaznícka karta na úvode a v Službách, tabuľa na Kontakte.',
+                     'na-webe' => 'Stránky Kontakt a Služby. Obrázok s telefónom, e-mailom alebo hodinami sa ukazuje, len kým sú údaje v správe rovnaké ako na ňom. Nový obrázok nahráte tak, že naň ťuknete a zvolíte Vymeniť.'];
 
 function obrazovka_galeria(): void
 {
     $D = Zmena::pracovne(); $DK = Zmena::sKonstantami($D);
     $h = '<p class="vela">Fotky na stránke Galéria, vaše letáky a bannery na stránke Akciový leták a logá a firemná grafika. Fotky pridáte z telefónu aj z počítača, aj viac naraz. Nové fotky idú na začiatok albumu.</p>';
+    $moje = array_column(ObsahStranok::albumyMajitela($D), 'id');
     foreach ($D['galeria']['albumy'] as $a) {
+        if (in_array($a['id'], $moje, true)) continue;   // albumy majiteľa majú vlastnú obrazovku (zoznam nižšie)
         $g = in_array($a['id'], Obsah::ALBUMY_GRAFIKY, true);
         $m = Miesto::najdi($D, 'galeria:' . $a['id']);
         if (!$m) continue;
         $vid = count(array_filter($a['fotky'], fn($x) => Vykreslenie::fotka_na_webe($DK, $x)));
         $h .= '<h2 id="album-' . Ui::e($a['id']) . '">' . Ui::e($a['nadpis']) . ' <small>(' . Ui::e($g ? Vykreslenie::obrazky($vid) : Vykreslenie::fotografie($vid)) . ' na webe)</small></h2>'
-            . (isset(GALERIA_KDE[$a['id']]) ? '<p class="pomocka">' . Ui::e(GALERIA_KDE[$a['id']]) . '</p>' : '')
-            . '<form method="post" action="index.php?s=galeria" enctype="multipart/form-data" class="nove-fotky">' . Ui::csrf() . '<input type="hidden" name="a" value="fotky-pridat"><input type="hidden" name="miesto" value="' . Ui::e($m['kluc']) . '">'
+            . (isset(GALERIA_KDE[$a['id']]) ? '<p class="pomocka">' . Ui::e(GALERIA_KDE[$a['id']]) . '</p>' : '');
+        // obrázky na stránkach majú pevné miesto: dajú sa len vymeniť (bez pridávania)
+        if ($a['id'] === 'na-webe') { $h .= Ui::mriezka($m['kluc'], fotky_mriezky($DK, $m), true, 'Ťuknite na obrázok: vymeniť alebo popis.'); continue; }
+        $h .= '<form method="post" action="index.php?s=galeria" enctype="multipart/form-data" class="nove-fotky">' . Ui::csrf() . '<input type="hidden" name="a" value="fotky-pridat"><input type="hidden" name="miesto" value="' . Ui::e($m['kluc']) . '">'
             . Ui::fotky('foto', $m['kluc'], ['fotky' => fotky_mriezky($DK, $m), 'cele' => $g, 'povinne' => true, 'pomoc' => 'Môžete vybrať viac fotiek naraz. Popis fotky je nepovinný, doplníte ho ťuknutím na fotku.'])
             . Ui::ulozit() . '</form>';
+        if ($a['id'] === 'predajna') $h .= galeria_albumy_majitela($D, $DK);
     }
     Ui::stranka('Galéria', $h, 'dalsie');
 }
@@ -367,6 +373,9 @@ function akcia_galeria(string $a): void
 {
     $ukon = substr($a, 8);
     [$D, $e, $var] = Obsah::galeria(Zmena::pracovne(), $ukon, $_POST, $_FILES);
+    // album majiteľa: späť na jeho obrazovku
+    $sp = Miesto::najdi(Zmena::pracovne(), 'galeria:' . (string)($_POST['album'] ?? ''))['spat'] ?? ['galeria', []];
+    if ($sp[0] === 'album') uloz_a_nahlad($D, $e, ['pridat' => 'Nová fotka v galérii', 'nahradit' => 'Nahradená fotka v galérii', 'popis' => 'Popis fotky v galérii'][$ukon] ?? 'Galéria', 'album', $sp[1], $var, null, $sp);
     if (in_array($ukon, ['vyssie', 'nizsie'], true) && !$e) {
         if ($e = Zmena::ulozKoncept($D, 'Poradie fotiek v galérii', ['galeria', []])) Ui::presmeruj('galeria', [], $e, 'chyba');
         Ui::presmeruj('galeria');
@@ -404,6 +413,24 @@ function obrazovka_texty(): void
                 . '<label class="prepinac"><input type="checkbox" name="' . $k . '_auto" value="1"' . ($auto ? ' checked' : '') . '> <span>Skladať z názvov noviniek automaticky</span></label>'
                 . '<label class="pole"><span>Vlastná veta</span><textarea name="' . $k . '" rows="3" data-pocitadlo data-max="250">' . Ui::e($hod) . '</textarea><small>Platí, keď nie je zaškrtnuté Skladať automaticky. Prázdne = bez vety.</small></label></fieldset>';
         }
+    }
+    // karty služieb na úvode a Vlastná doprava na Službách (po príprave vlny 5)
+    if (is_array($T['uvod_sluzby'] ?? null)) {
+        $ako = $f !== null ? !empty($f['uvod_ako_sluzby']) : array_map(fn($s) => [$s[0], $s[1]], $T['sluzby']) === $T['uvod_sluzby'];
+        $h .= '<h2 id="uvod-sluzby">Služby na úvode</h2><p class="pomocka">Karty služieb na úvodnej stránke. Slovo {telefon} sa na webe zmení na telefónne číslo s odkazom.</p>'
+            . '<label class="prepinac"><input type="checkbox" name="uvod_ako_sluzby" value="1"' . ($ako ? ' checked' : '') . '> <span>Na úvode rovnako ako na stránke Služby</span></label>';
+        $zoz = $T['uvod_sluzby']; $zoz[] = ['', ''];
+        foreach ($zoz as $i => $x) $h .= '<fieldset class="tabulka"><legend>Karta ' . ($i + 1) . ($x[0] === '' ? ' (nová, nepovinné)' : '') . '</legend><label class="pole"><span>Nadpis</span><input name="u[' . $i . '][nazov]" value="' . Ui::e(bf($f, ['u', (string)$i, 'nazov'], (string)$x[0])) . '" data-pocitadlo data-max="60"></label>'
+            . '<label class="pole"><span>Text</span><textarea name="u[' . $i . '][text]" rows="3" data-pocitadlo data-max="300">' . Ui::e(bf($f, ['u', (string)$i, 'text'], (string)$x[1])) . '</textarea></label></fieldset>';
+        $h .= '<p class="pomocka">Kartu odstránite tak, že vymažete jej nadpis aj text. Keď je zaškrtnuté Na úvode rovnako ako na stránke Služby, karty sa vezmú zo zoznamu služieb vyššie.</p>';
+    }
+    if (is_array($T['sluzby_doprava'] ?? null)) {
+        $sd = $T['sluzby_doprava'];
+        $h .= '<h2 id="sluzby-doprava">Vlastná doprava na Službách</h2>'
+            . '<label class="pole"><span>Nadpis</span><input name="sd_nadpis" value="' . Ui::e(is_string($f['sd_nadpis'] ?? null) ? $f['sd_nadpis'] : (string)$sd['nadpis']) . '" data-pocitadlo data-max="60"></label>'
+            . '<label class="pole"><span>Text</span><textarea id="sd-text" name="sd_text" rows="5" data-pocitadlo data-max="500">' . Ui::e(is_string($f['sd_text'] ?? null) ? $f['sd_text'] : (string)$sd['text']) . '</textarea></label>'
+            . '<p class="pomocka">[Doprava] a [Časté otázky] sú na webe odkazy na tie stránky. Obrázok vymeníte vo Fotkách na stránkach.</p>' . cipy_vlozit('sd-text', ['[Doprava]', '[Časté otázky]'])
+            . '<p><a class="tl druhe siroke" href="' . Ui::e(Ui::url('fotky-stranok')) . '#miesto-sluzby-doprava">Vymeniť obrázok</a></p>';
     }
     $h .= Ui::ulozit() . '</form>';
     // podmienky dopravy pri akciách majú vlastnú obrazovku (riadky s odkazom na akciu; po príprave starých stránok)

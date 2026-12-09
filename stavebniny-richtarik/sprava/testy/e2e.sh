@@ -60,7 +60,7 @@ for V in "${SIRKY[@]}"; do
   START=$START HESLO_SUBOR="$T/host/heslo.txt" node "$R/sprava/testy/e2e.mjs" "$URL" "$T/host/sprava-data" "$T/vstupy" "$1" "$2" "$SNIMKY" || VYSLEDOK=1
   stop
 done
-# vlny prípravy starých stránok (skúšobné vlny 5 až 7): web pred aktualizáciou správy, server si test spúšťa sám
+# vlny prípravy starých stránok (vlna 5 a skúšobné vlny 6 a 7): web pred aktualizáciou správy, server si test spúšťa sám
 if [ "${VLNY:-1}" = 1 ]; then
   for V in "${SIRKY[@]}"; do
     set -- $V

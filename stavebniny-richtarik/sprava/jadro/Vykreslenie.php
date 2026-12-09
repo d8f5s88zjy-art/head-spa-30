@@ -280,6 +280,170 @@ final class Vykreslenie
         return $f ? Sablona::sablona('hlavicka-foto', self::hlavicka_foto_vm($f, $cesta)) : '';
     }
 
+    // ---------- vrch hlavných stránok (oblasť hlava-stranky; texty.stranky[stránka].hlava, šablóna hlava-stranky.html) ----------
+    /** Veta pod nadpisom, ktorú stránka skladá z iných údajov (hlava.lede = 'auto'): to isté, čo dávala oblasť, ktorú vrch
+     *  stránky prevzal (sluzby-lede, zlava-lede, novinky-lede, letak-lede). Iná stránka null. */
+    public static function hlava_auto(array $D, string $cesta): ?string
+    {
+        switch ($cesta) {
+            case 'sluzby.html': return self::txt((string)($D['texty']['sluzby_uvod'] ?? ''));
+            case 'akcie/index.html': return self::zlava($D);
+            case 'novinky/index.html': return self::novinky_lede($D, false);
+            case 'letak.html': return self::txt('Cenník akcií z ' . self::cennik_aktualny($D)['datum'] . ' a staršie akciové letáky na stiahnutie.');
+        }
+        return null;
+    }
+
+    /** Vrch stránky z údajov: {nad, h1, lede (text, null = bez vety, 'auto'), foto (pripravená, nahratá alebo null)}, alebo
+     *  null (stránka ho v údajoch ešte nemá: pred prípravou vlny 5). */
+    public static function hlava(array $D, string $cesta): ?array
+    {
+        $s = $D['texty']['stranky'][$cesta] ?? null;
+        return is_array($s) && is_array($s['hlava'] ?? null) ? $s['hlava'] : null;
+    }
+
+    public static function hlava_stranky_vm(array $D, string $cesta): array
+    {
+        $h = self::hlava($D, $cesta);
+        $o = $D['k']['omrvinky'][$cesta] ?? null;
+        if ($h === null || !is_array($o) || !$o) throw new ChybajuUdaje('vrch stránky ' . $cesta);
+        $l = $h['lede'] ?? null;
+        $lede = $l === 'auto' ? (string)self::hlava_auto($D, $cesta) : (is_string($l) ? self::txt($l) : '');
+        $o = array_values($o);
+        return ['nad' => self::txt((string)($h['nad'] ?? '')), 'h1' => self::txt((string)($h['h1'] ?? '')), 'lede' => $lede, 'foto' => self::hlavicka_foto($D, $h['foto'] ?? null, $cesta),
+                'omrvinky' => array_map(fn($x) => ['href' => self::rel($cesta, (string)$x[0]), 'text' => (string)$x[1]], array_slice($o, 0, -1)), 'posledna' => (string)$o[count($o) - 1][1]];
+    }
+
+    // ---------- obrázok nahratý v správe na pevnom mieste stránky (šablóna obrazok.html) ----------
+    /** Obrázok v tvare Subory::fotkaUcel (aj vymenená položka albumu): $pre ide pred každú cestu (relatívna cesta stránky,
+     *  na stránke 404 '/'), $sizes rám na stránke. $o: lupa (odkaz na veľký obrázok), a_trieda, trieda (<picture>), alt
+     *  (true: opis z popisu, inak prázdny – obrázok vedľa textu, ktorý hovorí to isté), pos (miesto, ktoré musí byť vidieť),
+     *  vyrez (meno výrezu, napr. mini, namiesto celej fotky). Šírky väčšie než obrázok (súbor na zväčšenie) do srcset nejdú. */
+    public static function obrazok_vm(array $f, string $pre, string $sizes, array $o = []): array
+    {
+        $v = isset($o['vyrez']) && is_array($f['vyrezy'][$o['vyrez']] ?? null) ? $f['vyrezy'][$o['vyrez']] : null;
+        $src = (string)($v ? $v['src'] : $f['src']); $w = (int)($v ? $v['w'] : $f['w']); $h = (int)($v ? $v['h'] : $f['h']);
+        $sir = $v ? (is_array($v['sirky'] ?? null) ? $v['sirky'] : []) : array_values(array_filter(is_array($f['webp'] ?? null) ? $f['webp'] : [], fn($x) => $x[0] <= $w));
+        if (!$sir) $sir = [[$w, $src]];
+        $av = $v ? (is_array($v['avif'] ?? null) ? $v['avif'] : []) : array_values(array_filter(is_array($f['avif'] ?? null) ? $f['avif'] : [], fn($x) => $x[0] <= $w));
+        $ss = fn(array $l) => implode(', ', array_map(fn($x) => $pre . $x[1] . ' ' . $x[0] . 'w', $l));
+        $pos = (string)($f['pos'] ?? '');
+        $popis = self::txt((string)($f['popis'] ?? ''));
+        return ['lupa' => !empty($o['lupa']), 'a_trieda' => (string)($o['a_trieda'] ?? ''), 'trieda' => (string)($o['trieda'] ?? ''), 'velka' => $pre . (string)($f['velka'] ?? $f['src']), 'popis' => $popis,
+                'avif' => $ss($av), 'sizes' => $sizes, 'src' => $pre . $src, 'webp' => $ss($sir), 'w' => $w, 'h' => $h, 'alt' => !empty($o['alt']) ? $popis : '',
+                'pos' => !empty($o['pos']) && !$v && preg_match('/\A\d{1,3}% \d{1,3}%\z/', $pos) ? $pos : null];
+    }
+
+    /** Položka albumu galérie podľa id (grafiky na stránkach: vizitka, tabuľa a karta v albume grafika, Zavolajte nám,
+     *  Napíšte nám a hodiny v albume na-webe), alebo null. */
+    public static function polozka(array $D, string $album, string $id): ?array
+    {
+        foreach ($D['galeria']['albumy'] ?? [] as $a) if (($a['id'] ?? null) === $album) {
+            foreach ($a['fotky'] ?? [] as $f) if (($f['id'] ?? null) === $id) return $f;
+            return null;
+        }
+        return null;
+    }
+
+    /** Obrázok, ktorý majiteľ nahral namiesto grafiky s údajom (Vymeniť v Galérii; položka so zdroj: sprava): HTML zo
+     *  šablóny obrazok, '' keď je skrytý, null keď nie je vymenený (vtedy dnešné bajty a podmienka údajov plati_pri). */
+    public static function grafika_html(array $D, string $album, string $id, string $pre, string $sizes, array $o = []): ?string
+    {
+        $f = self::polozka($D, $album, $id);
+        if (!$f || ($f['zdroj'] ?? '') !== 'sprava' || empty($f['webp']) || empty($f['src']) || empty($f['w']) || empty($f['h'])) return null;
+        if (!($f['viditelna'] ?? true)) return '';
+        return Sablona::sablona('obrazok', self::obrazok_vm($f, $pre, $sizes, $o));
+    }
+
+    // ---------- fotky na stránkach (šablóna foto-miesto.html; texty.foto_stranok, obrázok vo Vlastnej doprave) ----------
+    /** Miesto fotky => [sizes, lupa] pre fotku nahratú v správe (pôvodná má svoje atribúty v údajoch). */
+    const FOTO_MIESTA = ['kontakt-dvor' => ['(max-width:700px) calc(100vw - 36px), (max-width:900px) 600px, 1200px', false],
+                         'onas-foto' => ['(max-width:760px) calc(100vw - 36px), 380px', true],
+                         'onas-tabula' => ['(max-width:760px) calc(100vw - 36px), 380px', true],
+                         'doprava-foto' => ['(max-width:488px) calc(100vw - 36px), 452px', false],
+                         'sluzby-doprava' => ['(max-width:488px) calc(100vw - 36px), 452px', false]];
+
+    /** srcset s cestami pre stránku $cesta (cesty v údajoch sú od koreňa webu). */
+    private static function srcsetRel(string $s, string $cesta): string
+    {
+        return implode(', ', array_map(function ($x) use ($cesta) {
+            $x = trim($x); $i = strrpos($x, ' ');
+            return $i === false ? self::rel($cesta, $x) : self::rel($cesta, substr($x, 0, $i)) . substr($x, $i);
+        }, explode(',', $s)));
+    }
+
+    /** Fotka na pevnom mieste stránky: pôvodná (zdroj web: atribúty dnešného obrázka, dnešné bajty) alebo nahratá v správe. */
+    public static function foto_miesto_vm($f, string $cesta, string $miesto): array
+    {
+        if (!is_array($f)) throw new ChybajuUdaje('fotka ' . $miesto);
+        if (($f['zdroj'] ?? '') === 'web') {
+            $img = [];
+            foreach ($f['img'] ?? [] as $a) $img[] = ['n' => (string)$a[0], 'v' => $a[0] === 'src' ? self::rel($cesta, (string)$a[1]) : ($a[0] === 'srcset' ? self::srcsetRel((string)$a[1], $cesta) : (string)$a[1])];
+            $o = is_array($f['odkaz'] ?? null) ? $f['odkaz'] : null; $av = is_array($f['avif'] ?? null) ? $f['avif'] : null;
+            return ['web' => ['odkaz' => $o ? ['href' => self::rel($cesta, (string)$o['href']), 'cap' => (string)$o['cap']] : null,
+                              'avif' => $av ? ['srcset' => self::srcsetRel((string)$av['srcset'], $cesta), 'sizes' => (string)$av['sizes']] : null, 'img' => $img], 'nahrata' => ''];
+        }
+        if (($f['zdroj'] ?? '') !== 'sprava' || empty($f['src']) || empty($f['w']) || empty($f['h'])) throw new ChybajuUdaje('fotka ' . $miesto);
+        [$sizes, $lupa] = self::FOTO_MIESTA[$miesto] ?? ['100vw', false];
+        return ['web' => null, 'nahrata' => Sablona::sablona('obrazok', self::obrazok_vm($f, self::rel($cesta, ''), $sizes, ['lupa' => $lupa, 'alt' => true, 'pos' => true]))];
+    }
+
+    public static function foto_stranky(array $D, string $miesto): ?array
+    {
+        $f = $D['texty']['foto_stranok'][$miesto] ?? null;
+        return is_array($f) ? $f : null;
+    }
+
+    // ---------- služby na úvode a Vlastná doprava na Službách ----------
+    /** Karty služieb na úvode (texty.uvod_sluzby): úvod je písaný ručne bez typografie (3,5 t), preto text ide na web, ako
+     *  je (len escapovaný); {telefon} je odkaz na mobil. */
+    public static function uvod_sluzby_vm(array $D): array
+    {
+        $z = $D['texty']['uvod_sluzby'] ?? null;
+        if (!is_array($z)) throw new ChybajuUdaje('služby na úvode');
+        $f = $D['firma']; $p = [];
+        foreach (array_values($z) as $i => $x)
+            $p[] = ['prva' => $i === 0, 'n' => sprintf('%02d', $i + 1), 'nazov' => (string)($x[0] ?? ''),
+                    'popis' => str_replace('{telefon}', '<a href="tel:' . $f['mobil_tel'] . '">' . $f['mobil'] . '</a>', Pomocne::e((string)($x[1] ?? '')))];
+        return ['polozky' => $p];
+    }
+
+    /** Vlastná doprava na Službách (texty.sluzby_doprava): nadpis, odkaz na Dopravu, veta ([Doprava] a [Časté otázky] sú
+     *  odkazy) a obrázok (pôvodný alebo nahratý). */
+    public static function sluzby_doprava_vm(array $D, string $cesta): array
+    {
+        $s = $D['texty']['sluzby_doprava'] ?? null;
+        if (!is_array($s)) throw new ChybajuUdaje('vlastná doprava');
+        $d = self::rel($cesta, 'doprava.html');
+        $t = str_replace(['[Doprava]', '[Časté otázky]'], ['<a href="' . $d . '">Doprava</a>', '<a href="' . self::rel($cesta, 'caste-otazky.html') . '">Časté otázky</a>'], Pomocne::e(self::txt((string)($s['text'] ?? ''))));
+        return ['nadpis' => self::txt((string)($s['nadpis'] ?? '')), 'odkaz' => self::txt((string)($s['odkaz'] ?? '')), 'doprava_href' => $d, 'text' => $t,
+                'obr' => Sablona::sablona('foto-miesto', self::foto_miesto_vm($s['obr'] ?? null, $cesta, 'sluzby-doprava'))];
+    }
+
+    // ---------- ďalšie albumy na stránke Galéria (oblasť galeria-albumy: staré albumy výstav a nové albumy) ----------
+    /** Albumy, ktoré majú svoje miesto (oblasť alebo stránku): fotky predajne, letáky, grafika a obrázky na stránkach. */
+    const ALBUMY_PEVNE = ['predajna', 'letaky', 'grafika', 'na-webe'];
+
+    public static function galeria_albumy_vm(array $D, string $cesta): array
+    {
+        if (empty($D['galeria']['dalsie_albumy'])) throw new ChybajuUdaje('ďalšie albumy galérie');
+        $von = [];
+        foreach ($D['galeria']['albumy'] as $a) {
+            if (in_array($a['id'], self::ALBUMY_PEVNE, true) || ($a['verejny'] ?? true) === false) continue;
+            $fotky = [];
+            foreach ($a['fotky'] as $f) {
+                if (!self::fotka_na_webe($D, $f)) continue;
+                if (($f['zdroj'] ?? '') === 'stary-web')
+                    $fotky[] = ['stara' => true, 'velka' => self::rel($cesta, $f['velka']), 'src' => self::rel($cesta, $f['src']), 'w' => $f['w'], 'h' => $f['h'], 'popis' => (string)($f['popis'] ?? ''), 'cap' => (string)($f['cap'] ?? $a['nadpis'])];
+                else $fotky[] = ['stara' => false] + self::fotka_vm($f, $cesta);
+            }
+            if (!$fotky) continue;
+            $n = count($fotky);
+            $von[] = ['nadpis' => self::txt($a['nadpis']), 'pocet' => self::fotografie($n), 'r' => intdiv($n + 3, 4), 'rt' => intdiv($n + 1, 2), 'fotky' => $fotky];
+        }
+        return ['albumy' => $von];
+    }
+
     public static function ostatne(array $D, string $cesta): array
     {
         $von = [];
@@ -665,10 +829,14 @@ final class Vykreslenie
         $i = strpos($f['email'], '@');
         $meno = $i === false ? $f['email'] : substr($f['email'], 0, $i);
         $domena = $i === false ? '' : substr($f['email'], $i + 1);
+        // obrázok s číslom a e-mailom (dnešný, len kým údaje platia), alebo obrázok, ktorý ho v Galérii nahradil (album na-webe)
+        $webTel = self::cislice($f['mobil']) === $o['zavolajte']['mobil'] && self::cislice($f['pevna']) === $o['zavolajte']['pevna'];
+        $webMail = [$meno, $domena] === $o['napiste']['email'];
+        $nt = self::grafika_html($D, 'na-webe', 'zavolajte', '', '(max-width:900px) 132px, 240px');
+        $nm = self::grafika_html($D, 'na-webe', 'napiste', '', '(max-width:900px) 132px, 240px');
         return ['mobil' => $f['mobil'], 'mobil_tel' => $f['mobil_tel'], 'pevna' => $f['pevna'], 'pevna_tel' => $f['pevna_tel'], 'email' => $f['email'],
-                'email_meno' => $meno, 'email_domena' => $domena,
-                'obr_tel' => self::cislice($f['mobil']) === $o['zavolajte']['mobil'] && self::cislice($f['pevna']) === $o['zavolajte']['pevna'],
-                'obr_mail' => [$meno, $domena] === $o['napiste']['email']];
+                'email_meno' => $meno, 'email_domena' => $domena, 'obr_tel' => $nt === null && $webTel, 'obr_mail' => $nm === null && $webMail,
+                'tel_nahrata' => (string)$nt, 'mail_nahrata' => (string)$nm, 'web_tel' => $webTel, 'web_mail' => $webMail];
     }
 
     public static function polozky_vm(array $D, array $zoznam): array
@@ -708,7 +876,35 @@ final class Vykreslenie
     public static function sluzby_kontakt_vm(array $D): array
     {
         $k = self::kontakt_karty_vm($D);
-        return ['obr' => $k['obr_tel'] || $k['obr_mail'], 'obr_tel' => $k['obr_tel'], 'obr_mail' => $k['obr_mail']];
+        $s = '(max-width:640px) calc(50vw - 24px), 160px';
+        $nt = (string)self::grafika_html($D, 'na-webe', 'zavolajte', '', $s); $nm = (string)self::grafika_html($D, 'na-webe', 'napiste', '', $s);
+        return ['obr' => $k['obr_tel'] || $k['obr_mail'] || $nt !== '' || $nm !== '', 'obr_tel' => $k['obr_tel'], 'obr_mail' => $k['obr_mail'], 'tel_nahrata' => $nt, 'mail_nahrata' => $nm];
+    }
+
+    /** Grafiky s údajom v obrázku na stránkach (vizitka v päte, tabuľa na Kontakte, 3D karta na úvode a na Službách,
+     *  obrázok hodín): dnešný obrázok s podmienkou údajov, alebo obrázok, ktorý ho v Galérii nahradil. */
+    public static function grafika_miesta_vm(array $D, string $oid, string $cesta): array
+    {
+        switch ($oid) {
+            case 'pata-grafika':
+                $pre = $cesta === '404.html' ? '/' : self::rel($cesta, '');   // 404 má adresy od koreňa (build_404)
+                $n = self::grafika_html($D, 'grafika', 'vizitka', $pre, '(max-width:520px) calc(100vw - 36px), 440px', ['lupa' => true, 'alt' => true]);
+                return ['obr' => $n === null && self::udaje_platia($D, $D['k']['grafika_pri']['vizitka']), 'pre' => $pre, 'nahrata' => (string)$n];
+            case 'kontakt-tabula':
+                $n = self::grafika_html($D, 'grafika', 'tabula-vysoka', '', '112px', ['lupa' => true, 'a_trieda' => 'ktab', 'alt' => true]);
+                return ['obr' => $n === null && self::udaje_platia($D, $D['k']['grafika_pri']['tabula']), 'nahrata' => (string)$n];
+            case 'uvod-karta':
+                return ['karta3d' => self::karta3d($D), 'nahrata' => (string)self::grafika_html($D, 'grafika', 'karta', '', '(max-width:700px) calc(100vw - 36px), 520px', ['trieda' => 'k3d', 'alt' => true])];
+            case 'uvod-karta-mini':
+                return ['karta3d' => self::karta3d($D), 'nahrata' => (string)self::grafika_html($D, 'grafika', 'karta', '', '(max-width:700px) 84px, 104px', ['trieda' => 'f-kmini', 'vyrez' => 'mini'])];
+            case 'sluzby-zlavy':
+                return ['zlava' => self::zlava($D), 'karta3d' => self::karta3d($D), 'akcie_href' => self::rel($cesta, 'akcie/index.html'),
+                        'nahrata' => (string)self::grafika_html($D, 'grafika', 'karta', '', '(max-width:700px) min(100vw - 72px, 320px), 240px', ['trieda' => 'k3d', 'alt' => true])];
+            case 'hodiny-kontakt':
+                $n = self::grafika_html($D, 'na-webe', 'hodiny', '', '96px', ['trieda' => 'khod-obr']);
+                return ['riadky' => self::hodiny_riadky($D), 'vynimky' => self::vynimky($D), 'obr' => $n === null && self::udaje_platia($D, ['hodiny']), 'nahrata' => (string)$n];
+        }
+        throw new RuntimeException('neznáma grafika ' . $oid);
     }
 
     private static function odseky(array $zoznam): array
@@ -890,8 +1086,8 @@ final class Vykreslenie
             case 'hodiny-uvod-info':
                 return $S($oid, ['riadky' => self::hodiny_riadky($D)]);
             case 'kontakt-karty': return $S('kontakt-karty', self::kontakt_karty_vm($D));
-            case 'hodiny-kontakt':
-                return $S($oid, ['riadky' => self::hodiny_riadky($D), 'vynimky' => self::vynimky($D), 'obr' => self::udaje_platia($D, ['hodiny'])]);
+            case 'hodiny-kontakt': case 'pata-grafika': case 'kontakt-tabula': case 'uvod-karta': case 'uvod-karta-mini': case 'sluzby-zlavy':
+                return $S($oid, self::grafika_miesta_vm($D, $oid, $cesta));
             case 'hodiny-pata': case 'hodiny-uvod':
                 return $S($oid, ['riadky' => self::hodiny_riadky($D), 'vynimky' => self::vynimky($D)]);
             case 'ld-firma': return $S('ld', ['json' => self::firma_ld($D)]);
@@ -935,12 +1131,7 @@ final class Vykreslenie
             case 'novinky-kat': return $S('novinky-kat', self::novinky_kat_vm($D, $cesta));
             case 'galeria-predajna': return $S($oid, self::galeria_vm($D, 'predajna', $cesta));
             case 'galeria-letaky': case 'galeria-grafika': return $S('galeria-grafika', self::grafika_vm($D, substr($oid, 8), $cesta));
-            case 'sluzby-zlavy': return $S('sluzby-zlavy', ['zlava' => self::zlava($D), 'karta3d' => self::karta3d($D), 'akcie_href' => self::rel($cesta, 'akcie/index.html')]);
-            case 'uvod-karta': return $S('uvod-karta', ['karta3d' => self::karta3d($D)]);
-            case 'uvod-karta-mini': return $S('uvod-karta-mini', ['karta3d' => self::karta3d($D)]);   // miniatúra v páse faktov úvodu
             case 'sluzby-kontakt': return $S('sluzby-kontakt', self::sluzby_kontakt_vm($D));
-            case 'pata-grafika': return $S('pata-grafika', ['obr' => self::udaje_platia($D, $D['k']['grafika_pri']['vizitka']), 'pre' => $cesta === '404.html' ? '/' : self::rel($cesta, '')]);   // 404 má adresy od koreňa (build_404)
-            case 'kontakt-tabula': return $S('kontakt-tabula', ['obr' => self::udaje_platia($D, $D['k']['grafika_pri']['tabula'])]);
             case 'sluzby-lede': return $S('lede', ['text' => self::txt($D['texty']['sluzby_uvod'])]);
             case 'sluzby-polozky': return $S('sluzby-polozky', self::sluzby_polozky_vm($D));
             case 'doprava-polozky': return $S('doprava-polozky', self::polozky_vm($D, $D['texty']['doprava']));
@@ -963,6 +1154,13 @@ final class Vykreslenie
             case 'letak-stare': case 'letak-reklama': return self::cast_html($D, $cesta, $oid);
             case 'kat-obr-571': return $S('kat-obr', self::kat_obr_vm($D, $cesta));
             case 'kontakt-platby': return $S('kontakt-platby', self::platby_vm($D));
+            // oprava 4, vlna 5: vrch stránok, ďalšie albumy galérie, služby na úvode, Vlastná doprava, fotky na stránkach
+            case 'hlava-stranky': return $S('hlava-stranky', self::hlava_stranky_vm($D, $cesta));
+            case 'galeria-albumy': return $S('galeria-albumy', self::galeria_albumy_vm($D, $cesta));
+            case 'uvod-sluzby': return $S('uvod-sluzby', self::uvod_sluzby_vm($D));
+            case 'sluzby-doprava': return $S('sluzby-doprava', self::sluzby_doprava_vm($D, $cesta));
+            case 'kontakt-dvor': case 'onas-foto': case 'onas-tabula': case 'doprava-foto':
+                return $S('foto-miesto', self::foto_miesto_vm(self::foto_stranky($D, $oid), $cesta, $oid));
         }
         if (isset(self::$testoveOblasti[$oid])) return (self::$testoveOblasti[$oid])($cesta, $D);
         throw new RuntimeException('neznáma oblasť ' . $oid);

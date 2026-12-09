@@ -1859,6 +1859,80 @@ try {
   await s.goto(URL + 'sprava/');
   t('po skúškach rámca nič nečaká', await nicNecaka());
 
+  // ---------- 8r. oprava 4, etapa 3: vrch stránok, albumy galérie, vizitka, služby na úvode ----------
+  await s.goto(URL + 'sprava/');
+  if (await nieciCaka()) { await s.goto(URL + 'sprava/index.php?s=nahlad'); await tuk('button:has-text("Zahodiť zmenu")'); await s.waitForSelector('.domov'); }
+  // veľká fotka hore na Službách z telefónu: Ďalšie stránky → Vrch stránok → Služby
+  await s.goto(URL + 'sprava/index.php?s=dalsie');
+  await tuk('a.riadok:has-text("Vrch stránok")');
+  await s.waitForSelector('h1:text-is("Vrch stránok")');
+  t('Vrch stránok: zoznam 10 hlavných stránok', (await s.locator('ul.zoznam li a.riadok').count()) === 10, String(await s.locator('ul.zoznam li a.riadok').count()));
+  await obrazovka('vrch-stranok');
+  await tuk('a.riadok:has-text("Služby")');
+  await s.waitForSelector('h1:has-text("Vrch stránky Služby")');
+  t('vrch stránky Služby: fotka z telefónu sa pripraví', (await vyberFotky(s.locator('.nahrat[data-pole=hlava_foto]'), `${VST}/foto-2.jpg`)) === 1);
+  await obrazovka('vrch-stranky-sluzby');
+  await tuk('.dole.par button[name=po][value=nahlad]');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
+  t('vrch stránky Služby: náhľad povie inú veľkú fotku a jednu stránku (Služby)', nb(await s.locator('.zmeny').innerText()).includes('Vrch stránky Služby: iná veľká fotka') && nb(await s.locator('main').innerText()).includes('Zmení sa 1 stránka'), nb(await s.locator('main').innerText()).slice(0, 400));
+  await zverejni('vrch-sluzby');
+  { const x = (await verejna('sluzby.html')).text;
+    t('vrch stránky Služby na webe: nahratá fotka so srcset (img/s/)', /<section class="page-head has-img">[^]*?srcset="img\/s\/[^"]+ \d+w/.test(x.split('<!--/s:hlava-stranky-->')[0])); }
+  // fotka hore pre Časté otázky (doteraz bez fotky)
+  await s.goto(URL + 'sprava/index.php?s=hlava&p=caste-otazky');
+  await vyberFotky(s.locator('.nahrat[data-pole=hlava_foto]'), `${VST}/foto-3.jpg`);
+  await tuk('.dole.par button[name=po][value=nahlad]');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
+  await zverejni('vrch-caste');
+  t('Časté otázky dostali veľkú fotku hore (has-img)', (await verejna('caste-otazky.html')).text.includes('<section class="page-head has-img">'));
+  // album: premenovanie
+  await s.goto(URL + 'sprava/index.php?s=galeria');
+  await obrazovka('galeria-albumy');
+  await tuk('a.riadok:has-text("Výstava Agrokomplex 2011")');
+  await s.waitForSelector('h1:has-text("Album Výstava Agrokomplex 2011")');
+  await obrazovka('album');
+  await pis('input[name=nadpis]', 'Agrokomplex Nitra 2011');
+  await tuk('form:has(input[name=nadpis]) button[name=po][value=nahlad]');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
+  t('album premenovaný: náhľad to povie', nb(await s.locator('.zmeny').innerText()).includes('Galéria: album „Výstava Agrokomplex 2011“ sa volá „Agrokomplex Nitra 2011“'), nb(await s.locator('.zmeny').innerText()).slice(0, 300));
+  await zverejni('album-nazov');
+  t('album premenovaný na webe (nadpis aj popisky fotiek)', (await verejna('galeria/index.html')).text.includes('<span>Agrokomplex Nitra 2011</span>'));
+  // nový album s tromi fotkami
+  await s.goto(URL + 'sprava/index.php?s=galeria');
+  await tuk('details.nova-tabulka > summary:has-text("Nový album")');
+  await pis('input[name=nadpis]', 'Výstava Stavebné dni 2027');
+  await tuk('button:has-text("Vytvoriť album")');
+  await s.waitForSelector('h1:has-text("Album Výstava Stavebné dni 2027")');
+  t('nový album: po vytvorení obrazovka albumu, tri fotky naraz', (await vyberFotky(s.locator('.nahrat[data-pole=foto]'), [`${VST}/foto-1.jpg`, `${VST}/foto-2.jpg`, `${VST}/foto-3.jpg`])) === 3);
+  await tuk('form.nove-fotky button[name=po][value=nahlad]');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
+  t('nový album: náhľad povie nový album', nb(await s.locator('.zmeny').innerText()).includes('Galéria: nový album „Výstava Stavebné dni 2027“'), nb(await s.locator('.zmeny').innerText()).slice(0, 300));
+  await zverejni('album-novy');
+  t('nový album na webe s 3 fotografiami', (await verejna('galeria/index.html')).text.includes('<span>Výstava Stavebné dni 2027</span></span><small>3 fotografie</small>'));
+  // vizitka vymenená v Galérii: zmení sa päta každej stránky
+  await s.goto(URL + 'sprava/index.php?s=galeria');
+  await tukS(s.locator('a.nahlad-fotky[href*="foto=vizitka"]'));
+  await s.waitForSelector('h1:has-text("Fotka")');
+  await s.locator('form.vymenit input[type=file]').setInputFiles(`${VST}/foto-4.jpg`); tuknutia++;
+  await s.waitForSelector('.hlaska.ok', { timeout: 60000 });
+  await tukNahlad();
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
+  { const m = nb(await s.locator('main').innerText()), n = +((m.match(/Zmení sa (\d+) stránok/) || [0, 0])[1]);
+    t('vizitka vymenená: Zmení sa 77 stránok (päta každej stránky)', n >= 77, (m.match(/Zmen[íi]a? sa \d+ strán\S*/) || [''])[0]); }
+  await zverejni('vizitka');
+  t('vizitka na webe: v päte nová fotka namiesto pôvodnej', (await vizitkyVPate()) === 0 && /<!--s:pata-grafika--><div class="wrap f-viz">[^]*?img\/s\//.test((await verejna('kontakt.html')).text));
+  // služby na úvode rovnako ako na stránke Služby
+  await s.goto(URL + 'sprava/index.php?s=texty');
+  await tukS(s.locator('input[name=uvod_ako_sluzby]'));
+  await tuk('.dole.par button[name=po][value=nahlad]');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
+  await zverejni('uvod-sluzby');
+  { const ix = (await verejna('index.html')).text, sl = (await verejna('sluzby.html')).text;
+    const h3 = [...ix.matchAll(/<article class="srv"><i>\d+<\/i><div><h3>([^<]+)<\/h3>/g)].map((m) => m[1]);
+    t('karty na úvode = služby zo stránky Služby', h3.length >= 3 && h3.every((x) => sl.includes(x)), h3.join(' | ')); }
+  await s.goto(URL + 'sprava/index.php?s=fotky-stranok');
+  await obrazovka('fotky-na-strankach');
+
   // ---------- 9. ostatné obrazovky ----------
   for (const [odkaz, meno] of [['Nastavenia', 'nastavenia'], ['Pomoc', 'pomoc']]) {
     await dom(odkaz); await obrazovka(meno);

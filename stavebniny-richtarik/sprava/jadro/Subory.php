@@ -357,7 +357,7 @@ final class Subory
     public static function naGaleriu(array $o, string $popis, string $predpona = 'foto'): array
     {
         return ['id' => $predpona . '-' . $o['id'], 'popis' => $popis, 'velka' => $o['velka'], 'src' => $o['src'], 'w' => $o['w'], 'h' => $o['h'], 'pos' => $o['pos'] ?? '',
-                'webp' => $o['webp'], 'avif' => $o['avif'] ?? [], 'viditelna' => true, 'zdroj' => 'sprava'];
+                'webp' => $o['webp'], 'avif' => $o['avif'] ?? [], 'viditelna' => true, 'zdroj' => 'sprava'] + (!empty($o['vyrezy']) ? ['vyrezy' => $o['vyrezy']] : []);
     }
 
     /** Fotka letáku akcie (akcie[].letak): šírky v kľúči sirky. */
