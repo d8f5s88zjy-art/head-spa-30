@@ -14,7 +14,7 @@ final class Zmena
      *  staršej správy ich nemá a dostane ich z terajších údajov (inak by zverejnenie zapísalo prázdny súbor). */
     const NOVSIE = ['stranky', 'katalog'];
     const ID_ZALOHY = '/^\d{8}-\d{6}-[0-9a-f]{6}$/';
-    const VETA_NAJPRV = 'Najprv zverejnite alebo zahoďte rozpracovanú zmenu.';
+    const VETA_NAJPRV = 'Najprv zverejnite alebo zahoďte zmeny, ktoré čakajú.';
 
     // ---------- zámok zverejnenia ----------
     // Jeden zámok (flock na zverejnenie.zamok) chráni koncept, staging, zverejnenie aj obnovu prerušeného zápisu: žiadna
@@ -117,7 +117,7 @@ final class Zmena
         if ($druh === null) return null;
         if ($druh === 'napoly' && is_file(Nastavenie::d('zurnal.json'))) return ['chyba', self::VETA_NEVRATENE];
         self::zapisOznam(null);
-        if ($druh === 'vratene') return ['var', 'Posledné zverejnenie sa nedokončilo. Web je celý v pôvodnom stave' . (self::koncept() ? ' a zmena čaká ako nezverejnená. Pozrite si náhľad a zverejnite ju znova.' : '.')];
+        if ($druh === 'vratene') return ['var', 'Posledné zverejnenie sa nedokončilo. Web je celý v pôvodnom stave' . (self::koncept() ? ' a zmena čaká na zverejnenie. Ťuknite Pozrieť a zverejniť a zverejnite ju znova.' : '.')];
         if ($druh === 'dokoncene') return ['ok', 'Posledné zverejnenie sa prerušilo až po zápise na web. Zmena je na webe celá, netreba ju opakovať.'];
         if ($druh === 'migracia' && is_string($o['veta'] ?? null)) return [($o['uroven'] ?? '') === 'var' ? 'var' : 'ok', $o['veta']];
         return null;
@@ -231,7 +231,7 @@ final class Zmena
         $teraz = self::odtlacokStavu($revizia, $k);
         foreach ([self::$zObrazovky, $ajPrecitane ? self::$precitane : null] as $o) {
             if ($o === null || $o === $teraz) continue;
-            return str_starts_with($o, (int)$revizia . '.') ? 'Medzitým sa rozpracovaná zmena upravila v inom okne alebo na inom zariadení.' : 'Medzitým niekto zverejnil inú zmenu.';
+            return str_starts_with($o, (int)$revizia . '.') ? 'Medzitým sa zmeny, ktoré čakajú, upravili v inom okne alebo na inom zariadení.' : 'Medzitým niekto zverejnil inú zmenu.';
         }
         return null;
     }
@@ -255,7 +255,7 @@ final class Zmena
     {
         $zive = self::zive();
         $k = self::koncept();
-        if ($k && ($k['zaklad'] ?? -1) !== $zive['verzia']['revizia']) return 'Medzitým niekto zverejnil inú zmenu. Rozpracovanú zmenu zahoďte a urobte ju znova.';
+        if ($k && ($k['zaklad'] ?? -1) !== $zive['verzia']['revizia']) return 'Medzitým niekto zverejnil inú zmenu. Zmeny, ktoré čakajú, zahoďte a urobte ich znova.';
         if ($k && $k['ucet'] !== Pristup::ucet() && time() - ($k['aktivita'] ?? 0) < 1200) return 'Na zmene práve pracuje ' . $k['ucet'] . '. Skúste to o chvíľu.';
         if ($e = self::zmeneneMedzitym($zive['verzia']['revizia'], $k)) return $e . ' Urobte úpravu znova.';
         $popisy = $k['popis'] ?? [];
@@ -272,16 +272,18 @@ final class Zmena
         return null;
     }
 
-    /** S3: kam vedie Späť a „Upraviť ďalej“ z náhľadu: formulár, z ktorého zmena prišla (inak Domov). */
+    /** S3: kam vedie Späť a „Späť k úprave“ z náhľadu: formulár, z ktorého zmena prišla (inak Domov). Kľúč z nesie kód
+     *  obrazovky, z ktorej sa úprava otvorila (Ui::ODKIAL). */
     public static function navrat(?array $k): array
     {
         $n = $k['navrat'] ?? null;
-        $povolene = ['hodiny', 'akcia', 'akcie', 'cennik', 'novinka', 'novinka-koniec', 'novinky', 'blok', 'galeria', 'texty', 'kontakt', 'historia', 'caste', 'otazka', 'doprava', 'katalog', 'google', 'casti', 'cast', 'foto'];
+        $povolene = ['hodiny', 'akcia', 'akcie', 'cennik', 'novinka', 'novinka-koniec', 'novinky', 'blok', 'galeria', 'texty', 'kontakt', 'historia', 'caste', 'otazka', 'doprava', 'katalog', 'google', 'casti', 'cast', 'foto',
+                     'zmeny', 'viac', 'dalsie', 'fotky-pridat'];
         if (!is_array($n) || !in_array($n[0] ?? '', $povolene, true)) return ['', []];
         $q = is_array($n[1] ?? null) ? array_filter($n[1], fn($v, $kl) => is_string($v) && (($kl === 'id' && preg_match('/^[a-z0-9-]{1,60}$/', $v)) || ($kl === 'b' && preg_match('/^[a-f0-9]{6}$/', $v))
                  || ($kl === 'cast' && preg_match('/^[a-z0-9-]{1,80}$/', $v)) || ($kl === 'p' && preg_match('#\A[a-z0-9][a-z0-9/-]*\.html\z#', $v))
                  || ($kl === 'm' && preg_match(Miesto::KLUC, $v)) || ($kl === 'foto' && preg_match(Miesto::ID_FOTKY, $v)) || ($kl === 'krok' && preg_match('/^[23]$/', $v))
-                 || ($kl === 'otvor' && preg_match('/^[a-z]{1,10}$/', $v))), ARRAY_FILTER_USE_BOTH) : [];
+                 || ($kl === 'otvor' && preg_match('/^[a-z]{1,10}$/', $v)) || ($kl === 'z' && isset(Ui::ODKIAL[$v]))), ARRAY_FILTER_USE_BOTH) : [];
         return [$n[0], $q];
     }
 
@@ -501,6 +503,19 @@ final class Zmena
     }
 
     // ---------- zverejnenie ----------
+    /** Číslo záznamu posledného zverejnenia v tejto požiadavke (hláška po zverejnení ním ponúkne „Vrátiť túto zmenu“). */
+    public static ?string $zverejnene = null;
+
+    /** Stránky, ktoré zmení náhľad pripravený pre terajšie zmeny, ktoré čakajú; null, keď náhľad pripravený nie je
+     *  (alebo je z iného stavu zmien). Zmeny podľa toho vymenujú stránky bez novej prípravy. */
+    public static function pripraveneStranky(): ?array
+    {
+        $k = self::koncept();
+        $man = Ulozisko::citajJson(Nastavenie::d('staging/navrh.json'));
+        if (!$k || !is_array($man) || !is_array($man['subory'] ?? null) || ($man['koncept'] ?? '') !== self::odtlacokKonceptu($k)) return null;
+        return array_keys($man['subory']);
+    }
+
     /** Zverejní pripravený náhľad. Vráti null alebo vetu s chybou; veta povie pravdu o tom, či web ostal bez zmeny. */
     public static function zverejni(): ?string
     {
@@ -514,7 +529,7 @@ final class Zmena
             if (($man['koncept'] ?? '') !== self::odtlacokKonceptu($k)) return 'Zmena sa po náhľade upravila. Pozrite si náhľad znova.';
             if (!empty($man['chyby'])) return 'Zmena má chyby, ktoré treba opraviť (pozrite náhľad).';
             $zive = self::zive();
-            if (($k['zaklad'] ?? -1) !== $zive['verzia']['revizia']) return 'Medzitým niekto zverejnil inú zmenu. Rozpracovanú zmenu zahoďte a urobte ju znova.';
+            if (($k['zaklad'] ?? -1) !== $zive['verzia']['revizia']) return 'Medzitým niekto zverejnil inú zmenu. Zmeny, ktoré čakajú, zahoďte a urobte ich znova.';
             // zverejní sa len tá zmena, ktorú ukazoval náhľad (nie úprava, ktorú medzitým pridalo iné zariadenie)
             if (self::zmeneneMedzitym($zive['verzia']['revizia'], $k, false)) return 'Zmena sa po náhľade upravila. Pozrite si náhľad znova.';
             foreach ($man['subory'] as $p => $h) {
@@ -541,6 +556,7 @@ final class Zmena
             // vrátenie staršieho zverejnenia bez ďalších úprav (Zmena::vratit): záznam si pamätá, ktoré zverejnenie vracia
             $vracia = is_array($k['vracia'] ?? null) && ($k['vracia']['odtlacok'] ?? '') === self::odtlacokDat($k['data']) && is_string($k['vracia']['id'] ?? null) ? ['vracia' => $k['vracia']['id']] : [];
             if ($e = self::zapisCiele($ciele, ['popis' => $k['popis'], 'zmeny' => $zmeny] + $vracia, $id)) return $e;
+            self::$zverejnene = is_string($id) ? $id : null;
             @unlink(Nastavenie::d('koncept/navrh.json'));
             self::novyStav();
             Ulozisko::zmazStrom(Nastavenie::d('staging')); @mkdir(Nastavenie::d('staging'), 0700);
@@ -805,7 +821,7 @@ final class Zmena
         foreach ($teraz['akcie']['akcie'] as $a) if (!in_array($a['id'], $ids, true) && $a['stranka']) { $a['viditelna'] = false; $a['na_uvode'] = false; $stare['akcie']['akcie'][] = $z($a); }
         $ids = array_column($stare['novinky']['novinky'], 'id');
         foreach ($teraz['novinky']['novinky'] as $n) if (!in_array($n['id'], $ids, true)) { $n['viditelna'] = false; $n['na_uvode'] = false; $stare['novinky']['novinky'][] = $z($n); }
-        return self::ulozKoncept($stare, 'Vrátenie zmeny z ' . date('j. n. Y H:i', $man['cas']), ['historia', []], $id);
+        return self::ulozKoncept($stare, 'Vrátenie zmeny z ' . date('j. n. Y H:i', $man['cas']), ['zmeny', []], $id);
     }
 
     /** Upratanie záloh: posledných 60 + jedna za mesiac 12 mesiacov, spolu najviac 300 MB. Pri tom aj nahrávky staršie

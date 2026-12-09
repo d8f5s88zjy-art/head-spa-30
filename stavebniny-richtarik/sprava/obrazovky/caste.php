@@ -38,7 +38,7 @@ function obrazovka_caste(): void
         }
         $h .= '</ul>';
     }
-    Ui::stranka('Časté otázky', $h);
+    Ui::stranka('Časté otázky', $h, 'dalsie');
 }
 
 function obrazovka_otazka(): void
@@ -74,7 +74,7 @@ function obrazovka_otazka(): void
         if (Caste::nahradena($D, $o)) $h .= '<div class="hlaska var">Teraz je na webe táto veta, lebo cena v akcii sa zmenila alebo akcia skončila. Ak chcete znova odpoveď, prepíšte v nej cenu podľa akcie.</div>';
         $h .= '<label class="pole"><span>Veta namiesto odpovede</span><textarea id="nahrada" name="nahrada" rows="3" data-pocitadlo data-max="' . Caste::NAHRADA . '">' . Ui::e($v('nahrada', Caste::naSlova($o['vazba']['nahrada']))) . '</textarea></label>';
     }
-    $h .= '<div class="dole"><button class="tl hlavne siroke" type="submit">Uložiť</button></div></form>';
+    $h .= Ui::ulozit() . '</form>';
     if (!$nova) $h .= '<div class="skryt">' . Ui::tlacidlo('otazka-zmazat', 'Odstrániť otázku', 'nebezpecne siroke', ['id' => $id], 'caste', 'Otázka zmizne zo stránky Časté otázky. Pokračovať?') . '</div>';
     Ui::stranka($nova ? 'Nová otázka' : 'Otázka', $h, 'caste');
 }
@@ -93,7 +93,10 @@ function akcia_caste(string $a): void
         $znova = function () use ($id) { $_SESSION['formular'] = array_intersect_key($_POST, array_flip(['otazka', 'odpoved', 'tema', 'tema_nova', 'nahrada'])) + ['id' => $id]; };
         if ($e) { $znova(); Ui::presmeruj('otazka', ['id' => $id], $e, 'chyba'); }
         if ($e = Zmena::ulozKoncept($X, 'Časté otázky', $spat)) { $znova(); Ui::presmeruj('otazka', ['id' => $id], preg_replace('/ Urobte úpravu znova\.$/u', '', $e) . ' To, čo ste napísali, ostalo vo formulári: skontrolujte to a uložte znova.', 'chyba'); }
-        Ui::presmeruj('caste', [], 'Uložené do rozpracovanej zmeny. Keď skončíte, ťuknite Pozrieť náhľad.' . ($var ? ' ' . implode(' ', $var) : ''));
+        // Pozrieť a zverejniť → náhľad; Uložiť a zmeniť ešte niečo → zoznam otázok (alebo odkiaľ sa otázka otvorila)
+        if (($_POST['po'] ?? '') !== 'spat') { if ($var) $_SESSION['varovania'] = $var; Ui::presmeruj('nahlad'); }
+        [$ks, $kq] = Ui::odkial() ?? $spat;
+        Ui::presmeruj($ks, $kq, Ui::VETA_ULOZENE . ($var ? ' ' . implode(' ', $var) : ''));
     }
     if ($a === 'otazka-zmazat') [$X, $e] = Caste::zmazat($D, $id);
     elseif ($a === 'otazka-vyssie' || $a === 'otazka-nizsie') [$X, $e] = Caste::posun($D, $id, $a === 'otazka-vyssie' ? -1 : 1);
@@ -101,5 +104,5 @@ function akcia_caste(string $a): void
     else [$X, $e] = Caste::temaPosun($D, (string)($_POST['tema'] ?? ''), $a === 'tema-vyssie' ? -1 : 1);
     if (!$e) $e = Zmena::ulozKoncept($X, 'Časté otázky', $spat);
     if ($e) Ui::presmeruj('caste', [], $e, 'chyba');
-    Ui::presmeruj('caste', [], $a === 'otazka-zmazat' ? 'Otázka je odstránená v rozpracovanej zmene. Keď skončíte, ťuknite Pozrieť náhľad.' : ($a === 'tema' ? 'Uložené do rozpracovanej zmeny. Keď skončíte, ťuknite Pozrieť náhľad.' : null));
+    Ui::presmeruj('caste', [], $a === 'otazka-zmazat' ? 'Otázka je odstránená. Na webe to bude, až keď ťuknete Pozrieť a zverejniť.' : ($a === 'tema' ? 'Uložené. Keď skončíte, ťuknite Pozrieť a zverejniť.' : null));
 }

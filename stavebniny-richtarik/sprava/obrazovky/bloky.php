@@ -158,7 +158,7 @@ function bf_vyrobok(string $k, ?array $s, ?array $P, bool $clanok, string $miest
        . '<input type="hidden" name="poradie[]" value="' . Ui::e($k) . '">'
        . '<label class="pole"><span>Názov</span><input name="v[' . $k . '][nazov]" value="' . Ui::e($nazov) . '"></label>'
        . '<label class="pole"><span>Text</span><textarea name="v[' . $k . '][text]" rows="4">' . Ui::e($c(['text'], implode("\n\n", array_map(fn($t) => (string)($t['t'] ?? ''), $s['texty'] ?? [])))) . '</textarea><small>Odseky oddeľte prázdnym riadkom.</small></label>'
-       . '<label class="pole"><span>Zoznam (nepovinné)</span><textarea name="v[' . $k . '][zoznam]" rows="3">' . Ui::e($c(['zoznam'], implode("\n", $s['zoznam'] ?? []))) . '</textarea><small>Každá položka na nový riadok.</small></label>';
+       . '<label class="pole"><span>Zoznam v bodoch (nepovinné)</span><textarea name="v[' . $k . '][zoznam]" rows="3">' . Ui::e($c(['zoznam'], implode("\n", $s['zoznam'] ?? []))) . '</textarea><small>Každá položka na nový riadok.</small></label>';
     // parametre: riadky Názov / Hodnota
     $par = $s['parametre'] ?? [];
     $kluce = $P !== null ? array_values(array_filter(array_keys((array)($P['v'][$k]['par'] ?? [])), fn($x) => is_string($x) && preg_match('/^[rn]\d{1,3}$/', $x))) : array_merge(array_map(fn($i) => "r$i", array_keys($par)), $par ? [] : ['n0']);   // prázdny riadok len výrobku bez parametrov (ďalší pridá „+“)
@@ -269,15 +269,22 @@ function formular_bloku(array $n, array $b, string $bid, ?array $P): string
             $stlpce = 0;
             foreach ($st[0] ?? [] as $c) $stlpce += max(1, (int)($c['cs'] ?? 1));
             $stlpce = $stlpce ?: 2;
-            $riadok = function (string $k, array $bunky, bool $z) use ($P): string {
-                $h = '<div class="blok-riadok tab' . ($z ? ' zmazany' : '') . '" data-riadok><input type="hidden" name="poradie[]" value="' . Ui::e($k) . '"><div class="bunky">';
-                foreach ($bunky as $i => $c) $h .= '<label class="bunka"><span>Stĺpec ' . ($i + 1) . (!empty($c['cs']) && $c['cs'] > 1 ? ' (zlúčené)' : '') . '</span><input name="t[' . $k . '][' . $i . ']" value="' . Ui::e(bf($P, ['t', $k, (string)$i], (string)($c['t'] ?? ''))) . '"></label>';
+            // skutočná mriežka: bunky riadka pod sebou v stĺpcoch ako na webe (zlúčená bunka je široká cez viac stĺpcov), celá
+            // tabuľka sa na úzkom telefóne posúva do strany vo vlastnom rámčeku (obrazovka nie)
+            $mriezka = 'stlpce-' . min($stlpce, 8);
+            $riadok = function (string $k, array $bunky, bool $z) use ($P, $mriezka): string {
+                $h = '<div class="blok-riadok tab' . ($z ? ' zmazany' : '') . '" data-riadok><input type="hidden" name="poradie[]" value="' . Ui::e($k) . '"><div class="bunky ' . $mriezka . '">';
+                foreach ($bunky as $i => $c) {
+                    $cs = max(1, (int)($c['cs'] ?? 1));
+                    $h .= '<label class="bunka' . ($cs > 1 ? ' spoj-' . min($cs, 8) : '') . '"><input name="t[' . $k . '][' . $i . ']" value="' . Ui::e(bf($P, ['t', $k, (string)$i], (string)($c['t'] ?? ''))) . '" aria-label="' . ($i + 1) . '. bunka v riadku' . ($cs > 1 ? ' (cez ' . $cs . ' stĺpce)' : '') . '"></label>';
+                }
                 return $h . '</div>' . bf_tlacidla("t[$k][zmazat]", $z, 'Odstrániť riadok') . '</div>';
             };
             $kl = bf_poradie($P, $st);
             $rows = [];
             foreach ($kl as $k) $rows[] = $riadok($k, $k[0] === 'r' ? $st[(int)substr($k, 1)] : array_fill(0, $stlpce, ['t' => '']), bf_zmazat($P, ['t', $k, 'zmazat']));
-            $h .= '<p class="pomocka">Prázdny nový riadok sa vynechá. Slová medzi dvoma hviezdičkami z každej strany budú tučné.</p>' . bf_zoznam('riadky', $rows, $riadok('__N__', array_fill(0, $stlpce, ['t' => '']), false), bf_dalsi($kl), '+ Riadok');
+            $h .= '<p class="pomocka">Prvý riadok sú nadpisy stĺpcov. Prázdny nový riadok sa vynechá. Slová medzi dvoma hviezdičkami z každej strany budú tučné.</p>'
+                . str_replace('<div class="riadky-bloku" id="riadky"', '<div class="riadky-bloku tabulka-mriezka ' . $mriezka . '" id="riadky"', bf_zoznam('riadky', $rows, $riadok('__N__', array_fill(0, $stlpce, ['t' => '']), false), bf_dalsi($kl), '+ Riadok'));
             break;
         case 'vyrobky':
             $st = $b['polozky'] ?? [];
@@ -292,25 +299,17 @@ function formular_bloku(array $n, array $b, string $bid, ?array $P): string
     // posledné pole: server pozná, že formulár prišiel celý (limit počtu polí servera by koniec potichu odrezal)
     $h .= '<input type="hidden" name="_cely" value="1">';
     $zmazat = $bid !== 'nova' && ($n['oblast'] ?? '') !== 'kat-obr-571'
-        ? '<div class="skryt">' . Ui::tlacidlo('blok-zmazat', 'Odstrániť celú časť', 'nebezpecne siroke', $kto + ['b' => $bid, 'verzia' => $n['verzia']], isset($n['cast']) ? 'cast' : 'novinka', 'Táto časť zmizne zo stránky. Pokračovať?') . '</div>' : '';
-    // dve tlačidlá uloženia v lište dole (patria k formuláru atribútom form: pod formulárom je ešte Odstrániť celú časť)
+        ? '<div class="skryt">' . Ui::tlacidlo('blok-zmazat', 'Odstrániť túto časť', 'nebezpecne siroke', $kto + ['b' => $bid, 'verzia' => $n['verzia']], isset($n['cast']) ? 'cast' : 'novinka', 'Táto časť zmizne zo stránky. Pokračovať?') . '</div>' : '';
+    // dve tlačidlá uloženia v lište dole (patria k formuláru atribútom form: pod formulárom je ešte Odstrániť túto časť)
     return $h . '</form>' . $zmazat . Ui::ulozit(true, 'f-cast');
 }
 
-// ---------- ďalšie časti stránok (data/stranky.json): staršie letáky, reklama, leták Schiedel ----------
+// ---------- časti stránok (data/stranky.json): staršie letáky, reklama, leták Schiedel ----------
+/** Stará adresa zoznamu „Ďalšie časti stránok“: časti sú teraz v Ďalších stránkach (Domov → Ďalšie stránky). */
 function obrazovka_casti(): void
 {
-    $D = Zmena::pracovne();
-    $c = Obsah::casti($D);
-    if (!$c) Ui::presmeruj('', [], 'Ďalšie časti stránok sa zatiaľ nedajú upravovať: príprava starých stránok ešte neprebehla alebo sa nepodarila (Nastavenia → Skontrolovať server).', 'var');
-    $h = '<p class="vela">Časti stránok, ktoré nemajú vlastnú dlaždicu. Ťuknite na časť, ktorú chcete zmeniť.</p><ul class="zoznam bloky">';
-    foreach ($c as $id => [$p, $o, $n]) {
-        $x = Vykreslenie::cast($D, $p, $o);
-        $bl = array_values(array_filter($x['bloky'], fn($b) => isset(Bloky::NAZVY[$b['typ'] ?? ''])));
-        $suhrn = $o === 'kat-obr-571' ? (array_filter($bl, fn($b) => !empty($b['fotky'])) ? 'obrázok je na webe' : 'bez obrázka') : Ui::pocet(count($bl), '%d časť', '%d časti', '%d častí');
-        $h .= '<li><a class="riadok" href="' . Ui::e(Ui::url('cast', ['cast' => $id])) . '"><b>' . Ui::e($n) . '</b><small>' . Ui::e($suhrn) . '</small></a><a class="tl maly" href="' . Ui::e(Ui::url('cast', ['cast' => $id])) . '">Upraviť</a></li>';
-    }
-    Ui::stranka('Ďalšie časti stránok', $h . '</ul>', 'texty');
+    if (!Obsah::casti(Zmena::pracovne())) Ui::presmeruj('dalsie', [], 'Tieto časti stránok sa zatiaľ nedajú upravovať: príprava starých stránok ešte neprebehla alebo sa nepodarila (Viac → Skontrolovať server).', 'var');
+    Ui::presmeruj('dalsie');
 }
 
 function obrazovka_cast(): void
@@ -318,7 +317,7 @@ function obrazovka_cast(): void
     $D = Zmena::pracovne();
     $id = (string)($_GET['cast'] ?? '');
     [$p, $o, $n, $c, $e] = Obsah::castNaUpravu($D, $id);
-    if ($e) Ui::presmeruj('casti', [], $e, 'chyba');
+    if ($e) Ui::presmeruj('dalsie', [], $e, 'chyba');
     $h = '<p class="vela">' . Ui::e($n) . '. <a href="' . Ui::e(Ui::web($p)) . '" target="_blank" rel="noopener">Pozrieť stránku ↗</a></p>';
     $q = fn(array $b) => ['cast' => $id, 'b' => $b['id'], 'verzia' => (int)($c['verzia'] ?? 0)];
     $url = fn(array $b) => Ui::url('blok', ['cast' => $id, 'b' => $b['id']]);
@@ -329,7 +328,7 @@ function obrazovka_cast(): void
         if ($f) $h .= '<figure class="nahlad-letaku"><img src="../' . Ui::e(($f['zdroj'] ?? '') === 'sprava' && !empty($f['webp'][0][1]) ? $f['webp'][0][1] : $f['src']) . '" alt="Leták na webe" width="120"><figcaption>Teraz na webe</figcaption></figure>';
         else $h .= '<p class="pomocka">Na webe teraz obrázok nie je.</p>';
         if ($b) $h .= '<p><a class="tl hlavne siroke" href="' . Ui::e($url($b)) . '">' . ($f ? 'Odstrániť alebo nahradiť obrázok' : 'Pridať obrázok') . '</a></p>';
-        Ui::stranka('Leták Schiedel', $h, 'casti');
+        Ui::stranka('Leták Schiedel', $h, 'dalsie');
     }
     if ($o === 'letak-stare') {
         $zap = (bool)($c['akcie_letaky'] ?? true);
@@ -347,13 +346,13 @@ function obrazovka_cast(): void
         $h .= '</ul>';
     }
     $h .= pridat_cast(['cast' => $id], Obsah::noveVCasti($o), 'cast') . '<p class="pomocka">Nová časť sa pridá na koniec. Posuniete ju šípkami ↑ ↓.</p>';
-    Ui::stranka($n, $h, 'casti');
+    Ui::stranka($n, $h, 'dalsie');
 }
 
 function akcia_cast_letaky(): void
 {
     $id = (string)($_POST['cast'] ?? '');
-    if (!preg_match('/^[a-z0-9-]{1,80}$/', $id)) Ui::presmeruj('casti', [], 'Časť stránky neexistuje.', 'chyba');
+    if (!preg_match('/^[a-z0-9-]{1,80}$/', $id)) Ui::presmeruj('dalsie', [], 'Časť stránky neexistuje.', 'chyba');
     [$D, $e] = Obsah::castLetaky(Zmena::pracovne(), $id, ($_POST['zap'] ?? '') === '1', $_POST['verzia'] ?? -1);
     uloz_a_nahlad($D, $e, 'Akciový leták – staršie letáky', 'cast', ['cast' => $id]);
 }
@@ -363,7 +362,7 @@ function obrazovka_blok_casti(): void
     $D = Zmena::pracovne();
     $id = (string)($_GET['cast'] ?? ''); $bid = (string)($_GET['b'] ?? '');
     [$p, $o, $n, $c, $e] = Obsah::castNaUpravu($D, $id);
-    if ($e) Ui::presmeruj('casti', [], $e, 'chyba');
+    if ($e) Ui::presmeruj('dalsie', [], $e, 'chyba');
     if ($bid === 'nova') {
         $typ = (string)($_GET['typ'] ?? '');
         if (!in_array($typ, Obsah::noveVCasti($o), true)) Ui::presmeruj('cast', ['cast' => $id], 'Tento druh obsahu sa tu nedá pridať.', 'chyba');
@@ -384,10 +383,10 @@ function obrazovka_blok_casti(): void
 function akcia_blok_casti(string $a): void
 {
     $id = (string)($_POST['cast'] ?? ''); $bid = (string)($_POST['b'] ?? '');
-    if (!preg_match('/^[a-z0-9-]{1,80}$/', $id)) Ui::presmeruj('casti', [], 'Časť stránky neexistuje.', 'chyba');
+    if (!preg_match('/^[a-z0-9-]{1,80}$/', $id)) Ui::presmeruj('dalsie', [], 'Časť stránky neexistuje.', 'chyba');
     $D = Zmena::pracovne();
     [$p, $o, $n, , $e] = Obsah::castNaUpravu($D, $id);
-    if ($e) Ui::presmeruj('casti', [], $e, 'chyba');
+    if ($e) Ui::presmeruj('dalsie', [], $e, 'chyba');
     $popis = 'Časť stránky: ' . $n;
     $spat = ['cast', ['cast' => $id]];
     if ($a === 'blok-pridat') {
@@ -406,13 +405,13 @@ function akcia_blok_casti(string $a): void
         }
         if ($e = Zmena::ulozKoncept($X, $popis, $spat)) { $znova(); Ui::presmeruj('blok', $q, preg_replace('/ Urobte úpravu znova\.$/u', '', $e) . ' To, čo ste napísali, ostalo vo formulári: skontrolujte to a uložte znova.', 'chyba'); }
         if (($_POST['po'] ?? '') === 'nahlad') Ui::presmeruj('nahlad');
-        Ui::presmeruj('cast', ['cast' => $id], 'Uložené do rozpracovanej zmeny. Na webe to bude, až keď ťuknete Pozrieť a zverejniť.');
+        Ui::presmeruj('cast', ['cast' => $id], Ui::VETA_ULOZENE);
     }
     if ($a === 'blok-zmazat') [$X, $e] = Obsah::blokCastiZmazat($D, $id, $bid, $_POST['verzia'] ?? -1);
     else [$X, $e] = Obsah::blokCastiPosun($D, $id, $bid, $a === 'blok-vyssie' ? -1 : 1, $_POST['verzia'] ?? -1);
     if (!$e) $e = Zmena::ulozKoncept($X, $popis, $spat);
     if ($e) Ui::presmeruj('cast', ['cast' => $id], $e, 'chyba');
-    Ui::presmeruj('cast', ['cast' => $id], $a === 'blok-zmazat' ? 'Časť je odstránená v rozpracovanej zmene. Na webe to bude, až keď ťuknete Pozrieť a zverejniť.' : null);
+    Ui::presmeruj('cast', ['cast' => $id], $a === 'blok-zmazat' ? 'Časť je odstránená. Na webe to bude, až keď ťuknete Pozrieť a zverejniť.' : null);
 }
 
 function obrazovka_blok(): void
@@ -473,14 +472,14 @@ function akcia_blok(string $a): void
         }
         if ($e = Zmena::ulozKoncept($X, $popis, $spat)) { $znova(); Ui::presmeruj('blok', $q, preg_replace('/ Urobte úpravu znova\.$/u', '', $e) . ' To, čo ste napísali, ostalo vo formulári: skontrolujte to a uložte znova.', 'chyba'); }
         if (($_POST['po'] ?? '') === 'nahlad') { if ($var) $_SESSION['varovania'] = $var; Ui::presmeruj('nahlad'); }
-        Ui::presmeruj($spat[0], $spat[1], 'Uložené do rozpracovanej zmeny. Na webe to bude, až keď ťuknete Pozrieť a zverejniť.' . ($var ? ' ' . implode(' ', $var) : ''));
+        Ui::presmeruj($spat[0], $spat[1], Ui::VETA_ULOZENE . ($var ? ' ' . implode(' ', $var) : ''));
     }
     $var = [];
     if ($a === 'blok-zmazat') [$X, $e, $var] = Obsah::blokZmazat($D, $id, $bid, $_POST['verzia'] ?? -1);
     else [$X, $e] = Obsah::blokPosun($D, $id, $bid, $a === 'blok-vyssie' ? -1 : 1, $_POST['verzia'] ?? -1);
     if (!$e) $e = Zmena::ulozKoncept($X, $popis, $spat);
     if ($e) Ui::presmeruj($spat[0], $spat[1], $e, 'chyba');
-    Ui::presmeruj($spat[0], $spat[1], $a === 'blok-zmazat' ? 'Časť stránky je odstránená v rozpracovanej zmene. Na webe to bude, až keď ťuknete Pozrieť a zverejniť.' . ($var ? ' ' . implode(' ', $var) : '') : null);
+    Ui::presmeruj($spat[0], $spat[1], $a === 'blok-zmazat' ? 'Časť stránky je odstránená. Na webe to bude, až keď ťuknete Pozrieť a zverejniť.' . ($var ? ' ' . implode(' ', $var) : '') : null);
 }
 
 /** „Nahradiť starú cenu aj tam“ z náhľadu: v textoch novinky (popis, texty pre Google, karta, odpoveď chatu). */

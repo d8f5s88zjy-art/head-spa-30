@@ -138,7 +138,7 @@ function obrazovka_foto(): void
     $h .= '<div class="skryt">';
     if ($galeria) $h .= $skryta ? Ui::tlacidlo('galeria-zobrazit', 'Znova zobraziť fotku', 'druhe siroke', ['album' => $m['album'], 'foto' => $id], 'galeria')
                                : Ui::tlacidlo('galeria-skryt', 'Skryť fotku z webu', 'druhe siroke', ['album' => $m['album'], 'foto' => $id], 'galeria', 'Fotka zmizne z webu, v správe ostane. Pokračovať?');
-    $h .= Ui::tlacidlo('foto-zmazat', 'Odstrániť fotku', 'nebezpecne siroke', ['miesto' => $m['kluc'], 'foto' => $id], 'foto', 'Fotka sa odstráni z webu aj zo správy. Vrátiť sa dá v Histórii. Pokračovať?') . '</div>';
+    $h .= Ui::tlacidlo('foto-zmazat', 'Odstrániť fotku', 'nebezpecne siroke', ['miesto' => $m['kluc'], 'foto' => $id], 'foto', 'Fotka sa odstráni z webu aj zo správy. Vrátiť sa dá v Zmenách. Pokračovať?') . '</div>';
     if ($m['stranky']) $h .= '<p class="pomocka">Táto fotka je na stránke: ' . foto_stranky($m) . '</p>';
     // dve tlačidlá uloženia na konci obrazovky (lišta stále na dosah palca) patria k popisu fotky
     $h .= Ui::ulozit(true, 'f-popis');
@@ -164,14 +164,16 @@ function akcia_foto(string $a): void
             [$nove, $e, $var] = Nahravky::fotky($_POST, $_FILES, 'foto', $m['kluc'], $m['ucel'], $m['album_nadpis'] ?? $m['nazov'], $m['najviac']);
             if (!$e && !$nove) $e = 'Nevybrali ste fotku.';
             if (!$e) [$D, $e] = Miesto::pridaj($D, $m, $nove);
+            // z obrazovky Pridať fotky (odkiaľ f): chyba ostane na nej, so vybranými fotkami
+            if ($e && Ui::odkialKod() === 'f') Ui::presmeruj('fotky-pridat', ['m' => $m['kluc'], 'z' => 'f'], $e, 'chyba');
             if ($e) Ui::presmeruj($m['spat'][0], $m['spat'][1], $e, 'chyba');
             uloz_a_nahlad($D, null, $galeria ? (count($nove) > 1 ? 'Nové fotky v galérii' : 'Nová fotka v galérii') : $m['popis'], $m['spat'][0], $m['spat'][1], $var,
-                count($nove) > 1 ? 'Fotky sú pridané do rozpracovanej zmeny. Na webe budú, až keď ťuknete Pozrieť a zverejniť.' : 'Fotka je pridaná do rozpracovanej zmeny. Na webe bude, až keď ťuknete Pozrieť a zverejniť.');
+                count($nove) > 1 ? 'Fotky sú pridané. Na webe budú, až keď ťuknete Pozrieť a zverejniť.' : 'Fotka je pridaná. Na webe bude, až keď ťuknete Pozrieť a zverejniť.');
         case 'foto-vymenit':
             [$nove, $e, $var] = Nahravky::fotky($_POST, $_FILES, 'foto', $m['kluc'], $m['ucel'], $m['album_nadpis'] ?? $m['nazov']);
             if (!$e && !$nove) $e = 'Nevybrali ste fotku.';
             if (!$e) [$D, $e] = Miesto::vymen($D, $m, $id, $nove[0]);
-            $popis = $galeria ? 'Nahradená fotka v galérii' : $m['popis']; $hotovo = 'Fotka je vymenená v rozpracovanej zmene. Na webe bude, až keď ťuknete Pozrieť a zverejniť.';
+            $popis = $galeria ? 'Nahradená fotka v galérii' : $m['popis']; $hotovo = 'Fotka je vymenená. Na webe bude, až keď ťuknete Pozrieť a zverejniť.';
             break;
         case 'foto-popis':
             // formulár hárka: popis fotky a (kde web fotku orezáva) miesto, ktoré musí byť vždy vidieť. Tri tlačidlá:
@@ -201,7 +203,7 @@ function akcia_foto(string $a): void
             [$D, $e] = Miesto::zmaz($D, $m, $id);
             if (!$e) $e = Zmena::ulozKoncept($D, $galeria ? 'Odstránená fotka v galérii' : $m['popis'], $m['spat']);
             if ($e) Ui::presmeruj('foto', ['m' => $m['kluc'], 'foto' => $id], $e, 'chyba');
-            Ui::presmeruj($m['spat'][0], $m['spat'][1], 'Fotka je odstránená v rozpracovanej zmene. Na webe to bude, až keď ťuknete Pozrieť a zverejniť.');
+            Ui::presmeruj($m['spat'][0], $m['spat'][1], 'Fotka je odstránená. Na webe to bude, až keď ťuknete Pozrieť a zverejniť.');
         default: Ui::chyba('Neznámy úkon.');
     }
     // vymeniť, posunúť, stred: uloží sa a hárok fotky ostane otvorený (vymenená fotka v časti stránky má nové id)

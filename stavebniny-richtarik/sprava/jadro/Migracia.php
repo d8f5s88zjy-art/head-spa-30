@@ -66,7 +66,7 @@ final class Migracia
     const POPIS = 'Príprava starých stránok na úpravy';
     const POPIS_VRATENIE = 'Vrátenie prípravy starých stránok';
     const VETA_NEDA = 'Túto prípravu už nejde vrátiť samostatne, lebo po nej ste zverejnili ďalšie zmeny. Na webe nič nezmenila (stránky vyzerajú rovnako). Ak treba, zavolajte programátora.';
-    const VETA_CAKA = 'Správa má novú verziu. Aby ste mohli meniť aj staré časti webu (novinky, zľavy, dopravu pri akciách, katalóg, letáky, texty pre Google), najprv zverejnite alebo zahoďte rozpracovanú zmenu.';
+    const VETA_CAKA = 'Správa má novú verziu. Aby ste mohli meniť aj staré časti webu (novinky, zľavy, dopravu pri akciách, katalóg, letáky, to, ako stránky ukáže Google), najprv zverejnite alebo zahoďte zmeny, ktoré čakajú.';
     /** Veta v editore časti, ktorej údaje ešte nie sú (rozpracovaná zmena zo staršej správy, vrátená staršia záloha):
      *  na webe ostáva, ako je (Vykreslenie::prepis), kým ju príprava nedoplní. */
     const VETA_PRIPRAVUJE = 'Táto časť sa pripravuje. Na webe ostáva, ako je.';
@@ -459,8 +459,8 @@ final class Migracia
         if ($vid) $v[] = 'Staré novinky sa dajú upravovať celé: ' . $mena($vid);
         if ($info['nove']) $v[] = 'Novinky pridané v správe majú miesto na ďalší obsah: ' . $mena($info['nove']);
         foreach ($info['skryte'] as $p) $v[] = 'Zo skrytej novinky ' . self::nazov($D, $p) . ' zmizol starý obsah';
-        if ($info['zlavy']) $v[] = 'Zľavy so zákazníckou kartou na úvode a v O nás sa dajú upravovať (Cenník a letáky)';
-        if ($info['doprava']) $v[] = 'Doprava pri akciách na stránke Doprava sa dá upravovať (Texty stránok)';
+        if ($info['zlavy']) $v[] = 'Zľavy so zákazníckou kartou na úvode a v O nás sa dajú upravovať (Domov → Ďalšie stránky)';
+        if ($info['doprava']) $v[] = 'Doprava pri akciách na stránke Doprava sa dá upravovať (Domov → Ďalšie stránky)';
         if ($info['doprava_skryte']) $v[] = 'Z dopravy pri akciách zmizli skryté akcie: ' . implode('; ', $info['doprava_skryte']);
         foreach (self::VETY_FAZY3 as $k => $veta) if (!empty($info['faza3'][$k])) $v[] = $veta;
         if ($info['letaky']) $v[] = 'Na stránke Akciový leták sú aj letáky zo stránky Akcie: ' . implode('; ', $info['letaky']);
@@ -470,14 +470,14 @@ final class Migracia
     }
 
     /** Vety Histórie a oznamu pre kroky fázy 2e až 2g (info faza3 => krok). */
-    const VETY_FAZY3 = ['kat-lede' => 'Úvodné vety kategórií katalógu sa dajú upravovať (Texty stránok)',
-                        'novinky-lede' => 'Veta pod nadpisom Novinky na úvode a na stránke Novinky sa dá upravovať (Texty stránok)',
-                        'letak-casti' => 'Staršie letáky a reklama na stránke Akciový leták sa dajú upravovať (Ďalšie časti stránok)',
-                        'kat-obr' => 'Leták Schiedel v katalógu sa dá odstrániť alebo nahradiť (Ďalšie časti stránok)',
-                        'kontakt-platby' => 'Spôsoby platby na stránke Kontakt sa dajú upravovať (Kontakt a firma)',
-                        'meta' => 'Texty pre Google sa dajú upravovať na každej stránke (Texty pre Google)'];
+    const VETY_FAZY3 = ['kat-lede' => 'Úvodné vety kategórií katalógu sa dajú upravovať (Domov → Katalóg)',
+                        'novinky-lede' => 'Veta pod nadpisom Novinky na úvode a na stránke Novinky sa dá upravovať (Domov → Ďalšie stránky)',
+                        'letak-casti' => 'Staršie letáky a reklama na stránke Akciový leták sa dajú upravovať (Domov → Ďalšie stránky)',
+                        'kat-obr' => 'Leták Schiedel v katalógu sa dá odstrániť alebo nahradiť (Domov → Ďalšie stránky)',
+                        'kontakt-platby' => 'Spôsoby platby na stránke Kontakt sa dajú upravovať (Domov → Telefón a adresa)',
+                        'meta' => 'To, ako stránky ukáže Google, sa dá upraviť pri každej stránke (Viac → Ako stránky ukáže Google)'];
     const OZNAM_FAZY3 = ['kat-lede' => 'úvodné vety v katalógu', 'novinky-lede' => 'veta pod nadpisom Novinky', 'letak-casti' => 'staršie letáky a reklama',
-                         'kat-obr' => 'leták Schiedel v katalógu', 'kontakt-platby' => 'spôsoby platby', 'meta' => 'texty pre Google pri každej stránke'];
+                         'kat-obr' => 'leták Schiedel v katalógu', 'kontakt-platby' => 'spôsoby platby', 'meta' => 'ako stránky ukáže Google (Viac)'];
 
     private static function zmeneneStranky(array $info): array
     {
@@ -494,32 +494,32 @@ final class Migracia
         if (!empty($info['znova'])) {
             $zmenene = self::zmeneneStranky($info);
             if ($zmenene) $vety[] = 'Niekto nahral na web stránky zo staršej verzie. Správa ich znova pripravila na úpravy: ' . implode('; ', array_map(fn($p) => Kontrola::nazovStranky($p, $D + ['k' => ['nazvy' => []]]), $zmenene)) . '. Na webe sa nič nezmenilo.';
-            if ($zle) $vety[] = 'Bez zmeny ostali: ' . implode('; ', array_map(fn($x) => Kontrola::nazovStranky($x[0], $D + ['k' => ['nazvy' => []]]), $zle)) . '. Podrobnosti sú v Nastavenia → Skontrolovať server.';
+            if ($zle) $vety[] = 'Bez zmeny ostali: ' . implode('; ', array_map(fn($x) => Kontrola::nazovStranky($x[0], $D + ['k' => ['nazvy' => []]]), $zle)) . '. Podrobnosti sú vo Viac → Skontrolovať server.';
             if ($vety) Zmena::oznamMigracie($zle ? 'var' : 'ok', $vety);
             return;
         }
         $vid = array_values(array_diff($info['stare'], $info['skryte']));
         if ($vid) {
             $pr = in_array('novinky/dekoracne-kamene.html', $vid, true) ? 'novinky/dekoracne-kamene.html' : $vid[0];
-            $vety[] = 'Správa je aktualizovaná. Staré novinky (napríklad ' . self::nazov($D, $pr) . ') teraz zmeníte celé: Novinky → novinka → Obsah stránky.';
+            $vety[] = 'Správa je aktualizovaná. Staré novinky (napríklad ' . self::nazov($D, $pr) . ') teraz zmeníte celé: Domov → Novinky → novinka → Obsah stránky.';
         } else $vety[] = 'Správa je aktualizovaná.';
         // fáza 2: zľavy, doprava pri akciách a časté otázky
         $aj = [];
-        if ($info['zlavy']) $aj[] = 'zľavy so zákazníckou kartou (Cenník a letáky)';
-        if ($info['doprava']) $aj[] = 'dopravu pri akciách (Texty stránok)';
-        if ($aj) $vety[] = 'Teraz zmeníte aj ' . implode(', ', $aj) . ' a časté otázky (Časté otázky).';
+        if ($info['zlavy']) $aj[] = 'zľavy so zákazníckou kartou';
+        if ($info['doprava']) $aj[] = 'dopravu pri akciách';
+        if ($aj) $vety[] = 'Teraz zmeníte aj ' . implode(', ', $aj) . ' a časté otázky (Domov → Ďalšie stránky).';
         $aj3 = [];
         foreach (self::OZNAM_FAZY3 as $k => $co) if (!empty($info['faza3'][$k])) $aj3[] = $co;
         if ($aj3) $vety[] = 'Nové v správe: ' . implode(', ', $aj3) . '.';
         foreach ($info['oznam'] ?? [] as $veta) $vety[] = $veta;
         foreach ($info['skryte'] as $p) $vety[] = 'Zo skrytej novinky ' . self::nazov($D, $p) . ' zmizol starý obsah. Zákazníci ju aj tak nevideli v zozname noviniek.';
         if ($info['doprava_skryte']) $vety[] = 'Na stránke Doprava už nie sú podmienky skrytých akcií: ' . implode('; ', $info['doprava_skryte']) . '.';
-        if ($info['letaky']) $vety[] = 'Na stránke Akciový leták sú teraz aj staršie letáky zo stránky Akcie (' . count($info['letaky']) . '). Vypnete ich v Ďalšie časti stránok.';
+        if ($info['letaky']) $vety[] = 'Na stránke Akciový leták sú teraz aj staršie letáky zo stránky Akcie (' . count($info['letaky']) . '). Vypnete ich v Ďalších stránkach (Staršie letáky).';
         $vety[] = $info['skryte'] || $info['doprava_skryte'] || $info['letaky'] ? self::ZAVER[1] : self::ZAVER[0];
         $zn = array_values(array_filter($zle, fn($x) => Vykreslenie::novinka($D, $x[0]) !== null));
         $zi = array_values(array_filter($zle, fn($x) => Vykreslenie::novinka($D, $x[0]) === null));
-        if ($zn) $vety[] = 'Bez zmeny ' . (count($zn) === 1 ? 'ostala novinka ' : 'ostali novinky ') . implode('; ', array_map(fn($x) => self::nazov($D, $x[0]), $zn)) . '. Podrobnosti sú v Nastavenia → Skontrolovať server.';
-        if ($zi) $vety[] = 'Bez zmeny ' . (count($zi) === 1 ? 'ostala stránka ' : 'ostali stránky ') . implode('; ', array_map(fn($x) => Kontrola::nazovStranky($x[0], $D + ['k' => ['nazvy' => []]]), $zi)) . '. Podrobnosti sú v Nastavenia → Skontrolovať server.';
+        if ($zn) $vety[] = 'Bez zmeny ' . (count($zn) === 1 ? 'ostala novinka ' : 'ostali novinky ') . implode('; ', array_map(fn($x) => self::nazov($D, $x[0]), $zn)) . '. Podrobnosti sú vo Viac → Skontrolovať server.';
+        if ($zi) $vety[] = 'Bez zmeny ' . (count($zi) === 1 ? 'ostala stránka ' : 'ostali stránky ') . implode('; ', array_map(fn($x) => Kontrola::nazovStranky($x[0], $D + ['k' => ['nazvy' => []]]), $zi)) . '. Podrobnosti sú vo Viac → Skontrolovať server.';
         Zmena::oznamMigracie($zle ? 'var' : 'ok', $vety);
     }
 
@@ -539,7 +539,7 @@ final class Migracia
               'letak-casti' => ['staršie letáky', fn($D) => (bool)Vykreslenie::cast($D, 'letak.html', 'letak-stare')],
               'kat-obr' => ['leták Schiedel', fn($D) => (bool)Vykreslenie::cast($D, 'katalog/kominove-systemy.html', 'kat-obr-571')],
               'kontakt-platby' => ['spôsoby platby', fn($D) => is_array($D['firma']['platby'] ?? null)],
-              'meta' => ['texty pre Google stránok', fn($D) => is_array($D['texty']['stranky'] ?? null)]];
+              'meta' => ['názvy a popisy stránok pre Google', fn($D) => is_array($D['texty']['stranky'] ?? null)]];
         foreach (self::$testoveVlny as $x) foreach ($x['popis'] ?? [] as $k => $v) $p[$k] = $v;
         return $p;
     }

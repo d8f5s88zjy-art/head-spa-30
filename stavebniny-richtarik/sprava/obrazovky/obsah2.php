@@ -328,7 +328,7 @@ function vynimky_html(array $D): string
         . '<label class="prepinac"><input type="radio" name="druh" value="otvorene"> <span>Otvorená v inom čase:</span></label>'
         . '<div class="dva-stlpce"><label class="cas"><span>od</span><input type="time" name="cas_od" value="07:00" step="900"></label><label class="cas"><span>do</span><input type="time" name="cas_do" value="12:00" step="900"></label></div></fieldset>'
         . '<label class="pole"><span>Názov (nepovinné)</span><input name="nazov" placeholder="napr. Vianoce, Inventúra" data-pocitadlo data-max="30"></label>'
-        . '<button class="tl druhe siroke" type="submit">Pridať oznam a pozrieť náhľad</button></form>';
+        . Ui::ulozit(false) . '</form>';
     return $h;
 }
 
@@ -360,7 +360,7 @@ function obrazovka_galeria(): void
             . Ui::fotky('foto', $m['kluc'], ['fotky' => fotky_mriezky($DK, $m), 'cele' => $g, 'povinne' => true, 'pomoc' => 'Môžete vybrať viac fotiek naraz. Popis fotky je nepovinný, doplníte ho ťuknutím na fotku.'])
             . Ui::ulozit() . '</form>';
     }
-    Ui::stranka('Fotky v galérii', $h);
+    Ui::stranka('Galéria', $h, 'dalsie');
 }
 
 function akcia_galeria(string $a): void
@@ -405,11 +405,11 @@ function obrazovka_texty(): void
                 . '<label class="pole"><span>Vlastná veta</span><textarea name="' . $k . '" rows="3" data-pocitadlo data-max="250">' . Ui::e($hod) . '</textarea><small>Platí, keď nie je zaškrtnuté Skladať automaticky. Prázdne = bez vety.</small></label></fieldset>';
         }
     }
-    $h .= '<div class="dole"><button class="tl hlavne siroke" type="submit">Pozrieť náhľad</button></div></form>';
+    $h .= Ui::ulozit() . '</form>';
     // podmienky dopravy pri akciách majú vlastnú obrazovku (riadky s odkazom na akciu; po príprave starých stránok)
     if (is_array($T['doprava_akcie'] ?? null)) $h .= '<h2>Doprava pri akciách</h2><p class="pomocka">Podmienky dopravy pri jednotlivých akciách na stránke Doprava.</p><p><a class="tl druhe siroke" href="' . Ui::e(Ui::url('doprava')) . '">Upraviť dopravu pri akciách</a></p>';
-    if (is_array($T['katalog_lede'] ?? null) && $T['katalog_lede']) $h .= '<h2>Katalóg</h2><p class="pomocka">Veta pod nadpisom každej kategórie katalógu (napríklad Strešné okná).</p><p><a class="tl druhe siroke" href="' . Ui::e(Ui::url('katalog')) . '">Upraviť vety v katalógu</a></p>';
-    if (Obsah::casti($D)) $h .= '<h2>Ďalšie časti stránok</h2><p class="pomocka">Staršie letáky a reklama na stránke Akciový leták, leták Schiedel v katalógu.</p><p><a class="tl druhe siroke" href="' . Ui::e(Ui::url('casti')) . '">Otvoriť ďalšie časti stránok</a></p>';
+    if (is_array($T['katalog_lede'] ?? null) && $T['katalog_lede']) $h .= '<h2>Katalóg</h2><p class="pomocka">Veta pod nadpisom každej kategórie katalógu (napríklad Strešné okná).</p><p><a class="tl druhe siroke" href="' . Ui::e(Ui::url('katalog')) . '">Veta pod nadpisom v katalógu</a></p>';
+    // staršie letáky, reklama a leták Schiedel sú v Ďalších stránkach (Domov → Ďalšie stránky)
     Ui::stranka('Texty stránok', $h);
 }
 
@@ -432,7 +432,7 @@ function obrazovka_doprava(): void
 {
     $D = Zmena::pracovne();
     $da = $D['texty']['doprava_akcie'] ?? null;
-    if (!is_array($da)) Ui::presmeruj('texty', [], 'Doprava pri akciách sa zatiaľ nedá upravovať: príprava starých stránok ešte neprebehla alebo sa nepodarila (Nastavenia → Skontrolovať server).', 'var');
+    if (!is_array($da)) Ui::presmeruj('texty', [], 'Doprava pri akciách sa zatiaľ nedá upravovať: príprava starých stránok ešte neprebehla alebo sa nepodarila (Viac → Skontrolovať server).', 'var');
     $f = $_SESSION['formular'] ?? null; unset($_SESSION['formular']);
     $P = is_array($f) && ($f['a'] ?? '') === 'doprava-akcie' ? $f : null;
     $mozn = Obsah::dopravaOdkazy($D);
@@ -456,20 +456,20 @@ function obrazovka_doprava(): void
         }
         $h .= bf_zoznam('doprava-' . $z, $rows, doprava_riadok($z, '__N__', $mozn, '', '', '', false), bf_dalsi($kluce), '+ Ďalší riadok');
     }
-    $h .= '<div class="dole"><button class="tl hlavne siroke" type="submit">Pozrieť náhľad</button></div></form>';
+    $h .= Ui::ulozit() . '</form>';
     Ui::stranka('Doprava pri akciách', $h, 'texty');
 }
 
 function akcia_doprava_akcie(): void
 {
     [$D, $e] = Obsah::dopravaAkcie(Zmena::pracovne(), $_POST);
-    uloz_a_nahlad($D, $e, 'Doprava pri akciách', 'doprava');
+    uloz_a_nahlad($D, $e, 'Doprava pri akciách', 'doprava', [], [], null, ['dalsie', []]);
 }
 
 function akcia_texty(): void
 {
     [$D, $e] = Obsah::texty(Zmena::pracovne(), $_POST);
-    uloz_a_nahlad($D, $e, 'Texty stránok', 'texty');
+    uloz_a_nahlad($D, $e, 'Texty stránok', 'texty', [], [], null, ['', []]);
 }
 
 // ---------- katalóg: úvodné vety kategórií (Texty stránok → Katalóg) ----------
@@ -477,7 +477,7 @@ function obrazovka_katalog(): void
 {
     $D = Zmena::pracovne();
     $kl = $D['texty']['katalog_lede'] ?? null;
-    if (!is_array($kl) || !$kl) Ui::presmeruj('texty', [], 'Vety v katalógu sa zatiaľ nedajú upravovať: príprava starých stránok ešte neprebehla alebo sa nepodarila (Nastavenia → Skontrolovať server).', 'var');
+    if (!is_array($kl) || !$kl) Ui::presmeruj('', [], 'Vety pod nadpisom v katalógu sa zatiaľ nedajú upravovať: príprava starých stránok ešte neprebehla alebo sa nepodarila (Viac → Skontrolovať server).', 'var');
     $f = $_SESSION['formular'] ?? null; unset($_SESSION['formular']);
     $P = is_array($f) && ($f['a'] ?? '') === 'katalog-lede' ? $f : null;
     $K = Nastavenie::konstanty();
@@ -486,14 +486,14 @@ function obrazovka_katalog(): void
     foreach (array_keys($kl) as $i => $p)
         $h .= '<label class="pole"><span>' . Ui::e($K['nazvy'][$p] ?? $p) . ' <a class="maly-odkaz" href="' . Ui::e(Ui::web($p)) . '" target="_blank" rel="noopener">pozrieť ↗</a></span><textarea name="l[' . $i . ']" rows="3" data-pocitadlo data-max="250">'
             . Ui::e(is_string($P['l'][$i] ?? null) ? $P['l'][$i] : (string)$kl[$p]) . '</textarea></label>';
-    $h .= '<p class="pomocka">Prázdne pole = kategória bez vety.</p><div class="dole"><button class="tl hlavne siroke" type="submit">Pozrieť náhľad</button></div></form>';
-    Ui::stranka('Vety v katalógu', $h, 'texty');
+    $h .= '<p class="pomocka">Prázdne pole = kategória bez vety.</p>' . Ui::ulozit() . '</form>';
+    Ui::stranka('Katalóg', $h, 'domov');
 }
 
 function akcia_katalog_lede(): void
 {
     [$D, $e] = Obsah::katalogLede(Zmena::pracovne(), $_POST);
-    uloz_a_nahlad($D, $e, 'Vety v katalógu', 'katalog');
+    uloz_a_nahlad($D, $e, 'Katalóg: veta pod nadpisom', 'katalog', [], [], null, ['', []]);
 }
 
 // ---------- texty pre Google (titulok a popis každej stránky vo vyhľadávaní) ----------
@@ -501,7 +501,7 @@ function obrazovka_google(): void
 {
     $D = Zmena::pracovne();
     $sk = Obsah::strankyGoogle($D);
-    if (!array_filter($sk)) Ui::presmeruj('', [], 'Texty pre Google sa zatiaľ nedajú upravovať: príprava starých stránok ešte neprebehla alebo sa nepodarila (Nastavenia → Skontrolovať server).', 'var');
+    if (!array_filter($sk)) Ui::presmeruj('', [], 'To, ako stránky ukáže Google, sa zatiaľ nedá upraviť: príprava starých stránok ešte neprebehla alebo sa nepodarila (Viac → Skontrolovať server).', 'var');
     $DK = Zmena::sKonstantami($D);
     $p = (string)($_GET['p'] ?? '');
     $vsetky = array_merge(...array_values($sk));
@@ -516,7 +516,7 @@ function obrazovka_google(): void
             }
             $h .= '</ul>';
         }
-        Ui::stranka('Texty pre Google', $h);
+        Ui::stranka('Ako stránky ukáže Google', $h, 'viac');
     }
     $f = $_SESSION['formular'] ?? null; unset($_SESSION['formular']);
     $P = is_array($f) && ($f['a'] ?? '') === 'google' && ($f['p'] ?? '') === $p ? $f : null;
@@ -533,8 +533,8 @@ function obrazovka_google(): void
        . '<label class="pole"><span>Popis pre Google</span><textarea id="popis-google" name="popis" rows="4" data-pocitadlo data-max="155">' . Ui::e(is_string($P['popis'] ?? null) ? $P['popis'] : $dd) . '</textarea>'
        . '<small>120 až 155 znakov. Celé vety, bez … na konci.</small></label>'
        . ($pole ? '<p class="pomocka">Slovo v hranatých zátvorkách sa na webe zmení samo (napríklad na dátum cenníka alebo otváracie hodiny).</p>' . cipy_vlozit('popis-google', array_values($pole[2])) : '')
-       . '<div class="dole"><button class="tl hlavne siroke" type="submit">Pozrieť náhľad</button></div></form>';
-    Ui::stranka('Texty pre Google', $h, 'google');
+       . Ui::ulozit() . '</form>';
+    Ui::stranka('Ako stránku ukáže Google', $h, 'google');
 }
 
 function akcia_google(): void
@@ -542,7 +542,7 @@ function akcia_google(): void
     $p = (string)($_POST['p'] ?? '');
     if (!preg_match('#\A[a-z0-9][a-z0-9/-]*\.html\z#', $p)) Ui::presmeruj('google', [], 'Stránka neexistuje.', 'chyba');
     [$D, $e] = Obsah::google(Zmena::pracovne(), $p, $_POST);
-    uloz_a_nahlad($D, $e, 'Texty pre Google', 'google', ['p' => $p]);
+    uloz_a_nahlad($D, $e, 'Ako stránku ukáže Google', 'google', ['p' => $p], [], null, ['google', []]);
 }
 
 // ---------- kontakt a firma ----------
@@ -586,14 +586,14 @@ function obrazovka_kontakt(): void
         $h .= '<h2>Spôsoby platby</h2><p class="pomocka">Na stránke Kontakt v karte Firemné údaje a platba. Poznámka sa ukáže v zátvorke, napríklad Platba kartou (terminál VÚB banky).</p>'
             . bf_zoznam('platby', $rows, platba_riadok('__N__', '', '', false), bf_dalsi($kl), '+ Ďalší spôsob platby');
     }
-    $h .= '<p class="pomocka">Niektoré obrázky majú číslo, e-mail alebo adresu priamo v obrázku: „Zavolajte nám“ a „Napíšte nám“ na stránke Kontakt, v Galérii vizitka, zákaznícka karta a tabuľa s adresou a na stránke Akciový leták leták so sortimentom. Po zmene sa z webu skryjú (text na stránkach ostane správny); náhľad ich vymenuje. Letáky a obrázky v Galérii potom nahradíte novými vo Fotkách v galérii, obrázky na Kontakte vymení programátor. Keď zmenu vrátite v Histórii, obrázky sa vrátia.</p>'
-        . '<p class="pomocka">Starú adresu správa nahradí všade, kde je napísaná celá. Ak je niekde v inom tvare (napríklad „na Novozámockej ulici“), prepíšte ju v Textoch stránok.</p>'
-        . '<div class="dole"><button class="tl hlavne siroke" type="submit">Pozrieť náhľad</button></div></form>';
+    $h .= '<p class="pomocka">Niektoré obrázky majú číslo, e-mail alebo adresu priamo v obrázku: „Zavolajte nám“ a „Napíšte nám“ na stránke Kontakt, v Galérii vizitka, zákaznícka karta a tabuľa s adresou a na stránke Akciový leták leták so sortimentom. Po zmene sa z webu skryjú (text na stránkach ostane správny); náhľad ich vymenuje. Letáky a obrázky v Galérii potom nahradíte novými (pred zverejnením tlačidlom Nahradiť teraz alebo v Galérii), obrázky na Kontakte vymení programátor. Keď zmenu vrátite v Zmenách, obrázky sa vrátia.</p>'
+        . '<p class="pomocka">Starú adresu správa nahradí všade, kde je napísaná celá. Ak je niekde v inom tvare (napríklad „na Novozámockej ulici“), prepíšte ju v textoch stránok (Domov → Úvod alebo Ďalšie stránky).</p>'
+        . Ui::ulozit() . '</form>';
     Ui::stranka('Kontakt a firma', $h);
 }
 
 function akcia_kontakt(): void
 {
     [$D, $e] = Obsah::kontakt(Zmena::pracovne(), $_POST);
-    uloz_a_nahlad($D, $e, 'Kontakt a firma', 'kontakt');
+    uloz_a_nahlad($D, $e, 'Kontakt a firma', 'kontakt', [], [], null, ['', []]);
 }

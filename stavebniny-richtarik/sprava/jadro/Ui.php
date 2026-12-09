@@ -19,12 +19,15 @@ final class Ui
         return '../' . $cesta . '?v=' . (int)(Ulozisko::citajJson(Nastavenie::d('data/verzia.json'), [])['revizia'] ?? 0);
     }
 
-    public static function presmeruj(string $s = '', array $q = [], ?string $sprava = null, string $druh = 'ok'): void
+    /** $navyse: ['vratit' => id zverejnenia] – hláška po zverejnení dostane tlačidlo „Vrátiť túto zmenu“. */
+    public static function presmeruj(string $s = '', array $q = [], ?string $sprava = null, string $druh = 'ok', array $navyse = []): void
     {
         // úprava sa neuložila: fotky a PDF, ktoré majiteľ vybral, ostanú vybrané vo formulári (netreba ich vyberať znova);
         // len súbor, ktorý formulár poslal priamo a úprava sa k nemu nedostala, treba vybrať znova (veta to povie)
         if ($druh === 'chyba') { $znova = Nahravky::nechaj(); if ($sprava !== null && $znova !== '') $sprava .= ' ' . $znova; }
-        if ($sprava !== null) $_SESSION['sprava'] = [$druh, $sprava];
+        if ($sprava !== null) $_SESSION['sprava'] = [$druh, $sprava, $navyse];
+        // návrat na tú istú úpravu (chyba, uložené miesto na fotke): ostane aj to, odkiaľ sa úprava otvorila
+        if ($s !== '' && $s === ($_GET['s'] ?? null) && !isset($q['z']) && ($k = self::odkialKod()) !== '') $q['z'] = $k;
         header('Location: ' . self::url($s, $q), true, 303);
         exit;
     }
@@ -33,8 +36,32 @@ final class Ui
     {
         if (empty($_SESSION['sprava'])) return '';
         [$d, $t] = $_SESSION['sprava'];
+        $navyse = is_array($_SESSION['sprava'][2] ?? null) ? $_SESSION['sprava'][2] : [];
         unset($_SESSION['sprava']);
-        return '<div class="hlaska ' . ($d === 'ok' ? 'ok' : ($d === 'var' ? 'var' : 'chyba')) . '" role="' . ($d === 'chyba' ? 'alert' : 'status') . '">' . nl2br(self::e($t)) . '</div>';
+        // po zverejnení: omyl sa dá vrátiť hneď z hlášky (otvorí náhľad vrátenia, na web až po ťuknutí Zverejniť)
+        $vratit = is_string($navyse['vratit'] ?? null) && preg_match(Zmena::ID_ZALOHY, $navyse['vratit']) && self::$prihlaseny
+            ? '<div class="hlaska-tl">' . self::tlacidlo('vratit', 'Vrátiť túto zmenu', 'maly', ['id' => $navyse['vratit']], 'zmeny') . '</div>' : '';
+        return '<div class="hlaska ' . ($d === 'ok' ? 'ok' : ($d === 'var' ? 'var' : 'chyba')) . '" role="' . ($d === 'chyba' ? 'alert' : 'status') . '">' . nl2br(self::e($t)) . $vratit . '</div>';
+    }
+
+    // ---------- odkiaľ sa úprava otvorila ----------
+    /** Obrazovky, z ktorých sa úprava otvára (kód v odkaze: z=<kód>). ‹ Späť aj „Uložiť a zmeniť ešte niečo“ potom vedú
+     *  tam. Z adresy ani z formulára sa nikdy neberie cieľ, len kód z tohto zoznamu. Ďalšie etapy sem pridajú svoje
+     *  obrazovky (Hľadať, Upraviť stránku). */
+    const ODKIAL = ['d' => ['', []], 's' => ['dalsie', []], 'a' => ['akcie', []], 'n' => ['novinky', []], 'v' => ['viac', []], 'f' => ['fotky-pridat', []], 'z' => ['zmeny', []]];
+
+    /** Kód obrazovky, z ktorej sa táto úprava otvorila (z adresy, pri odoslanom formulári z jeho poľa _od), alebo ''. */
+    public static function odkialKod(): string
+    {
+        $z = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' ? ($_POST['_od'] ?? ($_GET['z'] ?? '')) : ($_GET['z'] ?? '');
+        return is_string($z) && isset(self::ODKIAL[$z]) ? $z : '';
+    }
+
+    /** [obrazovka, parametre], odkiaľ sa táto úprava otvorila, alebo null. */
+    public static function odkial(): ?array
+    {
+        $k = self::odkialKod();
+        return $k === '' ? null : self::ODKIAL[$k];
     }
 
     /** Skryté polia každého formulára: ochrana proti cudziemu odoslaniu (_t) a pre prihláseného aj stav údajov, ktorý
@@ -43,7 +70,8 @@ final class Ui
     {
         static $z = null;
         if ($z === null) $z = Pristup::ucet() ? '<input type="hidden" name="_z" value="' . self::e(Zmena::stavUdajov()) . '">' : '';
-        return '<input type="hidden" name="_t" value="' . self::e(Pristup::csrf()) . '">' . $z;
+        $od = self::odkialKod();   // odkiaľ sa úprava otvorila: formulár to nesie ďalej (Späť a „Uložiť a zmeniť ešte niečo“)
+        return '<input type="hidden" name="_t" value="' . self::e(Pristup::csrf()) . '">' . $z . ($od !== '' ? '<input type="hidden" name="_od" value="' . self::e($od) . '">' : '');
     }
 
     /** Oznam po automatickej oprave prerušeného zverejnenia (Zmena::oznam); len pre prihláseného. */
@@ -61,16 +89,61 @@ final class Ui
             . '<input type="hidden" name="a" value="' . self::e($akcia) . '">' . $h . '<button class="tl ' . $trieda . '" type="submit">' . self::e($text) . '</button></form>';
     }
 
-    /** Lišta stavu: všetko na webe / nezverejnená zmena. */
-    public static function stav(): string
+    /** Počet zmien, ktoré čakajú na zverejnenie (riadky zoznamu „Čo sa zmení“); 0 = nič nečaká. Ráta sa raz pre daný
+     *  stav údajov (pamätá si ho relácia), aby obrazovky nepočítali rozdiel pri každom otvorení. */
+    public static function pocetZmien(): int
     {
-        if (!Pristup::ucet()) return '';
+        if (!Pristup::ucet()) return 0;
         $k = Zmena::koncept();
-        if (!$k) return '<div class="stav ok">Všetko je na webe ✓</div>';
-        return '<a class="stav cak" href="' . self::e(self::url('nahlad')) . '">Nezverejnené: ' . self::e(implode(', ', $k['popis'])) . ' – Pozrieť a zverejniť</a>';
+        if (!$k || !is_array($k['data'] ?? null)) return 0;
+        $stav = Zmena::stavUdajov();
+        $p = $_SESSION['pocet_zmien'] ?? null;
+        if (is_array($p) && ($p[0] ?? '') === $stav && is_int($p[1] ?? null)) return $p[1];
+        $n = 0;
+        try { $n = count(Rozdiel::vety(Zmena::zive(), $k['data'])); } catch (Throwable $e) { Dennik::chyba($e); }
+        $n = max(1, $n);
+        $_SESSION['pocet_zmien'] = [$stav, $n];
+        return $n;
     }
 
-    public static function stranka(string $titulok, string $obsah, string $spat = 'domov', bool $prihlaseny = true, array $spatQ = []): void
+    /** Veta lišty „Čakajú zmeny“ (rovnaká na hlavných obrazovkách aj v Zmenách). */
+    public static function vetaCaka(int $n): string { return 'Čakajú zmeny (' . $n . ') – Pozrieť a zverejniť'; }
+
+    /** Malé kresby k hlavným obrazovkám (bez obrázkov a písiem z cudzích serverov). */
+    const IKONY = [
+        'domov' => '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/>',
+        'hladat' => '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5.5 5.5"/>',
+        'stranky' => '<rect x="4.5" y="3.5" width="15" height="17" rx="2"/><path d="M8 8.5h8M8 12h8M8 15.5h5"/>',
+        'zmeny' => '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+        'viac' => '<circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/>',
+    ];
+
+    /** Hlavné obrazovky správy: na telefóne lišta dole, na počítači panel vľavo. Hľadať a Stránky sa ukážu samy, keď
+     *  ich obrazovky existujú (pribudnú v ďalších etapách). $caka: počet zmien, ktoré čakajú (značka pri Zmenách). */
+    private static function karty(int $caka): string
+    {
+        $s = is_string($_GET['s'] ?? null) ? $_GET['s'] : '';
+        $skupina = ['' => 'domov', 'najst' => 'hladat', 'cena' => 'hladat', 'stranky' => 'stranky', 'upravit' => 'stranky', 'zmeny' => 'zmeny', 'nahlad' => 'zmeny',
+                    'viac' => 'viac', 'nastavenia' => 'viac', 'kontrola' => 'viac', 'pomoc' => 'viac', 'google' => 'viac', 'co-je-nove' => 'viac'][$s] ?? '';
+        $polozky = [['', 'Domov', 'domov', true], ['najst', 'Hľadať', 'hladat', function_exists('obrazovka_najst')], ['stranky', 'Stránky', 'stranky', function_exists('obrazovka_stranky')],
+                    ['zmeny', 'Zmeny', 'zmeny', true], ['viac', 'Viac', 'viac', true]];
+        $h = '<nav class="karty" aria-label="Hlavné obrazovky">';
+        foreach ($polozky as [$kam, $nazov, $ik, $je]) {
+            if (!$je) continue;
+            $h .= '<a href="' . self::e(self::url($kam)) . '"' . ($ik === $skupina ? ' class="tu" aria-current="page"' : '') . '>'
+                . '<svg class="ik" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . self::IKONY[$ik] . '</svg>'
+                . '<span>' . $nazov . '</span>' . ($ik === 'zmeny' && $caka ? '<span class="odznak">' . $caka . '<span class="citacka"> čaká na zverejnenie</span></span>' : '') . '</a>';
+        }
+        return $h . '</nav>';
+    }
+
+    private static bool $prihlaseny = false;   // obrazovka pre prihláseného (hláška po zverejnení smie niesť tlačidlo Vrátiť)
+
+    /** Obrazovka správy. $druh: 'hub' (hlavná obrazovka alebo zoznam: na telefóne s lištou Domov | Zmeny | Viac dole
+     *  a s lištou „Čakajú zmeny“), 'uprava' (formulár s tlačidlami uloženia dole: lišty sa na telefóne neukazujú),
+     *  'nahlad'. Bez $druh sa rozhodne podľa obsahu: obrazovka s lištou tlačidiel dole (.dole) je úprava. Na počítači
+     *  (od 1000 px) je panel s hlavnými obrazovkami vľavo vždy. Obsah, ktorý sa začína vlastným <h1>, nadpis nedostane. */
+    public static function stranka(string $titulok, string $obsah, string $spat = 'domov', bool $prihlaseny = true, array $spatQ = [], ?string $druh = null): void
     {
         // manifest správy je assets/manifest.json: súbory .json podáva každý server, pre príponu .webmanifest IIS nemá typ
         // a vrátil by 404 (rovnaký obsah ostáva aj v assets/manifest.webmanifest pre skratky pridané na plochu skôr)
@@ -80,18 +153,41 @@ final class Ui
         // polia, ktoré majiteľ zmenil vo formulári, ktorý sa neuložil (obsah.php, uloz_a_nahlad): doplní ich sprava.js
         $ob = '';
         if (isset($_SESSION['obnovit'])) { $ob = ' data-obnovit="' . self::e(json_encode($_SESSION['obnovit'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE)) . '"'; unset($_SESSION['obnovit']); }
-        $hore = $prihlaseny && Pristup::ucet()
-            ? '<header class="hore"><a class="spat" href="' . self::e(self::url($spat === 'domov' ? '' : $spat, $spatQ)) . '"' . ($titulok === 'Správa webu' ? ' hidden' : '') . '>‹ Späť</a><span class="meno">Správa webu</span>'
-              . self::tlacidlo('odhlasit', 'Odhlásiť', 'maly', [], '', '') . '</header>' . self::stav()
-            : '<header class="hore"><span class="meno">Správa webu Stavebniny Richtárik</span></header>';
+        $dnu = $prihlaseny && Pristup::ucet();
+        self::$prihlaseny = (bool)$dnu;
+        $domov = $titulok === 'Správa webu';
+        if ($dnu) {
+            if (!in_array($druh, ['hub', 'uprava', 'nahlad'], true)) $druh = str_contains($obsah, 'class="dole') ? 'uprava' : 'hub';
+            // ‹ Späť vedie tam, odkiaľ sa úprava otvorila (z=<kód>), inak na obrazovku nad ňou
+            if ($od = self::odkial()) [$spat, $spatQ] = [$od[0] === '' ? 'domov' : $od[0], $od[1]];
+            $caka = self::pocetZmien();
+            $hore = '<header class="hore"><a class="spat" href="' . self::e(self::url($spat === 'domov' ? '' : $spat, $spatQ)) . '"' . ($domov ? ' hidden' : '') . '>‹ Späť</a><span class="meno">Správa webu</span>'
+                  . ($domov ? '' : '<a class="hore-domov" href="' . self::e(self::url()) . '">Domov</a>') . '</header>' . self::karty($caka);
+            // lišta „Čakajú zmeny“: na hlavných obrazovkách (v Zmenách je to isté tlačidlo hneď hore)
+            $lista = $caka && $druh === 'hub' && ($_GET['s'] ?? '') !== 'zmeny'
+                ? '<a class="caka-lista" href="' . self::e(self::url('nahlad')) . '">' . self::e(self::vetaCaka($caka)) . ' ›</a>' : '';
+            $trieda = ' class="prihlaseny druh-' . $druh . ($lista !== '' ? ' ma-listu' : '') . '" data-caka="' . $caka . '"';
+        } else {
+            $hore = '<header class="hore"><span class="meno">Správa webu Stavebniny Richtárik</span></header>';
+            $lista = ''; $trieda = '';
+        }
         echo '<!doctype html><html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
            . '<meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#1c1a1b"><title>' . self::e($titulok) . ' – správa webu</title>'
            . '<link rel="manifest" href="assets/manifest.json"><link rel="icon" href="assets/ikona-192.png">'
            . '<link rel="stylesheet" href="assets/sprava.css?v=' . $v . '"><script src="assets/sprava.js?v=' . $v . '" defer></script></head>'
            // limity nahrávania pre sprava.js: priveľký súbor sa neodošle a majiteľ dostane vetu hneď, s vyplneným formulárom
-           . '<body data-max-pdf="' . Subory::maxPdf() . '" data-max-fotka="' . Subory::maxFotka() . '" data-max-spolu="' . Prostredie::limitPoziadavky() . '"' . $ob . '>'
-           . $hore . '<main id="obsah"><h1>' . self::e($titulok) . '</h1>' . ($prihlaseny && Pristup::ucet() ? self::oznam() : '') . self::flash() . $obsah . '</main></body></html>';
+           . '<body' . $trieda . ' data-max-pdf="' . Subory::maxPdf() . '" data-max-fotka="' . Subory::maxFotka() . '" data-max-spolu="' . Prostredie::limitPoziadavky() . '"' . $ob . '>'
+           . $hore . '<main id="obsah">' . self::sNadpisom($titulok, $obsah, ($dnu ? self::oznam() : '') . self::flash()) . '</main>' . $lista . '</body></html>';
         exit;
+    }
+
+    /** Nadpis obrazovky, pod ním hlášky a obsah. Obsah, ktorý sa začína vlastným <h1> (Domov: pozdrav s menom), si
+     *  nadpis nesie sám a hlášky idú hneď pod neho. */
+    private static function sNadpisom(string $titulok, string $obsah, string $hlasky): string
+    {
+        if (!str_starts_with($obsah, '<h1')) return '<h1>' . self::e($titulok) . '</h1>' . $hlasky . $obsah;
+        $k = strpos($obsah, '</h1>');
+        return $k === false ? $hlasky . $obsah : substr($obsah, 0, $k + 5) . $hlasky . substr($obsah, $k + 5);
     }
 
     private static function verziaAssetov(): string
@@ -150,6 +246,9 @@ final class Ui
 
     /** Nápoveď pri poli na PDF: aký veľký súbor správa prijme. */
     public static function maxPdf(): string { return 'Najviac ' . (int)floor(Subory::maxPdf() / 1048576) . ' MB.'; }
+
+    /** Veta po „Uložiť a zmeniť ešte niečo“: úprava čaká na zverejnenie (zverejní sa spolu s ďalšími). */
+    const VETA_ULOZENE = 'Uložené. Na webe to bude, až keď ťuknete Pozrieť a zverejniť.';
 
     // ---------- spoločné časti obrazoviek: fotky, jedna fotka, súbory PDF, tlačidlá uloženia ----------
     const PRIJMA_FOTKY = 'image/jpeg,image/png,image/webp,image/heic,image/*';

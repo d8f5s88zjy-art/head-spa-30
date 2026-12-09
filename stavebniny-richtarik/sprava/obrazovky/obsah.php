@@ -2,13 +2,16 @@
 // Obrazovky úprav obsahu: otváracie hodiny, akcie (zoznam, úprava, nová akcia), cenník akcií a letáky.
 defined('SPRAVA') || exit;
 
-/** Uloží úpravu do rozpracovanej zmeny. Tlačidlo „Pozrieť a zverejniť“ (pole po = nahlad, aj bez poľa) otvorí náhľad,
- *  „Uložiť a zmeniť ešte niečo“ (po = spat) vráti na obrazovku, odkiaľ sa úprava otvorila ($poUlozeni = [obrazovka,
- *  parametre]; bez neho $spat, kam vedie aj chyba a Späť z náhľadu). $hotovo: veta po uložení. */
+/** Uloží úpravu do zmien, ktoré čakajú na zverejnenie. Tlačidlo „Pozrieť a zverejniť“ (pole po = nahlad, aj bez poľa)
+ *  otvorí náhľad, „Uložiť a zmeniť ešte niečo“ (po = spat) vráti tam, odkiaľ sa úprava otvorila: obrazovka z kódu
+ *  odkiaľ (Ui::odkial – Domov, Ďalšie stránky, Pridať fotky…), inak $poUlozeni = [obrazovka, parametre], inak $spat,
+ *  kam vedie aj chyba a „Späť k úprave“ z náhľadu (s kódom odkiaľ, aby jej ‹ Späť viedlo ďalej tam). $hotovo: veta po
+ *  uložení. */
 function uloz_a_nahlad(array $D, ?string $chyba, string $popis, string $spat, array $q = [], array $varovania = [], ?string $hotovo = null, ?array $poUlozeni = null): void
 {
     if ($chyba) { $_SESSION['formular'] = $_POST; Ui::presmeruj($spat, $q, $chyba, 'chyba'); }
-    if ($e = Zmena::ulozKoncept($D, $popis, [$spat, $q])) {   // S3: Späť z náhľadu vedie sem
+    $od = Ui::odkialKod();
+    if ($e = Zmena::ulozKoncept($D, $popis, [$spat, $q + ($od !== '' ? ['z' => $od] : [])])) {   // S3: Späť z náhľadu vedie sem
         // úprava sa neuložila (napr. medzitým ju zmenilo iné okno alebo zariadenie): polia, ktoré majiteľ zmenil, vráti
         // sprava.js do formulára, ktorý už ukazuje aktuálny stav – ostatné polia ostanú aktuálne, takže druhé odoslanie
         // cudziu zmenu neprepíše. Vybraná fotka alebo PDF ostane vybrané (Nahravky: značka platí ďalej).
@@ -20,8 +23,10 @@ function uloz_a_nahlad(array $D, ?string $chyba, string $popis, string $spat, ar
         Ui::presmeruj($spat, $q, $e, 'chyba');
     }
     unset($_SESSION['formular']);
-    if (($_POST['po'] ?? '') === 'spat')
-        Ui::presmeruj($poUlozeni[0] ?? $spat, $poUlozeni[1] ?? $q, ($hotovo ?? 'Uložené do rozpracovanej zmeny. Na webe to bude, až keď ťuknete Pozrieť a zverejniť.') . ($varovania ? ' ' . implode(' ', $varovania) : ''));
+    if (($_POST['po'] ?? '') === 'spat') {
+        [$ks, $kq] = Ui::odkial() ?? $poUlozeni ?? [$spat, $q];
+        Ui::presmeruj($ks, $kq, ($hotovo ?? Ui::VETA_ULOZENE) . ($varovania ? ' ' . implode(' ', $varovania) : ''));
+    }
     if ($varovania) $_SESSION['varovania'] = $varovania;
     Ui::presmeruj('nahlad');
 }
@@ -60,15 +65,15 @@ function obrazovka_hodiny(): void
             . '<label class="cas"><span>od</span><input type="time" name="den[' . $d . '][od]" value="' . Ui::e($o ? $dni[$d][0] : '07:00') . '" step="900"></label>'
             . '<label class="cas"><span>do</span><input type="time" name="den[' . $d . '][do]" value="' . Ui::e($o ? $dni[$d][1] : '16:00') . '" step="900"></label></fieldset>';
     }
-    $h .= '<p class="pomocka">Na troch obrázkoch sú dnešné hodiny priamo v obrázku: hodiny na stránke Kontakt, leták Prečo nakupovať u nás a tabuľa s adresou v Galérii. Keď bežné hodiny zmeníte, z webu sa skryjú (náhľad ich vymenuje); oznam o sviatku alebo dovolenke ich neskryje. Leták a tabuľu potom nahradíte novými vo Fotkách v galérii.</p>'
-       . '<div class="dole"><button class="tl hlavne siroke" type="submit">Pozrieť náhľad</button></div></form>' . vynimky_html($D);
+    $h .= '<p class="pomocka">Na troch obrázkoch sú dnešné hodiny priamo v obrázku: hodiny na stránke Kontakt, leták Prečo nakupovať u nás a tabuľa s adresou v Galérii. Keď bežné hodiny zmeníte, z webu sa skryjú (náhľad ich vymenuje); oznam o sviatku alebo dovolenke ich neskryje. Leták a tabuľu potom nahradíte novými v Galérii (Domov → Ďalšie stránky).</p>'
+       . Ui::ulozit() . '</form>' . vynimky_html($D);
     Ui::stranka('Otváracie hodiny', $h);
 }
 
 function akcia_hodiny(): void
 {
     [$D, $e] = Ulohy::hodiny(Obsah::bezStarychVynimiek(Zmena::pracovne()), $_POST);
-    uloz_a_nahlad($D, $e, 'Otváracie hodiny', 'hodiny');
+    uloz_a_nahlad($D, $e, 'Otváracie hodiny', 'hodiny', [], [], null, ['', []]);   // Uložiť a zmeniť ešte niečo → Domov
 }
 
 // ---------- akcie ----------
@@ -108,7 +113,7 @@ function moznosti_stitku(string $akt, string $form = ''): string
     $fa = $form !== '' ? ' form="' . Ui::e($form) . '"' : '';
     $vlastny = $akt !== '' && !in_array($akt, Ulohy::STITKY, true);
     foreach (Ulohy::STITKY as $s) $h .= '<label class="cip"><input type="radio" name="stitok" value="' . Ui::e($s) . '"' . ($s === $akt ? ' checked' : '') . $fa . '><span>' . Ui::e($s) . '</span></label>';
-    $h .= '<label class="cip"><input type="radio" name="stitok" value="vlastny"' . ($vlastny ? ' checked' : '') . $fa . '><span>Vlastná:</span></label>'
+    $h .= '<label class="cip"><input type="radio" name="stitok" value="vlastny"' . ($vlastny ? ' checked' : '') . $fa . '><span>Vlastný text nálepky:</span></label>'
         . '<input class="vlastny" name="stitok_vlastny" data-pocitadlo data-max="18" value="' . Ui::e($vlastny ? $akt : '') . '" aria-label="Vlastná nálepka" placeholder="napr. 4,42 €/vrece"' . $fa . '>';
     return '<div class="cipy">' . $h . '</div>';
 }
@@ -334,7 +339,7 @@ function akcia_nahradit_cenu(): void
     unset($_SESSION['nahrady']);
     if ($e) { $_SESSION['otvor_dalsie'] = 1; Ui::presmeruj('akcia', ['id' => $n['id']], $e . ' Upravte texty ručne v časti „Ďalšie nastavenia“.', 'chyba'); }
     $i = Ulohy::index($D, $n['id']);
-    uloz_a_nahlad($D, null, 'Akcia: ' . $D['akcie']['akcie'][$i]['nazov'], 'akcia', ['id' => $n['id']], ['Stará cena je nahradená novou v texte akcie, štítku a textoch pre Google. Skontrolujte náhľad.']);
+    uloz_a_nahlad($D, null, 'Akcia: ' . $D['akcie']['akcie'][$i]['nazov'], 'akcia', ['id' => $n['id']], ['Stará cena je nahradená novou v texte akcie, na červenej nálepke a v názve a popise pre Google. Skontrolujte, čo sa zmení.']);
 }
 
 // ---------- cenník akcií a letáky ----------
@@ -353,7 +358,7 @@ function obrazovka_cennik(): void
        . (!$sCenami ? '' : '<fieldset class="pole"><legend>' . Ui::pocet($sCenami, 'Ceny v tabuľke pri %d akcii', 'Ceny v tabuľkách pri %d akciách', 'Ceny v tabuľkách pri %d akciách') . ' sú z cenníka z ' . Ui::e($c['datum']) . '. Čo s nimi?</legend>'
        . '<label class="prepinac"><input type="radio" name="tabulky" value="skryt" checked> <span><b>Zatiaľ ich skryť</b> – na webe bude namiesto tabuľky odkaz na nový cenník. Ceny potom potvrdíte pri každej akcii.</span></label>'
        . '<label class="prepinac"><input type="radio" name="tabulky" value="platia"> <span><b>Ceny ostávajú rovnaké</b> – tabuľky sa ukážu s dátumom nového cenníka.</span></label></fieldset>')
-       . '<div class="dole"><button class="tl hlavne siroke" type="submit">Pozrieť náhľad</button></div></form>';
+       . Ui::ulozit() . '</form>';
     $h .= zlavy_formular($D);
     $h .= '<h2>Letáky na stránke Akcie</h2><ul class="zoznam">';
     foreach ($D['cennik']['stare_letaky'] as $i => $l)
@@ -362,7 +367,7 @@ function obrazovka_cennik(): void
         . Ui::subory('letak_pdf', 'cennik:letak', ['nadpis' => 'Nový leták v PDF', 'povinne' => true])
         . '<label class="pole"><span>Názov letáku</span><input name="text" required maxlength="90" placeholder="napr. Leták akcie: cement 325 a 425"></label>'
         . '<label class="pole"><span>Dátum letáku</span><input type="date" name="datum" value="' . Ui::e(date('Y-m-d')) . '"></label>'
-        . '<button class="tl druhe siroke" type="submit">Pridať leták a pozrieť náhľad</button></form>';
+        . Ui::ulozit(false) . '</form>';
     Ui::stranka('Cenník a letáky', $h);
 }
 
@@ -385,20 +390,20 @@ function zlavy_formular(array $D): string
     $h .= '<label class="pole"><span>Veta o zľavách (pri každej akcii, na Službách a na Letáku)</span><textarea id="veta-zlavy" name="veta" rows="7" data-pocitadlo data-max="400">' . Ui::e($v('veta', strtr($D['cennik']['zlava'], Ulohy::SLOVA_ZLAVY))) . '</textarea></label>'
         . '<p class="pomocka">Slová v hranatých zátvorkách web doplní sám (napríklad [zľava v hotovosti] = ' . Ui::e($z ? $z['hotovost'] . ' %' : '5 %') . '). Vložíte ich ťuknutím:</p>' . cipy_vlozit('veta-zlavy', $slova)
         . '<p class="pomocka">Pri akcii, ktorá má vlastnú zľavu (napríklad Zľava 20 %), môžete vetu vypnúť v akcii: „Ukázať vetu o zľavách so zákazníckou kartou“.</p>'
-        . '<div class="dole"><button class="tl hlavne siroke" type="submit">Pozrieť náhľad</button></div></form>';
+        . Ui::ulozit() . '</form>';
     return $h;
 }
 
 function akcia_zlavy(): void
 {
     [$D, $e, $var] = Ulohy::zlavy(Zmena::pracovne(), $_POST);   // pri chybe uloz_a_nahlad vráti odoslaný formulár (pole a = zlavy)
-    uloz_a_nahlad($D, $e, 'Zľavy so zákazníckou kartou', 'cennik', [], $var);
+    uloz_a_nahlad($D, $e, 'Zľavy so zákazníckou kartou', 'cennik', [], $var, null, ['dalsie', []]);
 }
 
 function akcia_cennik(string $a): void
 {
     $D = Zmena::pracovne();
-    if ($a === 'cennik') { [$D, $e] = Ulohy::cennik($D, $_POST, $_FILES); uloz_a_nahlad($D, $e, 'Nový cenník akcií', 'cennik'); }
+    if ($a === 'cennik') { [$D, $e] = Ulohy::cennik($D, $_POST, $_FILES); uloz_a_nahlad($D, $e, 'Nový cenník akcií', 'cennik', [], [], null, ['dalsie', []]); }
     if ($a === 'letak-pridat') { [$D, $e] = Ulohy::letakPridat($D, $_POST, $_FILES); uloz_a_nahlad($D, $e, 'Nový leták', 'cennik'); }
     [$D, $e] = Ulohy::letakZmazat($D, (int)($_POST['i'] ?? -1));
     uloz_a_nahlad($D, $e, 'Odstránený leták', 'cennik');

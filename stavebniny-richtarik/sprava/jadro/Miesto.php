@@ -34,7 +34,7 @@ final class Miesto
                 foreach ($D['galeria']['albumy'] as $a) if ($a['id'] === $c[1]) {
                     $str = $a['id'] === 'letaky' ? ['letak.html' => 'Akciový leták'] : ['galeria/index.html' => 'Galéria'];
                     return ['ucel' => $a['id'] === 'letaky' ? 'letak' : ($a['id'] === 'grafika' ? 'grafika' : 'galeria'), 'nazov' => 'Galéria – ' . $a['nadpis'], 'album' => $a['id'], 'album_nadpis' => $a['nadpis'],
-                            'stranky' => $str, 'spat' => ['galeria', []], 'popis' => 'Fotky v galérii', 'zoznam' => true, 'najviac' => 40] + $m;
+                            'stranky' => $str, 'spat' => ['galeria', []], 'popis' => 'Galéria', 'zoznam' => true, 'najviac' => 40] + $m;
                 }
                 return null;
             case 'novinka':

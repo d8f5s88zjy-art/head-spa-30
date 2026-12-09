@@ -30,7 +30,8 @@ const s = await kontext.newPage();
 s.on('dialog', (d) => d.accept());
 const q = (x) => URL + 'sprava/index.php' + (x ? '?' + x : '');
 const klik = async (loc) => { await Promise.all([s.waitForNavigation({ waitUntil: 'load', timeout: 60000 }), (typeof loc === 'string' ? s.locator(loc) : loc).first().click()]); };
-const nahlad = async () => { await klik('.dole button:has-text("Pozrieť náhľad")'); };
+// (staršia správa: „Pozrieť náhľad“; nová správa od opravy 4: „Pozrieť a zverejniť“ v lište dole)
+const nahlad = async () => { await klik('.dole button:has-text("Pozrieť náhľad"), .dole button[name=po][value=nahlad]'); };
 async function zverejni(co) {
   if (!(await s.locator('button:has-text("Zverejniť na webe")').count())) throw new Error(`${co}: náhľad nemá tlačidlo Zverejniť – ${(await s.locator('.hlaska').allInnerTexts()).join(' ').slice(0, 300)}`);
   if (await s.locator('.hlaska.chyba').count()) throw new Error(`${co}: náhľad hlási chybu – ${(await s.locator('.hlaska.chyba').first().innerText()).slice(0, 300)}`);
@@ -123,7 +124,7 @@ try {
   await s.waitForSelector('input[name=heslo2]');
   await s.fill('input[name=meno]', 'Mário'); await s.fill('input[name=heslo]', HESLO); await s.fill('input[name=heslo2]', HESLO);
   await s.click('button:has-text("Uložiť a pokračovať")');
-  await s.waitForSelector('.dlazdice');
+  await s.waitForSelector('.dlazdice, .domov');   // Domov staršej správy (dlaždice) aj novej (opravy 4)
   fs.writeFileSync(HESLO_SUBOR, HESLO + '\n');
   const kontrola = await (await s.request.get(q('s=kontrola'))).text();
   console.log('staršia správa: účet Mário vytvorený;', (kontrola.match(/Verzia správy: [^<]*/) || ['verzia správy neznáma'])[0]);
@@ -133,7 +134,9 @@ try {
   }
   // odhlásenie: nová správa sa nahráva, keď majiteľ nič nerozpracoval a je odhlásený (návod k oprave)
   await s.goto(q(''));
-  await s.locator('header button:has-text("Odhlásiť")').click();
+  // staršia správa má Odhlásiť v hlavičke, nová (od opravy 4) vo Viac
+  if (!(await s.locator('header button:has-text("Odhlásiť")').count())) await s.goto(q('s=viac'));
+  await s.locator('header button:has-text("Odhlásiť"), main button:has-text("Odhlásiť")').first().click();
   await s.waitForSelector('input[name=heslo]');
 } catch (e) {
   console.error('stary.mjs:', String(e && e.stack || e).slice(0, 1200));

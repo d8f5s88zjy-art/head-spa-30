@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # End-to-end test správy na kópii webu v /dev/shm (nikdy nie na hostingu): balík so správou → kópia → php -S → Playwright.
 #   bash sprava/testy/e2e.sh <priečinok snímok> [port, predvolene 9411]
-# Beží dvakrát (390 × 844 telefón, 1440 × 900 počítač; VELKOSTI="390 844" len telefón, "1366 768" alebo "1280 1024"
-# počítač v predajni so starším monitorom), zakaždým na čistej kópii. Na konci server ukončí a kópiu zmaže.
+# Beží trikrát (390 × 844 telefón, 1366 × 768 počítač v predajni, 1440 × 900 počítač; VELKOSTI="390 844" len telefón,
+# "1280 1024" počítač v predajni so starším monitorom 4:3), zakaždým na čistej kópii. Na konci server ukončí a kópiu zmaže.
 # KONCE=crlf: kópia sa pred testom prevedie na konce riadkov CRLF (sprava/testy/crlf.py), ako web nahratý cez FTP v textovom režime.
 # START=schema1 (predvolene): kópia je v stave živého webu pred aktualizáciou správy (sprava/testy/odmigruj.php: schéma
 #   údajov 1, novinky bez oblasti novinka-obsah); prvé otvorenie správy po prihlásení staré stránky pripraví (oznam na Domove).
@@ -51,7 +51,7 @@ kopia() {
   fi
 }
 VYSLEDOK=0
-if [ -n "${VELKOSTI:-}" ]; then SIRKY=("$VELKOSTI"); else SIRKY=("390 844" "1440 900"); fi
+if [ -n "${VELKOSTI:-}" ]; then SIRKY=("$VELKOSTI"); else SIRKY=("390 844" "1366 768" "1440 900"); fi
 for V in "${SIRKY[@]}"; do [[ "$V" =~ ^[0-9]+\ [0-9]+$ ]] || { echo "CHYBA: VELKOSTI má tvar \"šírka výška\", napr. \"1280 1024\""; exit 2; }; done
 for V in "${SIRKY[@]}"; do
   set -- $V

@@ -1627,7 +1627,62 @@ verejné stránky sa bez úpravy majiteľa nemenia, `Migracia::VERZIA` ostáva 4
   riadkov, `Ulohy::akcia` podľa neho PDF zoradí, neznáme čísla preskočí); zoznam zmien povie „iné poradie letákov PDF“
   a text odkazu porovnáva s tým istým PDF. PDF v časti stránky novinky sa posúvali už predtým.
 - **Nespravené z plánu etapy:** trvalé zmazanie akcie alebo novinky [N]. Vety „nový blok…“ v zozname zmien a zvyšné
-  tlačidlá „Pozrieť náhľad“ prepíše etapa 7a.
+  tlačidlá „Pozrieť náhľad“ prepísala etapa 7a.
+
+**Oprava 4, etapa 7a: nový rámec správy** (plán `PLAN-4`, časť 4.7a; žiadna príprava stránok, údaje webu sa nemenia,
+`Migracia::VERZIA` ostáva 4). Postup zmeny ostal: upraviť → Pozrieť a zverejniť → Zverejniť na webe → Vrátiť.
+- **Navigácia** (`Ui::stranka(…, $druh)`: `hub` hlavná obrazovka alebo zoznam, `uprava` formulár s lištou tlačidiel
+  dole, `nahlad`; bez `$druh` rozhodne lišta `.dole` v obsahu): na telefóne lišta **Domov | Zmeny | Viac** dole len na
+  hlavných obrazovkách (v úprave a v náhľade nie je), na počítači od 1000 px panel vľavo na každej obrazovke. Hľadať
+  a Stránky sa do lišty pridajú samy, keď budú existovať `obrazovka_najst` a `obrazovka_stranky` (etapy 6 a 7b).
+  Odhlásiť je vo Viac. Lišta „Čakajú zmeny (N) – Pozrieť a zverejniť“ (N = riadky „Čo sa zmení“, `Ui::pocetZmien`,
+  v relácii pre ten istý stav údajov) nahradila `Ui::stav` a pri Zmenách je odznak s počtom; `body` nesie
+  `data-caka="N"`.
+- **Domov** (`obrazovky/navigacia.php`, zmestí sa na jednu obrazovku telefónu): „Dobrý deň, <meno účtu>.“, **Rýchlo**
+  2 × 3 (Zmeniť cenu → Akcie, Pridať fotky, Nová akcia, Nová novinka, Hodiny a sviatky, Telefón a adresa), **Upraviť
+  stránku webu** (Úvod → Texty stránok, Akcie (N), Novinky (N), Katalóg (43) → vety pod nadpisom, Ďalšie stránky),
+  **Naposledy zmenené** (tri posledné zverejnenia s Vrátiť; vrátenie má Znova zverejniť), upozornenia ako jedna karta
+  hore a dole „Verzia správy: <commit>, aktualizovaná <deň>“ (z `jadro/kod.json` balíka).
+- **Ďalšie stránky** (`?s=dalsie`): Služby, O nás, Doprava, Doprava pri akciách, Časté otázky, Galéria, Cenník akcií
+  a letáky, Zľavy, Letáky a bannery, časti stránok (staršie letáky, reklama, leták Schiedel), Kontakt, hodiny. Stará
+  adresa `?s=casti` sem presmeruje.
+- **Zmeny** (`?s=zmeny`; `?s=historia` presmeruje): čo čaká (riadky pred → po, stránky, ktoré sa zmenia, Pozrieť
+  a zverejniť, Zahodiť), **Zverejnené predtým** (jeden riadok, celý zoznam po ťuknutí, Vrátiť alebo Znova zverejniť)
+  a zložené **Technické záznamy** (prípravy starých stránok, „Vrátiť prípravu opravy 4“; `&otvor=technicke` ich otvorí).
+- **Po zverejnení** má zelená hláška tlačidlo **Vrátiť túto zmenu** (`Zmena::$zverejnene`, `Ui::presmeruj(…, ['vratit'
+  => id])`). **Náhľad** má Domov hore, novú akciu jedným riadkom („3 ceny, 3 fotky, leták, 1 PDF, na úvode: nie“)
+  a obrázky s údajom v obrázku, ktoré zmena skryje, ako rad malých obrázkov (`Rozdiel::obrazky`): obrázok z albumu
+  Galérie s **Nahradiť teraz** (hárok fotky), ostatné „vymení programátor“; dlhá veta je pod Podrobnosti.
+- **Viac** (`?s=viac`): Nastavenia (aj **E-mail programátora**: `sprava-data/volby.json`, `Nastavenie::volba`, prázdny
+  predvolene; bez adresy sa tlačidlo „Poslať programátorovi“ neukáže a správa sama nikdy nič neposiela), Ako stránky
+  ukáže Google, Pomoc (prepísaná pre nový Domov), Čo je nové v správe, Skontrolovať server, Záloha pre programátora,
+  Otvoriť web, Odhlásiť.
+- **Pridať fotky** (`?s=fotky-pridat`): Kam? (albumy Galérie, akcie, novinky; zoznam rastie s ďalšími miestami
+  v `Miesto`) → `&m=<miesto>` výber fotiek aj viac naraz → dve tlačidlá; „Uložiť a zmeniť ešte niečo“ vráti na Kam?.
+- **Čo je nové v správe** (`?s=co-je-nove`): po aktualizácii raz na účet – na Domove alebo hneď po obrazovke
+  Pripravujem (`Videl`, `sprava-data/videl.json`); účet založený prvým nastavením v tejto správe ju nevidí. Vymenúva
+  len to, čo verzia naozaj vie (Hľadať a Stránky pribudnú so svojimi obrazovkami); neskôr je vo Viac.
+- **Odkiaľ sa úprava otvorila** (`Ui::ODKIAL`, kód `z=d|s|a|n|v|f|z` v odkaze, vo formulári pole `_od`): ‹ Späť aj
+  „Uložiť a zmeniť ešte niečo“ vedú tam; cieľ je vždy z tohto zoznamu, nikdy z adresy ani formulára. Bez kódu vedie
+  „Uložiť a zmeniť ešte niečo“ z hodín, Kontaktu, textov a katalógu na Domov, z cenníka a dopravy na Ďalšie stránky,
+  z otázky na Časté otázky. `Zmena::navrat` (Späť k úprave) pozná nové obrazovky a kód `z`.
+- **Dve tlačidlá na každej úprave** (`Ui::ulozit`): hodiny aj oznam, Kontakt, texty, doprava, katalóg, Google,
+  cenník, zľavy, leták, otázka. **Slová** podľa tabuľky plánu: časť stránky (nie blok), Odstrániť túto časť, Malá karta
+  v zozname, Vlastný text nálepky, Ako stránku ukáže Google, Zmeny (nie História), Pozrieť stránku ↗, Pozrieť
+  a zverejniť, Späť k úprave, zmeny, ktoré čakajú (nie rozpracovaná zmena), Galéria, Katalóg – veta pod nadpisom,
+  Zoznam v bodoch, tučné písmo tlačidlom B; tabuľka v časti stránky je skutočná mriežka (stĺpce ako na webe, zlúčená
+  bunka cez viac stĺpcov, na telefóne sa posúva len rámček tabuľky).
+- **Testy:** `jednotky.php` časť „Nový rámec správy“ (Čo je nové raz na účet, e-mail programátora, kódy odkiaľ,
+  `Zmena::navrat`, obrázky v náhľade, počet zmien, R12, dve tlačidlá a zakázané slová U2 v textoch obrazoviek),
+  `e2e.mjs` časť 8q (Domov na jednu obrazovku, hodiny a telefón jedným zverejnením cez lištu Čakajú zmeny, Zmeny,
+  Vrátiť túto zmenu, Naposledy zmenené, Viac a e-mail programátora, Pridať fotky, bez JS) a na každej obrazovke lišta
+  dole len na hlavných obrazovkách, panel vľavo na počítači a zakázané slová; `e2e.sh` predvolene aj 1366 × 768;
+  `bezpecnost.sh` časť 26 (nové obrazovky bez prihlásenia, e-mail programátora bez tokenu a so zlými hodnotami,
+  podvrhnutý kód odkiaľ v adrese aj vo formulári, cudzie miesto v Pridať fotky); `ulohy.mjs` ide cez nový Domov
+  a stráži aj úlohu 8 (najviac 8 ťuknutí a 6 obrazoviek) a 9 (vrátenie z Domova najviac 2 ťuknutiami).
+- **Nespravené z plánu etapy:** [S] prepínač Telefón / Počítač (iframe 390 px) patrí k Upraviť stránku (7b);
+  [N] tri stĺpce na počítači a výsuvné úpravy. Technické dôvody nepripravených stránok v kontrole servera (pre
+  programátora) ostali so slovom „oblasť“. Snímky návodu `snimky.cjs` prejdú na nové obrazovky v etape 8.
 
 **Testy správy** (všetky na kópii v `/dev/shm`, nikdy na hostingu ani na repozitári – bez argumentov sa nespustia;
 jednotkové aj e2e testy musia prejsť na kópii balíka s koncami riadkov LF aj na kópii prevedenej na CRLF nástrojom

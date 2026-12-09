@@ -178,7 +178,7 @@ final class Kontrola
         if ($akcie) return ($akcie > 1 ? 'Otvorte jednu z týchto akcií' : 'Otvorte túto akciu') . ' a v časti „Ďalšie nastavenia“ prepíšte pole „' . $pole . '“' . ($akcie > 1 ? ', alebo jednu z nich skryte.' : '.');
         if ($novinky) return 'Zmeňte ' . ($co === 'popis pre Google' ? 'názov alebo krátky popis' : 'názov') . ($novinky > 1 ? ' jednej z týchto noviniek, alebo jednu z nich skryte.' : ' tejto novinky.');
         // ostatné stránky majú texty pre Google v správe (data/texty.json stranky, po príprave starých stránok)
-        if ($co !== 'nadpis' && is_array(Zmena::zive()['texty']['stranky'] ?? null)) return 'Zmeňte ' . ($co === 'popis pre Google' ? 'popis' : 'názov') . ' pri jednej z nich v Texty pre Google.';
+        if ($co !== 'nadpis' && is_array(Zmena::zive()['texty']['stranky'] ?? null)) return 'Zmeňte ' . ($co === 'popis pre Google' ? 'popis' : 'názov') . ' pri jednej z nich (Viac → Ako stránky ukáže Google).';
         return 'Zavolajte programátora.';
     }
 

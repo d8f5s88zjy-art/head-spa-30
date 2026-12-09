@@ -116,6 +116,33 @@ final class Nastavenie
         return $D;
     }
 
+    // ---------- voľby správy (sprava-data/volby.json): nastavenia, ktoré nie sú údajmi webu ----------
+    /** Voľby, ktoré správa pozná: e-mail programátora (tlačidlo „Poslať programátorovi“ sa bez neho neukazuje;
+     *  predvolená adresa nie je a správa sama nikdy nič neposiela – len otvorí poštu majiteľa). */
+    const VOLBY = ['email_programatora'];
+
+    public static function volba(string $k): string
+    {
+        if (!in_array($k, self::VOLBY, true)) return '';
+        $v = Ulozisko::citajJson(self::d('volby.json'), []);
+        return is_array($v) && is_string($v[$k] ?? null) ? $v[$k] : '';
+    }
+
+    public static function nastavVolbu(string $k, string $hodnota): void
+    {
+        if (!in_array($k, self::VOLBY, true)) return;
+        Ulozisko::upravJson(self::d('volby.json'), function ($v) use ($k, $hodnota) { $v = is_array($v) ? $v : []; $v[$k] = $hodnota; return $v; }, []);
+    }
+
+    /** E-mail z formulára: prázdny (voľba sa zruší) alebo jedna bežná adresa. Vráti [adresa, chyba]. */
+    public static function email(string $v): array
+    {
+        $v = trim($v);
+        if ($v === '') return ['', null];
+        if (strlen($v) > 120 || !preg_match('/\A[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(\.[A-Za-z0-9-]{1,63}){1,4}\z/', $v)) return ['', 'E-mail nie je napísaný správne. Príklad: meno@firma.sk.'];
+        return [strtolower($v), null];
+    }
+
     public static function konstanty(): array
     {
         static $k = null;

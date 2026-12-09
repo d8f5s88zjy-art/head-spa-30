@@ -73,7 +73,7 @@ $nahrat = $post && $s === 'fotka-nahrat';
 if ($post && Prostredie::privelkaPoziadavka()) {
     if ($nahrat) odpoved_json(['ok' => false, 'veta' => 'Fotka je väčšia, než server prijme (najviac ' . (int)floor(Subory::maxFotka() / 1048576) . ' MB). Vyberte menšiu fotku.']);
     $q = [];
-    foreach (['id' => '/^[a-z0-9-]{1,80}$/', 'cast' => '/^[a-z0-9-]{1,80}$/', 'b' => '/^([a-f0-9]{6}|nova)$/', 'typ' => '/^[a-z]{1,12}$/', 'druh' => '/^karta$/', 'm' => Miesto::KLUC, 'foto' => Miesto::ID_FOTKY, 'krok' => '/^[23]$/', 'otvor' => '/^[a-z]{1,10}$/'] as $k => $vz) if (is_string($_GET[$k] ?? null) && preg_match($vz, $_GET[$k])) $q[$k] = $_GET[$k];
+    foreach (['id' => '/^[a-z0-9-]{1,80}$/', 'cast' => '/^[a-z0-9-]{1,80}$/', 'b' => '/^([a-f0-9]{6}|nova)$/', 'typ' => '/^[a-z]{1,12}$/', 'druh' => '/^karta$/', 'm' => Miesto::KLUC, 'foto' => Miesto::ID_FOTKY, 'krok' => '/^[23]$/', 'otvor' => '/^[a-z]{1,10}$/', 'z' => '/^[a-z]$/'] as $k => $vz) if (is_string($_GET[$k] ?? null) && preg_match($vz, $_GET[$k])) $q[$k] = $_GET[$k];
     Ui::presmeruj($s, $q, Prostredie::vetaPrivelke(), 'chyba');
 }
 if ($post && !Pristup::overPost()) {
@@ -120,9 +120,9 @@ if ($post) {
         case 'cennik': case 'letak-pridat': case 'letak-zmazat': akcia_cennik($a);
         case 'nahlad': Ui::presmeruj('nahlad');
         case 'zverejnit': akcia_zverejnit();
-        case 'zahodit': if ($e = Zmena::zahodKoncept()) Ui::presmeruj('nahlad', [], $e, 'chyba'); Ui::presmeruj('', [], 'Rozpracovaná zmena je zahodená.' . (Zmena::nevratene() ? '' : ' Web ostal bez zmeny.'));
+        case 'zahodit': if ($e = Zmena::zahodKoncept()) Ui::presmeruj('nahlad', [], $e, 'chyba'); Ui::presmeruj('', [], 'Zmeny, ktoré čakali, sú zahodené.' . (Zmena::nevratene() ? '' : ' Web ostal bez zmeny.'));
         case 'vratit': akcia_vratit();
-        case 'heslo': case 'zariadenie-odhlasit': case 'zariadenia-vsetky': case 'obnovit-web': case 'export': akcia_nastavenia($a);
+        case 'heslo': case 'zariadenie-odhlasit': case 'zariadenia-vsetky': case 'obnovit-web': case 'export': case 'email-programatora': akcia_nastavenia($a);
         case 'migracia-znova': akcia_migracia();
         case 'migracia-vratit-opravu': akcia_vratit_opravu();
         case 'otazka': case 'otazka-zmazat': case 'otazka-vyssie': case 'otazka-nizsie': case 'tema': case 'tema-vyssie': case 'tema-nizsie': akcia_caste($a);
@@ -136,11 +136,15 @@ if ($post) {
     Ui::chyba('Neznámy úkon.');
 }
 // príprava starých stránok na úpravy po aktualizácii správy: len prihlásený a len pri otvorení obrazovky (nie pri
-// odoslaní formulára), aby bola vždy pod účtom a neprekážala rozpracovanej zmene (Migracia::automaticky). Web so staršou
+// odoslaní formulára), aby bola vždy pod účtom a neprekážala zmenám, ktoré čakajú (Migracia::automaticky). Web so staršou
 // správou prejde viac vĺn prípravy: kým ďalšie čakajú, namiesto obrazovky ide malá stránka „Pripravujem správu“, ktorá sa
 // o sekundu načíta znova sama (GET, bez JS) a pripraví ďalšiu vlnu
 $priprava = Migracia::automaticky();
 if ($priprava['pokracuje']) obrazovka_pripravujem($priprava['krok'], $priprava['z']);
+// „Čo je nové v správe“: po aktualizácii sa každému účtu ukáže raz – na Domove alebo hneď po obrazovke Pripravujem
+// (Videl; účet založený až v tejto správe ju nevidí). Ostatné obrazovky (odkazy, záložky) sa otvoria, ako majiteľ chcel.
+if (($s === '' || !empty($_SESSION['po_priprave'])) && Videl::trebaCoJeNove(Pristup::ucet())) { unset($_SESSION['po_priprave']); obrazovka_co_je_nove(); }
+unset($_SESSION['po_priprave']);
 switch ($s) {
     case 'hodiny': obrazovka_hodiny();
     case 'novinky': obrazovka_novinky();
@@ -156,7 +160,12 @@ switch ($s) {
     case 'cennik': obrazovka_cennik();
     case 'nahlad': obrazovka_nahlad();
     case 'stranka': obrazovka_stranka();
-    case 'historia': obrazovka_historia();
+    case 'historia': obrazovka_historia();   // stará adresa: Zmeny
+    case 'zmeny': obrazovka_zmeny();
+    case 'viac': obrazovka_viac();
+    case 'dalsie': obrazovka_dalsie();
+    case 'fotky-pridat': obrazovka_fotky_pridat();
+    case 'co-je-nove': obrazovka_co_je_nove();
     case 'nastavenia': obrazovka_nastavenia();
     case 'kontrola': obrazovka_kontrola();
     case 'pomoc': obrazovka_pomoc();

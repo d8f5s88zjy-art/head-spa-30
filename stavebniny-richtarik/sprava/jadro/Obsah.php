@@ -894,7 +894,7 @@ final class Obsah
     public static function google(array $D, string $p, array $post): array
     {
         $vsetky = array_merge(...array_values(self::strankyGoogle($D)));
-        if (!isset($vsetky[$p])) return [$D, 'Táto stránka nemá texty pre Google v správe.'];
+        if (!isset($vsetky[$p])) return [$D, 'Pri tejto stránke sa v správe nedá upraviť, ako ju ukáže Google.'];
         $st = Vykreslenie::stranka_google($D, $p) ?? [];
         $t = Kontrola::text($post['titulok'] ?? '', 200);
         if ($e = Kontrola::chybaTextu($t, '„Názov pre Google“', 5, 70)) return [$D, $e];

@@ -180,7 +180,7 @@ final class Ulohy
                     if ($cislo !== '' && preg_match('/(?<![\d,])' . preg_quote($cislo, '/') . '(?![\d,])/u', $text)) $kde[] = $k === 'karta' ? 'Text akcie' : ($k === 'stitok' ? 'Červená nálepka' : $k);
                 $nova = isset($novePodla[$r[0]]) ? preg_replace('/\s*€.*$/u', '', $novePodla[$r[0]]) : null;
                 if ($kde && $nova !== null && preg_match('/\d/', $nova)) $nahrady[] = ['stara' => $cislo, 'nova' => $nova, 'kde' => $kde];
-                elseif ($kde) $var[] = "Stará cena $cislo € je ešte v poliach: " . implode(', ', $kde) . '. Prepíšte ju, ak sa zmenila (Nadpis a texty pre Google sú v časti „Ďalšie nastavenia“).';
+                elseif ($kde) $var[] = "Stará cena $cislo € je ešte v poliach: " . implode(', ', $kde) . '. Prepíšte ju, ak sa zmenila (nadpis a to, ako stránku ukáže Google, sú v časti „Ďalšie nastavenia“).';
             }
             if ($stara['letak'] || $stara['pdf']) $var[] = 'Cena na fotke letáku a v letákoch PDF sa sama nezmení. Ak je na nich stará cena, odfoťte nový leták alebo ho pri akcii odstráňte.';
         }
@@ -218,7 +218,7 @@ final class Ulohy
         foreach (['h1' => 'Nadpis', 'titulok' => 'Názov pre Google', 'popis' => 'Popis pre Google'] as $k => $n) if ($e = Kontrola::chybaTextu($seo[$k], $n, 2, 160)) return [$D, $e, [], $id];
         if ($ch = Seo::chyby($seo['titulok'], Typografia::txt($seo['h1']), Typografia::txt($seo['popis']))) return [$D, implode(' ', $ch) . ' Upravte to v časti „Ďalšie nastavenia“.', [], $id];
         // (porovnanie bez ohľadu na poradie kľúčov: pri akcii z balíka by inak upozornenie nikdy neprišlo)
-        if ($stara && $stara['nazov'] !== $nazov && Pomocne::rovnake($seo, $stara['seo'])) $var[] = 'Zmenili ste názov akcie. Nadpis stránky a texty pre Google ostali pôvodné. Skontrolujte ich v časti „Ďalšie nastavenia“.';
+        if ($stara && $stara['nazov'] !== $nazov && Pomocne::rovnake($seo, $stara['seo'])) $var[] = 'Zmenili ste názov akcie. Nadpis stránky a to, ako ju ukáže Google, ostali pôvodné. Skontrolujte ich v časti „Ďalšie nastavenia“.';
         // leták – fotka a PDF (až po kontrole textov, aby sa pri chybe v texte súbory nenahrávali zbytočne)
         // obrázok na karte: fotka tovaru (nahlad.foto) má prednosť pred miniatúrou letáku – nový ani zmazaný leták ju nemení
         $foto = !empty($a['nahlad']['foto']);

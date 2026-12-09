@@ -101,7 +101,7 @@ final class Sulad
             return false;
         };
         $m = [];
-        if ($najde($D['cennik']['zlava'])) $m['zlava'] = 'Veta o zľavách (Cenník a letáky)';
+        if ($najde($D['cennik']['zlava'])) $m['zlava'] = 'Veta o zľavách (Domov → Ďalšie stránky → Zľavy)';
         foreach ($D['caste']['otazky'] as $j => $o) if ($najde((string)$o['odpoved'])) $m["q|$j"] = 'Časté otázky („' . $o['otazka'] . '“)';
         foreach ($D['akcie']['akcie'] as $j => $a) if (isset($a['seo']['popis']) && $najde((string)$a['seo']['popis'])) $m["a|$j"] = 'Popis pre Google pri akcii „' . $a['nazov'] . '“';
         foreach ($D['novinky']['novinky'] as $j => $n) {

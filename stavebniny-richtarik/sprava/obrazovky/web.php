@@ -1,67 +1,14 @@
 <?php
-// Domov, náhľad a zverejnenie, História a Vrátiť späť, Nastavenia (heslo, zariadenia, kontrola, export), Pomoc.
+// Náhľad a zverejnenie, vrátenie zmeny, Nastavenia (heslo, zariadenia, e-mail programátora, kontrola, export), Pomoc.
+// Domov, Zmeny (predtým História) a Viac sú v navigacia.php; adresa ?s=historia vedie na Zmeny.
 defined('SPRAVA') || exit;
-
-function obrazovka_domov(): void
-{
-    $D = Zmena::pracovne();
-    $zive = Zmena::zive();
-    $upoz = '';
-    $dnes = date('Y-m-d');
-    foreach ($D['akcie']['akcie'] as $a)
-        if ($a['viditelna'] && $a['stranka'] && $a['plati_do'] && $a['plati_do'] < $dnes)
-            $upoz .= '<div class="hlaska var">Akcia „' . Ui::e($a['nazov']) . '“ mala platiť do ' . Ui::e(Kontrola::datum($a['plati_do'])) . '. <a href="' . Ui::e(Ui::url('akcia', ['id' => $a['id']])) . '">Otvoriť a skryť</a></div>';
-    // nová verzia správy chce pripraviť staré stránky, ale čaká rozpracovaná zmena (Migracia::spusti)
-    if (Zmena::koncept() && Migracia::stav()['treba']) $upoz .= '<div class="hlaska var">' . Ui::e(Migracia::VETA_CAKA) . '</div>';
-    // príprava starých stránok je vrátená (v Histórii, na pokyn programátora): sama sa znova nespustí. Domov povie, čo sa
-    // zatiaľ nedá upravovať, a kde ju spustiť znova – to isté ako Nastavenia → Skontrolovať server (Migracia::riadokKontroly)
-    if (Migracia::stav()['stav'] === 'vratena') {
-        $veta = 'Príprava je vrátená.';
-        try { $veta = Migracia::riadokKontroly()[1]; } catch (Throwable $e) { Dennik::chyba($e); }
-        $upoz .= '<div class="hlaska var">' . Ui::e($veta) . ' Znova ju spustíte v Nastavenia → Skontrolovať server. <a href="' . Ui::e(Ui::url('kontrola')) . '">Otvoriť</a></div>';
-    }
-    $bal = Ulozisko::citajJson(Nastavenie::w('sprava/verzia.json'), []);
-    if (isset($bal['revizia']) && $bal['revizia'] < $zive['verzia']['revizia']) {
-        $st = Zmena::stavWebu();
-        if ($st['rozdielne']) $upoz .= '<div class="hlaska var">Web bol nahratý zo staršej verzie. Vaše zmeny sú uložené. ' . Ui::tlacidlo('obnovit-web', 'Vrátiť na web moje zmeny', 'druhe', [], 'nastavenia') . '</div>';
-    }
-    // D6: rovnaké počty ako v zozname akcií (na webe / skryté)
-    $vid = count(array_filter($D['akcie']['akcie'], fn($a) => $a['viditelna']));
-    $skr = count($D['akcie']['akcie']) - $vid;
-    $uvod = count(array_filter($D['akcie']['akcie'], fn($a) => $a['viditelna'] && $a['stranka'] && $a['na_uvode']));
-    $c = Vykreslenie::cennik_aktualny($D);
-    $hod = implode(', ', array_map(fn($r) => $r['kratko'] . ' ' . $r['cas'], Vykreslenie::hodiny_riadky($D)));
-    $ozn = count(array_filter($D['firma']['vynimky'] ?? [], fn($v) => $v['do'] >= $dnes));
-    $nov = count(array_filter($D['novinky']['novinky'], fn($n) => $n['viditelna']));
-    $fot = 0;
-    foreach ($D['galeria']['albumy'] as $al) $fot += count(array_filter($al['fotky'], fn($x) => $x['viditelna'] ?? true));
-    $dlazdica = fn($s, $nadpis, $popis) => '<a class="dlazdica" href="' . Ui::e(Ui::url($s)) . '"><b>' . Ui::e($nadpis) . '</b><small>' . Ui::e($popis) . '</small></a>';
-    // Rýchlo: nová akcia a nová novinka jedným ťuknutím (ostatné rýchle voľby pribudnú s novým Domovom)
-    $h = '<p class="vela">Dobrý deň' . (Pristup::ucet() ? ', ' . Ui::e(Pristup::ucet()) : '') . '. Čo chcete upraviť?</p>' . $upoz
-       . '<div class="rychlo"><a class="tl druhe" href="' . Ui::e(Ui::url('akcia', ['id' => 'nova'])) . '">+ Nová akcia</a><a class="tl druhe" href="' . Ui::e(Ui::url('novinka', ['id' => 'nova'])) . '">+ Nová novinka</a></div>'
-       . '<nav class="dlazdice">'
-       . $dlazdica('akcie', 'Akcie a ceny', Ui::pocet($vid, '%d na webe', '%d na webe', '%d na webe') . ", $uvod na úvode" . ($skr ? ', ' . Ui::pocet($skr, '%d skrytá', '%d skryté', '%d skrytých') : ''))
-       . $dlazdica('cennik', 'Cenník a letáky (PDF)', 'Cenník akcií z ' . $c['datum'])
-       . $dlazdica('hodiny', 'Otváracie hodiny a sviatky', $hod . ($ozn ? ' · ' . Ui::pocet($ozn, '%d oznam', '%d oznamy', '%d oznamov') : ''))
-       . $dlazdica('novinky', 'Novinky', Ui::pocet($nov, '%d novinka na webe', '%d novinky na webe', '%d noviniek na webe'))
-       . $dlazdica('galeria', 'Fotky v galérii', Ui::pocet($fot, '%d fotka a obrázok v galérii a letákoch', '%d fotky a obrázky v galérii a letákoch', '%d fotiek a obrázkov v galérii a letákoch'))
-       . $dlazdica('texty', 'Texty stránok', 'Úvod, Služby, O nás, Doprava' . (is_array($D['texty']['katalog_lede'] ?? null) ? ', Katalóg' : ''))
-       . $dlazdica('caste', 'Časté otázky', Ui::pocet(count($D['caste']['otazky']), '%d otázka', '%d otázky', '%d otázok'))
-       . $dlazdica('kontakt', 'Kontakt a firma', $D['firma']['mobil'] . ', ' . $D['firma']['email'] . ', ' . $D['firma']['ulica'])
-       . (array_filter(Obsah::strankyGoogle($D)) ? $dlazdica('google', 'Texty pre Google', 'Názov a popis stránok vo vyhľadávaní') : '')
-       . (Obsah::casti($D) ? $dlazdica('casti', 'Ďalšie časti stránok', 'Staršie letáky, reklama, leták Schiedel') : '')
-       . $dlazdica('historia', 'História a Vrátiť späť', 'Čo sa kedy zmenilo')
-       . $dlazdica('nastavenia', 'Nastavenia', 'Heslo, zapamätané zariadenia, záloha')
-       . $dlazdica('pomoc', 'Pomoc', 'Návod krok za krokom') . '</nav>'
-       . '<p class="odkazy"><a href="' . Ui::e(Ui::web('index.html')) . '" target="_blank" rel="noopener">Otvoriť web ↗</a></p>';
-    Ui::stranka('Správa webu', $h);
-}
 
 /** Príprava starých stránok ešte pokračuje (Migracia::automaticky): táto požiadavka pripravila aspoň jednu vlnu a ďalšie
  *  čakajú. Stránka sa o sekundu načíta znova sama (meta refresh je obyčajné otvorenie stránky, bez JS) a pripraví ďalšiu
- *  vlnu; po poslednej sa otvorí obrazovka, ktorú majiteľ chcel. Majiteľ tak medzi vlnami nič nerozpracuje. */
+ *  vlnu; po poslednej sa otvorí „Čo je nové v správe“ (index.php, raz na účet). Majiteľ tak medzi vlnami nič nezmení. */
 function obrazovka_pripravujem(int $krok, int $z): void
 {
+    $_SESSION['po_priprave'] = 1;
     Pristup::hlavicky();
     header('Content-Type: text/html; charset=utf-8');
     echo '<!doctype html><html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
@@ -75,18 +22,35 @@ function obrazovka_pripravujem(int $krok, int $z): void
 function obrazovka_nahlad(): void
 {
     $k = Zmena::koncept();
-    if (!$k) Ui::presmeruj('', [], 'Nie je nič rozpracované. Všetko je na webe.');
+    if (!$k) Ui::presmeruj('', [], 'Nič nečaká na zverejnenie. Všetko je na webe.');
     $r = Zmena::priprav();
     $var = array_values(array_unique(array_merge($_SESSION['varovania'] ?? [], $r['varovania'] ?? []))); unset($_SESSION['varovania']);
     $DK = Zmena::sKonstantami($k['data']);
     // zmena, ktorá sa na stránkach webu neprejaví (dátum „Platí do“, úprava skrytej akcie), ale mení údaje, sa dá uložiť:
     // má vlastné tlačidlo a vždy aspoň jeden riadok v zozname „Čo sa zmení“
     $lenUdaje = !$r['zmenene'] && Zmena::menaUdaje($k);
-    $h = '<p class="vela">Zmena: <b>' . Ui::e(implode(', ', $k['popis'])) . '</b>. ' . ($lenUdaje ? 'Zatiaľ je len rozpracovaná.' : 'Zatiaľ nie je na webe.') . '</p>';
+    $h = '<p class="vela">Zmena: <b>' . Ui::e(implode(', ', $k['popis'])) . '</b>. ' . ($lenUdaje ? 'Zatiaľ je len uložená v správe.' : 'Zatiaľ nie je na webe.') . '</p>';
     // S8: čo presne sa zmení (pred → po), bez otvárania stránok
     $vety = Rozdiel::vety(Zmena::zive(), $k['data']);
     if ($lenUdaje && !$vety) $vety = ['Nastavenie v správe, ktoré sa na stránkach webu neukazuje'];
+    // obrázky s údajom v obrázku, ktoré zmena z webu skryje: rad malých obrázkov (obrázok z albumu sa dá nahradiť hneď);
+    // dlhá veta o nich je pod Podrobnosti, v zozname „Čo sa zmení“ nie je
+    $obr = [];
+    try { $obr = Rozdiel::obrazky(Zmena::zive(), $k['data']); } catch (Throwable $e) { Dennik::chyba($e); }
+    $podrobnosti = array_values(array_filter($vety, fn($x) => str_starts_with($x, Rozdiel::VETA_SKRYJU)));
+    if ($obr) $vety = array_values(array_filter($vety, fn($x) => !str_starts_with($x, Rozdiel::VETA_SKRYJU)));
     if ($vety) $h .= '<h2>Čo sa zmení</h2><ul class="zmeny">' . implode('', array_map(fn($x) => '<li>' . Ui::e($x) . '</li>', $vety)) . '</ul>';
+    if ($obr) {
+        $h .= '<div class="hlaska var obrazky-zmiznu"><b>Tieto obrázky zmiznú z webu, kým nenahráte nové:</b><ul class="obrazky-rad">';
+        foreach ($obr as $o) {
+            $h .= '<li>' . ($o['src'] !== null ? '<img src="../' . Ui::e($o['src']) . '" alt="" width="104" height="104" loading="lazy">' : '<span class="bez-obrazka" aria-hidden="true">obrázok</span>')
+                . '<span class="txt">' . Ui::e(mb_strtoupper(mb_substr($o['nazov'], 0, 1)) . mb_substr($o['nazov'], 1)) . '</span>'
+                . ($o['miesto'] !== null && $o['foto'] !== null && Miesto::najdi($k['data'], $o['miesto'])
+                    ? '<a class="tl maly" href="' . Ui::e(Ui::url('foto', ['m' => $o['miesto'], 'foto' => $o['foto']])) . '">Nahradiť teraz</a>'
+                    : '<small>vymení programátor</small>') . '</li>';
+        }
+        $h .= '</ul><details class="vnutri"><summary>Podrobnosti</summary><p>' . Ui::e(implode(' ', $podrobnosti)) . '</p></details></div>';
+    }
     foreach ($var as $x) $h .= '<div class="hlaska var">' . Ui::e($x) . '</div>';
     // S2: stará cena ostala v textoch akcie – jedným ťuknutím ju nahradiť všade
     $nr = $_SESSION['nahrady'] ?? null;
@@ -95,7 +59,7 @@ function obrazovka_nahlad(): void
         foreach ($nr['pary'] as $p) $h .= '<li>' . Ui::e($p['stara'] . ' € → ' . $p['nova'] . ' € v poliach: ' . implode(', ', $p['kde'])) . '</li>';
         $h .= '</ul>' . Ui::tlacidlo('nahradit-cenu', 'Nahradiť starú cenu novou všade', 'druhe siroke', [], 'nahlad') . '</div>';
     }
-    // 5.7: stará cena z obsahu novinky ostala v jej textoch (popis, texty pre Google, karta, odpoveď chatu)
+    // 5.7: stará cena z obsahu novinky ostala v jej textoch (popis, ako stránku ukáže Google, karta, odpoveď chatu)
     $sc = Obsah::stareCeny(Zmena::zive(), $k['data']);
     $poNovinke = [];
     foreach ($sc['ceny'] as $x) $poNovinke[$x['id']][] = $x;
@@ -121,7 +85,7 @@ function obrazovka_nahlad(): void
     foreach ($sc['subory'] as $subor => $ceny)
         $h .= '<p class="pomocka">' . Ui::e('Na vedomie: ' . (count($ceny) > 1 ? 'staré ceny ' : 'stará cena ') . implode(' €, ', $ceny) . ' € je aj v znalostiach chatu na serveri (' . $subor . '). Tie opraví programátor.') . '</p>';
     if ($r['chyby']) {
-        // rada pri rovnakom nadpise alebo textoch pre Google vedie do časti „Ďalšie nastavenia“: „Upraviť ďalej“ ju otvorí rozbalenú
+        // rada pri rovnakom nadpise alebo názve pre Google vedie do časti „Ďalšie nastavenia“: „Späť k úprave“ ju otvorí rozbalenú
         if (array_filter($r['chyby'], fn($x) => str_contains($x, '„Ďalšie nastavenia“'))) $_SESSION['otvor_dalsie'] = 1;
         $h .= '<div class="hlaska chyba"><b>Takto sa to nedá zverejniť:</b><ul>' . implode('', array_map(fn($x) => '<li>' . Ui::e($x) . '</li>', $r['chyby'])) . '</ul></div>';
     }
@@ -135,19 +99,19 @@ function obrazovka_nahlad(): void
         $n = count($html);
         $h .= '<p>' . ($n === 1 ? 'Zmení sa 1 stránka' : Ui::pocet($n, '', 'Zmenia sa %d stránky', 'Zmení sa %d stránok')) . ($r['nove'] ? ' (' . Ui::pocet(count($r['nove']), '%d nová', '%d nové', '%d nových') . ')' : '')
             . '. ' . ($n === 1 ? 'Pozrite si ju:' : 'Pozrite si ich:') . '</p><ul class="zoznam stranky">';
-        foreach (array_slice($hlavne, 0, 6) as $p) $h .= '<li><a class="riadok" href="' . Ui::e(Ui::url('stranka', ['p' => $p])) . '" target="_blank" rel="noopener"><b>' . Ui::e(Kontrola::nazovStranky($p, $DK)) . '</b><small>' . (in_array($p, $r['nove'], true) ? 'nová stránka' : 'náhľad') . ' ↗</small></a></li>';
+        foreach (array_slice($hlavne, 0, 6) as $p) $h .= '<li><a class="riadok" href="' . Ui::e(Ui::url('stranka', ['p' => $p])) . '" target="_blank" rel="noopener"><b>' . Ui::e(Kontrola::nazovStranky($p, $DK)) . '</b><small>' . (in_array($p, $r['nove'], true) ? 'nová stránka – ' : '') . 'Pozrieť stránku ↗</small></a></li>';
         if (count($html) > count(array_slice($hlavne, 0, 6))) $h .= '<li class="pomocka">… a ďalšie stránky (päta, katalóg) s tou istou zmenou.</li>';
         $h .= '</ul>';
     }
     $h .= '<div class="dole dva">';
     if (!$r['chyby'] && $r['zmenene']) $h .= Ui::tlacidlo('zverejnit', 'Zverejniť na webe', 'hlavne siroke', [], 'nahlad');
     elseif (!$r['chyby'] && $lenUdaje) $h .= Ui::tlacidlo('zverejnit', 'Uložiť zmenu', 'hlavne siroke', [], 'nahlad');
-    // S3: Späť a „Upraviť ďalej“ vedú do formulára, z ktorého zmena prišla
+    // S3: Späť a „Späť k úprave“ vedú do formulára, z ktorého zmena prišla
     [$ns, $nq] = Zmena::navrat($k);
-    $h .= '<a class="tl druhe" href="' . Ui::e(Ui::url($ns, $nq)) . '">Upraviť ďalej</a>'
-        . Ui::tlacidlo('zahodit', 'Zahodiť zmenu', 'nebezpecne', [], 'nahlad', 'Rozpracovaná zmena sa zahodí. Web ostane, ako je. Pokračovať?') . '</div>'
-        . '<p class="pomocka">' . ($lenUdaje ? 'Zmena ostane rozpracovaná, kým ju neuložíte alebo nezahodíte.' : 'Zmena ostane uložená, kým ju nezverejníte alebo nezahodíte.') . ' Môžete medzitým upraviť aj niečo iné (Domov) a zverejniť všetko naraz.</p>';
-    Ui::stranka('Náhľad zmeny', $h, $ns === '' ? 'domov' : $ns, true, $nq);
+    $h .= '<a class="tl druhe" href="' . Ui::e(Ui::url($ns, $nq)) . '">Späť k úprave</a>'
+        . Ui::tlacidlo('zahodit', 'Zahodiť zmenu', 'nebezpecne', [], 'nahlad', 'Zmeny, ktoré čakajú, sa zahodia. Web ostane, ako je. Pokračovať?') . '</div>'
+        . '<p class="pomocka">' . ($lenUdaje ? 'Zmena počká, kým ju neuložíte alebo nezahodíte.' : 'Zmena počká, kým ju nezverejníte alebo nezahodíte.') . ' Môžete medzitým zmeniť aj niečo iné (<a href="' . Ui::e(Ui::url()) . '">Domov</a>) a zverejniť všetko naraz.</p>';
+    Ui::stranka('Náhľad zmeny', $h, $ns === '' ? 'domov' : $ns, true, $nq, 'nahlad');
 }
 
 /** Náhľad jednej stránky: zo stagingu (alebo živá), s pásom „Náhľad“. Cesta len zo zoznamu pripravených súborov. */
@@ -173,30 +137,16 @@ function akcia_zverejnit(): void
     $lenUdaje = Zmena::nahladLenUdaje();   // zmena, ktorá nemení žiadnu stránku webu (dátum „Platí do“): uložia sa len údaje
     $e = Zmena::zverejni();
     if ($e) Ui::presmeruj('nahlad', [], $e, 'chyba');
-    if ($lenUdaje) Ui::presmeruj('', [], 'Hotovo. Zmena je uložená. Stránky webu sa nezmenili. Ak ste sa pomýlili, v Histórii ju vrátite jedným ťuknutím.');
-    Ui::presmeruj('', [], 'Hotovo. Zmena je na webe. ' . Prostredie::vetaPoZverejneni() . ' Ak ste sa pomýlili, v Histórii ju vrátite jedným ťuknutím.');
+    // omyl sa dá vrátiť hneď z hlášky (tlačidlo Vrátiť túto zmenu), neskôr v Zmenách
+    $vratit = Zmena::$zverejnene !== null ? ['vratit' => Zmena::$zverejnene] : [];
+    if ($lenUdaje) Ui::presmeruj('', [], 'Hotovo. Zmena je uložená. Stránky webu sa nezmenili. Ak ste sa pomýlili, vrátite ju jedným ťuknutím tu alebo v Zmenách.', 'ok', $vratit);
+    Ui::presmeruj('', [], 'Hotovo. Zmena je na webe. ' . Prostredie::vetaPoZverejneni() . ' Ak ste sa pomýlili, vrátite ju jedným ťuknutím tu alebo v Zmenách.', 'ok', $vratit);
 }
 
+/** Stará adresa Histórie (záložky, staršie odkazy): Zmeny. */
 function obrazovka_historia(): void
 {
-    $h = '<p class="vela">Každé zverejnenie sa dá vrátiť. Vrátenie ukáže náhľad a zverejní sa až po potvrdení. Prípravu starých stránok správa vráti hneď (na webe sa pri nej nič nemení).</p>'
-       . (Zmena::koncept() ? '<p class="pomocka">Práve čaká nezverejnená zmena. Vrátiť sa dá až potom, keď ju zverejníte alebo zahodíte.</p>' : '') . '<ul class="zoznam">';
-    $z = Zmena::zalohy();
-    if (!$z) $h .= '<li class="pomocka">Zatiaľ ste nič nezverejnili.</li>';
-    // S8: pri každom zverejnení aj to, čo sa zmenilo (pred → po), nielen druh zmeny
-    foreach (array_slice($z, 0, 40) as $m)
-        $h .= '<li><span class="riadok"><b>' . Ui::e(Ui::datumCas($m['cas'])) . '</b><small>' . Ui::e(implode(', ', $m['popis'])) . ' · ' . Ui::e($m['ucet'] ?? '') . '</small>'
-            . (!empty($m['zmeny']) ? '<small class="zmeny-h">' . Ui::e(implode(' · ', array_slice($m['zmeny'], 0, 4)) . (count($m['zmeny']) > 4 ? ' · …' : '')) . '</small>' : '') . '</span>'
-            . '<div class="posun">' . Ui::tlacidlo('vratit', ($m['druh'] ?? '') === 'migracia-vratenie' ? 'Pripraviť znova' : 'Vrátiť', 'maly', ['id' => $m['id']], 'historia',
-                ($m['druh'] ?? '') !== 'migracia' ? '' : ((int)($m['vlna'] ?? 4) <= 4 ? 'Staré novinky sa znova nebudú dať upravovať celé. Na webe sa nič nezmení. Pokračovať?'
-                                                                                 : 'Časti webu, ktoré táto príprava pridala do správy, sa znova nebudú dať upravovať. Na webe sa nič nezmení. Pokračovať?')) . '</div></li>';
-    $h .= '</ul>';
-    // prípravy opravy 4 (vlny od 5): jedno tlačidlo ich vráti všetky, od najnovšej (len na pokyn programátora)
-    $n4 = 0;
-    try { $n4 = Migracia::pripravOpravy4(); } catch (Throwable $e) { Dennik::chyba($e); }
-    if ($n4) $h .= '<h2>Technické záznamy</h2><p class="pomocka">Prípravu starých stránok z poslednej aktualizácie správy vrátite naraz. Na webe sa nič nezmení, len tieto časti sa znova nebudú dať upravovať. Robte to iba na pokyn programátora.</p>'
-        . Ui::tlacidlo('migracia-vratit-opravu', 'Vrátiť prípravu opravy 4', 'druhe siroke', [], 'historia', 'Časti webu, ktoré pridala posledná aktualizácia správy, sa znova nebudú dať upravovať. Na webe sa nič nezmení. Pokračovať?');
-    Ui::stranka('História a Vrátiť späť', $h);
+    Ui::presmeruj('zmeny');
 }
 
 /** „Vrátiť prípravu opravy 4“: vráti prípravy vĺn 5 až 7 od najnovšej, každú ako vlastný záznam; pri prvej, ktorá sa
@@ -206,25 +156,27 @@ function akcia_vratit_opravu(): void
     if (Zmena::koncept()) Ui::presmeruj('nahlad', [], Zmena::VETA_NAJPRV, 'var');
     [$n, $e] = Migracia::vratitOpravu4();
     $kolko = Ui::pocet($n, 'Vrátená je %d časť prípravy', 'Vrátené sú %d časti prípravy', 'Vrátených je %d častí prípravy') . '. Na webe sa nič nezmenilo.';
-    if ($e) Ui::presmeruj('historia', [], ($n ? $kolko . ' ' : '') . 'Ďalšia časť sa vrátiť nedá. ' . $e, Migracia::jeVetaNeda($e) ? 'var' : 'chyba');
-    Ui::presmeruj('historia', [], $n ? $kolko . ' Znova ju spustíte v Nastavenia → Skontrolovať server.' : 'Príprava opravy 4 je už vrátená.');
+    $tech = ['otvor' => 'technicke'];
+    if ($e) Ui::presmeruj('zmeny', $tech, ($n ? $kolko . ' ' : '') . 'Ďalšia časť sa vrátiť nedá. ' . $e, Migracia::jeVetaNeda($e) ? 'var' : 'chyba');
+    Ui::presmeruj('zmeny', $tech, $n ? $kolko . ' Znova ju spustíte vo Viac → Skontrolovať server.' : 'Príprava opravy 4 je už vrátená.');
 }
 
 function akcia_vratit(): void
 {
-    // rozpracovaná zmena sa vrátením nikdy nezahodí: majiteľ ju najprv zverejní alebo zahodí sám (náhľad má obe tlačidlá)
+    // zmeny, ktoré čakajú, sa vrátením nikdy nezahodia: majiteľ ich najprv zverejní alebo zahodí sám (náhľad má obe tlačidlá)
     if (Zmena::koncept()) Ui::presmeruj('nahlad', [], Zmena::VETA_NAJPRV, 'var');
     $id = (string)($_POST['id'] ?? '');
     // príprava starých stránok sa vracia hneď, bez náhľadu (na webe sa nič nemení)
     $druh = Zmena::druhZalohy($id);
     if ($druh === 'migracia' || $druh === 'migracia-vratenie') {
+        $tech = ['otvor' => 'technicke'];
         $e = Zmena::vratit($id);
-        if ($e) Ui::presmeruj('historia', [], $e, Migracia::jeVetaNeda($e) ? 'var' : 'chyba');
-        if ($druh === 'migracia') Ui::presmeruj('historia', [], 'Príprava starých stránok je vrátená. Na webe sa nič nezmenilo. Znova ju spustíte v Nastavenia → Skontrolovať server.');
-        Ui::presmeruj('historia');   // nová príprava povie výsledok sama (oznam)
+        if ($e) Ui::presmeruj('zmeny', $tech, $e, Migracia::jeVetaNeda($e) ? 'var' : 'chyba');
+        if ($druh === 'migracia') Ui::presmeruj('zmeny', $tech, 'Príprava starých stránok je vrátená. Na webe sa nič nezmenilo. Znova ju spustíte vo Viac → Skontrolovať server.');
+        Ui::presmeruj('zmeny', $tech);   // nová príprava povie výsledok sama (oznam)
     }
     $e = Zmena::vratit($id);
-    if ($e) Ui::presmeruj(Zmena::koncept() ? 'nahlad' : 'historia', [], $e, 'chyba');
+    if ($e) Ui::presmeruj(Zmena::koncept() ? 'nahlad' : 'zmeny', [], $e, 'chyba');
     Ui::presmeruj('nahlad');
 }
 
@@ -241,13 +193,19 @@ function obrazovka_nastavenia(): void
         $h .= '<li><span class="riadok"><b>' . Ui::e(Ui::zariadenie((string)($z['popis'] ?? ''))) . '</b><small>naposledy ' . Ui::e(Ui::datumCas($z['pouzite'])) . '</small></span><div class="posun">'
             . Ui::tlacidlo('zariadenie-odhlasit', 'Odhlásiť', 'maly', ['id' => $z['id']], 'nastavenia') . '</div></li>';
     $h .= '</ul>' . Ui::tlacidlo('zariadenia-vsetky', 'Odhlásiť všetky zariadenia', 'nebezpecne', [], 'nastavenia', 'Všetky zapamätané zariadenia sa odhlásia. Pokračovať?');
+    // e-mail programátora: len adresa pre tlačidlo „Poslať programátorovi“ (otvorí poštu majiteľa; správa sama nič neposiela).
+    // Bez adresy sa tlačidlo neukazuje; predvolená adresa nie je.
+    $h .= '<h2 id="email-programatora">E-mail programátora</h2><p class="pomocka">Adresa človeka, ktorý vám web upravuje. Kde správa niečo zmeniť nevie, ponúkne potom tlačidlo, ktoré mu pripraví e-mail vo vašej pošte. Správa sama nikdy nič neposiela. Keď pole necháte prázdne, tlačidlo sa neukazuje.</p>'
+        . '<form method="post" action="index.php?s=nastavenia">' . Ui::csrf() . '<input type="hidden" name="a" value="email-programatora">'
+        . '<label class="pole"><span>E-mail programátora (nepovinné)</span><input type="email" name="email" maxlength="120" autocomplete="off" value="' . Ui::e(Nastavenie::volba('email_programatora')) . '" placeholder="meno@firma.sk"></label>'
+        . '<button class="tl druhe siroke" type="submit">Uložiť e-mail</button></form>';
     $h .= '<h2>Server a web</h2><p><a class="tl druhe siroke" href="' . Ui::e(Ui::url('kontrola')) . '">Skontrolovať server</a></p>'
         . '<p class="pomocka">Ak niekto nahral na hosting starší web a zmizli vaše zmeny:</p>' . Ui::tlacidlo('obnovit-web', 'Vrátiť na web moje zmeny', 'druhe siroke', [], 'nastavenia');
-    $h .= '<h2>Stiahnuť zálohu pre programátora</h2><p class="pomocka">Súbor ' . Export::format() . ' s údajmi webu, nahratými fotkami a PDF. Heslá ani záznamy prihlásení v ňom nie sú.</p>'
+    $h .= '<h2 id="zaloha">Stiahnuť zálohu pre programátora</h2><p class="pomocka">Súbor ' . Export::format() . ' s údajmi webu, nahratými fotkami a PDF. Heslá ani záznamy prihlásení v ňom nie sú.</p>'
         . '<form method="post" action="index.php?s=nastavenia">' . Ui::csrf() . '<input type="hidden" name="a" value="export"><label class="pole"><span>Vaše heslo</span><input type="password" name="heslo" required autocomplete="current-password"></label>'
         . '<button class="tl druhe siroke" type="submit">Stiahnuť zálohu</button></form>'
         . '<p class="pomocka">' . Ui::e(Ui::hosting('zalohy')) . '</p>';
-    Ui::stranka('Nastavenia', $h);
+    Ui::stranka('Nastavenia', $h, 'viac', true, [], 'hub');
 }
 
 function akcia_nastavenia(string $a): void
@@ -266,6 +224,13 @@ function akcia_nastavenia(string $a): void
         $e = Zmena::ulozKoncept(Zmena::zive(), 'Obnovenie webu podľa uložených údajov');
         if ($e) Ui::presmeruj('nastavenia', [], $e, 'chyba');
         Ui::presmeruj('nahlad');
+    }
+    if ($a === 'email-programatora') {
+        [$adresa, $e] = Nastavenie::email(is_string($_POST['email'] ?? null) ? $_POST['email'] : '');
+        if ($e) Ui::presmeruj('nastavenia', [], $e, 'chyba');
+        Nastavenie::nastavVolbu('email_programatora', $adresa);
+        Dennik::zapis('email-programatora', ['nastaveny' => $adresa !== '']);
+        Ui::presmeruj('nastavenia', [], $adresa !== '' ? 'E-mail programátora je uložený.' : 'E-mail programátora je zrušený. Tlačidlo na poslanie sa nebude ukazovať.');
     }
     if ($a === 'export') {
         if (!Pristup::overHeslo($u, (string)($_POST['heslo'] ?? ''))) { Pristup::zlyPokus(); Ui::presmeruj('nastavenia', [], 'Heslo nie je správne.', 'chyba'); }
@@ -287,7 +252,7 @@ function obrazovka_kontrola(): void
     $kod = Ulozisko::citajJson(Nastavenie::w('sprava/jadro/kod.json'), []);   // zoznam súborov kódu z balíka (index.php ho overuje)
     $h .= '<p class="pomocka">PHP ' . Ui::e(PHP_VERSION) . ' · ' . Ui::e(PHP_OS_FAMILY) . ' · údaje: ' . Ui::e(Nastavenie::$vnutriWebu ? 'v priečinku webu (chránené)' : 'mimo webu')
         . ' · Verzia správy: ' . Ui::e(is_string($kod['commit'] ?? null) ? $kod['commit'] : 'neznáma') . '</p>';
-    Ui::stranka('Kontrola servera', $h, 'nastavenia');
+    Ui::stranka('Kontrola servera', $h, 'viac', true, [], 'hub');
 }
 
 /** „Nahradiť aj tam“ z náhľadu: stará suma akcie (doprava pri akciách, časté otázky) alebo staré percento zľavy. */
@@ -299,7 +264,7 @@ function akcia_nahradit_suvis(): void
     [$D, $e, $n] = Sulad::nahrad(Zmena::zive(), Zmena::pracovne(), $id);
     if ($e) Ui::presmeruj('nahlad', [], $e . ' Upravte texty ručne.', 'chyba');
     if (!$n) Ui::presmeruj('nahlad');
-    [$ns, $nq] = Zmena::navrat($k);   // „Upraviť ďalej“ ostane tam, odkiaľ zmena prišla
+    [$ns, $nq] = Zmena::navrat($k);   // „Späť k úprave“ ostane tam, odkiaľ zmena prišla
     uloz_a_nahlad($D, null, $id === 'zlavy' ? 'Zľavy so zákazníckou kartou' : 'Doprava pri akciách a časté otázky', $ns, $nq,
         [$id === 'zlavy' ? 'Staré percento zľavy je nahradené novým aj v ďalších textoch. Skontrolujte náhľad.' : 'Stará suma je nahradená novou aj v doprave pri akciách a v častých otázkach. Skontrolujte náhľad.']);
 }
@@ -319,66 +284,81 @@ function obrazovka_pomoc(): void
     $h = <<<'HTML'
 <section class="pomoc">
 <h2>Ako to funguje</h2>
-<p>Každá zmena má tri kroky: <b>upravíte</b> → <b>pozriete náhľad</b> → <b>zverejníte</b>. Kým neťuknete Zverejniť, web sa nemení. V náhľade je zoznam „Čo sa zmení“. Hore vždy vidíte, či je všetko na webe, alebo čaká nezverejnená zmena. Z náhľadu sa tlačidlom <b>Upraviť ďalej</b> vrátite do formulára.</p>
+<p>Každá zmena má tri kroky: <b>upravíte</b> → <b>pozriete</b> → <b>zverejníte</b>. Kým neťuknete Zverejniť na webe, web sa nemení.</p>
+<p>Pri každej úprave sú dole dve tlačidlá. <b>Pozrieť a zverejniť</b> ukáže, čo sa zmení, a tam zmenu zverejníte. <b>Uložiť a zmeniť ešte niečo</b> zmenu odloží: môžete zmeniť aj niečo iné a zverejniť všetko naraz. Kým zmeny čakajú, na Domove je žltá lišta Čakajú zmeny – Pozrieť a zverejniť. Tlačidlom <b>Späť k úprave</b> sa vrátite do formulára.</p>
+<h2>Kde čo nájdem</h2>
+<p><b>Domov</b>: hore je Rýchlo (Zmeniť cenu, Pridať fotky, Nová akcia, Nová novinka, Hodiny a sviatky, Telefón a adresa). Pod tým sú stránky webu: Úvod, Akcie, Novinky, Katalóg a Ďalšie stránky. Dole sú tri posledné zmeny, každú vrátite jedným ťuknutím.</p>
+<p><b>Zmeny</b>: čo čaká na zverejnenie a čo ste zverejnili. <b>Viac</b>: Nastavenia, Ako stránky ukáže Google, Pomoc a Odhlásiť. Na telefóne sú Domov, Zmeny a Viac dole, na počítači vľavo.</p>
 <h2>Zmeniť cenu v akcii</h2>
-<ol><li>Akcie a ceny → ťuknite na akciu.</li><li>Ceny sú hneď hore. Prepíšte cenu (napríklad 4,59 €/vrece, od 10,45 €/m² alebo 9,22 – 12,36 €/m²). Riadok pridáte tlačidlom + Ďalší riadok; zmizne, keď vymažete výrobok aj cenu. Ďalšiu tabuľku pridáte v časti + Ďalšia tabuľka, nepotrebnú odstránite v časti Nadpis a poznámka tabuľky.</li><li>Pozrieť a zverejniť. Ak je stará cena aj v texte akcie, na červenej nálepke alebo v textoch pre Google, náhľad to ukáže a jedným ťuknutím ju nahradíte všade. To isté platí pre Dopravu pri akciách a Časté otázky.</li><li>Fotku letáku so starou cenou správa nezmení: odfoťte nový leták alebo ho pri akcii odstráňte.</li><li>Zverejniť na webe. Nad cenami bude „Akciové ceny (zadané …)“ s dnešným dátumom.</li></ol>
+<ol><li>Domov → Zmeniť cenu (alebo Akcie) → ťuknite na akciu.</li><li>Ceny sú hneď hore. Prepíšte cenu (napríklad 4,59 €/vrece, od 10,45 €/m² alebo 9,22 – 12,36 €/m²). Riadok pridáte tlačidlom + Ďalší riadok; zmizne, keď vymažete výrobok aj cenu. Ďalšiu tabuľku pridáte v časti + Ďalšia tabuľka, nepotrebnú odstránite v časti Nadpis a poznámka tabuľky.</li><li>Pozrieť a zverejniť. Ak je stará cena aj v texte akcie, na červenej nálepke alebo v názve a popise pre Google, správa to ukáže a jedným ťuknutím ju nahradíte všade. To isté platí pre Dopravu pri akciách a Časté otázky.</li><li>Fotku letáku so starou cenou správa nezmení: odfoťte nový leták alebo ho pri akcii odstráňte.</li><li>Zverejniť na webe. Nad cenami bude „Akciové ceny (zadané …)“ s dnešným dátumom.</li></ol>
 <h2>Pridať novú akciu</h2>
-<ol><li>Na Domove ťuknite + Nová akcia (alebo Akcie a ceny → + Pridať akciu). Ak akcia nemá leták ani ceny a má len viesť do katalógu alebo na novinku, ťuknite hore na Len karta.</li><li>1. Názov a text: napíšte názov, čo je v akcii, a vyberte červenú nálepku.</li><li>2. Leták a fotky: odfoťte leták alebo vyberte fotku či PDF, a pridajte fotky tovaru (aj viac naraz). Prvá fotka tovaru bude aj na malej karte akcie.</li><li>3. Ceny: napíšte výrobky a ceny. Sú nepovinné.</li><li>V časti Ďalšie nastavenia môžete vybrať veľkú fotku hore (z telefónu, z počítača alebo z pripravených) a dátum Platí do.</li><li>Pozrieť a zverejniť → Zverejniť na webe.</li></ol>
+<ol><li>Na Domove ťuknite Nová akcia (alebo Akcie → + Pridať akciu). Ak akcia nemá leták ani ceny a má len viesť do katalógu alebo na novinku, ťuknite hore na Len karta.</li><li>1. Názov a text: napíšte názov, čo je v akcii, a vyberte červenú nálepku.</li><li>2. Leták a fotky: odfoťte leták alebo vyberte fotku či PDF, a pridajte fotky tovaru (aj viac naraz). Prvá fotka tovaru bude aj na malej karte akcie.</li><li>3. Ceny: napíšte výrobky a ceny. Sú nepovinné.</li><li>V časti Ďalšie nastavenia môžete vybrať veľkú fotku hore (z telefónu, z počítača alebo z pripravených) a dátum Platí do.</li><li>Pozrieť a zverejniť → Zverejniť na webe.</li></ol>
 <p>Pri akcii, ktorá už je na webe, sú Ceny hore a otvorené. Názov a text, Leták a PDF, Fotky tovaru a Ďalšie nastavenia otvoríte ťuknutím. Akcia, ktorá má ceny len na letáku, to povie a ponúkne Pridať tabuľku cien alebo Vymeniť leták.</p>
 <h2>Skončila akcia</h2>
 <p>Otvorte akciu a dole ťuknite <b>Skryť akciu z webu</b>. Zmizne zo zoznamov a z úvodu, stránka ostane s vetou, že akcia skončila. Ak kvôli nej predtým z úvodu ustúpila iná akcia, vráti sa na úvod. Neskôr ju môžete znova zobraziť. Kartu bez vlastnej stránky (napríklad Dlažba City Stone Design) skryjete rovnako. Jej riadok v Doprave pri akciách zmizne sám.</p>
 <p>Dátum v poli Platí do sa ukáže na webe ako „Akcia platí do …“. Po tomto dni vám správa na Domove pripomenie, aby ste akciu skryli.</p>
 <h2>Zľavy so zákazníckou kartou</h2>
-<ol><li>Cenník a letáky → časť Zľavy so zákazníckou kartou.</li><li>Prepíšte percentá, text pre firmy alebo vetu o zľavách. Slová [zľava v hotovosti] a [zľava kartou] web doplní sám.</li><li>Pozrieť náhľad. Ak je staré percento ešte v inom texte, náhľad to ukáže a nahradíte ho jedným ťuknutím.</li><li>Zverejniť na webe. Zmení sa na úvode, v O nás, pri akciách, na Službách aj v Častých otázkach.</li></ol>
+<ol><li>Domov → Ďalšie stránky → Zľavy so zákazníckou kartou.</li><li>Prepíšte percentá, text pre firmy alebo vetu o zľavách. Slová [zľava v hotovosti] a [zľava kartou] web doplní sám.</li><li>Pozrieť a zverejniť. Ak je staré percento ešte v inom texte, správa to ukáže a nahradíte ho jedným ťuknutím.</li><li>Zverejniť na webe. Zmení sa na úvode, v O nás, pri akciách, na Službách aj v Častých otázkach.</li></ol>
 <p>Pri akcii s vlastnou zľavou (napríklad Okná a schody Fakro so zľavou 20 %) otvorte akciu a vypnite <b>Ukázať vetu o zľavách so zákazníckou kartou</b>. Rovnako vypnete aj odkaz na cenník akcií.</p>
 <h2>Nový cenník akcií v PDF</h2>
-<p>Cenník a letáky → Nahrať nový cenník. Ak sa ceny v tabuľkách zmenili, nechajte „Zatiaľ ich skryť“ a ceny potom prepíšte pri akciách. Web nikdy neukáže starú cenu s dátumom nového cenníka.</p>
+<p>Domov → Ďalšie stránky → Cenník akcií a letáky → Nahrať nový cenník. Ak sa ceny v tabuľkách zmenili, nechajte „Zatiaľ ich skryť“ a ceny potom prepíšte pri akciách. Web nikdy neukáže starú cenu s dátumom nového cenníka.</p>
 <h2>Otváracie hodiny, sviatok, dovolenka</h2>
-<p>Bežné hodiny: Otváracie hodiny a sviatky → zaškrtnite dni a časy → Pozrieť náhľad → Zverejniť. Zmenia sa naraz na všetkých stránkach. Z webu sa pritom skryjú obrázky s dnešnými hodinami (hodiny na Kontakte, leták Prečo nakupovať u nás, tabuľa s adresou); náhľad ich vymenuje.</p>
+<p>Bežné hodiny: Domov → Hodiny a sviatky → zaškrtnite dni a časy → Pozrieť a zverejniť → Zverejniť na webe. Zmenia sa naraz na všetkých stránkach. Z webu sa pritom skryjú obrázky s dnešnými hodinami (hodiny na Kontakte, leták Prečo nakupovať u nás, tabuľa s adresou); správa ich pred zverejnením ukáže a obrázky z Galérie môžete hneď nahradiť.</p>
 <p>Sviatok alebo dovolenka: na tej istej obrazovke dole vyplňte dátum od – do, vyberte „Zatvorená“ alebo iný čas a napíšte názov (napríklad Vianoce). Bežné hodiny sa nemenia. Po poslednom dni oznam z webu sám zmizne.</p>
+<p>Ak chcete zmeniť hodiny aj telefón naraz: pri hodinách ťuknite Uložiť a zmeniť ešte niečo, potom Telefón a adresa, a zverejnite oboje naraz.</p>
 <h2>Novinka</h2>
-<p>Nová novinka má tri kroky. Na Domove ťuknite + Nová novinka (alebo Novinky → + Pridať novinku). 1. Napíšte názov a krátky popis. 2. Pridajte fotky (aj viac naraz) a PDF. 3. Napíšte ceny a pridajte ďalší obsah stránky: text, fotky, nadpis, zoznam alebo PDF. Potom Pozrieť a zverejniť → Zverejniť na webe.</p>
-<p>Pri každej novinke zmeníte celú stránku: v časti Obsah stránky ťuknite na časť, ktorú chcete zmeniť (cenník, nadpis, text, fotky, výrobky…), upravte ju a ťuknite Pozrieť a zverejniť, alebo Uložiť a zmeniť ešte niečo. Šípky ↑ ↓ posunú časť vyššie alebo nižšie, „Odstrániť celú časť“ ju zo stránky odstráni. V texte označte slová a ťuknite na B: na webe budú tučné. V časti Malá karta v zozname vyberiete, či má karta fotku, cenu alebo nič; fotku na kartu môžete nahrať aj z telefónu alebo počítača. Veľká fotka hore, nadpis stránky a texty pre Google sú v časti Ďalšie nastavenia.</p>
+<p>Nová novinka má tri kroky. Na Domove ťuknite Nová novinka (alebo Novinky → + Pridať novinku). 1. Napíšte názov a krátky popis. 2. Pridajte fotky (aj viac naraz) a PDF. 3. Napíšte ceny a pridajte ďalší obsah stránky: text, fotky, nadpis, zoznam alebo PDF. Potom Pozrieť a zverejniť → Zverejniť na webe.</p>
+<p>Pri každej novinke zmeníte celú stránku: v časti Obsah stránky ťuknite na časť, ktorú chcete zmeniť (cenník, nadpis, text, fotky, výrobky…), upravte ju a ťuknite Pozrieť a zverejniť, alebo Uložiť a zmeniť ešte niečo. Šípky ↑ ↓ posunú časť vyššie alebo nižšie, „Odstrániť túto časť“ ju zo stránky odstráni. V texte označte slová a ťuknite na B: na webe budú tučné. V časti Malá karta v zozname vyberiete, či má karta fotku, cenu alebo nič; fotku na kartu môžete nahrať aj z telefónu alebo počítača. Veľká fotka hore, nadpis stránky a to, ako stránku ukáže Google, sú v časti Ďalšie nastavenia.</p>
 <p>Skrytá novinka zmizne zo zoznamov a z úvodu. Na jej stránke bude veta, že novinka už nie je v ponuke. Obsah stránky s cenníkmi na nej nebude. Text, fotky a PDF z konca stránky tam ostanú. Ak je v nich stará cena, vymažte ju.</p>
 <h2>Zmeniť cenu v novinke</h2>
-<ol><li>Novinky → ťuknite na novinku → Ceny na tejto stránke → Upraviť.</li><li>Prepíšte cenu, pridajte riadok (+ Ďalší riadok) alebo riadok odstráňte.</li><li>Pozrieť a zverejniť. Ak je stará cena ešte v texte pre Google alebo v odpovedi chatu, náhľad to ukáže a nahradíte ju jedným ťuknutím.</li><li>Zverejniť na webe. Karta s cenou „od …“ sa zmení sama, ak má zaškrtnuté Najnižšia cena z cenníka.</li></ol>
+<ol><li>Domov → Novinky → ťuknite na novinku → Ceny na tejto stránke → Upraviť.</li><li>Prepíšte cenu, pridajte riadok (+ Ďalší riadok) alebo riadok odstráňte.</li><li>Pozrieť a zverejniť. Ak je stará cena ešte v názve alebo popise pre Google alebo v odpovedi chatu, správa to ukáže a nahradíte ju jedným ťuknutím.</li><li>Zverejniť na webe. Karta s cenou „od …“ sa zmení sama, ak má zaškrtnuté Najnižšia cena z cenníka.</li></ol>
+<h2>Pridať fotky</h2>
+<p>Domov → Pridať fotky → vyberte, kam (album v Galérii, akcia alebo novinka) → + Pridať fotky a vyberte fotky z telefónu alebo z počítača, aj viac naraz → Pozrieť a zverejniť. Popis fotky je nepovinný; doplníte ho ťuknutím na fotku. Ak vybraná fotka leží nabok, otočíte ju šípkou ↻ na jej náhľade ešte pred uložením.</p>
+<h2>Vymeniť alebo odstrániť fotku</h2>
+<p>Keď ťuknete na fotku, otvorí sa obrazovka Fotka: môžete ju vymeniť za inú (ostane na tom istom mieste a s tým istým popisom), napísať, čo je na nej, posunúť ju, skryť alebo odstrániť. Pri fotkách, ktoré web orezáva, vyberiete aj to, čo musí byť na fotke vždy vidieť. Popis aj toto miesto uložia obe tlačidlá dole.</p>
+<h2>Galéria, letáky a firemná grafika</h2>
+<p>Domov → Ďalšie stránky → Galéria. Sú tam fotky zo stránky Galéria, vaše letáky a bannery (stránka Akciový leták) a logá, tabule, vizitka a karta (album Logo a firemná grafika). Opravený leták nahráte tak, že naň ťuknete a zvolíte Vymeniť, nepotrebný skryte alebo odstráňte.</p>
+<p>Obrázok, na ktorom je telefón, e-mail, adresa alebo otváracie hodiny (leták Prečo nakupovať u nás, leták so sortimentom, tabuľa s adresou, vizitka, zákaznícka karta), sa na webe ukazuje, len kým sú tieto údaje v správe rovnaké ako na ňom. Po zmene údajov sa sám skryje a v správe pri ňom uvidíte „nie je na webe“; keď nahráte nový obrázok so správnymi údajmi, bude na webe znova. Keď zmenu údajov vrátite v Zmenách, starý obrázok sa vráti sám.</p>
 <h2>Časté otázky</h2>
-<ol><li>Časté otázky → ťuknite na otázku.</li><li>Prepíšte otázku alebo odpoveď, prípadne vyberte inú tému. Slová v hranatých zátvorkách, napríklad [otváracie hodiny] alebo [telefón], web doplní sám. Vložíte ich tlačidlami pod odpoveďou.</li><li>Uložiť. Šípky ↑ ↓ menia poradie, + Pridať otázku pridá novú.</li><li>Keď skončíte, Pozrieť náhľad → Zverejniť. Rovnaké odpovede dá aj chat na webe.</li></ol>
+<ol><li>Domov → Ďalšie stránky → Časté otázky → ťuknite na otázku.</li><li>Prepíšte otázku alebo odpoveď, prípadne vyberte inú tému. Slová v hranatých zátvorkách, napríklad [otváracie hodiny] alebo [telefón], web doplní sám. Vložíte ich tlačidlami pod odpoveďou.</li><li>Uložiť a zmeniť ešte niečo vás vráti na zoznam otázok. Šípky ↑ ↓ menia poradie, + Pridať otázku pridá novú.</li><li>Keď skončíte, Pozrieť a zverejniť → Zverejniť na webe. Rovnaké odpovede dá aj chat na webe.</li></ol>
 <p>Odpoveď s cenou z akcie (napríklad cena cementu) sa pri zmene ceny v akcii sama nahradí vetou bez čísla. Prepíšte v nej cenu a odpoveď bude na webe znova.</p>
 <h2>Doprava pri akciách</h2>
-<ol><li>Texty stránok → Upraviť dopravu pri akciách.</li><li>Pri tovare prepíšte podmienky dopravy, pridajte riadok (+ Ďalší riadok) alebo ho odstráňte. Odkaz vyberiete zo zoznamu akcií, noviniek a katalógu.</li><li>Pozrieť náhľad → Zverejniť.</li></ol>
-<p>Keď akciu skryjete, jej riadok z Dopravy zmizne sám. Keď v akcii zmeníte sumu (napríklad vykládku 40 €), náhľad ukáže, kde je stará suma ešte napísaná, a nahradíte ju jedným ťuknutím.</p>
-<h2>Fotky v galérii</h2>
-<p>Fotky v galérii → pri albume Naša predajňa a sklad ťuknite + Pridať fotky a vyberte fotky z telefónu alebo z počítača, aj viac naraz. Potom ťuknite Pozrieť a zverejniť. Popis fotky je nepovinný; doplníte ho ťuknutím na fotku. Ak vybraná fotka leží nabok, otočíte ju šípkou ↻ na jej náhľade ešte pred uložením.</p>
-<p>Keď ťuknete na fotku, otvorí sa obrazovka Fotka: môžete ju vymeniť za inú (ostane na tom istom mieste a s tým istým popisom), napísať, čo je na nej, posunúť ju, skryť alebo odstrániť. Pri fotkách v albume vyberiete aj to, čo musí byť na fotke vždy vidieť: web podľa toho fotku oreže. Popis aj toto miesto uložia obe tlačidlá dole.</p>
-<p>Na tej istej obrazovke sú aj vaše letáky a bannery (stránka Akciový leták) a logá, tabule, vizitka a karta (album Logo a firemná grafika v Galérii). Opravený leták nahráte tak, že naň ťuknete a zvolíte Vymeniť, nepotrebný skryte alebo odstráňte. Obrázok, na ktorom je telefón, e-mail, adresa alebo otváracie hodiny (leták Prečo nakupovať u nás, leták so sortimentom, tabuľa s adresou, vizitka, zákaznícka karta), sa na webe ukazuje, len kým sú tieto údaje v správe rovnaké ako na ňom. Po zmene údajov sa sám skryje a v správe pri ňom uvidíte „nie je na webe“; keď nahráte nový obrázok so správnymi údajmi, bude na webe znova. Keď zmenu údajov vrátite v Histórii, starý obrázok sa vráti sám.</p>
-<h2>Texty stránok</h2>
-<p>Texty stránok → upravte vetu alebo odsek na Úvode, v Službách, O nás alebo v Doprave → Pozrieť náhľad → Zverejniť. Vzhľad stránky ostáva.</p>
-<p>Veta pod nadpisom Novinky na Úvode a na stránke Novinky je tiež v Textoch stránok. Keď zaškrtnete Skladať automaticky, zložia sa názvy noviniek, ktoré sú na webe. Skrytá novinka z vety zmizne sama.</p>
-<h2>Vety v katalógu</h2>
-<ol><li>Texty stránok → Upraviť vety v katalógu.</li><li>Prepíšte vetu pod nadpisom kategórie (napríklad Strešné okná). Akciu sem nepíšte, akcie sa na stránke kategórie ukazujú samy.</li><li>Pozrieť náhľad → Zverejniť.</li></ol>
+<ol><li>Domov → Ďalšie stránky → Doprava pri akciách.</li><li>Pri tovare prepíšte podmienky dopravy, pridajte riadok (+ Ďalší riadok) alebo ho odstráňte. Odkaz vyberiete zo zoznamu akcií, noviniek a katalógu.</li><li>Pozrieť a zverejniť → Zverejniť na webe.</li></ol>
+<p>Keď akciu skryjete, jej riadok z Dopravy zmizne sám. Keď v akcii zmeníte sumu (napríklad vykládku 40 €), správa ukáže, kde je stará suma ešte napísaná, a nahradíte ju jedným ťuknutím.</p>
+<h2>Texty na Úvode, v Službách, O nás a v Doprave</h2>
+<p>Domov → Úvod, alebo Domov → Ďalšie stránky → Služby, O nás alebo Doprava. Upravte vetu alebo odsek → Pozrieť a zverejniť → Zverejniť na webe. Vzhľad stránky ostáva.</p>
+<p>Veta pod nadpisom Novinky na Úvode a na stránke Novinky je na tej istej obrazovke. Keď zaškrtnete Skladať automaticky, zložia sa názvy noviniek, ktoré sú na webe. Skrytá novinka z vety zmizne sama.</p>
+<h2>Veta pod nadpisom v katalógu</h2>
+<ol><li>Domov → Katalóg.</li><li>Prepíšte vetu pod nadpisom kategórie (napríklad Strešné okná). Akciu sem nepíšte, akcie sa na stránke kategórie ukazujú samy.</li><li>Pozrieť a zverejniť → Zverejniť na webe.</li></ol>
 <h2>Staršie letáky, reklama a leták Schiedel</h2>
-<p>Ďalšie časti stránok → ťuknite na časť. Na stránke Akciový leták sú Staršie letáky a Reklama: nadpis, text, PDF a fotky zmeníte, posuniete šípkami ↑ ↓, pridáte (+ Pridať) alebo odstránite. Letáky, ktoré pridáte v Cenník a letáky, sú na stránke Akcie aj na Akciovom letáku; tu ich môžete na Akciovom letáku vypnúť.</p>
-<p>Leták Schiedel v katalógu (Komínové systémy a stránka Schiedel): keď akcia neplatí, zaškrtnite Odstrániť fotku. Pri výmene vyberte nový obrázok: nahradí starý. Potom Pozrieť a zverejniť → Zverejniť na webe.</p>
-<h2>Texty pre Google</h2>
-<ol><li>Texty pre Google → ťuknite na stránku.</li><li>Názov pre Google má najviac 60 znakov aj s dovetkom „| Stavebniny Richtárik Nitra“, popis 120 až 155 znakov. Počítadlo pod poľom ukazuje, koľko ešte môžete.</li><li>Pozrieť náhľad → Zverejniť.</li></ol>
-<p>Tieto texty zákazník na stránke nevidí, ukazuje ich Google vo výsledkoch hľadania. Google ich prevezme až pri ďalšej návšteve webu, niekedy o niekoľko dní. Akcie a novinky majú texty pre Google vo svojich Ďalších nastaveniach.</p>
+<p>Domov → Ďalšie stránky → Staršie letáky alebo Reklama (stránka Akciový leták): nadpis, text, PDF a fotky zmeníte, posuniete šípkami ↑ ↓, pridáte (Pridať) alebo odstránite. Letáky, ktoré pridáte v Cenníku akcií a letákoch, sú na stránke Akcie aj na Akciovom letáku; pri Starších letákoch ich môžete na Akciovom letáku vypnúť.</p>
+<p>Leták Schiedel v katalógu (Ďalšie stránky → Katalóg): keď akcia neplatí, zaškrtnite Odstrániť fotku. Pri výmene vyberte nový obrázok: nahradí starý. Potom Pozrieť a zverejniť → Zverejniť na webe.</p>
+<h2>Ako stránku ukáže Google</h2>
+<ol><li>Viac → Ako stránky ukáže Google → ťuknite na stránku.</li><li>Názov pre Google má najviac 60 znakov aj s dovetkom „| Stavebniny Richtárik Nitra“, popis 120 až 155 znakov. Počítadlo pod poľom ukazuje, koľko ešte môžete.</li><li>Pozrieť a zverejniť → Zverejniť na webe.</li></ol>
+<p>Tieto texty zákazník na stránke nevidí, ukazuje ich Google vo výsledkoch hľadania. Google ich prevezme až pri ďalšej návšteve webu, niekedy o niekoľko dní. Akcie a novinky ich majú vo svojich Ďalších nastaveniach.</p>
 <h2>Telefón, e-mail, adresa a IČO</h2>
-<p>Kontakt a firma → prepíšte číslo alebo e-mail → Pozrieť náhľad → Zverejniť. Zmení sa na všetkých stránkach naraz, aj na tlačidlách Zavolať a v údajoch pre Google. Obrázky s číslom alebo e-mailom v obrázku sa po zmene z webu skryjú a náhľad ich vymenuje: „Zavolajte nám“ a „Napíšte nám“ na Kontakte (nové pripraví programátor), vizitka, zákaznícka karta a tabuľa s adresou v Galérii a leták so sortimentom (nahradíte ich sami vo Fotkách v galérii).</p>
+<p>Domov → Telefón a adresa → prepíšte číslo alebo e-mail → Pozrieť a zverejniť → Zverejniť na webe. Zmení sa na všetkých stránkach naraz, aj na tlačidlách Zavolať a v údajoch pre Google. Obrázky s číslom alebo e-mailom v obrázku sa po zmene z webu skryjú a správa ich pred zverejnením ukáže: „Zavolajte nám“ a „Napíšte nám“ na Kontakte (nové pripraví programátor), vizitka, zákaznícka karta a tabuľa s adresou v Galérii a leták so sortimentom (nahradíte ich sami tlačidlom Nahradiť teraz alebo v Galérii).</p>
+<p>Rovnako zmeníte názov firmy, ulicu, PSČ a mesto, IČO, DIČ a odkaz na mapu (tlačidlo Navigovať do predajne). Správa nahradí starú adresu všade, kde je napísaná celá. Ak je niekde v inom tvare, napríklad „na Novozámockej ulici“, prepíšte ju v textoch stránok (Domov → Úvod alebo Ďalšie stránky). Obrázky so starou adresou (vizitka, tabuľa, zákaznícka karta) sa z webu skryjú. Spôsoby platby na stránke Kontakt sú na tej istej obrazovke dole.</p>
 <h2>Pomýlil som sa</h2>
-<p>História a Vrátiť späť → pri zmene je napísané, čo sa zmenilo → ťuknite Vrátiť → Zverejniť. Vrátiť sa dá aj vrátenie. Nová akcia alebo novinka sa pri vrátení skryje (stránka ostane s vetou, že skončila); úplne ju zmaže programátor. Ak práve čaká nezverejnená zmena, najprv ju zverejnite alebo zahoďte.</p>
+<p>Hneď po zverejnení je v zelenej hláške tlačidlo <b>Vrátiť túto zmenu</b>. Neskôr: Domov → Naposledy zmenené → Vrátiť, alebo Zmeny → pri zmene je napísané, čo sa zmenilo → Vrátiť. Potom Zverejniť na webe. Vrátiť sa dá aj vrátenie (Znova zverejniť). Nová akcia alebo novinka sa pri vrátení skryje (stránka ostane s vetou, že skončila); úplne ju zmaže programátor. Ak práve čakajú iné zmeny, najprv ich zverejnite alebo zahoďte.</p>
 <h2>Zverejnenie sa nepodarilo alebo sa prerušilo</h2>
-<p>Ak po ťuknutí na Zverejniť príde chyba alebo biela stránka, otvorte správu znova. Správa web sama vráti do pôvodného stavu a napíše, čo sa stalo; zmena ostane rozpracovaná a zverejníte ju znova. V Histórii sú len zmeny, ktoré sa na web naozaj dostali.</p>
+<p>Ak po ťuknutí na Zverejniť príde chyba alebo biela stránka, otvorte správu znova. Správa web sama vráti do pôvodného stavu a napíše, čo sa stalo; zmena ostane čakať a zverejníte ju znova. V Zmenách sú len zmeny, ktoré sa na web naozaj dostali.</p>
 <h2>Na správe pracujú dvaja naraz</h2>
 <p>Keď niekto na inom telefóne alebo počítači medzitým niečo upravil alebo zverejnil, správa vašu úpravu neuloží a napíše to. Nič sa nestratí ani neprepíše: formulár už ukáže nový stav a to, čo ste zmenili, v ňom ostane. Skontrolujte to a odošlite znova. Fotka alebo súbor, ktoré ste vybrali, ostanú vybrané.</p>
 <h2>Odhlásenie</h2>
-<p>Odhlásiť zruší aj zapamätanie tohto zariadenia. Nabudúce sa prihlásite menom a heslom.</p>
+<p>Viac → Odhlásiť. Odhlásenie zruší aj zapamätanie tohto zariadenia. Nabudúce sa prihlásite menom a heslom.</p>
 <h2>Zabudol som heslo</h2>
 <p>Na prihlásení ťuknite „Zabudli ste heslo?“. Správa zapíše na hosting súbor OBNOVA-KOD.txt; otvoríte ho rovnako ako pri prvom nastavení ({FTP}).</p>
-<p>Rovnako zmeníte názov firmy, ulicu, PSČ a mesto, IČO, DIČ a odkaz na mapu (tlačidlo Navigovať do predajne). Správa nahradí starú adresu všade, kde je napísaná celá. Ak je niekde v inom tvare, napríklad „na Novozámockej ulici“, prepíšte ju v Textoch stránok. Obrázky so starou adresou (vizitka, tabuľa, zákaznícka karta) sa z webu skryjú. Spôsoby platby na stránke Kontakt sú na tej istej obrazovke dole.</p>
+<h2>Ako zistím, že mám novú verziu správy</h2>
+<p>Verzia správy a deň, keď sa nahrala, sú napísané dole na Domove a vo Viac. Čo pribudlo, je vo Viac → Čo je nové v správe.</p>
 <h2>Čo sa tu nedá</h2>
 <p>Vzhľad webu, menu, texty o značkách a výrobkoch v katalógu mení programátor. Pošlite mu, čo chcete zmeniť.</p>
 </section>
 HTML;
-    Ui::stranka('Pomoc', str_replace('{FTP}', Ui::e(Ui::hosting('ftp-kratko')), $h));
+    // Poslať programátorovi: len keď je v Nastaveniach jeho e-mail (inak tlačidlo nie je); otvorí poštu majiteľa, správa
+    // sama nič neposiela
+    $em = Nastavenie::volba('email_programatora');
+    $h .= $em !== '' ? '<p><a class="tl druhe siroke" href="' . Ui::e('mailto:' . $em . '?subject=' . rawurlencode('Web Stavebniny Richtárik: zmena, ktorú správa nevie')) . '">Poslať programátorovi</a></p>'
+        . '<p class="pomocka">Otvorí sa vaša pošta s adresou ' . Ui::e($em) . '. Napíšte, čo chcete zmeniť, a e-mail odošlite sami.</p>' : '';
+    Ui::stranka('Pomoc', str_replace('{FTP}', Ui::e(Ui::hosting('ftp-kratko')), $h), 'viac', true, [], 'hub');
 }

@@ -19,7 +19,9 @@ OK=0; ZLE=0
 t() { if [ "$2" = "1" ]; then OK=$((OK+1)); echo "  ok   $1"; else ZLE=$((ZLE+1)); echo "  ZLE  $1 ${3:-}"; fi; }
 kod() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 C="$T/c.txt"; C2="$T/c2.txt"
-tok() { curl -s -b "$1" -c "$1" "$B/sprava/index.php${2:-}" | grep -o 'name="_t" value="[^"]*"' | head -1 | sed 's/.*value="//;s/"//'; }
+# kontrolné pole formulára (_t): predvolene z Viac (formulár Odhlásiť; Domov nemusí mať žiadny formulár), bez účtu alebo
+# neprihlásený z prvého nastavenia alebo prihlásenia
+tok() { curl -s -b "$1" -c "$1" "$B/sprava/index.php${2:-?s=viac}" | grep -o 'name="_t" value="[^"]*"' | head -1 | sed 's/.*value="//;s/"//'; }
 start
 
 echo "1. bez prihlásenia"
@@ -44,14 +46,14 @@ zaloh() { ls "$T/host/sprava-data/zalohy" 2>/dev/null | wc -l; }
 t "neprihlásené požiadavky nespustia prípravu starých stránok (schéma 1, žiadna záloha)" "$([ "$(schema)" = 1 ] && [ "$(zaloh)" = 0 ] && echo 1)"
 HESLO="tri-slova-$RANDOM-$RANDOM"
 T1=$(tok "$C"); curl -s -b "$C" -c "$C" -o /dev/null --data-urlencode "meno=Mário" --data-urlencode "heslo=$HESLO" --data-urlencode "heslo2=$HESLO" -d "_t=$T1&a=prvy-ucet" "$B/sprava/index.php"
-t "účet vytvorený po správnom kóde" "$(curl -s -b "$C" $B/sprava/ | grep -q 'Všetko je na webe' && echo 1)"
+t "účet vytvorený po správnom kóde" "$(curl -s -b "$C" $B/sprava/ | grep -q 'data-caka="0"' && echo 1)"
 t "prvé otvorenie správy po prihlásení pripraví staré stránky (schéma 2, jeden záznam v Histórii)" "$([ "$(schema)" = 2 ] && [ "$(zaloh)" = 1 ] && echo 1)"
 echo "5. CSRF a 6. relácia"
 t "POST bez tokenu → 403" "$([ "$(kod -b "$C" -d 'a=zahodit' $B/sprava/index.php)" = 403 ] && echo 1)"
 t "príprava starých stránok (migracia-znova) bez tokenu → 403" "$([ "$(kod -b "$C" -d 'a=migracia-znova' $B/sprava/index.php)" = 403 ] && echo 1)"
 T1=$(tok "$C"); t "POST s cudzím Origin → 403" "$([ "$(kod -b "$C" -H 'Origin: https://zly.example' -d "_t=$T1&a=zahodit" $B/sprava/index.php)" = 403 ] && echo 1)"
 t "POST z cudzej stránky (Sec-Fetch-Site: cross-site) → 403" "$([ "$(kod -b "$C" -H 'Sec-Fetch-Site: cross-site' -d "_t=$T1&a=zahodit" $B/sprava/index.php)" = 403 ] && echo 1)"
-t "zmena cez GET nič nerobí (odhlásenie)" "$(curl -s -b "$C" "$B/sprava/index.php?a=odhlasit&s=domov" > /dev/null; curl -s -b "$C" $B/sprava/ | grep -q 'Všetko je na webe' && echo 1)"
+t "zmena cez GET nič nerobí (odhlásenie)" "$(curl -s -b "$C" "$B/sprava/index.php?a=odhlasit&s=domov" > /dev/null; curl -s -b "$C" $B/sprava/ | grep -q 'data-caka="0"' && echo 1)"
 t "podsunutá relácia sa neprijme (strict mode)" "$(curl -s -c "$C2" -b 'rs_sprava=podsunuta1234567890podsunuta1234567890ab' $B/sprava/ > /dev/null; grep -q podsunuta "$C2" && echo 0 || echo 1)"
 echo "3. hrubá sila hesla"
 for i in 1 2 3 4 5 6; do T2=$(tok "$C2"); curl -s -b "$C2" -c "$C2" -o /dev/null -d "_t=$T2&a=prihlasit&meno=Mário&heslo=zle$i" "$B/sprava/index.php"; done
@@ -273,7 +275,7 @@ t "hárok fotky: neznáme miesto alebo fotka presmeruje s vetou, značky z adres
 t "hárok fotky bez prihlásenia: prihlasovacia stránka" "$(curl -s "$B/sprava/index.php?s=foto&m=galeria:predajna&foto=08-predajna-pult" | grep -q 'name="heslo"' && echo 1)"
 # značka použitá raz: pridanie fotky značkou prejde, druhé použitie tej istej značky už nie
 uk -d "a=fotky-pridat&miesto=galeria:predajna&foto_t[]=$ZN&po=spat" > "$T/pridat.html"
-t "pridať fotku platnou značkou: uložené do rozpracovanej zmeny" "$(grep -q 'pridaná do rozpracovanej zmeny' "$T/pridat.html" && [ -f "$KONCEPT" ] && echo 1)"
+t "pridať fotku platnou značkou: uložené do rozpracovanej zmeny" "$(grep -q 'Fotka je pridaná' "$T/pridat.html" && [ -f "$KONCEPT" ] && echo 1)"
 t "tá istá značka druhýkrát neplatí" "$(uk -d "a=fotky-pridat&miesto=galeria:predajna&foto_t[]=$ZN&po=spat" | grep -q 'Nevybrali ste fotku' && echo 1)"
 curl -s -L -b "$C" -c "$C" -o /dev/null -d "_t=$(tok "$C" '?s=nahlad')&a=zahodit" "$B/sprava/index.php?s=nahlad"
 t "po skúškach fotiek nič nezostalo rozpracované" "$([ ! -f "$KONCEPT" ] && echo 1)"
@@ -310,16 +312,37 @@ ZH=$(nahr "$FOTO" 'hlavicka:akcia:porfix' hlavicka_foto | grep -o '"t":"[0-9a-f]
 VY=$(python3 -c 'import json,sys; print([a["verzia"] for a in json.load(open(sys.argv[1]))["akcie"] if a["id"]=="ytong"][0])' "$AKCIE")
 YT() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); a=[x for x in d["data"]["akcie"]["akcie"] if x["id"]==sys.argv[2]][0]; print(json.dumps(a.get("hlavicka")))' "$KONCEPT" "$1" 2>/dev/null; }
 un -d "a=akcia&id=ytong&verzia=$VY&hlavicka_foto_t=$ZH&stitok=Akciová cena&hlavicka[zdroj]=sprava&hlavicka[src]=img/logo.webp&hlavicka[webp][0][0]=600&hlavicka[webp][0][1]=../../sprava-data/x.webp&po=spat" --data-urlencode 'nazov=Ytong' --data-urlencode 'karta=Pórobetónové tvárnice Ytong za akciové ceny podľa letáku, ceny s DPH.' > "$T/ytong.html"
-t "značka veľkej fotky hore nahratej pre inú akciu neplatí a fotka podvrhnutá poľami formulára sa neuloží (akcia si nechá doterajšiu)" "$([ -n "$ZH" ] && grep -q 'Uložené do rozpracovanej zmeny' "$T/ytong.html" && YT ytong | grep -vq 'sprava\|logo\|sprava-data' && [ "$(YT ytong | cut -c1)" = '"' ] && echo 1)" "$(YT ytong | cut -c1-120)"
+t "značka veľkej fotky hore nahratej pre inú akciu neplatí a fotka podvrhnutá poľami formulára sa neuloží (akcia si nechá doterajšiu)" "$([ -n "$ZH" ] && grep -q 'Uložené. Na webe to bude' "$T/ytong.html" && YT ytong | grep -vq 'sprava\|logo\|sprava-data' && [ "$(YT ytong | cut -c1)" = '"' ] && echo 1)" "$(YT ytong | cut -c1-120)"
 t "hárok fotky pri pripravenej veľkej fotke hore a úkon s ňou: miesto fotku nemá, nič sa nezmení" "$(curl -s -L -b "$C" -c "$C" "$B/sprava/index.php?s=foto&m=hlavicka:akcia:porfix&foto=x" | grep -q 'Táto fotka sa tu už nedá upraviť' && un -d 'a=foto-zmazat&miesto=hlavicka:akcia:porfix&foto=x' | grep -q 'Toto miesto na fotky už neexistuje' && [ "$(YT porfix | cut -c1)" = '"' ] && echo 1)"
 t "úkony s fotkami tovaru s cudzím id fotky a pri karte bez stránky: odmietnuté" "$(un -d 'a=foto-zmazat&miesto=akcia:porfix:fotky&foto=08-predajna-pult' | grep -q 'Fotka neexistuje' && un -d 'a=fotky-pridat&miesto=akcia:dlazby:fotky' | grep -q 'Toto miesto na fotky už neexistuje' && echo 1)"
 curl -s -L -b "$C" -c "$C" -o /dev/null -d "_t=$(tok "$C" '?s=nahlad')&a=zahodit" "$B/sprava/index.php?s=nahlad"
 t "po zahodení rozpracovanej zmeny po skúškach nič neostalo: novinka zo sprievodcu zmizla, údaje aj stránky sú ako predtým" "$([ ! -f "$KONCEPT" ] && [ "$(sha256sum "$NOVINKY" | cut -c1-64)" = "$N0" ] && [ "$(sha256sum "$AKCIE" | cut -c1-64)" = "$A0" ] && [ ! -f "$T/host/www/novinky/skusobna-novinka-utok.html" ] && curl -s -L -b "$C" "$B/sprava/index.php?s=novinka&id=skusobna-novinka-utok&krok=3" | grep -q 'Novinka neexistuje' && echo 1)"
+echo "26. nový rámec správy (oprava 4, etapa 7a): Domov, Zmeny, Viac, Pridať fotky, Čo je nové, e-mail programátora, odkiaľ"
+CN="$T/c-nikto.txt"; Z0=$(zaloh)
+ZLE0=0; for S in zmeny viac dalsie fotky-pridat co-je-nove historia; do curl -s -L -b "$CN" -c "$CN" "$B/sprava/index.php?s=$S" | grep -q '<h1>Prihlásenie</h1>' || ZLE0=$((ZLE0+1)); done
+t "nové obrazovky bez prihlásenia: len prihlásenie, nič z obsahu" "$([ "$ZLE0" = 0 ] && echo 1)" "zle $ZLE0"
+t "e-mail programátora bez tokenu → 403 a nič sa neuloží" "$([ "$(kod -b "$C" -d 'a=email-programatora&email=zly@example.sk' $B/sprava/index.php)" = 403 ] && [ ! -f "$T/host/sprava-data/volby.json" ] && echo 1)"
+EM() { curl -s -L -b "$C" -c "$C" -d "_t=$(tok "$C" '?s=nastavenia')&a=email-programatora" --data-urlencode "email=$1" "$B/sprava/index.php?s=nastavenia"; }
+ZLE0=0
+for x in $'a@b.sk\r\nBcc: c@d.sk' 'a@b.sk, c@d.sk' '"><script>alert(1)</script>@x.sk' 'javascript:alert(1)' 'mailto:a@b.sk?bcc=c@d.sk'; do EM "$x" | grep -q 'E-mail nie je napísaný správne' || ZLE0=$((ZLE0+1)); done
+t "e-mail programátora: riadky navyše, viac adries, značky a mailto sa odmietnu vetou, nič sa neuloží" "$([ "$ZLE0" = 0 ] && ! grep -q '@' "$T/host/sprava-data/volby.json" 2>/dev/null && echo 1)" "zle $ZLE0"
+t "e-mail programátora: platná adresa sa uloží len do priečinka údajov (nie na web) a prázdne pole ju zruší" "$(EM 'Programator@Example.sk' | grep -q 'value="programator@example.sk"' && ! grep -rq 'programator@example' "$T/host/www" && EM '' | grep -q 'E-mail programátora je zrušený' && echo 1)"
+# odkiaľ sa úprava otvorila: len kód zo zoznamu – adresa ani pole formulára nikdy neurčia cieľ presmerovania
+P=$(curl -s -b "$C" "$B/sprava/index.php?s=hodiny&z=https://zly.example/x")
+t "Späť pri cudzom kóde odkiaľ vedie na Domov, nie na cudziu adresu" "$(echo "$P" | grep -q 'class="spat" href="index.php"' && ! echo "$P" | grep -q 'zly.example' && echo 1)"
+HL=$(curl -s -D - -o /dev/null -b "$C" -c "$C" -d "_t=$(tok "$C" '?s=hodiny')&a=hodiny&po=spat&_od=https://zly.example/" -d 'den[1][otvorene]=1&den[1][od]=07:00&den[1][do]=16:00' "$B/sprava/index.php?s=hodiny" | tr -d '\r' | grep -i '^Location:')
+t "Uložiť a zmeniť ešte niečo s podvrhnutým poľom _od presmeruje len v rámci správy" "$(echo "$HL" | grep -q 'Location: index.php' && ! echo "$HL" | grep -q 'zly.example' && echo 1)" "$HL"
+curl -s -L -b "$C" -c "$C" -o /dev/null -d "_t=$(tok "$C" '?s=nahlad')&a=zahodit" "$B/sprava/index.php?s=nahlad"
+P=$(curl -s -L -b "$C" "$B/sprava/index.php?s=fotky-pridat&m=../../sprava-data/ucty.json&z=f")
+t "Pridať fotky s miestom mimo zoznamu: späť na výber miesta s vetou" "$(echo "$P" | grep -q 'Na toto miesto sa fotky takto pridať nedajú' && echo "$P" | grep -q '<h1>Pridať fotky</h1>' && echo 1)"
+P=$(curl -s -b "$C" "$B/sprava/index.php?s=co-je-nove")
+t "Čo je nové: obrazovka prihláseného, bez formulára a bez cudzích adries" "$(echo "$P" | grep -q '<h1>Čo je nové v správe</h1>' && ! echo "$P" | grep -q 'https\?://' && [ -f "$T/host/sprava-data/videl.json" ] && echo 1)"
+t "nové obrazovky nič nezverejnili ani nezapísali do Histórie" "$([ "$(zaloh)" = "$Z0" ] && [ ! -f "$KONCEPT" ] && echo 1)"
 echo "23. vlny prípravy starých stránok: neprihlásený ani odoslaný formulár nikdy nepripravuje"
 # nová správa s ďalšími vlnami (skúšobné vlny 5 až 7, pomalý server: jedna vlna na jedno otvorenie) na webe, ktorý má vlnu 4.
 # Prihlásenie a token formulára sú ešte zo starej správy: každé prihlásené otvorenie novej by už pripravilo vlnu.
 curl -s -b "$C" "$B/sprava/index.php?s=pomoc" | grep -q 'Ako to funguje' || { T1=$(tok "$C"); curl -s -L -b "$C" -c "$C" -o /dev/null --data-urlencode "heslo=$HESLO" -d "_t=$T1&a=prihlasit&meno=Mário" "$B/sprava/index.php"; }
-PRIHLASENY=$(curl -s -b "$C" "$B/sprava/index.php?s=pomoc" | grep -c 'Ako to funguje'); TP=$(tok "$C" '?s=pomoc')
+PRIHLASENY=$(curl -s -b "$C" "$B/sprava/index.php?s=pomoc" | grep -c 'Ako to funguje'); TP=$(tok "$C" '?s=viac')
 stop
 php "$R/sprava/testy/skusobne-vlny.php" "$T/host/www" > /dev/null
 start "RS_VLNY=1 RS_CAS_VLNY=0"
@@ -341,7 +364,7 @@ P1=$(curl -s -b "$C" -c "$C" "$B/sprava/index.php")
 t "prihlásené otvorenie správy pripraví ďalšiu vlnu a ukáže Pripravujem správu (meta refresh, bez formulára)" "$([ "$(vlna)" = 5 ] && echo "$P1" | grep -q 'Pripravujem správu na novú verziu (krok 3 z 4)' && echo "$P1" | grep -q '<meta http-equiv="refresh" content="1">' && ! echo "$P1" | grep -q '<form\|<script' && echo 1)" "vlna $(vlna)"
 t "obrazovka Pripravujem má bezpečnostné hlavičky (bez rámov, bez indexovania, bez kešu)" "$(curl -s -D - -o /dev/null -b "$C" "$B/sprava/index.php" | tr -d '\r' | grep -ci '^X-Frame-Options: DENY\|^X-Robots-Tag: noindex\|^Cache-Control: no-store' | grep -q '^3$' && echo 1)"
 curl -s -o /dev/null -b "$C" "$B/sprava/index.php"; curl -s -o /dev/null -b "$C" "$B/sprava/index.php"
-t "po poslednej vlne je správa na Domove a verejné stránky nemajú značky správy" "$([ "$(vlna)" = 7 ] && curl -s -b "$C" "$B/sprava/index.php" | grep -q 'class="dlazdice"' && ! curl -s "$B/index.html" | grep -q '<!--[bv]:' && echo 1)" "vlna $(vlna)"
+t "po poslednej vlne je správa na Domove a verejné stránky nemajú značky správy" "$([ "$(vlna)" = 7 ] && curl -s -b "$C" "$B/sprava/index.php" | grep -q 'class="domov"' && ! curl -s "$B/index.html" | grep -q '<!--[bv]:' && echo 1)" "vlna $(vlna)"
 stop; start
 echo "7. HTTP bez HTTPS na hostingu"
 t "kód vyžaduje HTTPS mimo php -S (nie podľa IP)" "$(grep -q "PHP_SAPI === 'cli-server'" "$R/sprava/jadro/Nastavenie.php" && ! grep -q 'REMOTE_ADDR.*127' "$R/sprava/jadro/Nastavenie.php" && echo 1)"

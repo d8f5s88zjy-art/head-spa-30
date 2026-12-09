@@ -73,6 +73,7 @@ function akcie_prve(string $a): void
         Pristup::nastavUcet($meno, (string)$_POST['heslo'], false);
         unset($_SESSION['prvy_ok']);
         Pristup::prihlas($meno, !empty($_POST['zapamatat']));
+        Videl::oznac($meno);   // účet z tejto správy: „Čo je nové“ preň nič nové nemá
         Ui::presmeruj('', [], 'Hotovo. Správa webu je nastavená a ste prihlásený.');
     }
     Ui::chyba('Neznámy úkon.');

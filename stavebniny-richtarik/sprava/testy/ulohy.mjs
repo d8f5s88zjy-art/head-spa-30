@@ -14,7 +14,9 @@
 // krok, ktorý musí byť na dosah bez posunu) sa strážia navyše. Etapa 1: tri fotky do galérie najviac 10 ťuknutiami.
 // Etapa 2: cena v akcii najviac 5 ťuknutiami a pole ceny je vidieť bez posunu, nová akcia s letákom (fotka aj PDF), tromi
 // fotkami tovaru a tromi cenami najviac 20, nová novinka s cenníkom a tromi fotkami najviac 26 ťuknutí a 6 obrazoviek,
-// výmena letáku akcie (fotka aj PDF) najviac ako dnes (11).
+// výmena letáku akcie (fotka aj PDF) najviac ako dnes (11). Etapa 7a (nový Domov, Zmeny, Pridať fotky): hodiny a telefón
+// v jednom zverejnení najviac 8 ťuknutí a 6 obrazoviek (Uložiť a zmeniť ešte niečo vráti na Domov), vrátenie omylu
+// z Domova (Naposledy zmenené → Vrátiť → Zverejniť) najviac 2 ťuknutiami; tri fotky do galérie cez Pridať fotky.
 import { createRequire } from 'module';
 import fs from 'fs';
 import path from 'path';
@@ -29,7 +31,7 @@ const F = (f) => path.join(VST, f);
 const UA_TEL = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 const UA_PC = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 // úloha → ciele plánu opravy 4 (pribúdajú s etapami): najviac ťuknutí, najviac obrazoviek, krok bez posunu (jeho popis)
-const LIMITY = { 1: { tuky: 5, bezPosunu: 'cena v 3. riadku tabuľky' }, 2: { tuky: 20 }, 4: { tuky: 26, obrazovky: 6 }, 7: { tuky: 10 }, 10: { tuky: 11 } };
+const LIMITY = { 1: { tuky: 5, bezPosunu: 'cena v 3. riadku tabuľky' }, 2: { tuky: 20 }, 4: { tuky: 26, obrazovky: 6 }, 7: { tuky: 10 }, 8: { tuky: 8, obrazovky: 6 }, 9: { tuky: 2 }, 10: { tuky: 11 } };
 const ulohy = [], chyby = [];
 let U = null, s = null, kontext = null, prehliadac = null;
 
@@ -68,7 +70,7 @@ async function hlbka(loc) {
   await l.waitFor({ state: 'attached', timeout: 8000 });
   return l.evaluate((el) => {
     const vh = window.innerHeight;
-    if (el.closest('.hore')) return 0;   // lišta hore je stále viditeľná
+    if (el.closest('.hore, .karty, .caka-lista')) return 0;   // lišta hore, lišta Domov | Zmeny | Viac (panel vľavo) a lišta Čakajú zmeny sú stále viditeľné
     if (el.closest('.dole')) {           // lepkavá lišta dole: viditeľná, keď je začiatok jej formulára na obrazovke
       const f = el.closest('form:not(.inline)') || el.closest('.dole').parentElement;
       const top = f.getBoundingClientRect().top + window.scrollY;
@@ -130,7 +132,9 @@ function koniec(vysledok) { U.vysledok = vysledok; U.mozne = !/^NEDÁ SA/.test(v
 async function verejna(cesta) { const r = await s.request.get(URL + cesta + '?x=' + Date.now()); return await r.text(); }
 const text = async () => (await s.locator('main').innerText()).replace(/\s+/g, ' ');
 const tlac = (t) => s.locator(`button:has-text("${t}")`);
-const nahlad = () => s.locator('.dole button:has-text("Pozrieť náhľad")');
+// nový Domov (oprava 4, etapa 7a): Rýchlo a stránky webu
+const rychlo = (t) => s.locator('.rychlo a', { hasText: t });
+const cip = (t) => s.locator('.stranky-webu a', { hasText: t });
 // obrazovky s dvoma tlačidlami uloženia (akcia, novinka, časť stránky, fotka): „Pozrieť a zverejniť“ v lište dole
 const zverejnitTl = () => s.locator('.dole.par button[name=po][value=nahlad]');
 
@@ -144,7 +148,7 @@ async function zverejni() {
 const ULOHY = {
   async 1() {
     await zacni('1', 'Zmeniť cenu v akcii (Krytina Blachotrapez, 3. riadok)');
-    await tuk(s.locator('a.dlazdica', { hasText: 'Akcie a ceny' }), 'Akcie a ceny');
+    await tuk(rychlo('Zmeniť cenu'), 'Zmeniť cenu (Domov → Akcie)');
     await tuk(s.locator('a.riadok', { hasText: 'Krytina Blachotrapez' }), 'Krytina Blachotrapez');
     const pole = s.locator('input[name="ceny[0][r][2][cena]"]');
     const stara = await pole.inputValue();
@@ -161,7 +165,7 @@ const ULOHY = {
   async 2() {
     const meno = TEL ? 'Tvárnice Presbeton zima' : 'Dlažba Semmelrock zima';
     await zacni('2', `Nová akcia „${meno}“ s letákom (fotka aj PDF), 3 fotkami tovaru a 3 cenami`);
-    await tuk(s.locator('.rychlo a', { hasText: '+ Nová akcia' }), '+ Nová akcia (Domov)');
+    await tuk(rychlo('Nová akcia'), 'Nová akcia (Domov, Rýchlo)');
     await pis('input[name=nazov]', meno, 'Názov akcie');
     await pis('textarea[name=karta]', 'Zimná akcia na celý sortiment do konca februára. Pri odbere celej palety doprava po Nitre zdarma. Ceny s DPH.', 'Čo je v akcii a za akých podmienok');
     await subor('input[name=letak_foto]', [F('foto-1.jpg'), F('letak-akcia.pdf')], 'Vybrať leták: fotka aj PDF jedným výberom');
@@ -185,7 +189,7 @@ const ULOHY = {
 
   async 3() {
     await zacni('3', 'Zmeniť cenu v novinke Dekoračné kamene');
-    await tuk(s.locator('a.dlazdica', { hasText: 'Novinky' }), 'Novinky');
+    await tuk(cip('Novinky'), 'Novinky (Domov)');
     await tuk(s.locator('a.riadok', { hasText: 'Dekoračné kamene' }), 'Dekoračné kamene');
     await tuk(s.locator('#ceny + p + ul a.tl', { hasText: 'Upraviť' }), 'Ceny na tejto stránke → Upraviť');
     const pole = s.locator('input[name$="[cena]"]').first();
@@ -203,7 +207,7 @@ const ULOHY = {
   async 4() {
     const meno = TEL ? 'Zámková dlažba Premac' : 'Obklad Stegu novinka';
     await zacni('4', `Nová novinka „${meno}“ s cenníkom a 3 fotkami`);
-    await tuk(s.locator('.rychlo a', { hasText: '+ Nová novinka' }), '+ Nová novinka (Domov)');
+    await tuk(rychlo('Nová novinka'), 'Nová novinka (Domov, Rýchlo)');
     await pis('input[name=nazov]', meno, 'Názov novinky');
     await pis('textarea[name=popis]', 'Nová zámková dlažba v piatich farbách priamo na sklade v Nitre, aj s dovozom.', 'Krátky popis');
     await tuk(tlac('Ďalej: fotky'), 'Ďalej: fotky', { meno: 'krok-2' });
@@ -228,21 +232,19 @@ const ULOHY = {
 
   async 5() {
     await zacni('5', 'Zmeniť text alebo fotku výrobku v katalógu (Ytong / Porfix)');
-    await tuk(s.locator('a.dlazdica', { hasText: 'Texty stránok' }), 'Texty stránok (hľadá katalóg)');
-    const kat = s.locator('a.tl', { hasText: /katalóg/i });
-    if (await kat.count()) await tuk(kat, 'tlačidlo ku katalógu');
+    await tuk(cip('Katalóg'), 'Katalóg (Domov)');
     const t = await text();
-    pozn(`Obrazovka katalógu ponúka len vety pod nadpisom kategórie (${(t.match(/pozrieť ↗/g) || []).length} polí). Text výrobku (napr. Ytong), fotky výrobkov, logá značiek ani PDF technické listy sa nedajú zmeniť.`);
+    pozn(`Obrazovka Katalóg ponúka len vety pod nadpisom kategórie (${(t.match(/pozrieť ↗/g) || []).length} polí). Text výrobku (napr. Ytong), fotky výrobkov, logá značiek ani PDF technické listy sa nedajú zmeniť.`);
     await domov(); U.obrazovky++; U.tuky++; U.kroky.push('tuk: Späť na Domov');
-    await tuk(s.locator('a.dlazdica', { hasText: 'Ďalšie časti stránok' }), 'Ďalšie časti stránok (druhý pokus)');
-    pozn('Ďalšie časti stránok: len staršie letáky, reklama a leták Schiedel. Slepá ulička – Mário musí volať programátora.');
+    await tuk(cip('Ďalšie stránky'), 'Ďalšie stránky (druhý pokus)');
+    pozn('Ďalšie stránky: v katalógu len leták Schiedel. Slepá ulička – Mário musí volať programátora (oprava 4, etapa 4a).');
     const web = await verejna('katalog/murovaci-material/ytong.html');
     koniec('NEDÁ SA (slepá ulička)');
   },
 
   async 6() {
     await zacni('6', 'Vymeniť fotku na stránke (Magic Floor, prvá fotka v galérii dekorov) fotkou z telefónu');
-    await tuk(s.locator('a.dlazdica', { hasText: 'Novinky' }), 'Novinky');
+    await tuk(cip('Novinky'), 'Novinky (Domov)');
     await tuk(s.locator('a.riadok', { hasText: 'Magic Floor' }), 'Magic Floor');
     const m = await zmeraj();
     pozn(`Obrazovka novinky Magic Floor: ${m.vyska_obrazoviek} výšok okna; časti stránky majú malý náhľad a súhrn`);
@@ -266,7 +268,8 @@ const ULOHY = {
 
   async 7() {
     await zacni('7', 'Pridať 3 fotky do galérie (album Predajňa)');
-    await tuk(s.locator('a.dlazdica', { hasText: 'Fotky v galérii' }), 'Fotky v galérii');
+    await tuk(rychlo('Pridať fotky'), 'Pridať fotky (Domov, Rýchlo)');
+    await tuk(s.locator('a.riadok', { hasText: 'Naša predajňa a sklad' }), 'Kam: Naša predajňa a sklad');
     const pocet = (x) => +((x.match(/<small>(\d+) fotograf/) || [0, 0])[1]);
     const pred = pocet(await verejna('galeria/index.html'));
     const f = s.locator('form.nove-fotky').first();
@@ -279,16 +282,14 @@ const ULOHY = {
 
   async 8() {
     await zacni('8', 'Zmeniť otváracie hodiny (sobota do 12:30) a telefón');
-    await tuk(s.locator('a.dlazdica', { hasText: 'Otváracie hodiny' }), 'Otváracie hodiny a sviatky');
+    await tuk(rychlo('Hodiny a sviatky'), 'Hodiny a sviatky (Domov, Rýchlo)');
     await pis('input[name="den[6][do]"]', '12:30', 'Sobota do');
-    await tuk(nahlad(), 'Pozrieť náhľad');
-    pozn('Náhľad hodín: Mário chce zmeniť aj telefón – na náhľade nie je Domov, len ‹ Späť (vedie do hodín) a Upraviť ďalej');
-    await tuk(s.locator('header a.spat'), '‹ Späť (do hodín)');
-    await tuk(s.locator('header a.spat'), '‹ Späť (Domov)');
-    await tuk(s.locator('a.dlazdica', { hasText: 'Kontakt a firma' }), 'Kontakt a firma');
+    await tuk(s.locator('.dole.par button[name=po][value=spat]'), 'Uložiť a zmeniť ešte niečo (späť na Domov)');
+    if (!(await s.locator('a.caka-lista').count())) pozn('Domov po uložení hodín nemá lištu Čakajú zmeny');
+    await tuk(rychlo('Telefón a adresa'), 'Telefón a adresa (Domov, Rýchlo)');
     const stary = await s.locator('input[name=mobil]').inputValue();
     await pis('input[name=mobil]', '0905 622 224', 'Mobil');
-    await tuk(nahlad(), 'Pozrieť náhľad');
+    await tuk(zverejnitTl(), 'Pozrieť a zverejniť (hodiny aj telefón)');
     const ok = await zverejni();
     const web = await verejna('kontakt.html');
     koniec(ok && web.includes('622 224') ? `hotovo, hodiny a telefón (${stary} → 0905 622 224)` : 'nepodarilo sa');
@@ -296,12 +297,9 @@ const ULOHY = {
 
   async 9() {
     await zacni('9', 'Vrátiť omyl (posledné zverejnenie: hodiny a telefón)');
-    await tuk(s.locator('a.dlazdica', { hasText: 'História' }), 'História a Vrátiť späť');
-    const prva = await s.locator('ul.zoznam li').first().innerText();
-    pozn('Prvý riadok Histórie: ' + prva.replace(/\s+/g, ' ').slice(0, 300));
-    const vsetky = await s.locator('ul.zoznam li').allInnerTexts();
-    pozn(`Riadkov v Histórii: ${vsetky.length}; z toho technický „Príprava starých stránok“: ${vsetky.filter((x) => /Príprava/.test(x)).length}`);
-    await tuk(s.locator('ul.zoznam li').first().locator('button', { hasText: 'Vrátiť' }), 'Vrátiť (pri poslednej zmene)');
+    const prva = await s.locator('.naposledy li').first().innerText();
+    pozn('Prvý riadok Naposledy zmenené na Domove: ' + prva.replace(/\s+/g, ' ').slice(0, 300));
+    await tuk(s.locator('.naposledy li').first().locator('button', { hasText: 'Vrátiť' }), 'Vrátiť (Domov, Naposledy zmenené, posledná zmena)');
     const ok = await zverejni();
     const web = await verejna('kontakt.html');
     koniec(ok && !web.includes('622 224') ? 'hotovo, vrátené' : 'nepodarilo sa');
@@ -309,7 +307,7 @@ const ULOHY = {
 
   async 10() {
     await zacni('10', 'Vymeniť leták akcie Porfix: nová fotka letáku a nové PDF');
-    await tuk(s.locator('a.dlazdica', { hasText: 'Akcie a ceny' }), 'Akcie a ceny');
+    await tuk(cip('Akcie'), 'Akcie (Domov)');
     await tuk(s.locator('a.riadok', { hasText: 'Porfix' }), 'Porfix');
     if (!(await s.locator('details#letak').evaluate((d) => d.open))) await tuk(s.locator('details#letak > summary'), 'Leták a PDF (otvoriť časť)', { nav: false });
     await subor('input[name=letak_foto]', [F('foto-1.jpg'), F('letak-akcia.pdf')], 'Vybrať leták: nová fotka aj nové PDF jedným výberom');
@@ -322,8 +320,8 @@ const ULOHY = {
 
   async 11() {
     await zacni('11', 'Nový výrobok s 2 fotkami v katalógu (Ytong)');
-    await tuk(s.locator('a.dlazdica', { hasText: 'Texty stránok' }), 'Texty stránok (hľadá katalóg)');
-    pozn('Správa nemá obrazovku katalógu: nový výrobok sa pridať nedá.');
+    await tuk(cip('Katalóg'), 'Katalóg (Domov)');
+    pozn('Obrazovka Katalóg má len vety pod nadpisom kategórie: nový výrobok sa pridať nedá (oprava 4, etapa 4a).');
     koniec('NEDÁ SA (slepá ulička)');
   },
 };
@@ -340,13 +338,15 @@ const ULOHY = {
   await s.goto(URL + 'sprava/');
   await s.fill('input[name=meno]', 'Mário'); await s.fill('input[name=heslo]', HESLO);
   await Promise.all([s.waitForNavigation(), s.click('button:has-text("Prihlásiť sa")')]);
-  if (!(await s.locator('.dlazdice').count())) throw new Error('prihlásenie zlyhalo');
+  // účet zo staršej správy: po aktualizácii raz „Čo je nové v správe“ (nepočíta sa do úloh)
+  if ((await s.locator('h1').innerText().catch(() => '')) === 'Čo je nové v správe') await Promise.all([s.waitForNavigation(), s.click('a:has-text("Pokračovať na Domov")')]);
+  if (!(await s.locator('.domov').count())) throw new Error('prihlásenie zlyhalo');
   for (const k of (LEN ? LEN.split(',') : Object.keys(ULOHY))) {
     try { await ULOHY[k](); }
     catch (e) { vypis('CHYBA v úlohe', k, String(e).slice(0, 500)); if (U) { U.vysledok = 'CHYBA skriptu: ' + String(e).slice(0, 300); U.hotovo = false; } }
     // rozpracovaná zmena po nedokončenej úlohe sa zahodí, aby ďalšia úloha začínala z čistého stavu
     await domov();
-    if (await s.locator('a.stav.cak').count()) { await s.goto(URL + 'sprava/index.php?s=nahlad'); const z = s.locator('button:has-text("Zahodiť")'); if (await z.count()) await Promise.all([s.waitForNavigation(), z.first().click()]); }
+    if (await s.locator('body[data-caka]:not([data-caka="0"])').count()) { await s.goto(URL + 'sprava/index.php?s=nahlad'); const z = s.locator('button:has-text("Zahodiť")'); if (await z.count()) await Promise.all([s.waitForNavigation(), z.first().click()]); }
   }
   await prehliadac.close();
   const von = ulohy.map((u) => ({ kod: u.kod, nazov: u.nazov, zariadenie: u.zariadenie, mozne: u.mozne, tuky: u.tuky, obrazovky: u.obrazovky, polia: u.polia, znaky: u.znaky, subory: u.subory, posun: u.posun, vysledok: u.vysledok }));

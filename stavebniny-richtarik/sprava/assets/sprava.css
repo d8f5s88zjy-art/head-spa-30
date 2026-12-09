@@ -13,9 +13,6 @@ a{color:var(--tehla-dk)}
 .hore .spat{color:#fff;text-decoration:none;font-size:18px;padding:12px 10px 12px 0;min-height:48px;display:inline-flex;align-items:center}
 .hore .spat[hidden]{display:none}
 .hore .tl.maly{background:transparent;color:#fff;border-color:#6d6660}
-.stav{display:block;text-align:center;padding:10px 16px;font-size:16px;font-weight:600;text-decoration:none}
-.stav.ok{background:#e4f1e7;color:var(--zelena)}
-.stav.cak{background:#fff1cc;color:#5b3d00}
 .vela{font-size:19px}
 .pomocka,small{color:var(--sivy);font-size:15px}
 .hlaska{border-radius:var(--r);padding:12px 14px;margin:12px 0;font-size:17px}
@@ -249,3 +246,107 @@ details.vnutri>summary{font-weight:600;font-size:17px}
  .cena-riadok.s-pozn{grid-template-columns:1.5fr 1.3fr 1.2fr}
  .cena-riadok .riadok-tl{grid-column:1/-1}
 }
+/* nový rámec správy (oprava 4, etapa 7a): na telefóne lišta Domov | Zmeny | Viac dole (len na hlavných obrazovkách,
+   v úprave a v náhľade nie je – tam je lišta s tlačidlami uloženia), nad ňou žltá lišta „Čakajú zmeny“; na počítači
+   (od 1000 px) panel vľavo na každej obrazovke. Domov sa zmestí na jednu obrazovku telefónu. */
+.hore .hore-domov{color:#fff;text-decoration:none;font-size:17px;font-weight:600;min-height:48px;display:inline-flex;align-items:center;padding:0 4px 0 12px}
+.karty{display:none}
+.citacka{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.druh-hub .karty{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid var(--ciara);padding:0 0 env(safe-area-inset-bottom);box-shadow:0 -2px 10px rgba(20,18,16,.06)}
+.karty a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:60px;padding:6px 2px;color:var(--sivy);text-decoration:none;font-size:14px;font-weight:600;position:relative}
+.karty a.tu{color:var(--tehla-dk)}
+.karty a.tu::before{content:"";position:absolute;top:0;left:22%;right:22%;height:3px;border-radius:0 0 3px 3px;background:var(--tehla)}
+.karty .ik{width:24px;height:24px;flex:none}
+.karty .odznak{position:absolute;top:4px;left:calc(50% + 6px);min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--tehla);color:#fff;font-size:13px;line-height:22px;text-align:center}
+.druh-hub main{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+.druh-hub.ma-listu main{padding-bottom:calc(136px + env(safe-area-inset-bottom))}
+.caka-lista{display:flex;align-items:center;justify-content:center;position:fixed;left:0;right:0;bottom:calc(61px + env(safe-area-inset-bottom));z-index:6;min-height:52px;padding:8px 16px;background:#fff1cc;color:#4a3200;border-top:1px solid #e8d49a;font-weight:700;font-size:17px;text-decoration:none;text-align:center}
+.caka-lista:active{background:#ffe7a8}
+h1.pozdrav{font-size:26px;margin:4px 0 8px}
+h2.maly{font-size:16px;font-weight:700;color:var(--sivy);border:0;padding:0;margin:12px 0 6px}
+.druh-hub .hore .hore-domov{display:none}
+.domov .rychlo{margin:6px 0;gap:8px}
+.domov .rychlo .tl{min-height:50px;padding:6px 8px}
+.domov .cipy{gap:8px}
+.domov .cip{font-weight:600;color:var(--ink);min-height:46px;padding:6px 14px}
+.domov .upozornenia ul,.upozornenia ul{list-style:none;padding:0;margin:0}
+.upozornenia li+li{margin-top:8px;padding-top:8px;border-top:1px solid #ecd9a3}
+.upozornenia .tl{margin-top:6px}
+.naposledy{list-style:none;margin:0;padding:0}
+.naposledy li{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--ciara);min-height:50px;padding:1px 0}
+.naposledy .kedy{flex:none;width:44px;color:var(--sivy);font-size:15px}
+.naposledy .co{flex:1;min-width:0;font-size:16px;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.naposledy form{flex:none}
+.pata-domova{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;margin:6px 0 0}
+.pata-domova a{display:inline-flex;align-items:center;min-height:44px}
+.verzia{margin:4px 0 0;font-size:14px}
+.pata-domova .verzia{margin:0}
+.hlaska-tl{margin-top:8px}
+.hlaska-tl .tl{background:#fff}
+.par-tl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:12px 0}
+.par-tl form{display:grid}
+.zmeni-sa{font-size:16px}
+.zmeni-sa a{display:inline-flex;align-items:center;min-height:44px}
+.nic-necaka{background:#e4f1e7;color:#123f22;border-radius:var(--r);padding:12px 14px}
+.zverejnene details.zaznam{flex:1;min-width:0;margin:0;border:0;padding:0;background:none}
+.zverejnene details.zaznam>summary{display:block;padding:10px 0;font-weight:400;min-height:56px}
+.zverejnene details.zaznam>summary b{display:block;font-size:15px;color:var(--sivy);font-weight:600}
+.zverejnene details.zaznam>summary span{overflow-wrap:anywhere}
+.zverejnene .zmeny-h{margin:0 0 8px;padding-left:20px;font-size:16px}
+.zverejnene details.zaznam small{display:block;margin-bottom:10px}
+details.technicke{margin-top:24px}
+ul.nove{list-style:none;padding:0;margin:12px 0}
+ul.nove li{background:#fff;border:1px solid var(--ciara);border-radius:var(--r);padding:10px 14px;margin:8px 0}
+ul.nove li b{display:block;font-size:19px}
+.obrazky-rad{list-style:none;padding:0;margin:10px 0;display:grid;gap:10px}
+.obrazky-rad li{display:grid;grid-template-columns:104px minmax(0,1fr);gap:4px 12px;align-items:center}
+.obrazky-rad img,.obrazky-rad .bez-obrazka{grid-row:1/3;width:104px;height:104px;object-fit:contain;background:#fff;border:1px solid var(--ciara);border-radius:8px}
+.obrazky-rad .bez-obrazka{display:flex;align-items:center;justify-content:center;color:var(--sivy);font-size:14px}
+.obrazky-rad .tl{justify-self:start}
+.kam .riadok small,.viac .riadok small{display:block}
+@media (min-width:700px){
+ .domov .rychlo{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (min-width:1000px){
+ body.prihlaseny{padding-left:232px}
+ body.prihlaseny .hore{margin-left:-232px}
+ body.prihlaseny .karty,.druh-hub .karty{display:flex;flex-direction:column;position:fixed;top:0;left:0;bottom:0;right:auto;width:232px;padding:76px 12px 16px;gap:4px;background:#fff;border-top:0;border-right:1px solid var(--ciara);box-shadow:none;z-index:4}
+ .karty a{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;min-height:52px;padding:8px 14px;border-radius:10px;font-size:18px;color:var(--ink)}
+ .karty a:hover{background:var(--papier)}
+ .karty a.tu{background:#fdf0ee;color:var(--tehla-dk)}
+ .karty a.tu::before{top:10px;bottom:10px;left:0;right:auto;width:4px;height:auto;border-radius:0 3px 3px 0}
+ .karty .odznak{position:static;margin-left:auto}
+ .hore .hore-domov{display:none}
+ .druh-hub main{max-width:960px;padding-bottom:110px}
+ .druh-hub.ma-listu main{padding-bottom:120px}
+ .caka-lista{left:232px;bottom:0;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+ .domov{max-width:720px}
+}
+/* tabuľka v časti stránky: skutočná mriežka (stĺpce ako na webe, zlúčená bunka cez viac stĺpcov), na úzkej obrazovke sa
+   posúva do strany len rámček tabuľky */
+.tabulka-mriezka{position:relative;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
+.tabulka-mriezka .bunky{gap:6px;margin:8px 0}
+.bunky.stlpce-1{grid-template-columns:repeat(1,minmax(0,1fr))}
+.tabulka-mriezka.stlpce-1 .blok-riadok.tab{min-width:176px}
+.bunky.stlpce-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tabulka-mriezka.stlpce-2 .blok-riadok.tab{min-width:326px}
+.bunky.stlpce-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tabulka-mriezka.stlpce-3 .blok-riadok.tab{min-width:476px}
+.bunky.stlpce-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tabulka-mriezka.stlpce-4 .blok-riadok.tab{min-width:626px}
+.bunky.stlpce-5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.tabulka-mriezka.stlpce-5 .blok-riadok.tab{min-width:776px}
+.bunky.stlpce-6{grid-template-columns:repeat(6,minmax(0,1fr))}
+.tabulka-mriezka.stlpce-6 .blok-riadok.tab{min-width:926px}
+.bunky.stlpce-7{grid-template-columns:repeat(7,minmax(0,1fr))}
+.tabulka-mriezka.stlpce-7 .blok-riadok.tab{min-width:1076px}
+.bunky.stlpce-8{grid-template-columns:repeat(8,minmax(0,1fr))}
+.tabulka-mriezka.stlpce-8 .blok-riadok.tab{min-width:1226px}
+.bunka.spoj-2{grid-column:span 2}
+.bunka.spoj-3{grid-column:span 3}
+.bunka.spoj-4{grid-column:span 4}
+.bunka.spoj-5{grid-column:span 5}
+.bunka.spoj-6{grid-column:span 6}
+.bunka.spoj-7{grid-column:span 7}
+.bunka.spoj-8{grid-column:span 8}
+.tabulka-mriezka .blok-riadok.tab:first-of-type .bunka input{font-weight:700}

@@ -39,6 +39,8 @@ const vysledky = [];
 const t = (nazov, podm, detail = '') => { if (podm) ok++; else zle++; vysledky.push(`${podm ? 'ok  ' : 'ZLE '} ${nazov}${detail ? ' – ' + detail : ''}`); console.log(`${podm ? '  ok ' : '  ZLE'} ${nazov} ${detail}`); };
 const cakaj = (ms) => new Promise((r) => setTimeout(r, ms));
 const ZAKAZANE = /\b(Save|Submit|Cancel|Upload|Error|Login|Password|Settings|Delete|Preview|Publish)\b/;
+// U2 (oprava 4): slová, ktoré na obrazovkách správy nemajú byť (tabuľka slov v pláne opravy 4)
+const SLOVA = /\b[Bb]lok(u|y|ov|om|mi|och)?\b|[Šš]títok|[Hh]lavičk|\bSEO\b|\*\*takto|Stĺpec 1|[Rr]ozpracovan|Pozrieť náhľad|Upraviť ďalej|Texty pre Google|Ďalšie časti stránok|História a Vrátiť/;
 // kópia webu vedľa priečinka údajov (ako ju pripraví e2e.sh): tri stránky tak, ako sú v balíku, na skúšku „niekto nahral balík znova“
 const WWW = DATA.replace(/\/+$/, '').replace(/[^/]+$/, 'www');
 const BALIK = fs.existsSync(`${WWW}/kontakt.html`) ? Object.fromEntries(['index.html', 'kontakt.html', 'katalog/dlazby.html'].map((c) => [c, fs.readFileSync(`${WWW}/${c}`)])) : null;
@@ -64,23 +66,46 @@ async function obrazovka(meno) {
     for (const el of document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), textarea, select')) {
       const fs = parseFloat(getComputedStyle(el).fontSize); if (fs < 16) zle.push('pole ' + (el.name || el.type) + ' ' + fs + 'px');
     }
-    for (const el of document.querySelectorAll('button, a.tl, .dlazdica, .riadok, .cip, .prepinac')) {
+    for (const el of document.querySelectorAll('button, a.tl, .dlazdica, .riadok, .cip, .prepinac, .karty a, .caka-lista')) {
       const b = el.getBoundingClientRect(); if (b.width && b.height && (b.height < 44 || b.width < 44)) zle.push((el.textContent || '').trim().slice(0, 20) + ' ' + Math.round(b.width) + '×' + Math.round(b.height));
     }
-    return { vod, zle, text: document.body.innerText };
+    // rámec správy (oprava 4, etapa 7a): na počítači (od 1000 px) panel vľavo na každej obrazovke, na telefóne lišta dole
+    // len na hlavných obrazovkách (v úprave a v náhľade nie je)
+    const b = document.body, k = document.querySelector('nav.karty'), kr = k ? k.getBoundingClientRect() : null, m = document.querySelector('main').getBoundingClientRect();
+    const ram = !b.classList.contains('prihlaseny') ? 'bez' : innerWidth >= 1000 ? (kr && kr.left === 0 && kr.width >= 200 && kr.height >= innerHeight - 1 && m.left >= kr.right ? 'ok' : 'panel') :
+      b.classList.contains('druh-hub') ? (kr && kr.height > 0 && Math.abs(kr.bottom - innerHeight) <= 1 && kr.width === innerWidth ? 'ok' : 'lista') : (!kr || kr.height === 0 ? 'ok' : 'lista navyse');
+    return { vod, zle, text: document.body.innerText, ram };
   });
   t(`${meno}: bez vodorovného posúvania`, !r.vod);
   t(`${meno}: polia ≥ 16 px a plochy ≥ 44 px`, r.zle.length === 0, r.zle.slice(0, 3).join(', '));
   t(`${meno}: po slovensky (bez anglických slov)`, !ZAKAZANE.test(r.text), (r.text.match(ZAKAZANE) || [''])[0]);
+  t(`${meno}: slová ako na webe (bez blok, štítok, hlavička, SEO, rozpracovaná zmena, Pozrieť náhľad…)`, !SLOVA.test(r.text), (r.text.match(SLOVA) || [''])[0]);
+  if (r.ram !== 'bez') t(`${meno}: ${TELEFON ? 'lišta Domov | Zmeny | Viac len na hlavných obrazovkách' : 'panel vľavo, obsah vedľa neho'}`, r.ram === 'ok', r.ram);
   snimka++;
   await s.screenshot({ path: `${SNIMKY}/${PREFIX}-${String(snimka).padStart(2, '0')}-${meno}.png`, fullPage: TELEFON ? false : true });
 }
 
 async function tuk(loc) { tuknutia++; await (typeof loc === 'string' ? s.locator(loc) : loc).first().click(); }
-// tlačidlo, ktoré úpravu uloží a otvorí náhľad: na obrazovkách akcie, novinky, časti stránky a fotky „Pozrieť a zverejniť“
-// (lišta dole), na ostatných zatiaľ „Pozrieť náhľad“
-const NAHLAD = 'button:has-text("Pozrieť náhľad"), .dole.par button[name=po][value=nahlad]';
+// tlačidlo, ktoré úpravu uloží a otvorí náhľad: „Pozrieť a zverejniť“ (každá úprava má dve tlačidlá, oprava 4)
+const NAHLAD = '.par button[name=po][value=nahlad]';
 const SPAT = '.dole.par button[name=po][value=spat]';   // „Uložiť a zmeniť ešte niečo“
+// nový rámec správy (oprava 4, etapa 7a): počet zmien, ktoré čakajú na zverejnenie, nesie body (data-caka); lišta
+// „Čakajú zmeny (N) – Pozrieť a zverejniť“ je na hlavných obrazovkách; Domov | Zmeny | Viac dole (na počítači vľavo)
+const nicNecaka = async (str = s) => (await str.locator('body[data-caka="0"]').count()) === 1;
+const nieciCaka = async (str = s) => (await str.locator('body[data-caka]:not([data-caka="0"])').count()) === 1;
+const konceptPopis = () => { try { return JSON.parse(fs.readFileSync(`${DATA}/koncept/navrh.json`, 'utf8')).popis.join(', '); } catch (e) { return ''; } };
+// cesta z Domova k obrazovke tak, ako ju ťuká Mário (Rýchlo, stránky webu, Ďalšie stránky, Viac)
+const DALSIE = '.stranky-webu a:has-text("Ďalšie stránky")', VIAC = 'nav.karty a:has-text("Viac")';
+const CESTY = { 'Otváracie hodiny': ['.rychlo a:has-text("Hodiny a sviatky")'], 'Kontakt a firma': ['.rychlo a:has-text("Telefón a adresa")'],
+  'Akcie': ['.stranky-webu a:has-text("Akcie")'], 'Novinky': ['.stranky-webu a:has-text("Novinky")'], 'Texty stránok': ['.stranky-webu a:has-text("Úvod")'],
+  'Cenník a letáky': [DALSIE, 'a.riadok:has-text("Cenník akcií a letáky")'], 'Fotky v galérii': [DALSIE, 'a.riadok:has(b:text-is("Galéria"))'],
+  'Časté otázky': [DALSIE, 'a.riadok:has(b:text-is("Časté otázky"))'], 'Ďalšie časti stránok': [DALSIE], 'História': ['nav.karty a:has-text("Zmeny")'],
+  'Texty pre Google': [VIAC, 'a.riadok:has-text("Ako stránky ukáže Google")'], 'Nastavenia': [VIAC, 'a.riadok:has(b:text-is("Nastavenia"))'], 'Pomoc': [VIAC, 'a.riadok:has(b:text-is("Pomoc"))'] };
+async function dom(co) { await s.goto(URL + 'sprava/'); for (const l of CESTY[co]) await tuk(l); }
+// náhľad zmien, ktoré čakajú: z hlavnej obrazovky lištou Čakajú zmeny, z úpravy (lišta tam nie je) cez Domov
+async function tukNahlad() { if (await s.locator('a.caka-lista').count()) await tuk('a.caka-lista'); else { tuknutia++; await s.goto(URL + 'sprava/index.php?s=nahlad'); } }
+// Odhlásiť je vo Viac
+async function odhlas() { if (!(await s.locator(VIAC).isVisible())) await s.goto(URL + 'sprava/'); await tuk(VIAC); await tuk('main button:has-text("Odhlásiť")'); }
 // obrazovka akcie a novinky: zložená časť (Názov a text, Leták a PDF, Fotky tovaru, Ďalšie nastavenia…) sa otvorí ťuknutím
 async function otvor(id, strana = s) {
   const d = strana.locator('details#' + id);
@@ -133,7 +158,7 @@ async function zverejni(popis) {
   await tuk('button:has-text("Zverejniť na webe")');
   await s.waitForLoadState('domcontentloaded');
   t(`${popis}: zverejnené`, (await s.locator('.hlaska.ok').innerText()).includes('Zmena je na webe'));
-  t(`${popis}: stav Všetko je na webe`, (await s.locator('.stav.ok').count()) === 1);
+  t(`${popis}: nič nečaká na zverejnenie, hláška ponúka Vrátiť túto zmenu`, (await nicNecaka()) && (await s.locator('.hlaska.ok button:has-text("Vrátiť túto zmenu")').count()) === 1);
 }
 
 try {
@@ -144,8 +169,15 @@ try {
     && (await s.locator('h1').innerText()) !== 'Správa sa aktualizuje', await s.locator('h1').innerText());
   await pis('input[name=meno]', 'Mário'); await pis('input[name=heslo]', HESLO);
   await tuk('button:has-text("Prihlásiť sa")');
-  await s.waitForSelector('.dlazdice');
-  t('nová správa cez starú: Domov, staré stránky sú už pripravené (bez nového oznamu o príprave)', (await s.locator('h1').innerText()) === 'Správa webu' && !(await s.locator('.hlaska').allInnerTexts()).join(' ').includes('Správa je aktualizovaná'));
+  // „Čo je nové v správe“: účet z opravy 3 ju po aktualizácii uvidí raz, hneď po prihlásení; potom Domov
+  await s.waitForSelector('.domov, h1:has-text("Čo je nové v správe")');
+  { const h1 = await s.locator('h1').innerText(), nove = (await s.locator('ul.nove li b').allInnerTexts()).join('|');
+    await obrazovka('co-je-nove');
+    await tuk('a:has-text("Pokračovať na Domov")');
+    await s.goto(URL + 'sprava/');
+    t('nová správa cez starú: po prvom prihlásení raz „Čo je nové v správe“ (Domov, Zmeny a Viac, Vrátiť, fotky, dve tlačidlá), potom Domov', h1 === 'Čo je nové v správe' && nove.includes('Zmeny a Vrátiť') && nove.includes('Fotky z telefónu aj z počítača')
+      && nove.includes('Dve tlačidlá pri každej úprave') && !nove.includes('Hľadať') && (await s.locator('.domov').count()) === 1 && fs.existsSync(`${DATA}/videl.json`), `${h1} | ${nove}`); }
+  t('nová správa cez starú: Domov, staré stránky sú už pripravené (bez nového oznamu o príprave)', (await s.locator('h1').innerText()).startsWith('Dobrý deň') && !(await s.locator('.hlaska').allInnerTexts()).join(' ').includes('Správa je aktualizovaná'));
   { const nov = (await verejna('novinky/index.html')).text;
     t('nová správa cez starú: novinka, ktorú majiteľ pridal starou správou, je na webe a dá sa otvoriť v novej', nov.includes('Plotové tvárnice Premac') && (await (await s.request.get(URL + 'sprava/index.php?s=novinka&id=plotove-tvarnice-premac')).text()).includes('Cenník tvárnic')); }
   await s.goto(URL + 'sprava/index.php?s=kontrola');
@@ -183,15 +215,15 @@ try {
   await pis('input[name=heslo]', HESLO);
   await pis('input[name=heslo2]', HESLO);
   await tuk('button:has-text("Uložiť a pokračovať")');
-  await s.waitForSelector('.dlazdice');
-  t('po nastavení prihlásený na Domove', (await s.locator('h1').innerText()) === 'Správa webu');
+  await s.waitForSelector('.domov');
+  t('po nastavení prihlásený na Domove (účet z tejto správy „Čo je nové“ nevidí)', (await s.locator('h1').innerText()) === 'Dobrý deň, Mário.');
   // web pred aktualizáciou správy (schéma 1, e2e.sh: odmigruj.php): prvé otvorenie po prihlásení pripraví staré novinky
   t('Domov po aktualizácii správy: oznam, že staré novinky sa dajú meniť celé', (await s.locator('.hlaska').allInnerTexts()).join(' ').includes('Správa je aktualizovaná. Staré novinky (napríklad Dekoračné kamene) teraz zmeníte celé'));
   await obrazovka('domov');
   }
 
   // ---------- 2. odhlásenie a prihlásenie ----------
-  await tuk('header button:has-text("Odhlásiť")');
+  await odhlas();
   await s.waitForSelector('input[name=heslo]');
   await pis('input[name=meno]', 'Mário'); await pis('input[name=heslo]', 'zle-heslo-123');
   await tuk('button:has-text("Prihlásiť sa")');
@@ -199,8 +231,8 @@ try {
   await pis('input[name=meno]', 'mário'); await pis('input[name=heslo]', HESLO);
   await obrazovka('prihlasenie');
   await tuk('button:has-text("Prihlásiť sa")');
-  await s.waitForSelector('.dlazdice');
-  t('prihlásenie heslom (bez zdvojeného pozdravu, pokusy po slovensky – D3)', (await s.locator('h1').innerText()) === 'Správa webu' && (await s.locator('main').innerText()).match(/Dobrý deň/g).length === 1
+  await s.waitForSelector('.domov');
+  t('prihlásenie heslom (bez zdvojeného pozdravu, pokusy po slovensky – D3)', (await s.locator('h1').innerText()).startsWith('Dobrý deň') && (await s.locator('main').innerText()).match(/Dobrý deň/g).length === 1
     && (await s.locator('.hlaska').first().innerText()).includes('bol 1 nesprávny pokus'));
 
   // odkaz na web má číslo revízie údajov: po zverejnení je adresa iná a prehliadač neukáže starú stránku z pamäte
@@ -221,8 +253,8 @@ try {
   { const m = await s.locator('main').innerText();
     t('prvá zmena jednej vety: náhľad hlási 1 stránku (Služby)', m.includes('Zmení sa 1 stránka. Pozrite si ju:') && (await s.locator('ul.stranky li').allInnerTexts()).join(' ').includes('Služby'), (m.match(/Zmen[íi]a? sa \d+ strán\S*/) || [''])[0]); }
   await tuk('button:has-text("Zahodiť zmenu")');
-  await s.waitForSelector('.dlazdice');
-  t('prvá zmena zahodená, web bez zmeny', (await s.locator('.stav.ok').count()) === 1 && !(await verejna('sluzby.html')).text.includes('Prvá skúšobná veta'));
+  await s.waitForSelector('.domov');
+  t('prvá zmena zahodená, web bez zmeny', (await nicNecaka()) && !(await verejna('sluzby.html')).text.includes('Prvá skúšobná veta'));
 
   // Máriove grafiky s údajom v obrázku: pred zmenami sú všetky na webe
   const pocetFig = async c => ((await verejna(c)).text.match(/<figure class="fig"><a href="[^"]*img\/grafika\//g) || []).length;
@@ -240,7 +272,7 @@ try {
       && sl.includes('sluzba-sortiment-480') && sl.includes('sluzba-doprava-480') && sl.includes('sluzba-platba-180')); }
 
   // ---------- 3. otváracie hodiny ----------
-  await tuk('a.dlazdica:has-text("Otváracie hodiny")');
+  await dom('Otváracie hodiny');
   await s.locator('input[name="den[6][do]"]').fill('11:00');
   await obrazovka('hodiny');
   await tuk(NAHLAD);
@@ -273,7 +305,7 @@ try {
   if (TELEFON) await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 1.6e6 / 8 * 10, uploadThroughput: 1.5e6 / 8 });
   const tuk0 = tuknutia, t0 = Date.now();
   await s.goto(URL + 'sprava/');
-  await tuk('a.dlazdica:has-text("Akcie")');
+  await dom('Akcie');
   await rozmyslaj(TELEFON);
   await obrazovka('akcie');
   await tuk('a:has-text("+ Pridať akciu")');
@@ -329,11 +361,11 @@ try {
 
   // ---------- 6. nový leták PDF na stránke Akcie ----------
   await s.goto(URL + 'sprava/');
-  await tuk('a.dlazdica:has-text("Cenník a letáky")');
+  await dom('Cenník a letáky');
   await obrazovka('cennik');
   await s.locator('input[name=letak_pdf]').setInputFiles(`${VST}/letak.pdf`);
   await pis('input[name=text]', 'Leták akcie: skúšobný leták');
-  await tuk('button:has-text("Pridať leták")');
+  await tuk('form:has(input[name=a][value=letak-pridat]) button[name=po][value=nahlad]');
   await s.waitForSelector('h1:has-text("Náhľad zmeny")');
   await zverejni('letak');
   v = await verejna('akcie/index.html');
@@ -354,7 +386,7 @@ try {
 
   // ---------- 8. krok späť (vrátiť skrytie) ----------
   await s.goto(URL + 'sprava/');
-  await tuk('a.dlazdica:has-text("História")');
+  await dom('História');
   await obrazovka('historia');
   await tuk('button:has-text("Vrátiť")');
   await s.waitForSelector('h1:has-text("Náhľad zmeny")');
@@ -365,16 +397,16 @@ try {
   const nb = (x) => x.replace(/ /g, ' ');
   const jr = (x) => nb(x).replace(/\s+/g, ' ').trim();   // text prvku v jednom riadku
   await s.goto(URL + 'sprava/index.php?s=texty');
-  await pis('textarea[name=sluzby_uvod]', 'Rozpracovaná veta Služieb, ktorá čaká na zverejnenie a nesmie sa stratiť.');
+  await pis('textarea[name=sluzby_uvod]', 'Čakajúca veta Služieb, ktorá čaká na zverejnenie a nesmie sa stratiť.');
   await tuk(NAHLAD);
   await s.waitForSelector('h1:has-text("Náhľad zmeny")');
   await s.goto(URL + 'sprava/index.php?s=historia');
-  t('História pri rozpracovanej zmene: povie, že vrátiť sa dá až po zverejnení alebo zahodení', (await s.locator('main').innerText()).includes('čaká nezverejnená zmena'));
+  t('História pri rozpracovanej zmene: povie, že vrátiť sa dá až po zverejnení alebo zahodení', (await s.locator('main').innerText()).includes('Vrátiť sa dá až potom, keď zmeny, ktoré čakajú, zverejníte alebo zahodíte.'));
   await obrazovka('historia-s-rozpracovanou');
   await tuk('button:has-text("Vrátiť")');
   await s.waitForSelector('h1:has-text("Náhľad zmeny")');
-  t('Vrátiť pri rozpracovanej zmene: zmenu nezahodí a povie, čo urobiť', (await s.locator('.hlaska').allInnerTexts()).join(' ').includes('Najprv zverejnite alebo zahoďte rozpracovanú zmenu')
-    && (await s.locator('p.vela').first().innerText()).includes('Texty stránok') && nb(await s.locator('.zmeny').innerText()).includes('Rozpracovaná veta Služieb'), (await s.locator('p.vela').first().innerText()).slice(0, 80));
+  t('Vrátiť pri rozpracovanej zmene: zmenu nezahodí a povie, čo urobiť', (await s.locator('.hlaska').allInnerTexts()).join(' ').includes('Najprv zverejnite alebo zahoďte zmeny, ktoré čakajú')
+    && (await s.locator('p.vela').first().innerText()).includes('Texty stránok') && nb(await s.locator('.zmeny').innerText()).includes('Čakajúca veta Služieb'), (await s.locator('p.vela').first().innerText()).slice(0, 80));
   // druhé zariadenie (počítač) s tým istým účtom
   const k2 = await prehliadac.newContext({ viewport: { width: 1280, height: 800 }, locale: 'sk-SK' });
   const p2 = await k2.newPage();
@@ -382,7 +414,7 @@ try {
   await p2.goto(URL + 'sprava/');
   await p2.locator('input[name=meno]').fill('Mário'); await p2.locator('input[name=heslo]').fill(HESLO);
   await p2.locator('button:has-text("Prihlásiť sa")').click();
-  await p2.waitForSelector('.dlazdice');
+  await p2.waitForSelector('.domov');
   // prvé zariadenie má otvorený formulár hodín; druhé medzitým rozpracovanú zmenu upraví
   await s.goto(URL + 'sprava/index.php?s=hodiny');
   await s.locator('input[name="den[6][do]"]').fill('10:00');
@@ -435,12 +467,12 @@ try {
   await k2.close();
   await s.goto(URL + 'sprava/index.php?s=nahlad');
   await tuk('button:has-text("Zahodiť zmenu")');
-  await s.waitForSelector('.dlazdice');
-  t('po skúške dvoch zariadení: zmena zahodená, web bez zmeny', (await s.locator('.stav.ok').count()) === 1 && (await verejna('kontakt.html')).text.includes('<td>Sobota</td><td>7:00 – 11:00</td>'));
+  await s.waitForSelector('.domov');
+  t('po skúške dvoch zariadení: zmena zahodená, web bez zmeny', (await nicNecaka()) && (await verejna('kontakt.html')).text.includes('<td>Sobota</td><td>7:00 – 11:00</td>'));
 
   // ---------- 8a. nová novinka v troch krokoch (V1; oprava 4, etapa 2) ----------
   await s.goto(URL + 'sprava/');
-  await tuk('a.dlazdica:has-text("Novinky")');
+  await dom('Novinky');
   await obrazovka('novinky');
   const tukN = tuknutia;
   await tuk('a:has-text("+ Pridať novinku")');
@@ -452,11 +484,11 @@ try {
   await tuk('button:has-text("Ďalej: fotky")');
   await s.waitForSelector('.hlaska.chyba');
   t('nová novinka: názov z jedného slova sa odmietne hneď v prvom kroku, napísané ostane vo formulári', (await s.locator('.hlaska.chyba').innerText()).includes('2 až 7 slov') && (await s.locator('input[name=nazov]').inputValue()) === 'Novinka'
-    && (await s.locator('textarea[name=popis]').inputValue()).startsWith('Nová skúšobná dlažba') && (await s.locator('.stav.ok').count()) === 1);
+    && (await s.locator('textarea[name=popis]').inputValue()).startsWith('Nová skúšobná dlažba') && (await nicNecaka()));
   await pis('input[name=nazov]', 'Skúšobná novinka dlažba');
   await tuk('button:has-text("Ďalej: fotky")');
   await s.waitForSelector('p.krok:has-text("Krok 2 z 3")');
-  t('nová novinka: po prvom kroku je v rozpracovanej zmene (lišta Nezverejnené), na webe ešte nie je', (await s.locator('.stav.cak').innerText()).includes('Nová novinka: Skúšobná novinka dlažba') && (await verejna('novinky/skusobna-novinka-dlazba.html')).kod === 404);
+  t('nová novinka: po prvom kroku je v rozpracovanej zmene (lišta Nezverejnené), na webe ešte nie je', (await nieciCaka()) && konceptPopis().includes('Nová novinka: Skúšobná novinka dlažba') && (await verejna('novinky/skusobna-novinka-dlazba.html')).kod === 404);
   await vyberFotky(s.locator('main'), `${VST}/letak.jpg`);
   await obrazovka('novinka-krok2');
   await tuk('button:has-text("Ďalej: ceny a obsah")');
@@ -479,7 +511,7 @@ try {
   await obrazovka('novinka-novy-text');
   await tuk(SPAT);
   await s.waitForSelector('p.krok:has-text("Krok 3 z 3")');
-  t('nová novinka: po uložení časti sa vráti na tretí krok; rozpísaný cenník je prvá časť stránky, Text posledná', (await s.locator('.hlaska.ok').innerText()).includes('Uložené do rozpracovanej zmeny')
+  t('nová novinka: po uložení časti sa vráti na tretí krok; rozpísaný cenník je prvá časť stránky, Text posledná', (await s.locator('.hlaska.ok').innerText()).includes('Uložené. Na webe to bude')
     && jr(await s.locator('ul.zoznam.bloky li').first().innerText()).includes('Cenník 1 cena · od 9,22 €/m²') && (await s.locator('ul.zoznam.bloky li').count()) === 3
     && jr(await s.locator('ul.zoznam.bloky li').last().innerText()).includes('„Prvý odsek skúšobnej novinky.“') && (await s.locator('#riadky').count()) === 0, jr(await s.locator('ul.zoznam.bloky').innerText()).slice(0, 200));
   await tuk('details.dalsie-nast > summary');
@@ -490,7 +522,7 @@ try {
   t(`nová novinka s fotkou, cenníkom a textom: ${tuknutia - tukN} ťuknutí (≤ 20), na piatich obrazovkách`, tuknutia - tukN <= 20);
   t('novinka: náhľad ukazuje, čo sa zmení (S8)', nb(await s.locator('.zmeny').innerText()).includes('Nová novinka „Skúšobná novinka dlažba“: 1 cena, 1 fotka'), nb(await s.locator('.zmeny').innerText()).slice(0, 200));
   // Upraviť ďalej z náhľadu vedie späť na tretí krok; krok sa nedá preskočiť adresou
-  await tuk('a:has-text("Upraviť ďalej")');
+  await tuk('a:has-text("Späť k úprave")');
   await s.waitForSelector('p.krok:has-text("Krok 3 z 3")');
   await s.goto(URL + 'sprava/index.php?s=novinka&id=nova&krok=3');
   t('nová novinka: krok 3 bez založenej novinky ukáže prvý krok', (await s.locator('p.krok').innerText()).includes('Krok 1 z 3'));
@@ -513,7 +545,7 @@ try {
 
   // ---------- 8a-1. cena v pôvodnej novinke (obsah stránky v blokoch) ----------
   await s.goto(URL + 'sprava/');
-  await tuk('a.dlazdica:has-text("Novinky")');
+  await dom('Novinky');
   await tuk('a.riadok:has-text("Dekoračné kamene")');
   await s.waitForSelector('h2:has-text("Ceny na tejto stránke")');
   t('novinka: Ceny na tejto stránke a Obsah stránky s blokmi', nb(await s.locator('#ceny ~ ul').first().innerText()).includes('Cenník – Dekoračné kamene: od 8,95 € (5 položiek)')
@@ -535,7 +567,7 @@ try {
   t('cenník: riadky hore, dve tlačidlá uloženia v lište dole', (await s.locator('.dole.par button').allInnerTexts()).join('|') === 'Pozrieť a zverejniť|Uložiť a zmeniť ešte niečo');
   await tuk(SPAT);
   await s.waitForSelector('h2:has-text("Ceny na tejto stránke")');
-  t('cenník uložený do rozpracovanej zmeny, späť na novinke', (await s.locator('.hlaska.ok').innerText()).includes('Uložené do rozpracovanej zmeny') && (await s.locator('.stav.cak').count()) === 1
+  t('cenník uložený do rozpracovanej zmeny, späť na novinke', (await s.locator('.hlaska.ok').innerText()).includes('Uložené. Na webe to bude') && (await nieciCaka())
     && nb(await s.locator('#ceny ~ ul').first().innerText()).includes('od 7,90 € (6 položiek)'));
   await tuk(NAHLAD);
   await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
@@ -564,7 +596,7 @@ try {
   await obrazovka('cennik-novy');
   await tuk(NAHLAD);
   await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
-  t('nová novinka: náhľad – nový blok Cenník', nb(await s.locator('.zmeny').innerText()).includes('Novinka „Skúšobná novinka dlažba“: nový blok Cenník „Cenník dlažby · 1 cena · od 9,80 €/m²“'), nb(await s.locator('.zmeny').innerText()).slice(0, 300));
+  t('nová novinka: náhľad – nový blok Cenník', nb(await s.locator('.zmeny').innerText()).includes('Novinka „Skúšobná novinka dlažba“: nová časť Cenník „Cenník dlažby · 1 cena · od 9,80 €/m²“'), nb(await s.locator('.zmeny').innerText()).slice(0, 300));
   await zverejni('novinka-novy-cennik');
   t('nová novinka: druhý cenník je na konci obsahu stránky', nb((await verejna(nn)).text).includes('<h2 class="sh rv"><span class="dr"><span>Cenník dlažby</span></span></h2><div class="cennik"><article class="cen rv"><div><b>Dlažba Holland červená</b><span>m², cena s DPH</span></div><strong>od 9,80 €/m²</strong>'));
   await s.goto(URL + 'sprava/index.php?s=novinka&id=skusobna-novinka-dlazba');
@@ -572,18 +604,18 @@ try {
 
   // ---------- 8b. sviatok bez zmeny bežných hodín (V2) ----------
   await s.goto(URL + 'sprava/');
-  await tuk('a.dlazdica:has-text("Otváracie hodiny")');
+  await dom('Otváracie hodiny');
   await s.locator('form.vynimka input[name=od]').fill('2026-12-24');
   await s.locator('form.vynimka input[name=do]').fill('2026-12-26');
   await pis('form.vynimka input[name=nazov]', 'Vianoce');
   await obrazovka('hodiny-oznam');
-  await tuk('button:has-text("Pridať oznam a pozrieť náhľad")');
+  await tuk('form:has(input[name=a][value=vynimka-pridat]) button[name=po][value=nahlad]');
   await s.waitForSelector('h1:has-text("Náhľad zmeny")');
   t('oznam: náhľad „pred → po“', nb(await s.locator('.zmeny').innerText()).includes('Vianoce 24. 12. – 26. 12. 2026: zatvorené'));
   // S3: z náhľadu späť do formulára, zmena ostane
-  await tuk('a:has-text("Upraviť ďalej")');
-  t('Upraviť ďalej vedie do formulára hodín (S3)', (await s.locator('h1').innerText()).startsWith('Otváracie hodiny') && (await s.locator('.stav.cak').count()) === 1);
-  await tuk('a.stav.cak');
+  await tuk('a:has-text("Späť k úprave")');
+  t('Upraviť ďalej vedie do formulára hodín (S3)', (await s.locator('h1').innerText()).startsWith('Otváracie hodiny') && (await nieciCaka()));
+  await tukNahlad();
   await s.waitForSelector('h1:has-text("Náhľad zmeny")');
   await zverejni('oznam');
   for (const [c, bezne] of [['kontakt.html', '<td>Sobota</td><td>7:00 – 11:00</td>'], ['index.html', 'So 7:00 – 11:00'], ['akcie/porfix.html', 'So 7:00 – 11:00']]) {
@@ -595,7 +627,7 @@ try {
 
   // ---------- 8c. fotka v galérii (V3) ----------
   await s.goto(URL + 'sprava/');
-  await tuk('a.dlazdica:has-text("Fotky v galérii")');
+  await dom('Fotky v galérii');
   await obrazovka('galeria');
   const gt = nb(await s.locator('main').innerText());
   t('galéria v správe: albumy grafiky a poznámka pri obrázku so starými hodinami', gt.includes('Letáky a bannery') && gt.includes('Logo a firemná grafika') && gt.includes('nie je na webe')
@@ -606,8 +638,8 @@ try {
     && (await fg.locator('.dole button:visible').allInnerTexts()).join('|') === 'Pozrieť a zverejniť|Uložiť a zmeniť ešte niečo' && +(await fg.locator('li.hotova').getAttribute('data-kb')) > 20 && +(await fg.locator('li.hotova').getAttribute('data-kb')) < 1500, await fg.locator('.fronta-stav').innerText().catch(() => ''));
   await tukS(fg.locator('button[name=po][value=spat]'));
   await s.waitForSelector('.hlaska.ok');
-  t('galéria: Uložiť a zmeniť ešte niečo vráti na Fotky v galérii; fotka je prvá v albume s predvoleným popisom', (await s.locator('h1').innerText()) === 'Fotky v galérii' && (await s.locator('.hlaska.ok').innerText()).includes('pridaná do rozpracovanej zmeny')
-    && (await s.locator('.stav.cak').count()) === 1 && (await s.locator('.fotky-mriezka:not(.nove) img').first().getAttribute('alt')) === 'Naša predajňa a sklad – fotka 14', await s.locator('.fotky-mriezka:not(.nove) img').first().getAttribute('alt'));
+  t('galéria: Uložiť a zmeniť ešte niečo vráti na Fotky v galérii; fotka je prvá v albume s predvoleným popisom', (await s.locator('h1').innerText()) === 'Galéria' && (await s.locator('.hlaska.ok').innerText()).includes('Fotka je pridaná')
+    && (await nieciCaka()) && (await s.locator('.fotky-mriezka:not(.nove) img').first().getAttribute('alt')) === 'Naša predajňa a sklad – fotka 14', await s.locator('.fotky-mriezka:not(.nove) img').first().getAttribute('alt'));
   await tukS(s.locator('.fotky-mriezka:not(.nove) a.nahlad-fotky').first());
   await s.waitForSelector('h1:has-text("Fotka")');
   t('hárok fotky: fotka 1 z 14, pole Čo je na fotke a dve tlačidlá uloženia', nb(await s.locator('p.vela').first().innerText()).includes('Naša predajňa a sklad. Fotka 1 z 14.') && (await s.locator('input[name=popis]').inputValue()) === 'Naša predajňa a sklad – fotka 14'
@@ -622,7 +654,7 @@ try {
 
   // ---------- 8d. text stránky (V4) ----------
   await s.goto(URL + 'sprava/');
-  await tuk('a.dlazdica:has-text("Texty stránok")');
+  await dom('Texty stránok');
   await obrazovka('texty');
   await pis('textarea[name=sluzby_uvod]', 'Skúšobná veta pod nadpisom Služieb: poradenstvo a cenová ponuka sú zadarmo.');
   await tuk(NAHLAD);
@@ -633,7 +665,7 @@ try {
 
   // ---------- 8e. telefón a e-mail (V4) a vrátenie ----------
   await s.goto(URL + 'sprava/');
-  await tuk('a.dlazdica:has-text("Kontakt a firma")');
+  await dom('Kontakt a firma');
   await obrazovka('kontakt');
   await pis('input[name=mobil]', '0905 111 222');
   await tuk(NAHLAD);
@@ -661,8 +693,8 @@ try {
   await s.goto(URL + 'kontakt.html'); await s.locator('.kk2').scrollIntoViewIfNeeded();
   t('kontakt: karta bez obrázka sa zobrazí', (await s.locator('.kk.bez-obr .big').first().isVisible()) && (await s.locator('.kk.bez-obr picture').count()) === 0);
   await s.goto(URL + 'sprava/');
-  await tuk('a.dlazdica:has-text("História")');
-  t('História ukazuje, čo sa zmenilo (S8)', nb(await s.locator('.zmeny-h').first().innerText()).includes('0905 111 222'));
+  await dom('História');
+  t('História ukazuje, čo sa zmenilo (S8)', nb(await s.locator('.zmeny-h').first().textContent()).includes('0905 111 222'));
   await tuk('button:has-text("Vrátiť")');
   await s.waitForSelector('h1:has-text("Náhľad zmeny")');
   await zverejni('kontakt-vratenie');
@@ -679,7 +711,7 @@ try {
   for (const [pole, hodnota, popis, zmizne, ostane] of [['email', 'predajna@stavebniny-test.sk', 'e-mail', 'kontakt-napiste', 'kontakt-zavolajte-480'],
     ['pevna', '037 111 22 33', 'pevná linka', 'kontakt-zavolajte', 'kontakt-napiste-480']]) {
     await s.goto(URL + 'sprava/');
-    await tuk('a.dlazdica:has-text("Kontakt a firma")');
+    await dom('Kontakt a firma');
     await pis(`input[name=${pole}]`, hodnota);
     await tuk(NAHLAD);
     await s.waitForSelector('h1:has-text("Náhľad zmeny")');
@@ -691,7 +723,7 @@ try {
       && !(await verejna('letak.html')).text.includes('letak-stavebniny-richtarik') && (await pocetFig('letak.html')) === 2);
     t(`päta (${popis}): zmena skryje 3D vizitku v päte`, (await vizitkyVPate()) === 0);
     await s.goto(URL + 'sprava/');
-    await tuk('a.dlazdica:has-text("História")');
+    await dom('História');
     await tuk('button:has-text("Vrátiť")');
     await s.waitForSelector('h1:has-text("Náhľad zmeny")');
     await zverejni(`kontakt-${pole}-vratenie`);
@@ -703,7 +735,7 @@ try {
 
   // ---------- 8g. obrázok pridaný do albumu grafiky: v rámiku má obe šírky, na Galérii sa vykreslí a otvorí ----------
   await s.goto(URL + 'sprava/');
-  await tuk('a.dlazdica:has-text("Fotky v galérii")');
+  await dom('Fotky v galérii');
   const fgg = s.locator('form.nove-fotky:has(input[name=miesto][value="galeria:grafika"])');
   await vyberFotky(fgg, `${VST}/letak.jpg`);
   await tukS(fgg.locator('button[name=po][value=spat]'));
@@ -753,7 +785,7 @@ try {
   // ---------- 8i. balík so starým telefónom nahratý cez web, na ktorom majiteľ telefón zmenil ----------
   if (BALIK) {
     await s.goto(URL + 'sprava/');
-    await tuk('a.dlazdica:has-text("Kontakt a firma")');
+    await dom('Kontakt a firma');
     await pis('input[name=mobil]', '0905 111 222');
     await tuk(NAHLAD);
     await s.waitForSelector('h1:has-text("Náhľad zmeny")');
@@ -769,7 +801,7 @@ try {
     t('balík so starým telefónom: po obnovení nie je staré číslo ani v lište, päte a na tlačidlách', st === 0 && nv === Object.keys(BALIK).length, `staré na ${st}, nové na ${nv} stránkach`);
     await s.goto(URL + 'sprava/');
     t('balík so starým telefónom: upozornenie na Domove zmizlo, až keď je web v poriadku', (await s.locator('.hlaska.var:has-text("Web bol nahratý")').count()) === 0);
-    await tuk('a.dlazdica:has-text("Kontakt a firma")');
+    await dom('Kontakt a firma');
     await pis('input[name=mobil]', '0905 622 223');
     await tuk(NAHLAD);
     await s.waitForSelector('h1:has-text("Náhľad zmeny")');
@@ -793,12 +825,12 @@ try {
   await obrazovka('nahlad-nevrateny');
   t('nevrátený web: náhľad to povie a nedá sa zverejniť', (await s.locator('.hlaska.chyba').allInnerTexts()).join(' ').includes('nepodarilo vrátiť celý') && (await s.locator('button:has-text("Zverejniť na webe")').count()) === 0);
   await tuk('button:has-text("Zahodiť zmenu")');
-  await s.waitForSelector('.dlazdice');
+  await s.waitForSelector('.domov');
   { const hz = (await s.locator('.hlaska').allInnerTexts()).join(' | ');
-    t('nevrátený web: po zahodení správa netvrdí „Web ostal bez zmeny“ a upozornenie trvá', hz.includes('Rozpracovaná zmena je zahodená.') && !hz.includes('Web ostal bez zmeny') && hz.includes('nepodarilo vrátiť celý'), hz.slice(0, 200)); }
+    t('nevrátený web: po zahodení správa netvrdí „Web ostal bez zmeny“ a upozornenie trvá', hz.includes('Zmeny, ktoré čakali, sú zahodené.') && !hz.includes('Web ostal bez zmeny') && hz.includes('nepodarilo vrátiť celý'), hz.slice(0, 200)); }
   fs.rmSync(`${DATA}/zurnal.json`, { force: true });
   await s.goto(URL + 'sprava/');
-  t('nevrátený web: keď prekážka zmizne, upozornenie odíde', (await s.locator('.hlaska.chyba').count()) === 0 && (await s.locator('.stav.ok').count()) === 1);
+  t('nevrátený web: keď prekážka zmizne, upozornenie odíde', (await s.locator('.hlaska.chyba').count()) === 0 && (await nicNecaka()));
 
   // ---------- 8k. akcie a ceny: zmena len v údajoch, tabuľka cien z cenníka, zoznam zmien, rovnaký názov, veľké písmená ----------
   // dátum „Platí do“ skrytej akcie sa na webe neukazuje (stránka má len vetu, že akcia skončila; dátum viditeľnej akcie je od
@@ -817,10 +849,10 @@ try {
     t('len dátum Platí do: náhľad povie, že stránky webu sa nezmenia, a ponúkne Uložiť zmenu', hl.includes('Stránky webu sa nezmenia') && (await s.locator('button:has-text("Uložiť zmenu")').count()) === 1 && (await s.locator('button:has-text("Zverejniť na webe")').count()) === 0, hl); }
   await obrazovka('nahlad-len-udaje');
   if (await s.locator('button:has-text("Uložiť zmenu")').count()) { await tuk('button:has-text("Uložiť zmenu")'); await s.waitForLoadState('domcontentloaded'); }
-  t('len dátum Platí do: uložené, nič nezostalo rozpracované', (await s.locator('.hlaska.ok').allInnerTexts()).join(' ').includes('Zmena je uložená') && (await s.locator('.stav.ok').count()) === 1, (await s.locator('.hlaska').allInnerTexts()).join(' | ').slice(0, 200));
+  t('len dátum Platí do: uložené, nič nezostalo rozpracované', (await s.locator('.hlaska.ok').allInnerTexts()).join(' ').includes('Zmena je uložená') && (await nicNecaka()), (await s.locator('.hlaska').allInnerTexts()).join(' | ').slice(0, 200));
   await s.goto(URL + 'sprava/index.php?s=akcia&id=stavebne-naradie');
   t('len dátum Platí do: formulár akcie ho po uložení ukazuje', (await s.locator('input[name=plati_do]').inputValue()) === '2031-12-31');
-  if (await s.locator('.stav.cak').count()) { await s.goto(URL + 'sprava/index.php?s=nahlad'); await tuk('button:has-text("Zahodiť zmenu")'); await s.waitForSelector('.dlazdice'); }
+  if (await nieciCaka()) { await s.goto(URL + 'sprava/index.php?s=nahlad'); await tuk('button:has-text("Zahodiť zmenu")'); await s.waitForSelector('.domov'); }
   // úprava textu akcie s cenami z cenníka: nad tabuľkou ostáva odkaz na cenník (nie „zadané dnes“); text s veľkými písmenami ostáva
   await s.goto(URL + 'sprava/index.php?s=akcia&id=komin-qatro');
   await otvor('texty');
@@ -860,7 +892,7 @@ try {
     t('rovnaký názov akcie: chyba už pri vytvorení, s radou, čo pomôže', ch.includes('Rovnaký nadpis „Ytong v akcii“') && ch.includes('„Ďalšie nastavenia“') && ch.includes('pole „Nadpis stránky“') && !ch.includes('Zmeňte názov.')
       && (await s.locator('button:has-text("Zverejniť na webe")').count()) === 0, ch.slice(0, 300)); }
   await obrazovka('nahlad-rovnaky-nazov');
-  await tuk('a:has-text("Upraviť ďalej")');
+  await tuk('a:has-text("Späť k úprave")');
   await s.waitForSelector('input[name=seo_h1]');
   t('rovnaký názov akcie: Upraviť ďalej otvorí formulár s rozbalenou časťou Ďalšie nastavenia', await s.locator('details.dalsie-nast').evaluate((d) => d.open) && (await s.locator('input[name=seo_h1]').inputValue()) === 'Ytong v akcii');
   await pis('input[name=seo_h1]', 'Ytong nový leták v akcii');
@@ -869,8 +901,8 @@ try {
   await s.waitForSelector('h1:has-text("Náhľad zmeny")');
   t('rovnaký názov akcie: po prepísaní polí podľa rady sa dá zverejniť', (await s.locator('.hlaska.chyba').count()) === 0 && (await s.locator('button:has-text("Zverejniť na webe")').count()) === 1, (await s.locator('.hlaska.chyba').allInnerTexts()).join(' ').slice(0, 300));
   await tuk('button:has-text("Zahodiť zmenu")');
-  await s.waitForSelector('.dlazdice');
-  t('po skúškach akcií nič nezostalo rozpracované', (await s.locator('.stav.ok').count()) === 1);
+  await s.waitForSelector('.domov');
+  t('po skúškach akcií nič nezostalo rozpracované', (await nicNecaka()));
 
   // ---------- 8l. nahrávanie: veľkosť súborov, odoslanie až po príprave fotky, priehľadné pozadie, fotka HEIC ----------
   {
@@ -884,10 +916,10 @@ try {
     t('pole na PDF hovorí, aký veľký súbor smie byť', (await fl.locator('label.subor small').first().innerText()).includes('Najviac 25 MB'));
     await fl.locator('input[name=text]').fill('Skúšobný priveľký leták');
     await fl.locator('input[name=letak_pdf]').setInputFiles({ name: 'velky-letak.pdf', mimeType: 'application/pdf', buffer: Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(26 * MB, 32), Buffer.from('\n%%EOF\n')]) });
-    await fl.locator('button[type=submit]').click();
+    await fl.locator('button[name=po][value=nahlad]').click();
     await cakaj(500);
     t('PDF nad 25 MB: veta o veľkosti hneď, bez odoslania, formulár ostal vyplnený', posty.length === 0 && (await vety(fl)).includes('PDF je väčšie ako 25 MB') && (await fl.locator('input[name=text]').inputValue()) === 'Skúšobný priveľký leták'
-      && (await s.locator('h1').innerText()) === 'Cenník a letáky' && !(await fl.locator('button[type=submit]').isDisabled()), `${await vety(fl)} | odoslaní ${posty.length}`);
+      && (await s.locator('h1').innerText()) === 'Cenník a letáky' && !(await fl.locator('button[name=po][value=nahlad]').isDisabled()), `${await vety(fl)} | odoslaní ${posty.length}`);
     await obrazovka('cennik-privelke-pdf');
     await fl.locator('input[name=letak_pdf]').setInputFiles(`${VST}/letak.pdf`);
     t('po výbere menšieho PDF veta o veľkosti zmizne', (await fl.locator('small.zle').count()) === 0);
@@ -914,7 +946,7 @@ try {
     await s.locator('.dole.par button[name=po][value=nahlad]').click();
     await s.waitForLoadState('domcontentloaded');
     t('fotka a veľké PDF v jednom formulári: formulár sa odošle (žiadna veta o veľkosti súborov spolu)', posty.length === 1 && !posty[0].includes('fotka-nahrat') && !(await s.locator('main').innerText()).includes('príliš veľké'), (await s.locator('.hlaska').allInnerTexts()).join(' ').slice(0, 200));
-    if (await s.locator('.stav.cak').count()) { await s.goto(URL + 'sprava/index.php?s=nahlad'); await tuk('button:has-text("Zahodiť zmenu")'); await s.waitForSelector('.dlazdice'); }
+    if (await nieciCaka()) { await s.goto(URL + 'sprava/index.php?s=nahlad'); await tuk('button:has-text("Zahodiť zmenu")'); await s.waitForSelector('.domov'); }
     // kým sa fotka pripravuje a nahráva, formulár sa nedá odoslať (odišiel by bez nej); príprava je tu spomalená o 1,5 s
     posty.length = 0;
     await s.goto(URL + 'sprava/index.php?s=galeria');
@@ -923,7 +955,7 @@ try {
     await fg.locator('input[type=file]').setInputFiles(`${VST}/velky.jpg`);
     const pocas = await fg.evaluate((f) => { const b = f.querySelector('button[type=submit]'), von = { vypnute: b.disabled, stav: f.innerText.includes('Pripravujem fotku'), dlazdic: f.querySelectorAll('.fotky-mriezka.nove li.caka').length }; f.requestSubmit(); return von; });
     await cakaj(300);
-    t('počas prípravy fotky je tlačidlo vypnuté a formulár sa neodošle', pocas.vypnute && pocas.stav && pocas.dlazdic === 1 && posty.length === 0 && (await s.locator('h1').innerText()) === 'Fotky v galérii', JSON.stringify(pocas) + ` | odoslaní ${posty.length}`);
+    t('počas prípravy fotky je tlačidlo vypnuté a formulár sa neodošle', pocas.vypnute && pocas.stav && pocas.dlazdic === 1 && posty.length === 0 && (await s.locator('h1').innerText()) === 'Galéria', JSON.stringify(pocas) + ` | odoslaní ${posty.length}`);
     await s.waitForSelector('text=Fotka je pripravená', { timeout: 30000 }).catch(() => {});
     const po = await fg.evaluate((f) => ({ vypnute: f.querySelector('button[type=submit]').disabled, kb: +f.querySelector('li.hotova').getAttribute('data-kb'), znacka: (f.querySelector('input[name="foto_t[]"]') || {}).value || '', nahlad: f.querySelector('li.hotova img').src.slice(0, 5) }));
     t('po príprave fotky sa tlačidlo zapne, fotka je zmenšená (menej než pôvodných ' + Math.round(fs.statSync(`${VST}/velky.jpg`).size / 1024) + ' kB) a formulár nesie jej značku', !po.vypnute && po.kb > 100 && po.kb < fs.statSync(`${VST}/velky.jpg`).size / 1024
@@ -959,15 +991,15 @@ try {
     await obrazovka('galeria-heic');
     s.off('request', pocuvaj);
     await s.goto(URL + 'sprava/');
-    t('po skúškach nahrávania nič nezostalo rozpracované', (await s.locator('.stav.ok').count()) === 1);
+    t('po skúškach nahrávania nič nezostalo rozpracované', (await nicNecaka()));
   }
 
   // ---------- 8m. fáza 2: časté otázky, zľavy so zákazníckou kartou, doprava pri akciách, karta akcie, Platí do ----------
   const nh = (x) => nb(x.replace(/&nbsp;/g, ' '));
   // časté otázky: odpoveď s tlačidlom [telefón], posun, nová otázka v novej téme
-  await s.goto(URL + 'sprava/');
-  t('Domov: dlaždica Časté otázky s počtom otázok', /Časté otázky\s*15 otázok/.test(nb(await s.locator('a.dlazdica:has-text("Časté otázky")').innerText())));
-  await tuk('a.dlazdica:has-text("Časté otázky")');
+  await s.goto(URL + 'sprava/index.php?s=dalsie');
+  t('Ďalšie stránky: riadok Časté otázky s počtom otázok', /Časté otázky\s*15 otázok/.test(nb(await s.locator('a.riadok:has(b:text-is("Časté otázky"))').innerText())));
+  await dom('Časté otázky');
   await obrazovka('caste');
   t('časté otázky: zoznam po témach so slovami namiesto premenných', (await s.locator('main h2:has-text("Zľavy a platba")').count()) === 1 && !(await s.locator('main').innerText()).includes('{') && (await s.locator('main').innerText()).includes('[zľava v hotovosti]'));
   await tuk('a.riadok:has-text("Aký je váš e-mail?")');
@@ -979,7 +1011,7 @@ try {
   t('otázka: tlačidlo vloží slovo [telefón] na koniec odpovede', (await s.locator('textarea#odpoved').inputValue()) === 'Napíšte nám na info@stavebninyrichtarik.sk alebo zavolajte na [telefón]', await s.locator('textarea#odpoved').inputValue());
   await tuk('button:has-text("Uložiť")');
   await s.waitForSelector('h1:has-text("Časté otázky")');
-  t('otázka: uložená do rozpracovanej zmeny, späť na zozname', (await s.locator('.hlaska.ok').innerText()).includes('Uložené do rozpracovanej zmeny') && (await s.locator('.stav.cak').count()) === 1);
+  t('otázka: uložená do rozpracovanej zmeny, späť na zozname', (await s.locator('.hlaska.ok').innerText()).includes('Uložené. Na webe to bude') && (await nieciCaka()));
   await tuk(s.locator('li:has(a.riadok:has-text("Aký je váš e-mail?")) button:has-text("↑")'));
   await s.waitForSelector('h1:has-text("Časté otázky")');
   t('otázka: ↑ posunie otázku v téme', (await s.locator('main ul.zoznam').first().locator('a.riadok b').first().innerText()) === 'Aký je váš e-mail?');
@@ -1005,14 +1037,16 @@ try {
 
   // zľavy so zákazníckou kartou: 5 % → 6 % v hotovosti, staré percento v popisoch pre Google jedným ťuknutím
   await s.goto(URL + 'sprava/');
-  await tuk('a.dlazdica:has-text("Cenník a letáky")');
+  await dom('Cenník a letáky');
   await s.locator('#zlavy').scrollIntoViewIfNeeded();
   await obrazovka('cennik-zlavy');
   await pis('input[name=hotovost]', '6', TELEFON);
-  await tuk('form:has(input[name=a][value=zlavy]) button:has-text("Pozrieť náhľad")');
+  await tuk('form:has(input[name=a][value=zlavy]) button[name=po][value=nahlad]');
   await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
   { const zm = nb(await s.locator('.zmeny').innerText()), hv = nb((await s.locator('.hlaska.var').allInnerTexts()).join(' '));
-    t('zľavy: náhľad – 5 % → 6 %, obrázok zliav sa skryje, staré percento v popise pre Google', zm.includes('Zľava so zákazníckou kartou v hotovosti: 5 % → 6 %') && zm.includes('ikona zliav (Služby)')
+    // obrázky, ktoré sa skryjú, sú rad malých obrázkov pod zoznamom (oprava 4, etapa 7a), nie veta v zozname
+    t('zľavy: náhľad – 5 % → 6 %, obrázok zliav sa skryje, staré percento v popise pre Google', zm.includes('Zľava so zákazníckou kartou v hotovosti: 5 % → 6 %') && !zm.includes('Z webu sa skryjú obrázky')
+      && nb(await s.locator('.obrazky-zmiznu').innerText()).includes('Ikona zliav (Služby)')
       && hv.includes('Zľavy so zákazníckou kartou (5 % → 6 %)') && hv.includes('popis pre Google pri akcii „Betónové tvárnice“'), zm.slice(0, 300) + ' | ' + hv.slice(0, 300)); }
   await tuk('button:has-text("Nahradiť staré percento aj tam")');
   await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
@@ -1065,7 +1099,7 @@ try {
 
   // doprava pri akciách: nový riadok s odkazom na akciu; skrytá akcia z Dopravy zmizne
   await s.goto(URL + 'sprava/');
-  await tuk('a.dlazdica:has-text("Texty stránok")');
+  await dom('Texty stránok');
   await tuk('a:has-text("Upraviť dopravu pri akciách")');
   await s.waitForSelector('h1:has-text("Doprava pri akciách")');
   await obrazovka('doprava');
@@ -1129,13 +1163,16 @@ try {
 
   // ---------- 8n. fáza 2e až 2g: vety v katalógu a pri novinkách, staršie letáky a reklama, leták Schiedel, Kontakt a firma, texty pre Google ----------
   await s.goto(URL + 'sprava/');
-  t('Domov: dlaždice Kontakt a firma, Texty pre Google a Ďalšie časti stránok', (await s.locator('a.dlazdica:has-text("Kontakt a firma")').count()) === 1
-    && (await s.locator('a.dlazdica:has-text("Texty pre Google")').count()) === 1 && (await s.locator('a.dlazdica:has-text("Ďalšie časti stránok")').count()) === 1);
+  { const rychlo = (await s.locator('.rychlo a').allInnerTexts()).join('|');
+    await s.goto(URL + 'sprava/index.php?s=viac'); const viac = (await s.locator('main a.riadok b').allInnerTexts()).join('|');
+    await s.goto(URL + 'sprava/index.php?s=dalsie'); const dalsie = (await s.locator('main a.riadok b').allInnerTexts()).join('|');
+    t('Domov: Telefón a adresa v Rýchlo; Viac: Ako stránky ukáže Google; Ďalšie stránky: staršie letáky, reklama a leták Schiedel', rychlo.includes('Telefón a adresa') && viac.includes('Ako stránky ukáže Google')
+      && dalsie.includes('Akciový leták – Staršie letáky') && dalsie.includes('Akciový leták – Reklama') && dalsie.includes('Komínové systémy'), `${rychlo} / ${viac} / ${dalsie}`); }
   // vety v katalógu: pri Strešných oknách zmizne stará veta o akcii Fakro so zľavou 20 %
   t('katalóg na webe pred zmenou: veta o akcii Fakro 20 % je v oblasti kat-lede', /<!--s:kat-lede--><p class=lede>[^<]*Fakro so zľavou 20/.test(nh((await verejna('katalog/stresne-okna.html')).text)));
-  await tuk('a.dlazdica:has-text("Texty stránok")');
-  await tuk('a:has-text("Upraviť vety v katalógu")');
-  await s.waitForSelector('h1:has-text("Vety v katalógu")');
+  await dom('Texty stránok');
+  await tuk('a:has-text("Veta pod nadpisom v katalógu")');
+  await s.waitForSelector('h1:text-is("Katalóg")');
   await obrazovka('katalog-vety');
   await pis('label:has-text("Strešné okná") textarea', 'Strešné okná Velux, Fakro a RoofLITE. Poradíme vám s výberom.', TELEFON);
   await tuk(NAHLAD);
@@ -1157,8 +1194,8 @@ try {
   // staršie letáky: letáky zo stránky Akcie na Akciovom letáku vypnúť; reklama: nový text a posun vyššie
   t('Akciový leták pred zmenou: staršie letáky aj zo stránky Akcie', (await verejna('letak.html')).text.replace(/\r/g, '').includes('<!--s:letak-stare--><h2 class="sh rv"><span class="dr"><span>Staršie letáky</span></span></h2>\n<div class="pdfs rv"><a class="pdf" href="pdf/'));
   await s.goto(URL + 'sprava/');
-  await tuk('a.dlazdica:has-text("Ďalšie časti stránok")');
-  await s.waitForSelector('h1:has-text("Ďalšie časti stránok")');
+  await dom('Ďalšie časti stránok');
+  await s.waitForSelector('h1:has-text("Ďalšie stránky")');
   await obrazovka('casti');
   await tuk('a.riadok:has-text("Akciový leták – Staršie letáky")');
   await s.waitForSelector('h1:has-text("Akciový leták – Staršie letáky")');
@@ -1178,14 +1215,14 @@ try {
   await pis('textarea[name=text]', 'Reklamu pripravujeme aj do **Nitrianskych novín**.', TELEFON);
   await tuk('button:has-text("Uložiť")');
   await s.waitForSelector('h1:has-text("Akciový leták – Reklama")');
-  t('reklama: text uložený do rozpracovanej zmeny, späť na časti stránky', (await s.locator('.hlaska.ok').innerText()).includes('Uložené do rozpracovanej zmeny') && (await s.locator('ul.zoznam.bloky li').count()) === 3);
+  t('reklama: text uložený do rozpracovanej zmeny, späť na časti stránky', (await s.locator('.hlaska.ok').innerText()).includes('Uložené. Na webe to bude') && (await s.locator('ul.zoznam.bloky li').count()) === 3);
   await tuk(s.locator('li:has(a.riadok b:text-is("Text")) button:has-text("↑")'));
   await s.waitForSelector('h1:has-text("Akciový leták – Reklama")');
   t('reklama: ↑ posunie text nad fotky', (await s.locator('ul.zoznam.bloky li a.riadok b').nth(1).innerText()) === 'Text');
   await obrazovka('cast-reklama');
-  await tuk('a.stav.cak');
+  await tukNahlad();
   await s.waitForSelector('h1:has-text("Náhľad zmeny")');
-  { const z = nb(await s.locator('.zmeny').innerText()); t('reklama: náhľad – nový blok Text (veľké písmeno textu ostane)', z.includes('Akciový leták – Reklama: nový blok Text „Reklamu pripravujeme aj do Nitrianskych novín.“'), z); }
+  { const z = nb(await s.locator('.zmeny').innerText()); t('reklama: náhľad – nová časť Text (veľké písmeno textu ostane)', z.includes('Akciový leták – Reklama: nová časť Text „Reklamu pripravujeme aj do Nitrianskych novín.“'), z); }
   await zverejni('reklama');
   t('Akciový leták na webe: text v Reklame pred fotkami, tučné písmo', (await verejna('letak.html')).text.replace(/\r/g, '').includes('<span>Reklama</span></span></h2>\n<div class="txt rv"><p>Reklamu pripravujeme aj do <strong>Nitrianskych novín</strong>.</p></div>\n<div class="figs rv n2">'));
   // leták Schiedel v katalógu: odstrániť obrázok
@@ -1199,7 +1236,7 @@ try {
   await s.locator('input[name="f[r0][zmazat]"]').check();
   await tuk('button:has-text("Uložiť")');
   await s.waitForSelector('h1:has-text("Leták Schiedel")');
-  await tuk('a.stav.cak');
+  await tukNahlad();
   await s.waitForSelector('h1:has-text("Náhľad zmeny")');
   t('leták Schiedel: náhľad – obrázok odstránený', nb(await s.locator('.zmeny').innerText()).includes('Komínové systémy – leták Schiedel na karte značky: obrázok odstránený'));
   await zverejni('schiedel');
@@ -1207,7 +1244,7 @@ try {
     t('Komínové systémy na webe: karta Schiedel len s logom, bez letáku', !x.includes('img/p/571.webp') && x.includes('<!--s:kat-obr-571--><div class="zm logo"><img class="lg" src="../img/p/53.webp"')); }
   // Kontakt a firma: nová ulica a spôsob platby; adresa sa zmení všade, potom Vrátiť v Histórii
   await s.goto(URL + 'sprava/');
-  await tuk('a.dlazdica:has-text("Kontakt a firma")');
+  await dom('Kontakt a firma');
   await s.waitForSelector('h1:has-text("Kontakt a firma")');
   await obrazovka('kontakt-firma');
   await pis('input[name=ulica]', 'Novozámocká 70', TELEFON);
@@ -1217,7 +1254,7 @@ try {
   await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
   { const zm = nb(await s.locator('.zmeny').innerText());
     t('Kontakt a firma: náhľad – nová ulica, spôsoby platby, obrázky s adresou sa skryjú', zm.includes('Ulica a číslo: Novozámocká 62/68 → Novozámocká 70 (na všetkých stránkach)') && zm.includes('Spôsoby platby na Kontakte: Platba kartou (terminál VÚB banky), Nákup na splátky (Quatro), Platba mobilom (Apple Pay a Google Pay)')
-      && zm.includes('Z webu sa skryjú obrázky so starým údajom'), zm.slice(0, 400)); }
+      && (await s.locator('.obrazky-zmiznu .obrazky-rad li').count()) >= 1 && nb(await s.locator('.obrazky-zmiznu details').textContent()).includes('Z webu sa skryjú obrázky so starým údajom'), zm.slice(0, 400)); }
   await zverejni('kontakt-firma');
   { let stare = 0;
     for (const c of ['index.html', 'kontakt.html', 'o-nas.html', 'katalog/dlazby.html', '404.html']) { const x = nh((await verejna(c)).text); if (x.includes('Novozámocká 62/68')) stare++; t(`Kontakt a firma: nová ulica na ${c}`, x.includes('Novozámocká 70')); }
@@ -1225,8 +1262,8 @@ try {
     t('Kontakt a firma: stará ulica nikde, nový spôsob platby a údaje pre Google, 3D vizitka v päte skrytá', stare === 0 && k.includes('<br>Platba mobilom (Apple Pay a Google Pay)<!--/s:kontakt-platby-->') && k.includes('"streetAddress": "Novozámocká 70"')
       && (await vizitkyVPate()) === 0); }
   await s.goto(URL + 'sprava/');
-  await tuk('a.dlazdica:has-text("História")');
-  t('História: zmena ulice', nb(await s.locator('.zmeny-h').first().innerText()).includes('Novozámocká 70'));
+  await dom('História');
+  t('História: zmena ulice', nb(await s.locator('.zmeny-h').first().textContent()).includes('Novozámocká 70'));
   await tuk('button:has-text("Vrátiť")');
   await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
   await zverejni('kontakt-firma-vratenie');
@@ -1234,17 +1271,17 @@ try {
     && (await vizitkyVPate()) === PATA_VIZ.length);
   // texty pre Google: názov a popis stránky katalógu s počítadlom
   await s.goto(URL + 'sprava/');
-  await tuk('a.dlazdica:has-text("Texty pre Google")');
-  await s.waitForSelector('h1:has-text("Texty pre Google")');
+  await dom('Texty pre Google');
+  await s.waitForSelector('h1:has-text("Ako stránky ukáže Google")');
   await obrazovka('google');
-  t('texty pre Google: hlavné stránky a katalóg', (await s.locator('main h2:has-text("Hlavné stránky")').count()) === 1 && (await s.locator('main h2:has-text("Katalóg")').count()) === 1 && (await s.locator('main a.riadok').count()) >= 50);
+  t('ako stránky ukáže Google: hlavné stránky a katalóg', (await s.locator('main h2:has-text("Hlavné stránky")').count()) === 1 && (await s.locator('main h2:has-text("Katalóg")').count()) === 1 && (await s.locator('main a.riadok').count()) >= 50);
   await tuk('a.riadok:has(b:text-is("Strešné okná"))');
   await s.waitForSelector('input[name=titulok]');
   await obrazovka('google-stranka');
   await pis('input[name=titulok]', 'Strešné okná Velux a Fakro', TELEFON);
   await tuk(NAHLAD);
   await s.waitForSelector('h1:has-text("Náhľad zmeny")');
-  t('texty pre Google: náhľad – jedna stránka', nb(await s.locator('.zmeny').innerText()).includes('Texty pre Google: Strešné okná') && nb(await s.locator('main').innerText()).includes('Zmení sa 1 stránka'));
+  t('texty pre Google: náhľad – jedna stránka', nb(await s.locator('.zmeny').innerText()).includes('Ako ukáže Google: Strešné okná') && nb(await s.locator('main').innerText()).includes('Zmení sa 1 stránka'));
   await zverejni('google');
   t('texty pre Google na webe: nový titulok s príponou', (await verejna('katalog/stresne-okna.html')).text.includes('<!--s:meta--><title>Strešné okná Velux a Fakro | Stavebniny Richtárik Nitra</title>'));
   await s.goto(URL + 'sprava/index.php?s=google&p=katalog/stresne-okna.html');
@@ -1291,8 +1328,8 @@ try {
     await s.waitForSelector('h1:has-text("Fotka")');
     // majiteľ si fotku len pozrel: Uložiť a zmeniť ešte niečo ho vráti späť a prázdna rozpracovaná zmena nevznikne
     await tuk('.dole.par button[name=po][value=spat]');
-    await s.waitForSelector('h1:has-text("Fotky v galérii")');
-    t('hárok fotky bez zmeny: späť na Fotky v galérii, nič sa nerozpracovalo', (await s.locator('.stav.ok').count()) === 1 && (await s.locator('.hlaska').count()) === 0, (await s.locator('.stav').allInnerTexts()).join(' '));
+    await s.waitForSelector('h1:text-is("Galéria")');
+    t('hárok fotky bez zmeny: späť na Fotky v galérii, nič sa nerozpracovalo', (await nicNecaka()) && (await s.locator('.hlaska').count()) === 0, String(await s.locator('body').getAttribute('data-caka')));
     await tukS(mriezka().locator('a.nahlad-fotky').nth(2));
     await s.waitForSelector('h1:has-text("Fotka")');
     const velkaPred = await s.locator('.foto-velka img').getAttribute('src');
@@ -1308,7 +1345,7 @@ try {
       await obrazovka('harok-miesto');
       // miesto patrí k formuláru hárka: uloží ho aj tlačidlo uloženia dole (netreba ťuknúť Uložiť miesto)
       await tuk('.dole.par button[name=po][value=spat]');
-      await s.waitForSelector('h1:has-text("Fotky v galérii")');
+      await s.waitForSelector('h1:text-is("Galéria")');
       t('čo musí byť na fotke vidieť: uloží sa tlačidlom uloženia a náhľad v mriežke sa oreže okolo toho miesta', await mriezka().locator('img').nth(2).evaluate((i) => /^(1[89]|2[0-2])% (6[89]|7[0-2])%$/.test(i.getAttribute('data-pos') || '') && /^(1[89]|2[0-2])% (6[89]|7[0-2])%$/.test(i.style.objectPosition))
         && (await s.locator('.hlaska.ok').count()) === 1, await mriezka().locator('img').nth(2).getAttribute('data-pos')); }
     // odstrániť druhú fotku (naozaj zmizne z údajov; súbor ostane, kým ho drží záloha v Histórii)
@@ -1318,9 +1355,9 @@ try {
     await s.waitForSelector('h1:has-text("Fotka")');
     await tukS('button:has-text("Odstrániť fotku")');
     await s.waitForSelector('.hlaska.ok');
-    t('odstrániť fotku: späť na Fotky v galérii, v albume je o fotku menej a tretia je teraz druhá (vymenená, s pôvodným popisom)', (await s.locator('h1').innerText()) === 'Fotky v galérii' && (await s.locator('.hlaska.ok').innerText()).includes('Fotka je odstránená')
+    t('odstrániť fotku: späť na Fotky v galérii, v albume je o fotku menej a tretia je teraz druhá (vymenená, s pôvodným popisom)', (await s.locator('h1').innerText()) === 'Galéria' && (await s.locator('.hlaska.ok').innerText()).includes('Fotka je odstránená')
       && (await mriezka().locator('li').count()) === pred - 1 && (await mriezka().locator('img').nth(1).getAttribute('alt')) === tretia.alt && (await mriezka().locator('img').nth(1).getAttribute('src')) !== tretia.src);
-    await tuk('a.stav.cak');
+    await tukNahlad();
     await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
     { const z = nb(await s.locator('.zmeny').innerText());
       t('náhľad: nahradená a odstránená fotka sú v zozname Čo sa zmení', z.includes('Galéria Naša predajňa a sklad: nahradená fotka „' + tretia.alt.slice(0, 20)) && z.includes('Galéria Naša predajňa a sklad: odstránená fotka „' + druha.slice(0, 20)), z.slice(0, 400)); }
@@ -1357,7 +1394,7 @@ try {
     await tuk('.dole.par button[name=po][value=spat]');
     await s.waitForSelector('h1:has-text("Fotky na stránke novinky")');
     t('fotka v časti stránky: Uložiť a zmeniť ešte niečo vráti na fotky tejto časti', (await s.locator('.hlaska.ok').count()) === 1 && (await s.locator('.fotky-mriezka:not(.nove) img').first().getAttribute('alt')) === 'Skúšobná dlažba na dvore predajne');
-    await tuk('a.stav.cak');
+    await tukNahlad();
     await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
     await zverejni('novinka-fotky');
     { const x = nb((await verejna('novinky/skusobna-novinka-dlazba.html')).text);
@@ -1398,10 +1435,10 @@ try {
         const vb = kon.bloky.find((x) => x.typ === 'vyrobky'), posl = vb.polozky[vb.polozky.length - 1], zoSpravy = (it) => (it.fotky || []).filter((f) => f.zdroj === 'sprava' && /^img\/s\/\d{4}\/\d{2}\/[a-z0-9-]+-1200\.webp$/.test(f.src));
         t('fotka k výrobku: pole každého výrobku nesie vlastnú značku (aj nový riadok) a po uložení má prvý aj nový výrobok fotku zo správy', znacky.join() === '1,1' && vb.polozky.length === vyrobkov + 1 && zoSpravy(vb.polozky[0]).length === 1
           && nb(posl.nazov || '') === 'Skúšobný výrobok s fotkou' && zoSpravy(posl).length === 1 && zoSpravy(posl)[0].src !== zoSpravy(vb.polozky[0])[0].src, `${znacky.join()} | výrobkov ${vb.polozky.length} | ${posl.nazov}`); }
-      await tuk('a.stav.cak');
+      await tukNahlad();
       await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
       await tuk('button:has-text("Zahodiť zmenu")');
-      await s.waitForSelector('.dlazdice');
+      await s.waitForSelector('.domov');
     }
     // otočiť pripravenú fotku (leták odfotený naležato): otočí sa v prehliadači a nahrá znova, formulár nesie novú značku
     {
@@ -1429,7 +1466,7 @@ try {
       await p2.goto(URL + 'sprava/');
       await p2.locator('input[name=meno]').fill('Mário'); await p2.locator('input[name=heslo]').fill(HESLO);
       await p2.locator('button:has-text("Prihlásiť sa")').click();
-      await p2.waitForSelector('.dlazdice');
+      await p2.waitForSelector('.domov');
       // značka nahratej fotky patrí prihláseniu, ktoré ju nahralo: druhé zariadenie (ten istý účet) ju nepoužije
       await s.goto(URL + 'sprava/index.php?s=galeria');
       await vyberFotky(predajna(), `${VST}/foto-5.jpg`);
@@ -1440,7 +1477,7 @@ try {
         const x2 = await r2.text();
         await p2.goto(URL + 'sprava/index.php?s=galeria');
         t('značka nahratej fotky z iného prihlásenia sa nepoužije (album ostane, ako bol, nič sa nerozpracuje)', r2.status() === 200 && x2.includes('Nevybrali ste fotku') && (await p2.locator('form.nove-fotky').first().locator('.fotky-mriezka:not(.nove) li').count()) === pocet2
-          && (await p2.locator('.stav.ok').count()) === 1, x2.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(200, 400)); }
+          && (await nicNecaka(p2)), x2.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(200, 400)); }
       const lf = s.locator('.nahrat[data-pole=letak_foto]');
       await s.goto(URL + 'sprava/index.php?s=akcia&id=porfix');
       await vyberFotky(lf, `${VST}/foto-2.jpg`);
@@ -1463,7 +1500,7 @@ try {
         t('dve zariadenia a fotka: druhé odoslanie bez nového výberu použije tú istú fotku (nová fotka letáku v zozname zmien)', z.includes('Akcia „Porfix“: nová fotka letáku') && z.includes('druhého zariadenia'), z.slice(0, 300)); }
       await k2.close();
       await tuk('button:has-text("Zahodiť zmenu")');
-      await s.waitForSelector('.dlazdice');
+      await s.waitForSelector('.domov');
     }
     // bez JavaScriptu (starý prehliadač): fotky pošle formulár sám, najviac 3 naraz; vymeniť a odstrániť na hárku fotky
     {
@@ -1482,7 +1519,7 @@ try {
       t('bez JS: štvrtú fotku server odmietne vetou, prvé tri ostanú vybrané (netreba ich posielať znova)', (await b.locator('.hlaska.chyba').innerText()).includes('najviac 3 fotky') && (await fb.locator('input[name="foto_t[]"]').count()) === 3
         && (await fb.locator('input[type=file]').evaluate((i) => !i.required)) && (await mb().locator('li').count()) === predB, (await b.locator('.hlaska').allInnerTexts()).join(' ').slice(0, 200));
       await Promise.all([b.waitForNavigation(), (await stred(fb.locator('button[name=po][value=spat]'))).click()]);
-      t('bez JS: druhé odoslanie pridá tri vybrané fotky na začiatok albumu', (await b.locator('.hlaska.ok').innerText()).includes('pridané do rozpracovanej zmeny') && (await mb().locator('li').count()) === predB + 3
+      t('bez JS: druhé odoslanie pridá tri vybrané fotky na začiatok albumu', (await b.locator('.hlaska.ok').innerText()).includes('Fotky sú pridané') && (await mb().locator('li').count()) === predB + 3
         && (await mb().locator('img').first().getAttribute('alt')).startsWith('Naša predajňa a sklad – fotka '), (await b.locator('.hlaska').allInnerTexts()).join(' ').slice(0, 200));
       // vymeniť tretiu fotku: vybrať súbor a ťuknúť Vymeniť
       const alt3 = await mb().locator('img').nth(2).getAttribute('alt'), src3 = await mb().locator('img').nth(2).getAttribute('src');
@@ -1498,7 +1535,7 @@ try {
         && (await b.locator('.stred-pole select[name=y]').inputValue()) === '0' && (await b.locator('.stred-pole select[name=x]').inputValue()) === '100' && (await b.locator('.foto-velka .bod').getAttribute('data-x')) === '100' && (await b.locator('.foto-velka .bod').getAttribute('data-y')) === '0');
       // odstrániť: bez JS bez potvrdzovacieho okna, fotka zmizne zo zoznamu
       await Promise.all([b.waitForNavigation(), (await stred(b.locator('button:has-text("Odstrániť fotku")'))).click()]);
-      t('bez JS: odstrániť fotku', (await b.locator('h1').innerText()) === 'Fotky v galérii' && (await mb().locator('li').count()) === predB + 2 && (await b.locator('.hlaska.ok').innerText()).includes('Fotka je odstránená'));
+      t('bez JS: odstrániť fotku', (await b.locator('h1').innerText()) === 'Galéria' && (await mb().locator('li').count()) === predB + 2 && (await b.locator('.hlaska.ok').innerText()).includes('Fotka je odstránená'));
       // leták akcie bez JS: fotku pošle formulár akcie sám (akcia Ytong je na webe; Porfix je v tomto scenári skrytý)
       await b.goto(URL + 'sprava/index.php?s=akcia&id=ytong');
       await b.locator('input[name=letak_foto]').setInputFiles(`${VST}/foto-1.jpg`);
@@ -1511,17 +1548,17 @@ try {
           && /img\/s\/\d{4}\/\d{2}\/ytong-[0-9a-f]{8}-600\.webp/.test(ap) && /img\/s\/\d{4}\/\d{2}\/ytong-[0-9a-f]{8}-1200\.webp/.test(ap), `${pocetFotiek(g)} fotiek, ${(ap.match(/img\/s\/[^" ]+/g) || []).slice(0, 2).join(' ')}`); }
       await kb.close();
       await s.goto(URL + 'sprava/');
-      t('po skúškach fotiek nič nezostalo rozpracované', (await s.locator('.stav.ok').count()) === 1);
+      t('po skúškach fotiek nič nezostalo rozpracované', (await nicNecaka()));
     }
   }
 
   // ---------- 8p. oprava 4, etapa 2: akcie a novinky (nová akcia s fotkami tovaru, veľká fotka hore, ceny len na letáku, karta novinky) ----------
   await s.goto(URL + 'sprava/');
-  if (await s.locator('.stav.cak').count()) { await s.goto(URL + 'sprava/index.php?s=nahlad'); await tuk('button:has-text("Zahodiť zmenu")'); await s.waitForSelector('.dlazdice'); }
-  t('Domov: Rýchlo má + Nová akcia a + Nová novinka', (await s.locator('.rychlo a').allInnerTexts()).join('|') === '+ Nová akcia|+ Nová novinka');
+  if (await nieciCaka()) { await s.goto(URL + 'sprava/index.php?s=nahlad'); await tuk('button:has-text("Zahodiť zmenu")'); await s.waitForSelector('.domov'); }
+  t('Domov: Rýchlo 2 × 3 (Zmeniť cenu, Pridať fotky, Nová akcia, Nová novinka, Hodiny a sviatky, Telefón a adresa)', (await s.locator('.rychlo a').allInnerTexts()).join('|') === 'Zmeniť cenu|Pridať fotky|Nová akcia|Nová novinka|Hodiny a sviatky|Telefón a adresa');
   await obrazovka('domov-rychlo');
   // nová akcia: tri kroky na jednej obrazovke; leták (fotka aj PDF jedným výberom), tri fotky tovaru naraz, tri ceny
-  await tuk('.rychlo a:has-text("+ Nová akcia")');
+  await tuk('.rychlo a:has-text("Nová akcia")');
   await s.waitForSelector('form.akcia');
   t('nová akcia: tri očíslované kroky na jednej obrazovke, tri prázdne riadky cien, Ďalšie nastavenia zložené', (await s.locator('form.akcia > h2').allInnerTexts()).join('|') === '1. Názov a text|2. Leták a fotky|3. Ceny (nepovinné)'
     && (await s.locator('#ceny-0 .cena-riadok').count()) === 3 && !(await s.locator('details.dalsie-nast').evaluate((d) => d.open)), (await s.locator('form.akcia > h2').allInnerTexts()).join('|'));
@@ -1545,7 +1582,7 @@ try {
     t('nová akcia po uložení: Ceny (3) sú prvé a otvorené, časti Leták a PDF (1 obrázok, 1 PDF) a Fotky tovaru a malá karta (3) zložené', sum.startsWith('Ceny (3) | Názov, text a nálepka | Leták a PDF (1 obrázok, 1 PDF) | Fotky tovaru a malá karta (3) | Ďalšie nastavenia')
       && await s.locator('details#ceny').evaluate((d) => d.open) && (await s.locator('form.akcia > details[open]').count()) === 1, sum);
     t('akcia, ktorá ešte nie je na webe: žiadny odkaz „na webe“, veta to povie', (await s.locator('a:has-text("na webe ↗")').count()) === 0 && (await s.locator('main').innerText()).includes('Táto akcia ešte nie je na webe')
-      && (await s.locator('.hlaska.ok').innerText()).includes('Uložené do rozpracovanej zmeny') && (await verejna('akcie/skusobna-akcia-tvarnice.html')).kod === 404); }
+      && (await s.locator('.hlaska.ok').innerText()).includes('Uložené. Na webe to bude') && (await verejna('akcie/skusobna-akcia-tvarnice.html')).kod === 404); }
   await obrazovka('akcia-rozpracovana');
   // hárok fotky tovaru: popis pod fotkou; fotka je na stránke, ktorá ešte nie je na webe (meno bez odkazu)
   await otvor('fotky');
@@ -1556,7 +1593,7 @@ try {
   await pis('input[name=popis]', 'Tvárnica štiepaná sivá na palete');
   await tuk(SPAT);
   await s.waitForSelector('form.akcia');
-  await tuk('a.stav.cak');
+  await tukNahlad();
   await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
   t('nová akcia: Čo sa zmení vymenuje, čo v nej je', nb(await s.locator('.zmeny').innerText()).includes('Nová akcia „Skúšobná akcia tvárnice“: 3 ceny, 3 fotky, leták, 1 PDF'), nb(await s.locator('.zmeny').innerText()).slice(0, 300));
   await zverejni('akcia-fotky-tovaru');
@@ -1621,7 +1658,7 @@ try {
   await s.waitForSelector('h1:has-text("Náhľad zmeny")', { timeout: 60000 });
   t('veľká fotka hore: pripravená fotka nahradí nahratú („iná veľká fotka hore“)', nb(await s.locator('.zmeny').innerText()).includes('Akcia „Krytina Blachotrapez“: iná veľká fotka hore'), nb(await s.locator('.zmeny').innerText()).slice(0, 300));
   await tuk('button:has-text("Zahodiť zmenu")');
-  await s.waitForSelector('.dlazdice');
+  await s.waitForSelector('.domov');
 
   // akcia s cenami len na letáku: karta to povie, Pridať tabuľku cien otvorí Ceny s prázdnymi riadkami
   await s.goto(URL + 'sprava/index.php?s=akcia&id=pezinska-tehla-termobrik');
@@ -1702,7 +1739,7 @@ try {
     await pis('textarea[name=text]', 'Tvárnice máme na sklade v štyroch farbách.\n\nPri väčšom odbere vám pripravíme cenovú ponuku.');
     await tuk(SPAT);
     await s.waitForSelector('h1:has-text("Plotové tvárnice Premac")');
-    t('koniec stránky novinky: Uložiť a zmeniť ešte niečo vráti na novinku', (await s.locator('.hlaska.ok').innerText()).includes('Uložené do rozpracovanej zmeny') && (await s.locator('.stav.cak').count()) === 1);
+    t('koniec stránky novinky: Uložiť a zmeniť ešte niečo vráti na novinku', (await s.locator('.hlaska.ok').innerText()).includes('Uložené. Na webe to bude') && (await nieciCaka()));
     await tuk(s.locator('#ceny ~ ul a.tl:has-text("Upraviť")').first());
     await s.waitForSelector('input[name="r[r0][cena]"]');
     await pis('input[name="r[r0][cena]"]', '3,05 €/ks');
@@ -1713,9 +1750,117 @@ try {
       t('web: novinka zo správy opravy 3 má nový text na konci stránky aj novú cenu v cenníku', x.includes('Tvárnice máme na sklade v štyroch farbách.') && x.includes('<strong>3,05 €/ks</strong>') && !x.includes('2,95 €/ks')); }
   }
 
+  // ---------- 8q. oprava 4, etapa 7a: nový rámec správy (Domov, lišta Čakajú zmeny, Zmeny, Vrátiť túto zmenu, Viac, Pridať fotky, bez JS) ----------
+  await s.goto(URL + 'sprava/');
+  if (await nieciCaka()) { await s.goto(URL + 'sprava/index.php?s=nahlad'); await tuk('button:has-text("Zahodiť zmenu")'); await s.waitForSelector('.domov'); }
+  { const d = await s.evaluate(() => ({ vyska: document.documentElement.scrollHeight, okno: innerHeight, cipy: [...document.querySelectorAll('.stranky-webu a')].map((a) => a.textContent.trim()),
+      nadpisy: [...document.querySelectorAll('main h2')].map((h) => h.textContent.trim()), verzia: ((document.querySelector('.verzia') || {}).textContent || '').trim(), naposledy: document.querySelectorAll('.naposledy li').length }));
+    t('Domov: pozdrav s menom, Rýchlo, stránky webu s počtami, Naposledy zmenené (3 riadky s Vrátiť), verzia správy dole', /^Úvod\|Akcie \(\d+\)\|Novinky \(\d+\)\|Katalóg \(43\)\|Ďalšie stránky$/.test(d.cipy.join('|'))
+      && d.nadpisy.join('|') === 'Rýchlo|Upraviť stránku webu|Naposledy zmenené' && d.naposledy === 3 && (await s.locator('.naposledy li form button').count()) === 3
+      && /^Verzia správy: (?!neznáma)\S+, aktualizovaná \d{1,2}\. \d{1,2}\. \d{4}$/.test(d.verzia) && (await s.locator('h1').innerText()) === 'Dobrý deň, Mário.', JSON.stringify(d));
+    t('Domov sa zmestí na jednu obrazovku', d.vyska <= d.okno + 1, `${d.vyska} > ${d.okno}`); }
+  await obrazovka('domov-7a');
+  // hodiny a telefón v jednom zverejnení (úloha 8): Uložiť a zmeniť ešte niečo vráti na Domov s lištou Čakajú zmeny
+  await tuk('.rychlo a:has-text("Hodiny a sviatky")');
+  await s.locator('input[name="den[6][do]"]').fill('12:45');
+  t('hodiny: dve tlačidlá dole (Pozrieť a zverejniť, Uložiť a zmeniť ešte niečo)', (await s.locator('.dole.par button').allInnerTexts()).join('|') === 'Pozrieť a zverejniť|Uložiť a zmeniť ešte niečo');
+  await tuk(SPAT);
+  await s.waitForSelector('.domov');
+  { const l = s.locator('a.caka-lista');
+    t('Uložiť a zmeniť ešte niečo: späť na Domov s hláškou, lišta „Čakajú zmeny (N) – Pozrieť a zverejniť“ a odznak pri Zmenách', (await s.locator('.hlaska.ok').innerText()).includes('Uložené. Na webe to bude') && (await l.count()) === 1
+      && /^Čakajú zmeny \(\d+\) – Pozrieť a zverejniť ›$/.test((await l.innerText()).trim()) && (await s.locator('nav.karty a:has-text("Zmeny") .odznak').count()) === 1, await l.innerText().catch(() => '')); }
+  await obrazovka('domov-caka');
+  await tuk('nav.karty a:has-text("Zmeny")');
+  await obrazovka('zmeny-caka');
+  t('Zmeny: čo čaká (pred → po), stránky, ktoré sa zmenia, Pozrieť a zverejniť a Zahodiť', nb(await s.locator('ul.zmeny').innerText()).includes('12:45') && (await s.locator('.zmeni-sa a').count()) >= 1
+    && (await s.locator('.par-tl a:has-text("Pozrieť a zverejniť")').count()) === 1 && (await s.locator('.par-tl button:has-text("Zahodiť")').count()) === 1 && (await s.locator('a.caka-lista').count()) === 0);
+  await s.goto(URL + 'sprava/');
+  await tuk('.rychlo a:has-text("Telefón a adresa")');
+  await pis('input[name=mobil]', '0905 444 555');
+  await tuk(NAHLAD);
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+  { const zm = nb(await s.locator('.zmeny').innerText()), rad = s.locator('.obrazky-zmiznu .obrazky-rad li');
+    t('náhľad: hodiny aj telefón v jednej zmene, hore Domov', zm.includes('12:45') && zm.includes('0905 444 555') && (await s.locator('header a.hore-domov').count()) === 1, zm.slice(0, 200));
+    t('náhľad: obrázky s číslom, ktoré zmiznú, ako rad malých obrázkov (z Galérie Nahradiť teraz, ostatné vymení programátor)', (await rad.count()) >= 1
+      && (await rad.count()) === (await s.locator('.obrazky-rad li a:has-text("Nahradiť teraz"), .obrazky-rad li small:has-text("vymení programátor")').count()), `${await rad.count()}`); }
+  await zverejni('hodiny-telefon');
+  t('hodiny aj telefón na webe jedným zverejnením', (await verejna('kontakt.html')).text.includes('12:45') && nb((await verejna('kontakt.html')).text).includes('0905 444 555'));
+  // Vrátiť túto zmenu hneď z hlášky (úloha 9): náhľad vrátenia a Zverejniť
+  await tuk('.hlaska.ok button:has-text("Vrátiť túto zmenu")');
+  await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+  t('Vrátiť túto zmenu: náhľad vrátenia (hodiny aj telefón späť)', nb(await s.locator('.zmeny').innerText()).includes('0905 444 555 →'), nb(await s.locator('.zmeny').innerText()).slice(0, 200));
+  await zverejni('vratit-hned');
+  t('po vrátení: pôvodné hodiny aj telefón', !(await verejna('kontakt.html')).text.includes('12:45') && !nb((await verejna('kontakt.html')).text).includes('0905 444 555'));
+  await s.goto(URL + 'sprava/');
+  t('Domov: Naposledy zmenené – vrátenie s tlačidlom Znova zverejniť, pod ním zverejnenie s Vrátiť', (await s.locator('.naposledy li').first().locator('button').innerText()) === 'Znova zverejniť' && (await s.locator('.naposledy li').nth(1).locator('button').innerText()) === 'Vrátiť');
+  await tuk('nav.karty a:has-text("Zmeny")');
+  await obrazovka('zmeny');
+  { const hist = await s.request.get(URL + 'sprava/index.php?s=historia');
+    t('Zmeny: nič nečaká, Zverejnené predtým (Vrátiť alebo Znova zverejniť), Technické záznamy zložené; stará adresa Histórie vedie sem', (await s.locator('.nic-necaka').count()) === 1 && (await s.locator('ul.zverejnene > li').count()) >= 3
+      && (await s.locator('ul.zverejnene > li').first().locator('button').innerText()) === 'Znova zverejniť' && (await s.locator('details.technicke').count()) === 1 && !(await s.locator('details.technicke').evaluate((d) => d.open))
+      && hist.url().includes('s=zmeny') && (await hist.text()).includes('<h1>Zmeny</h1>')); }
+  // Viac: nastavenia, Google, pomoc, čo je nové, kontrola, záloha a Odhlásiť (v hlavičke už nie je)
+  await tuk(VIAC);
+  await obrazovka('viac');
+  { const r = (await s.locator('main a.riadok b').allInnerTexts()).join('|');
+    t('Viac: Nastavenia, Ako stránky ukáže Google, Pomoc, Čo je nové, Skontrolovať server, Záloha; Odhlásiť len tu', ['Nastavenia', 'Ako stránky ukáže Google', 'Pomoc', 'Čo je nové v správe', 'Skontrolovať server', 'Záloha pre programátora'].every((x) => r.includes(x))
+      && (await s.locator('main button:has-text("Odhlásiť")').count()) === 1 && (await s.locator('header button').count()) === 0, r); }
+  await tuk('a.riadok:has(b:text-is("Nastavenia"))');
+  { const fe = () => s.locator('form:has(input[name=a][value=email-programatora])');
+    t('Nastavenia: E-mail programátora je prázdny (žiadna predvolená adresa)', (await fe().locator('input[name=email]').inputValue()) === '');
+    await fe().locator('input[name=email]').fill('zla@adresa');
+    await tuk(fe().locator('button'));
+    t('E-mail programátora: zlá adresa sa neuloží, veta povie prečo', (await s.locator('.hlaska.chyba').innerText()).includes('E-mail nie je napísaný správne') && (await fe().locator('input[name=email]').inputValue()) === '');
+    await fe().locator('input[name=email]').fill('programator@example.sk');
+    await tuk(fe().locator('button'));
+    t('E-mail programátora: uložený', (await s.locator('.hlaska.ok').innerText()).includes('E-mail programátora je uložený') && (await fe().locator('input[name=email]').inputValue()) === 'programator@example.sk');
+    await s.goto(URL + 'sprava/index.php?s=pomoc');
+    t('Pomoc: s e-mailom programátora tlačidlo Poslať programátorovi (otvorí poštu, správa nič neposiela)', (await s.locator('a[href^="mailto:programator@example.sk?subject="]:has-text("Poslať programátorovi")').count()) === 1);
+    await s.goto(URL + 'sprava/index.php?s=nastavenia');
+    await fe().locator('input[name=email]').fill('');
+    await tuk(fe().locator('button'));
+    t('E-mail programátora: prázdne pole ho zruší', (await s.locator('.hlaska.ok').innerText()).includes('zrušený') && (await fe().locator('input[name=email]').inputValue()) === '');
+    await s.goto(URL + 'sprava/index.php?s=pomoc');
+    t('Pomoc: bez e-mailu programátora tlačidlo Poslať programátorovi nie je', (await s.locator('a[href^="mailto:"]').count()) === 0 && !(await s.locator('main').innerText()).includes('Poslať programátorovi')); }
+  // Pridať fotky: Kam? → album → dve fotky → Uložiť a zmeniť ešte niečo (späť na Kam?) → lišta → Zverejniť
+  await s.goto(URL + 'sprava/');
+  { const pocetG = (x) => +((x.match(/<small>(\d+) fotograf/) || [0, 0])[1]), predG = pocetG((await verejna('galeria/index.html')).text);
+    await tuk('.rychlo a:has-text("Pridať fotky")');
+    await obrazovka('fotky-pridat-kam');
+    t('Pridať fotky: Kam? – albumy Galérie, akcie a novinky', (await s.locator('a.riadok:has(b:text-is("Naša predajňa a sklad"))').count()) === 1 && (await s.locator('details#kam-akcia').count()) === 1 && (await s.locator('details#kam-novinka').count()) === 1);
+    await tuk('a.riadok:has(b:text-is("Naša predajňa a sklad"))');
+    await obrazovka('fotky-pridat-album');
+    const fp = s.locator('form.nove-fotky');
+    t('Pridať fotky: dve fotky naraz pripravené', (await vyberFotky(fp, [`${VST}/foto-1.jpg`, `${VST}/foto-2.jpg`])) === 2);
+    await tukS(fp.locator('button[name=po][value=spat]'));
+    await s.waitForSelector('.hlaska.ok');
+    t('Pridať fotky: Uložiť a zmeniť ešte niečo vráti na Kam? s lištou Čakajú zmeny', (await s.locator('h1').innerText()) === 'Pridať fotky' && (await s.locator('.hlaska.ok').innerText()).includes('Fotky sú pridané') && (await s.locator('a.caka-lista').count()) === 1);
+    await tukNahlad();
+    await s.waitForSelector('h1:has-text("Náhľad zmeny")');
+    await zverejni('pridat-fotky');
+    t('Pridať fotky: dve nové fotky v Galérii na webe', pocetG((await verejna('galeria/index.html')).text) === predG + 2, `${predG} → ${pocetG((await verejna('galeria/index.html')).text)}`); }
+  // bez JavaScriptu (starý počítač): Domov s lištou, úprava s dvoma tlačidlami, Zmeny a Zahodiť
+  { const kn = await prehliadac.newContext({ viewport: { width: +W, height: +H }, locale: 'sk-SK', javaScriptEnabled: false, isMobile: TELEFON, hasTouch: TELEFON });
+    const b = await kn.newPage();
+    await b.goto(URL + 'sprava/');
+    await b.locator('input[name=meno]').fill('Mário'); await b.locator('input[name=heslo]').fill(HESLO);
+    await Promise.all([b.waitForNavigation(), b.locator('button:has-text("Prihlásiť sa")').click()]);
+    const domov = (await b.locator('.domov').count()) === 1 && await b.locator('nav.karty').isVisible();
+    await b.goto(URL + 'sprava/index.php?s=hodiny');
+    await b.locator('input[name="den[6][do]"]').fill('12:15');
+    await Promise.all([b.waitForNavigation(), b.locator(SPAT).click()]);
+    const lista = (await b.locator('a.caka-lista').count()) === 1;
+    await b.goto(URL + 'sprava/index.php?s=zmeny');
+    const zmena = nb(await b.locator('ul.zmeny').innerText()).includes('12:15');
+    await Promise.all([b.waitForNavigation(), b.locator('.par-tl button:has-text("Zahodiť")').click()]);
+    t('bez JS: Domov s lištou dole alebo panelom, hodiny Uložiť a zmeniť ešte niečo, Zmeny a Zahodiť', domov && lista && zmena && (await nicNecaka(b)), JSON.stringify({ domov, lista, zmena }));
+    await kn.close(); }
+  await s.goto(URL + 'sprava/');
+  t('po skúškach rámca nič nečaká', await nicNecaka());
+
   // ---------- 9. ostatné obrazovky ----------
   for (const [odkaz, meno] of [['Nastavenia', 'nastavenia'], ['Pomoc', 'pomoc']]) {
-    await s.goto(URL + 'sprava/'); await tuk(`a.dlazdica:has-text("${odkaz}")`); await obrazovka(meno);
+    await dom(odkaz); await obrazovka(meno);
   }
   // záloha pre programátora: obrazovka sľubuje ten druh súboru, aký sa naozaj stiahne (ZIP, bez rozšírenia zip na serveri TAR)
   await s.goto(URL + 'sprava/index.php?s=nastavenia');
@@ -1744,7 +1889,7 @@ try {
   }
 
   // ---------- 10. odhlásenie ----------
-  await tuk('header button:has-text("Odhlásiť")');
+  await odhlas();
   await s.waitForSelector('input[name=heslo]');
   const po = await s.request.get(URL + 'sprava/index.php?s=akcie');
   t('po odhlásení správa nedostupná', (await po.text()).includes('<h1>Prihlásenie</h1>'));

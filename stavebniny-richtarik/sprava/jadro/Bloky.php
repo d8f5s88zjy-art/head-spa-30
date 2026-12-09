@@ -83,7 +83,7 @@ final class Bloky
     /** Bloky, ktoré majiteľ pridá tlačidlom „+ Pridať“ (na koniec obsahu stránky). */
     const NOVE = ['cennik', 'text', 'fotky', 'nadpis', 'zoznam', 'pdf'];
     const VETA_CENA = 'Cenu napíšte napríklad 11,20 € alebo od 8,95 €/m².';
-    const VETA_TUCNE = 'tučné písmo musí byť medzi dvoma pármi hviezdičiek, napríklad **takto**.';
+    const VETA_TUCNE = 'tučné písmo nie je uzavreté: pred tučnými slovami aj za nimi musia byť dve hviezdičky. Najľahšie je slová označiť a ťuknúť na B.';
     const FOTIEK = 40, ODKAZOV = 30, ODSEKOV = 50;
 
     /** Cena v bloku a na karte novinky: ako Ulohy::normalizujCenu (4.42 → 4,42 €, 1 250 € → 1250 €, eur → €, „+ doplnok“)
@@ -268,11 +268,11 @@ final class Bloky
                 return [$b, $chyba];
             case 'text':
                 [$o, $x] = self::odseky(self::s($post, 'text'), $stary['odseky'] ?? [], 'Text', self::ODSEK, self::ODSEKOV, false, true); $e($x);
-                if (!$o) $e('Napíšte text. Ak ho na stránke nechcete, ťuknite Odstrániť celú časť.');
+                if (!$o) $e('Napíšte text. Ak ho na stránke nechcete, ťuknite Odstrániť túto časť.');
                 return [['typ' => 'text', 'obal' => ($stary['obal'] ?? 'div') === 'p' && count($o) === 1 ? 'p' : 'div', 'odseky' => $o], $chyba];
             case 'zoznam':
                 [$o, $x] = self::odseky(self::s($post, 'text'), $stary['polozky'] ?? [], 'Zoznam', self::POLOZKA, self::RIADKOV, true, true); $e($x);
-                if (!$o) $e('Napíšte aspoň jednu položku. Ak zoznam na stránke nechcete, ťuknite Odstrániť celú časť.');
+                if (!$o) $e('Napíšte aspoň jednu položku. Ak zoznam na stránke nechcete, ťuknite Odstrániť túto časť.');
                 return [['typ' => 'zoznam', 'polozky' => $o], $chyba];
             case 'cennik':
                 [$nad, $x] = self::poleT(self::s($post, 'nadpis'), $stary['nadpis'] ?? null, 'Nadpis', 0, self::NADPIS); $e($x);
@@ -295,7 +295,7 @@ final class Bloky
                     else $ce = Typografia::txt($c);
                     $rows[] = ['nazov' => $na, 'pozn' => $po, 'cena' => $ce];
                 }
-                if (!$rows) $e('Cenník musí mať aspoň jeden riadok s názvom a cenou. Ak ho na stránke nechcete, ťuknite Odstrániť celú časť.');
+                if (!$rows) $e('Cenník musí mať aspoň jeden riadok s názvom a cenou. Ak ho na stránke nechcete, ťuknite Odstrániť túto časť.');
                 if (count($rows) > self::RIADKOV) $e('Cenník môže mať najviac ' . self::RIADKOV . ' riadkov.');
                 $b = ['typ' => 'cennik'] + ($nad !== '' ? ['nadpis' => $nad] : []) + ($pod !== '' && $nad !== '' ? ['podnadpis' => $pod] : []) + ['polozky' => $rows] + ($poz !== '' ? ['poznamka' => $poz] : []);
                 return [$b, $chyba];
@@ -319,7 +319,7 @@ final class Bloky
                     }
                     $rows[] = $riadok;
                 }
-                if (!$rows) $e('Tabuľka musí mať aspoň jeden riadok. Ak ju na stránke nechcete, ťuknite Odstrániť celú časť.');
+                if (!$rows) $e('Tabuľka musí mať aspoň jeden riadok. Ak ju na stránke nechcete, ťuknite Odstrániť túto časť.');
                 if (count($rows) > self::RIADKOV) $e('Tabuľka môže mať najviac ' . self::RIADKOV . ' riadkov.');
                 return [['typ' => 'tabulka', 'riadky' => $rows], $chyba];
             case 'fotky':
@@ -330,23 +330,23 @@ final class Bloky
                     [$nove, $x, self::$upozornenia] = Nahravky::fotky($post, $files, 'foto', $miesto, 'clanok', $p !== '' ? $p : $nazov, $prazdne ? 1 : self::FOTIEK);
                     $e($x);
                     if ($chyba === null && $nove && $prazdne) $fotky = [];   // jeden obrázok (leták Schiedel): nový nahradí starý
-                    if ($chyba === null && count($fotky) + count($nove) > self::FOTIEK) $e('Blok môže mať najviac ' . self::FOTIEK . ' fotiek. Ďalšie fotky pridajte do novej časti Fotky.');
+                    if ($chyba === null && count($fotky) + count($nove) > self::FOTIEK) $e('Časť môže mať najviac ' . self::FOTIEK . ' fotiek. Ďalšie fotky pridajte do novej časti Fotky.');
                     if ($chyba === null) foreach ($nove as $i => $o) $fotky[] = self::fotkaBloku($o, $i === 0 ? $p : '');
                 }
-                if (!$fotky && !$prazdne) $e('Tu musí ostať aspoň jedna fotka. Ak túto časť na stránke nechcete, ťuknite Odstrániť celú časť.');
+                if (!$fotky && !$prazdne) $e('Tu musí ostať aspoň jedna fotka. Ak túto časť na stránke nechcete, ťuknite Odstrániť túto časť.');
                 return [['typ' => 'fotky', 'fotky' => $fotky], $chyba];
             case 'pdf':
                 $odkazy = self::pdfZFormulara($stary['odkazy'] ?? [], $post['o'] ?? [], self::poradie($post['poradie'] ?? []), $e);
                 [$p, $x] = self::poleT(self::s($post, 'pdf_text'), null, 'Text odkazu na nové PDF', 0, self::POLOZKA); $e($x);
                 if ($chyba === null) {
                     [$f, $x] = Nahravky::pdf($post, $files, 'pdf', $miesto, $p !== '' ? $p : $nazov); $e($x);
-                    if ($f !== null && count($odkazy) >= self::ODKAZOV) $e('Blok môže mať najviac ' . self::ODKAZOV . ' odkazov na PDF.');
+                    if ($f !== null && count($odkazy) >= self::ODKAZOV) $e('Časť môže mať najviac ' . self::ODKAZOV . ' odkazov na PDF.');
                     elseif ($f !== null) {
                         $dat = $f['datum'] ? Kontrola::datum($f['datum']) : null;
                         $odkazy[] = ['subor' => $f['subor'], 'text' => $p !== '' ? $p : Typografia::txt("$nazov (PDF" . ($dat ? ", $dat" : '') . ')')];
                     }
                 }
-                if (!$odkazy) $e('Tu musí ostať aspoň jeden odkaz na PDF. Ak túto časť na stránke nechcete, ťuknite Odstrániť celú časť.');
+                if (!$odkazy) $e('Tu musí ostať aspoň jeden odkaz na PDF. Ak túto časť na stránke nechcete, ťuknite Odstrániť túto časť.');
                 return [['typ' => 'pdf', 'odkazy' => $odkazy], $chyba];
             case 'vyrobky':
                 $styl = in_array($stary['styl'] ?? '', self::STYLY, true) ? $stary['styl'] : 'prods';
@@ -393,8 +393,8 @@ final class Bloky
                     }
                     $pol[] = $it;
                 }
-                if (!$pol) $e('Tu musí ostať aspoň jeden výrobok. Ak túto časť na stránke nechcete, ťuknite Odstrániť celú časť.');
-                if (count($pol) > self::RIADKOV) $e('Blok môže mať najviac ' . self::RIADKOV . ' výrobkov.');
+                if (!$pol) $e('Tu musí ostať aspoň jeden výrobok. Ak túto časť na stránke nechcete, ťuknite Odstrániť túto časť.');
+                if (count($pol) > self::RIADKOV) $e('Časť môže mať najviac ' . self::RIADKOV . ' výrobkov.');
                 foreach ($nahrat as [$i, $k]) {
                     if ($chyba !== null) break;
                     [$nove, $x, $var] = Nahravky::fotky($post, $files, 'vf', $miesto, 'clanok', (string)($pol[$i]['nazov'] ?? $nazov), 1, $k);
