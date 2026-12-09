@@ -153,6 +153,10 @@ def chybajuce_udaje():
             t = konce.join(['<h1>', '<!--s:bez-udajov--><span>Nadpis', 'ostáva</span><!--/s:bez-udajov-->', '<!--s:s-udajmi-->staré<!--/s:s-udajmi-->', '</h1>', ''])
             n = V.prepis(t, 'x.html', {})
             if n != t.replace('staré', 'NOVÉ'): zle.append('prepis zmenil oblasť bez údajov alebo nevykreslil oblasť s údajmi (' + repr(konce) + ')')
+            # osamelý CR na konci oblasti (staršia správa 7c2e3cd6): ostáva aj v zmenenej oblasti (Vykreslenie::prepis rovnako)
+            t = t.replace('staré<!--/s:s-udajmi-->', 'staré\r<!--/s:s-udajmi-->')
+            n = V.prepis(t, 'x.html', {})
+            if n != t.replace('staré', 'NOVÉ'): zle.append('prepis: osamelý CR na konci zmenenej oblasti sa stratil (' + repr(konce) + ')')
     finally:
         V.vykresli = povodne
     return zle

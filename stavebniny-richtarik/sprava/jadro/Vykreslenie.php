@@ -998,7 +998,11 @@ final class Vykreslenie
             $nove = self::vykresli_alebo_nic($m[1], $cesta, $D);
             if ($nove === null) return $m[0];
             if (Pomocne::bezCr($m[2]) === Pomocne::bezCr($nove)) return $m[0];
-            return self::oblast($m[1], $crlf ? str_replace("\n", "\r\n", str_replace("\r\n", "\n", $nove)) : $nove);
+            $nove = $crlf ? str_replace("\n", "\r\n", str_replace("\r\n", "\n", $nove)) : $nove;
+            // osamelý CR na konci oblasti (nechala ho staršia správa 7c2e3cd6 na webe s CRLF): ostáva aj v zmenenej oblasti,
+            // aby zmena a jej vrátenie dali stránku do bajtu ako predtým (inak by sa nedala vrátiť príprava pred ňou)
+            if (str_ends_with($m[2], "\r") && !str_ends_with($nove, "\r")) $nove .= "\r";
+            return self::oblast($m[1], $nove);
         }, $text);
         if ($von === null) throw new RuntimeException('prepis: chyba regulárneho výrazu (' . preg_last_error_msg() . ')');
         return $von;

@@ -157,6 +157,12 @@ $DK = Zmena::sKonstantami(Zmena::zive());
 $sCr = preg_replace('#(<!--/s:[a-z0-9-]+-->)#', "\r$1", $naCrlf($povodne['kontakt.html']));   // osamelý CR pred koncom každej oblasti
 file_put_contents("$WEB/kontakt.html", $sCr);
 t('CRLF: osamelý CR pred koncom oblasti nie je rozdiel a stránka sa neprepíše', substr_count($sCr, "\r<!--/s:") > 5 && !Zmena::stavWebu()['rozdielne'] && Vykreslenie::prepis($sCr, 'kontakt.html', $DK) === $sCr);
+// zmena oblasti s osamelým CR na konci (hodiny: hodiny-kontakt, meta, ld-firma) a jej vrátenie: stránka do bajtu ako
+// predtým – inak by po zmene a Vrátiť na webe so staršou správou 7c2e3cd6 nešlo vrátiť prípravu pred nimi (revízia A)
+$XK = $DK; $XK['firma']['hodiny'][1]['do'] = '12:45';
+$sCrZm = Vykreslenie::prepis($sCr, 'kontakt.html', $XK);
+t('CRLF: zmenená oblasť si osamelý CR na konci nechá; zmena a jej vrátenie dajú stránku do bajtu ako predtým', $sCrZm !== $sCr && str_contains($sCrZm, '12:45')
+  && substr_count($sCrZm, "\r<!--/s:") === substr_count($sCr, "\r<!--/s:") && Vykreslenie::prepis($sCrZm, 'kontakt.html', $DK) === $sCr);
 file_put_contents("$WEB/kontakt.html", $naCrlf($povodne['kontakt.html']));
 // zmiešané konce riadkov v jednej stránke: stránka s CRLF, v ktorej majú oblasti LF, aj stránka s LF, v ktorej majú oblasti CRLF
 $obl = fn(string $x, callable $f) => preg_replace_callback(Vykreslenie::ZNACKA, fn($m) => Vykreslenie::oblast($m[1], $f($m[2])), $x);
@@ -3546,6 +3552,16 @@ $p0 = Ui::pocetZmien();
 Zmena::ulozKoncept($Xo, 'Kontakt a firma'); $p1 = Ui::pocetZmien(); $p1b = Ui::pocetZmien();
 Zmena::zahodKoncept(); unset($_SESSION['ucet'], $_SESSION['pocet_zmien']);
 t('lišta Čakajú zmeny: bez zmien 0, so zmenou počet riadkov Čo sa zmení (aspoň 1), druhé otvorenie počíta z pamäte relácie', $p0 === 0 && $p1 === count(Rozdiel::vety($Dz, $Xo)) && $p1 >= 1 && $p1b === $p1, json_encode([$p0, $p1, $p1b]));
+// Čo je nové po prvom prihlásení zo staršej správy: nad obrazovkou je oznam prípravy, ktorý môže povedať, čo sa na webe
+// zmenilo (staršie letáky na Akciovom letáku) – úvod obrazovky mu potom neodporuje vetou „Na webe sa nič nezmenilo“ (revízia A)
+require_once "$WEB/sprava/obrazovky/navigacia.php";
+$oz0 = @file_get_contents(Nastavenie::d('oznam.json'));
+@unlink(Nastavenie::d('oznam.json')); $uv1 = co_je_nove_uvod();
+Zmena::oznamMigracie('ok', ['Správa je aktualizovaná.', 'Na stránke Akciový leták sú teraz aj staršie letáky zo stránky Akcie (2).', Migracia::ZAVER[1]]); $uv2 = co_je_nove_uvod();
+$oz2 = Zmena::oznam(); $uv3 = co_je_nove_uvod();
+if (is_string($oz0)) file_put_contents(Nastavenie::d('oznam.json'), $oz0); else @unlink(Nastavenie::d('oznam.json'));
+t('Čo je nové: bez oznamu prípravy „Na webe sa tým nič nezmenilo“; s oznamom prípravy (zmena na Akciovom letáku) úvod bez tejto vety; po prečítaní oznamu znova', str_contains($uv1, 'Na webe sa tým nič nezmenilo')
+  && !str_contains($uv2, 'nič nezmenilo') && $uv2 !== '' && is_array($oz2) && str_contains($oz2[1], 'Akciový leták') && $uv3 === $uv1, json_encode([$uv1, $uv2, $uv3]));
 
 echo "\nSpolu: $ok v poriadku, $zle zlých\n";
 exit($zle ? 1 : 0);

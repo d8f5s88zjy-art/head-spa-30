@@ -1684,6 +1684,18 @@ verejné stránky sa bez úpravy majiteľa nemenia, `Migracia::VERZIA` ostáva 4
   [N] tri stĺpce na počítači a výsuvné úpravy. Technické dôvody nepripravených stránok v kontrole servera (pre
   programátora) ostali so slovom „oblasť“. Snímky návodu `snimky.cjs` prejdú na nové obrazovky v etape 8.
 
+**Oprava 4, revízia A** (nezávislá kontrola etáp 0, 1, 2 a 7a na živých kópiách: web a správa 7c2e3cd6 s CRLF
+a úpravami majiteľa, potom `richtarik-sprava-oprava-2.zip` alebo `-3.zip` z `na-stiahnutie`, potom oprava 4 cez ne):
+- **Osamelý CR na konci oblasti ostáva aj v zmenenej oblasti** (`Vykreslenie::prepis`, `vykreslenie.prepis`). Správa
+  7c2e3cd6 na webe s CRLF nechala pred koncom každej oblasti, ktorú prepísala, samotný znak CR (na kópii po jej troch
+  úpravách 150 takých miest na 72 stránkach; na webe ho nevidno). Nová správa ho pri zmene oblasti zahodila, takže zmena
+  a jej Vrátiť nedali stránku do bajtu ako predtým a prípravu pred nimi (vlnu 4, neskôr vlny 5 až 7) už nešlo vrátiť –
+  návrat podľa plánu (najprv vrátiť zmeny majiteľa, potom prípravu) by sa na živom webe zastavil. Testy: `jednotky.php`
+  („zmenená oblasť si osamelý CR na konci nechá“), `sprava_zhoda.py` (rovnako v Pythone).
+- **Čo je nové** po prvom prihlásení zo staršej správy: keď je nad ňou oznam prípravy (napríklad staršie letáky na
+  Akciovom letáku), úvod je „V správe pribudlo:“ namiesto vety „Na webe sa tým nič nezmenilo“, ktorá by mu odporovala
+  (`co_je_nove_uvod`, test v `jednotky.php`). Pridať fotky: zložené zoznamy sa volajú „Akcie (N)“ a „Novinky (N)“.
+
 **Testy správy** (všetky na kópii v `/dev/shm`, nikdy na hostingu ani na repozitári – bez argumentov sa nespustia;
 jednotkové aj e2e testy musia prejsť na kópii balíka s koncami riadkov LF aj na kópii prevedenej na CRLF nástrojom
 `python3 -I sprava/testy/crlf.py <kópia balíka>`, ktorý urobí to isté čo FTP v textovom režime):

@@ -1827,7 +1827,8 @@ try {
   { const pocetG = (x) => +((x.match(/<small>(\d+) fotograf/) || [0, 0])[1]), predG = pocetG((await verejna('galeria/index.html')).text);
     await tuk('.rychlo a:has-text("Pridať fotky")');
     await obrazovka('fotky-pridat-kam');
-    t('Pridať fotky: Kam? – albumy Galérie, akcie a novinky', (await s.locator('a.riadok:has(b:text-is("Naša predajňa a sklad"))').count()) === 1 && (await s.locator('details#kam-akcia').count()) === 1 && (await s.locator('details#kam-novinka').count()) === 1);
+    t('Pridať fotky: Kam? – albumy Galérie, akcie a novinky', (await s.locator('a.riadok:has(b:text-is("Naša predajňa a sklad"))').count()) === 1 && (await s.locator('details#kam-akcia').count()) === 1 && (await s.locator('details#kam-novinka').count()) === 1
+      && /^Akcie \(\d+\)$/.test((await s.locator('details#kam-akcia > summary').innerText()).trim()) && /^Novinky \(\d+\)$/.test((await s.locator('details#kam-novinka > summary').innerText()).trim()));
     await tuk('a.riadok:has(b:text-is("Naša predajňa a sklad"))');
     await obrazovka('fotky-pridat-album');
     const fp = s.locator('form.nove-fotky');

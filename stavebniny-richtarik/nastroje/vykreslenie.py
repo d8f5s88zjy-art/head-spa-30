@@ -874,7 +874,11 @@ def prepis(text, cesta, D):
         try: nove = vykresli(m.group(1), cesta, D)
         except ChybajuUdaje: return m.group(0)   # údaje oblasti chýbajú: ostáva, ako je (nikdy prázdny nadpis ani fotka)
         if m.group(2).replace('\r', '') == nove.replace('\r', ''): return m.group(0)
-        return oblast(m.group(1), nove.replace('\r\n', '\n').replace('\n', '\r\n') if crlf else nove)
+        nove = nove.replace('\r\n', '\n').replace('\n', '\r\n') if crlf else nove
+        # osamelý CR na konci oblasti (staršia správa 7c2e3cd6 na webe s CRLF) ostáva aj v zmenenej oblasti: zmena a jej
+        # vrátenie dajú stránku do bajtu ako predtým (to isté robí Vykreslenie::prepis v PHP)
+        if m.group(2).endswith('\r') and not nove.endswith('\r'): nove += '\r'
+        return oblast(m.group(1), nove)
     return ZNACKA.sub(nahrad, text)
 
 

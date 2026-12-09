@@ -259,14 +259,14 @@ function obrazovka_fotky_pridat(): void
     $akcie = array_values(array_filter($D['akcie']['akcie'], fn($a) => $a['stranka']));
     usort($akcie, fn($x, $y) => (int)$y['viditelna'] <=> (int)$x['viditelna']);   // skryté na koniec, inak poradie zo stránky Akcie
     if ($akcie) {
-        $h .= '<details class="sekcia" id="kam-akcia"><summary>Akcia (' . count($akcie) . ')</summary><p class="pomocka">Fotky tovaru na stránke akcie, pod letákom.</p><ul class="zoznam kam">';
+        $h .= '<details class="sekcia" id="kam-akcia"><summary>Akcie (' . count($akcie) . ')</summary><p class="pomocka">Fotky tovaru na stránke akcie, pod letákom.</p><ul class="zoznam kam">';
         foreach ($akcie as $a) $h .= '<li' . ($a['viditelna'] ? '' : ' class="skryta"') . '><a class="riadok" href="' . Ui::e(Ui::url('fotky-pridat', ['m' => 'akcia:' . $a['id'] . ':fotky', 'z' => 'f'])) . '"><b>' . Ui::e($a['nazov']) . '</b><small>'
             . Ui::e(Ui::pocet(count($a['fotky'] ?? []), '%d fotka tovaru', '%d fotky tovaru', '%d fotiek tovaru')) . ($a['viditelna'] ? '' : ' · skrytá') . '</small></a></li>';
         $h .= '</ul></details>';
     }
     $nov = $D['novinky']['novinky'];
     if ($nov) {
-        $h .= '<details class="sekcia" id="kam-novinka"><summary>Novinka (' . count($nov) . ')</summary><p class="pomocka">Fotky na stránke novinky.</p><ul class="zoznam kam">';
+        $h .= '<details class="sekcia" id="kam-novinka"><summary>Novinky (' . count($nov) . ')</summary><p class="pomocka">Fotky na stránke novinky.</p><ul class="zoznam kam">';
         foreach ($nov as $n) { [$u, $kam] = kam_fotky_novinky($n); $h .= '<li' . ($n['viditelna'] ? '' : ' class="skryta"') . '><a class="riadok" href="' . Ui::e($u) . '"><b>' . Ui::e($n['nazov']) . '</b><small>' . Ui::e($kam) . ($n['viditelna'] ? '' : ' · skrytá') . '</small></a></li>'; }
         $h .= '</ul></details>';
     }
@@ -276,6 +276,15 @@ function obrazovka_fotky_pridat(): void
 
 /** Čo je nové v správe: po aktualizácii sa každému účtu ukáže raz (Videl), potom je vo Viac. Vymenúva len to, čo táto
  *  verzia správy naozaj vie; ďalšie časti pribudnú do zoznamu spolu so svojimi obrazovkami. */
+/** Prvá veta obrazovky Čo je nové. Keď nad ňou je oznam prípravy starých stránok (prvé prihlásenie po aktualizácii zo
+ *  staršej správy), ten povie, čo sa na webe zmenilo (napr. staršie letáky na Akciovom letáku): veta „Na webe sa nič
+ *  nezmenilo“ by mu odporovala, preto je len úvodom zoznamu. */
+function co_je_nove_uvod(): string
+{
+    $oznamPripravy = (Ulozisko::citajJson(Nastavenie::d('oznam.json'), [])['druh'] ?? '') === 'migracia';
+    return $oznamPripravy ? 'V správe pribudlo:' : 'Správa webu je aktualizovaná. Na webe sa tým nič nezmenilo.';
+}
+
 function obrazovka_co_je_nove(): void
 {
     Videl::oznac(Pristup::ucet());
@@ -289,7 +298,7 @@ function obrazovka_co_je_nove(): void
         ['Nová akcia a nová novinka', 'Nová akcia je na jednej obrazovke (názov, leták a fotky, ceny). Nová novinka má tri kroky.', true],
         ['Dve tlačidlá pri každej úprave', 'Pozrieť a zverejniť ukáže, čo sa zmení, a potom to zverejníte. Uložiť a zmeniť ešte niečo zmenu odloží, aby ste mohli zmeniť aj niečo iné a zverejniť všetko naraz.', true],
     ];
-    $h = '<p class="vela">Správa webu je aktualizovaná. Na webe sa tým nič nezmenilo.</p><ul class="nove">';
+    $h = '<p class="vela">' . Ui::e(co_je_nove_uvod()) . '</p><ul class="nove">';
     foreach ($nove as [$n, $t, $je]) if ($je) $h .= '<li><b>' . Ui::e($n) . '</b><span>' . Ui::e($t) . '</span></li>';
     $h .= '</ul><p class="pomocka">Zmena ide na web stále rovnako: upravíte, pozriete, zverejníte. Túto obrazovku nájdete neskôr vo Viac → Čo je nové v správe.</p>'
         . '<p><a class="tl hlavne siroke" href="' . Ui::e(Ui::url()) . '">Pokračovať na Domov</a></p>'
